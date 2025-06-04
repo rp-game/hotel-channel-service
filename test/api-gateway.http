@@ -1,0 +1,129 @@
+### API Gateway Test File
+
+### Auth Service Endpoints
+
+### Login
+POST http://localhost:3000/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "password123"
+}
+
+### Refresh Token
+POST http://localhost:3000/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "your-refresh-token-here"
+}
+
+### Validate Permission
+GET http://localhost:3000/api/auth/validate-permission?userId=user-id&resource=users&action=read&tenantId=tenant-id
+
+### Add Policy
+POST http://localhost:3000/api/auth/policy
+Content-Type: application/json
+
+{
+  "subject": "role:hotel_manager",
+  "resource": "bookings",
+  "action": "create",
+  "tenantId": "hotel-123"
+}
+
+### Remove Policy
+DELETE http://localhost:3000/api/auth/policy
+Content-Type: application/json
+
+{
+  "subject": "role:hotel_manager",
+  "resource": "bookings",
+  "action": "create",
+  "tenantId": "hotel-123"
+}
+
+### Add Role for User
+POST http://localhost:3000/api/auth/role
+Content-Type: application/json
+
+{
+  "userId": "user-id",
+  "role": "hotel_manager",
+  "tenantId": "hotel-123"
+}
+
+### Remove Role for User
+DELETE http://localhost:3000/api/auth/role
+Content-Type: application/json
+
+{
+  "userId": "user-id",
+  "role": "hotel_manager",
+  "tenantId": "hotel-123"
+}
+
+### User Service Endpoints
+
+### Get All Users
+GET http://localhost:3000/api/users
+
+### Get All Users by Tenant
+GET http://localhost:3000/api/users?tenantId=hotel-123
+
+### Get User by ID
+GET http://localhost:3000/api/users/user-id
+
+### Create User
+POST http://localhost:3000/api/users
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "password": "password123",
+  "firstName": "John",
+  "lastName": "Doe",
+  "tenantId": "hotel-123"
+}
+
+### Update User
+PATCH http://localhost:3000/api/users/user-id
+Content-Type: application/json
+
+{
+  "firstName": "Jane",
+  "lastName": "Smith"
+}
+
+### Delete User
+DELETE http://localhost:3000/api/users/user-id
+
+### Tenant Endpoints
+
+### Get All Tenants
+GET http://localhost:3000/api/tenants
+
+### Get Tenant by ID
+GET http://localhost:3000/api/tenants/tenant-id
+
+### Create Tenant
+POST http://localhost:3000/api/tenants
+Content-Type: application/json
+
+{
+  "name": "Luxury Hotel",
+  "type": "HOTEL",
+  "parentId": "chain-123"
+}
+
+### Update Tenant
+PATCH http://localhost:3000/api/tenants/tenant-id
+Content-Type: application/json
+
+{
+  "name": "Premium Luxury Hotel"
+}
+
+### Delete Tenant
+DELETE http://localhost:3000/api/tenants/tenant-id
