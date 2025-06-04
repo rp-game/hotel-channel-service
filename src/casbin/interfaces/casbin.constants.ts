@@ -1,0 +1,54 @@
+/**
+ * Constants for Casbin resources and actions
+ */
+
+export enum CasbinResource {
+  // User management
+  USER = 'user',
+  ROLE = 'role',
+  PERMISSION = 'permission',
+  POLICY = 'policy',
+  
+  // Hotel management
+  HOTEL = 'hotel',
+  HOTEL_CHAIN = 'hotel_chain',
+  ROOM = 'room',
+  ROOM_TYPE = 'room_type',
+  
+  // Booking management
+  BOOKING = 'booking',
+  RESERVATION = 'reservation',
+  
+  // Service management
+  SERVICE = 'service',
+  SERVICE_CATEGORY = 'service_category',
+  
+  // Customer management
+  CUSTOMER = 'customer',
+  CUSTOMER_GROUP = 'customer_group',
+  
+  // Finance management
+  INVOICE = 'invoice',
+  PAYMENT = 'payment',
+  REPORT = 'report',
+
+  // Housekeeping management
+  AMENITY_DEFINITION = 'amenity_definition',
+  CLEANING_TASK = 'cleaning_task',
+  HOUSEKEEPING_STAFF = 'housekeeping_staff',
+}
+
+export enum CasbinAction {
+  CREATE = 'create',
+  READ = 'read',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  APPROVE = 'approve',
+  REJECT = 'reject',
+  CANCEL = 'cancel',
+  ASSIGN = 'assign',
+  UNASSIGN = 'unassign',
+  EXPORT = 'export',
+  IMPORT = 'import',
+}

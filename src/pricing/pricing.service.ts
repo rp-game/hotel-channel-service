@@ -1,0 +1,191 @@
+import { HttpService } from '@nestjs/axios';
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { firstValueFrom } from 'rxjs';
+
+@Injectable()
+export class PricingService {
+  private readonly logger = new Logger(PricingService.name);
+  private readonly pricingServiceUrl: string;
+
+  constructor(
+    private readonly httpService: HttpService,
+    private readonly configService: ConfigService,
+  ) {
+    this.pricingServiceUrl = this.configService.get<string>('PRICING_SERVICE_URL') || 'http://localhost:3005';
+  }
+
+  /**
+   * Get room rates based on criteria
+   */
+  async getRates(tenantId: string, query: any) {
+    this.logger.log(`Getting rates for tenant ${tenantId} with query: ${JSON.stringify(query)}`);
+    
+    const { hotelId, roomTypeId, checkIn, checkOut, guests, channel, page, limit } = query;
+    
+    const params = new URLSearchParams();
+    params.append('tenantId', tenantId);
+    params.append('hotelId', hotelId);
+    
+    if (roomTypeId) params.append('roomTypeId', roomTypeId);
+    if (checkIn) params.append('checkIn', checkIn);
+    if (checkOut) params.append('checkOut', checkOut);
+    if (guests) params.append('guests', guests);
+    if (channel) params.append('channel', channel);
+    if (page) params.append('page', page);
+    if (limit) params.append('limit', limit);
+    
+    const url = `${this.pricingServiceUrl}/rates?${params.toString()}`;
+    
+    try {
+      const response = await firstValueFrom(this.httpService.get(url));
+      return response.data;
+    } catch (error) {
+      this.logger.error(`Error getting rates: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Calculate real-time rates based on input parameters
+   */
+  async calculateRate(tenantId: string, calculateRateDto: any) {
+    this.logger.log(`Calculating rates for tenant ${tenantId}`);
+    
+    const url = `${this.pricingServiceUrl}/rates/calculate`;
+    
+    try {
+      const response = await firstValueFrom(
+        this.httpService.post(url, { tenantId, ...calculateRateDto }),
+      );
+      return response.data;
+    } catch (error) {
+      this.logger.error(`Error calculating rates: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Update room rates
+   */
+  async updateRate(tenantId: string, updateRateDto: any) {
+    this.logger.log(`Updating rates for tenant ${tenantId}`);
+    
+    const url = `${this.pricingServiceUrl}/rates/update`;
+    
+    try {
+      const response = await firstValueFrom(
+        this.httpService.put(url, { tenantId, ...updateRateDto }),
+      );
+      return response.data;
+    } catch (error) {
+      this.logger.error(`Error updating rates: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Synchronize rates with OTA channels
+   */
+  async syncRates(tenantId: string, syncRatesDto: any) {
+    this.logger.log(`Syncing rates for tenant ${tenantId}`);
+    
+    const url = `${this.pricingServiceUrl}/rates/sync`;
+    
+    try {
+      const response = await firstValueFrom(
+        this.httpService.post(url, { tenantId, ...syncRatesDto }),
+      );
+      return response.data;
+    } catch (error) {
+      this.logger.error(`Error syncing rates: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Get available promotions based on criteria
+   */
+  async getPromotions(tenantId: string, query: any) {
+    this.logger.log(`Getting promotions for tenant ${tenantId} with query: ${JSON.stringify(query)}`);
+    
+    const { hotelId, roomTypeId, checkIn, checkOut, promoCode, status, page, limit } = query;
+    
+    const params = new URLSearchParams();
+    params.append('tenantId', tenantId);
+    params.append('hotelId', hotelId);
+    
+    if (roomTypeId) params.append('roomTypeId', roomTypeId);
+    if (checkIn) params.append('checkIn', checkIn);
+    if (checkOut) params.append('checkOut', checkOut);
+    if (promoCode) params.append('promoCode', promoCode);
+    if (status) params.append('status', status);
+    if (page) params.append('page', page);
+    if (limit) params.append('limit', limit);
+    
+    const url = `${this.pricingServiceUrl}/promotions?${params.toString()}`;
+    
+    try {
+      const response = await firstValueFrom(this.httpService.get(url));
+      return response.data;
+    } catch (error) {
+      this.logger.error(`Error getting promotions: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Get promotion by ID
+   */
+  async getPromotionById(tenantId: string, id: string) {
+    this.logger.log(`Getting promotion ${id} for tenant ${tenantId}`);
+    
+    const url = `${this.pricingServiceUrl}/promotions/${id}?tenantId=${tenantId}`;
+    
+    try {
+      const response = await firstValueFrom(this.httpService.get(url));
+      return response.data;
+    } catch (error) {
+      this.logger.error(`Error getting promotion: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Create a new promotion
+   */
+  async createPromotion(tenantId: string, createPromotionDto: any) {
+    this.logger.log(`Creating promotion for tenant ${tenantId}`);
+    
+    const url = `${this.pricingServiceUrl}/promotions`;
+    
+    try {
+      const response = await firstValueFrom(
+        this.httpService.post(url, { tenantId, ...createPromotionDto }),
+      );
+      return response.data;
+    } catch (error) {
+      this.logger.error(`Error creating promotion: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Validate a promotion code
+   */
+  async validatePromotion(tenantId: string, validatePromotionDto: any) {
+    this.logger.log(`Validating promotion for tenant ${tenantId}`);
+    
+    const url = `${this.pricingServiceUrl}/promotions/validate`;
+    
+    try {
+      const response = await firstValueFrom(
+        this.httpService.post(url, { tenantId, ...validatePromotionDto }),
+      );
+      return response.data;
+    } catch (error) {
+      this.logger.error(`Error validating promotion: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+}

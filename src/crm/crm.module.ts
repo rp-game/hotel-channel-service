@@ -1,0 +1,27 @@
+import { Module } from '@nestjs/common';
+import { ClientsModule, Transport } from '@nestjs/microservices';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { CrmController } from './crm.controller';
+import { NATS_SERVICE } from '../../config/services';
+
+@Module({
+  imports: [
+    ClientsModule.registerAsync([
+      {
+        name: NATS_SERVICE, // Assuming CRM service is part of the general NATS_SERVICE pool
+        imports: [ConfigModule],
+        useFactory: (configService: ConfigService) => ({
+          transport: Transport.NATS,
+          options: {
+            servers: [configService.get<string>('NATS_URL', 'nats://localhost:4222')],
+            queue: 'crm_queue', // Optional: specific queue for CRM service consumers
+          },
+        }),
+        inject: [ConfigService],
+      },
+    ]),
+  ],
+  controllers: [CrmController],
+  providers: [], // No new providers needed here, controller uses injected client
+})
+export class CrmModule {}

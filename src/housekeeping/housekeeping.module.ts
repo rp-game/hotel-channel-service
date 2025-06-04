@@ -1,0 +1,24 @@
+import { Module } from '@nestjs/common';
+import { HttpModule } from '@nestjs/axios';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { HousekeepingController } from './housekeeping.controller';
+import { HousekeepingService } from './housekeeping.service';
+
+@Module({
+  imports: [
+    HttpModule.registerAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        baseURL: configService.get<string>('HOUSEKEEPING_SERVICE_URL') || 'http://localhost:3003', // Default URL if not in config
+        timeout: configService.get<number>('HTTP_TIMEOUT', 5000),
+        maxRedirects: 5,
+      }),
+    }),
+    ConfigModule, // Ensure ConfigService is available
+  ],
+  controllers: [HousekeepingController],
+  providers: [HousekeepingService],
+  exports: [HousekeepingService],
+})
+export class HousekeepingModule {}

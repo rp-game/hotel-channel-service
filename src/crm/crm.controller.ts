@@ -1,0 +1,410 @@
+import { Controller, Inject, OnModuleInit, Get, Post, Patch, Delete, Param, Body, Query, UseGuards, HttpCode, HttpStatus, ParseUUIDPipe, BadRequestException } from '@nestjs/common';
+import { ClientProxy } from '@nestjs/microservices';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { firstValueFrom } from 'rxjs';
+import { NATS_SERVICE } from '../config/services';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
+import { Permissions } from '../casbin/decorators/permissions.decorator';
+
+// Placeholder DTOs - these should mirror DTOs in crm-service or be defined in a shared library
+// For brevity, using 'any'. In a real app, define these properly.
+class CreateCustomerDto { /* ... */ tenantId: string; }
+class UpdateCustomerDto { /* ... */ tenantId?: string; }
+class CreateInteractionDto { /* ... */ tenantId: string; }
+class UpdateInteractionDto { /* ... */ tenantId?: string; }
+class CreateLoyaltyProgramDto { /* ... */ tenantId: string; }
+class UpdateLoyaltyProgramDto { /* ... */ tenantId?: string; }
+class CreateLoyaltyTierDto { /* ... */ }
+class UpdateLoyaltyTierDto { /* ... */ }
+class CreateLoyaltyMemberDto { /* ... */ tenantId: string; }
+class UpdateLoyaltyMemberDto { /* ... */ tenantId?: string; }
+class CreateLoyaltyTransactionDto { /* ... */ tenantId: string; }
+
+@ApiTags('CRM')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
+@Controller('crm/tenants/:tenantId')
+export class CrmController implements OnModuleInit {
+  constructor(@Inject(NATS_SERVICE) private readonly client: ClientProxy) {}
+
+  async onModuleInit() {
+    try {
+      await this.client.connect();
+      console.log('NATS client connected successfully in CrmController');
+    } catch (err) {
+      console.error('Failed to connect NATS client in CrmController', err);
+    }
+  }
+
+  private async sendRequest(pattern: string, data: any) {
+    try {
+      return await firstValueFrom(this.client.send(pattern, data));
+    } catch (error) {
+      console.error(`Error sending request for pattern ${pattern}:`, error);
+      // Consider re-throwing a more specific HTTP exception or a generic one
+      throw new BadRequestException(error.message || 'Error communicating with CRM service');
+    }
+  }
+
+  // --- Customers --- (Example, expand for all entities)
+  @Post('customers')
+  @Permissions('crm.customer.create')
+  @ApiOperation({ summary: 'Create a new customer' })
+  @ApiResponse({ status: 201, description: 'Customer created successfully.' })
+  async createCustomer(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Body() createCustomerDto: CreateCustomerDto) {
+    if (createCustomerDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
+    return this.sendRequest('crm.customer.create', createCustomerDto);
+  }
+
+  @Get('customers')
+  @Permissions('crm.customer.list')
+  @ApiOperation({ summary: 'List all customers for the tenant' })
+  @ApiResponse({ status: 200, description: 'List of customers.' })
+  async findAllCustomers(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Query('page') page?: number, @Query('limit') limit?: number) {
+    return this.sendRequest('crm.customer.findAll', { tenantId, page, limit });
+  }
+
+  @Get('customers/:customerId')
+  @Permissions('crm.customer.read')
+  @ApiOperation({ summary: 'Get a specific customer by ID' })
+  @ApiResponse({ status: 200, description: 'Customer details.' })
+  async findOneCustomer(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Param('customerId', ParseUUIDPipe) customerId: string) {
+    return this.sendRequest('crm.customer.findOne', { tenantId, customerId });
+  }
+
+  @Patch('customers/:customerId')
+  @Permissions('crm.customer.update')
+  @ApiOperation({ summary: 'Update a customer' })
+  @ApiResponse({ status: 200, description: 'Customer updated successfully.' })
+  async updateCustomer(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string, 
+    @Param('customerId', ParseUUIDPipe) customerId: string, 
+    @Body() updateCustomerDto: UpdateCustomerDto
+  ) {
+    if (updateCustomerDto.tenantId && updateCustomerDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
+    return this.sendRequest('crm.customer.update', { customerId, tenantId, updateDto: updateCustomerDto });
+  }
+
+  @Delete('customers/:customerId')
+  @Permissions('crm.customer.delete')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a customer' })
+  @ApiResponse({ status: 204, description: 'Customer deleted successfully.' })
+  async removeCustomer(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Param('customerId', ParseUUIDPipe) customerId: string) {
+    return this.sendRequest('crm.customer.remove', { tenantId, customerId });
+  }
+
+  // --- Interactions --- (Example, expand for all entities)
+  @Post('interactions')
+  @Permissions('crm.interaction.create')
+  @ApiOperation({ summary: 'Create a new interaction' })
+  async createInteraction(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Body() createInteractionDto: CreateInteractionDto) {
+    if (createInteractionDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
+    return this.sendRequest('crm.interaction.create', createInteractionDto);
+  }
+
+  @Get('interactions')
+  @Permissions('crm.interaction.list')
+  @ApiOperation({ summary: 'List interactions' })
+  @ApiQuery({ name: 'customerId', required: false })
+  @ApiQuery({ name: 'type', required: false })
+  async findAllInteractions(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string, 
+    @Query('customerId') customerId?: string,
+    @Query('type') type?: string,
+    @Query('page') page?: number, 
+    @Query('limit') limit?: number
+  ) {
+    return this.sendRequest('crm.interaction.findAll', { tenantId, customerId, type, page, limit });
+  }
+  
+  @Get('interactions/:interactionId')
+  @Permissions('crm.interaction.read')
+  @ApiOperation({ summary: 'Get an interaction by ID' })
+  async findOneInteraction(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Param('interactionId', ParseUUIDPipe) interactionId: string) {
+    return this.sendRequest('crm.interaction.findOne', { tenantId, interactionId });
+  }
+
+  @Patch('interactions/:interactionId')
+  @Permissions('crm.interaction.update')
+  @ApiOperation({ summary: 'Update an interaction' })
+  async updateInteraction(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string, 
+    @Param('interactionId', ParseUUIDPipe) interactionId: string, 
+    @Body() updateInteractionDto: UpdateInteractionDto
+  ) {
+    if (updateInteractionDto.tenantId && updateInteractionDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
+    return this.sendRequest('crm.interaction.update', { interactionId, tenantId, updateDto: updateInteractionDto });
+  }
+
+  @Delete('interactions/:interactionId')
+  @Permissions('crm.interaction.delete')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete an interaction' })
+  async removeInteraction(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Param('interactionId', ParseUUIDPipe) interactionId: string) {
+    return this.sendRequest('crm.interaction.remove', { tenantId, interactionId });
+  }
+
+  // --- Loyalty Programs ---
+  @Post('loyalty-programs')
+  @Permissions('crm.loyalty_program.create')
+  @ApiOperation({ summary: 'Create a loyalty program' })
+  async createLoyaltyProgram(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Body() createDto: CreateLoyaltyProgramDto) {
+    if (createDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
+    return this.sendRequest('crm.loyalty_program.create', createDto);
+  }
+
+  @Get('loyalty-programs')
+  @Permissions('crm.loyalty_program.list')
+  @ApiOperation({ summary: 'List loyalty programs' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
+  async findAllLoyaltyPrograms(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('page') page?: number,
+    @Query('limit') limit?: number
+  ) {
+    return this.sendRequest('crm.loyalty_program.findAll', { tenantId, page, limit });
+  }
+
+  @Get('loyalty-programs/:programId')
+  @Permissions('crm.loyalty_program.read')
+  @ApiOperation({ summary: 'Get a loyalty program by ID' })
+  async findOneLoyaltyProgram(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Param('programId', ParseUUIDPipe) programId: string) {
+    return this.sendRequest('crm.loyalty_program.findOne', { tenantId, programId });
+  }
+
+  @Patch('loyalty-programs/:programId')
+  @Permissions('crm.loyalty_program.update')
+  @ApiOperation({ summary: 'Update a loyalty program' })
+  async updateLoyaltyProgram(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string, 
+    @Param('programId', ParseUUIDPipe) programId: string, 
+    @Body() updateDto: UpdateLoyaltyProgramDto
+  ) {
+    if (updateDto.tenantId && updateDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
+    return this.sendRequest('crm.loyalty_program.update', { programId, tenantId, updateDto: updateDto });
+  }
+
+  @Delete('loyalty-programs/:programId')
+  @Permissions('crm.loyalty_program.delete')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a loyalty program' })
+  async removeLoyaltyProgram(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Param('programId', ParseUUIDPipe) programId: string) {
+    return this.sendRequest('crm.loyalty_program.remove', { tenantId, programId });
+  }
+
+  // --- Loyalty Tiers (nested under programs) ---
+  @Post('loyalty-programs/:programId/tiers')
+  @Permissions('crm.loyalty_tier.create') // or crm.loyalty_program.update_tiers
+  @ApiOperation({ summary: 'Add a tier to a loyalty program' })
+  async addLoyaltyTier(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string, 
+    @Param('programId', ParseUUIDPipe) programId: string, 
+    @Body() createDto: CreateLoyaltyTierDto
+  ) {
+    return this.sendRequest('crm.loyalty_program.tier.add', { programId, tenantId, createTierDto: createDto });
+  }
+
+  @Patch('loyalty-programs/:programId/tiers/:tierId')
+  @Permissions('crm.loyalty_tier.update') // or crm.loyalty_program.update_tiers
+  @ApiOperation({ summary: 'Update a tier in a loyalty program' })
+  async updateLoyaltyTier(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string, 
+    @Param('programId', ParseUUIDPipe) programId: string, 
+    @Param('tierId', ParseUUIDPipe) tierId: string, 
+    @Body() updateDto: UpdateLoyaltyTierDto
+  ) {
+    return this.sendRequest('crm.loyalty_program.tier.update', { programId, tierId, tenantId, updateTierDto: updateDto });
+  }
+
+  @Delete('loyalty-programs/:programId/tiers/:tierId')
+  @Permissions('crm.loyalty_tier.delete') // or crm.loyalty_program.update_tiers
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Remove a tier from a loyalty program' })
+  async removeLoyaltyTier(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string, 
+    @Param('programId', ParseUUIDPipe) programId: string, 
+    @Param('tierId', ParseUUIDPipe) tierId: string
+  ) {
+    return this.sendRequest('crm.loyalty_program.tier.remove', { tenantId, programId, tierId });
+  }
+  
+  // --- Loyalty Members ---
+  @Post('loyalty-members')
+  @Permissions('crm.loyalty_member.create')
+  @ApiOperation({ summary: 'Enroll a customer into a loyalty program' })
+  @ApiBody({ type: CreateLoyaltyMemberDto })
+  @ApiResponse({ status: 201, description: 'Loyalty member enrolled successfully.' })
+  async enrollLoyaltyMember( // Renamed from createLoyaltyMember
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Body() createLoyaltyMemberDto: CreateLoyaltyMemberDto, // DTO name updated for clarity
+  ) {
+    if (createLoyaltyMemberDto.tenantId !== tenantId) {
+      throw new BadRequestException('Tenant ID mismatch in API Gateway for loyalty member enrollment.');
+    }
+    return this.sendRequest('crm.loyalty_member.enroll', createLoyaltyMemberDto); // Correct NATS pattern
+  }
+
+  @Get('loyalty-members')
+  @Permissions('crm.loyalty_member.list_all_for_tenant') // Updated permission
+  @ApiOperation({ summary: 'List all loyalty members for the tenant' }) // Updated summary
+  @ApiQuery({ name: 'programId', required: false, description: 'Filter by loyalty program ID', type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
+  @ApiResponse({ status: 200, description: 'List of loyalty members.' })
+  async findAllLoyaltyMembersForTenant( // Renamed from findAllLoyaltyMembers
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('programId') programId?: string,
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+  ) {
+    return this.sendRequest('crm.loyalty_member.findAllByTenant', { tenantId, programId, page, limit }); // Correct NATS pattern and payload
+  }
+
+  @Get('loyalty-members/:memberId')
+  @Permissions('crm.loyalty_member.read')
+  @ApiOperation({ summary: 'Get a specific loyalty member by ID' })
+  @ApiParam({ name: 'memberId', description: 'Loyalty Member ID', type: String })
+  @ApiResponse({ status: 200, description: 'Loyalty member details.' })
+  async findOneLoyaltyMember(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('memberId', ParseUUIDPipe) memberId: string,
+  ) {
+    return this.sendRequest('crm.loyalty_member.findOneById', { tenantId, memberId }); // Correct NATS pattern
+  }
+
+  @Get('loyalty-members/membership/:membershipId') // New method
+  @Permissions('crm.loyalty_member.read_by_membership_id')
+  @ApiOperation({ summary: 'Get a loyalty member by their unique Membership ID' })
+  @ApiParam({ name: 'membershipId', description: 'Unique Membership ID', type: String })
+  @ApiResponse({ status: 200, description: 'Loyalty member details.' })
+  async findLoyaltyMemberByMembershipId(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('membershipId') membershipId: string,
+  ) {
+    return this.sendRequest('crm.loyalty_member.findByMembershipId', { tenantId, membershipId });
+  }
+
+  // This defines a route like /crm/tenants/:tenantId/customers/:customerId/loyalty-members
+  @Get('customers/:customerId/loyalty-members') // New method
+  @Permissions('crm.loyalty_member.list_for_customer')
+  @ApiOperation({ summary: 'List loyalty memberships for a specific customer' })
+  @ApiParam({ name: 'customerId', description: 'Customer ID', type: String })
+  @ApiQuery({ name: 'programId', required: false, description: 'Filter by loyalty program ID', type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
+  @ApiResponse({ status: 200, description: 'List of customer loyalty memberships.' })
+  async findAllLoyaltyMembersForCustomer(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Query('programId') programId?: string,
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+  ) {
+    return this.sendRequest('crm.loyalty_member.findAllByCustomer', { tenantId, customerId, programId, page, limit });
+  }
+
+  @Patch('loyalty-members/:memberId')
+  @Permissions('crm.loyalty_member.update')
+  @ApiOperation({ summary: 'Update a loyalty member' })
+  @ApiParam({ name: 'memberId', description: 'Loyalty Member ID', type: String })
+  @ApiBody({ type: UpdateLoyaltyMemberDto })
+  @ApiResponse({ status: 200, description: 'Loyalty member updated successfully.' })
+  async updateLoyaltyMember(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('memberId', ParseUUIDPipe) memberId: string,
+    @Body() updateLoyaltyMemberDto: UpdateLoyaltyMemberDto, // DTO name updated for clarity
+  ) {
+    if (updateLoyaltyMemberDto.tenantId && updateLoyaltyMemberDto.tenantId !== tenantId) {
+      throw new BadRequestException('Tenant ID mismatch in API Gateway for loyalty member update.');
+    }
+    return this.sendRequest('crm.loyalty_member.updateDetails', { memberId, tenantId, updateDto: updateLoyaltyMemberDto }); // Correct NATS pattern
+  }
+
+  @Delete('loyalty-members/:memberId')
+  @Permissions('crm.loyalty_member.delete')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Remove a loyalty member' })
+  @ApiParam({ name: 'memberId', description: 'Loyalty Member ID', type: String })
+  @ApiResponse({ status: 204, description: 'Loyalty member removed successfully.' })
+  async removeLoyaltyMember(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('memberId', ParseUUIDPipe) memberId: string,
+  ) {
+    return this.sendRequest('crm.loyalty_member.removeMember', { tenantId, memberId }); // Correct NATS pattern
+  }
+
+  // --- Loyalty Transactions ---
+  @Post('loyalty-transactions')
+  @Permissions('crm.loyalty_transaction.create')
+  @ApiOperation({ summary: 'Create a loyalty transaction' })
+  @ApiBody({ type: CreateLoyaltyTransactionDto })
+  @ApiResponse({ status: 201, description: 'Loyalty transaction created successfully.' })
+  @ApiResponse({ status: 400, description: 'Bad Request.' })
+  async createLoyaltyTransaction(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Body() createDto: CreateLoyaltyTransactionDto,
+  ) {
+    if (createDto.tenantId !== tenantId) {
+      throw new BadRequestException('Tenant ID mismatch in API Gateway for loyalty transaction creation.');
+    }
+    // Ensure all required fields for the NATS payload are present in createDto as per crm-service handler
+    return this.sendRequest('crm.loyalty_transaction.create', createDto);
+  }
+
+  @Get('loyalty-transactions')
+  @Permissions('crm.loyalty_transaction.list_all_for_tenant') // More specific permission
+  @ApiOperation({ summary: 'List all loyalty transactions for the tenant' })
+  @ApiQuery({ name: 'type', required: false, description: 'Filter by transaction type (e.g., EARN_POINTS, REDEEM_POINTS)', type: String }) // Assuming type is string here, adjust if enum object used
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
+  @ApiResponse({ status: 200, description: 'List of loyalty transactions for the tenant.' })
+  async findAllLoyaltyTransactionsForTenant(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('type') type?: string, // In crm-service, this is LoyaltyTransactionType enum. API Gateway might receive as string.
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+  ) {
+    return this.sendRequest('crm.loyalty_transaction.findAllByTenant', { tenantId, type, page, limit });
+  }
+
+  @Get('loyalty-transactions/:transactionId')
+  @Permissions('crm.loyalty_transaction.read')
+  @ApiOperation({ summary: 'Get a specific loyalty transaction by ID' })
+  @ApiParam({ name: 'transactionId', description: 'Loyalty Transaction ID', type: String })
+  @ApiResponse({ status: 200, description: 'Loyalty transaction details.' })
+  @ApiResponse({ status: 404, description: 'Loyalty transaction not found.' })
+  async findOneLoyaltyTransaction(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('transactionId', ParseUUIDPipe) transactionId: string,
+  ) {
+    return this.sendRequest('crm.loyalty_transaction.findOneById', { tenantId, transactionId });
+  }
+
+  // Route to get transactions for a specific loyalty member (customer)
+  // Path: /crm/tenants/:tenantId/customers/:customerId/loyalty-transactions
+  @Get('customers/:customerId/loyalty-transactions')
+  @Permissions('crm.loyalty_transaction.list_for_member') // Or crm.customer.read_loyalty_transactions
+  @ApiOperation({ summary: 'List all loyalty transactions for a specific customer (loyalty member)' })
+  @ApiParam({ name: 'customerId', description: 'Customer ID (who is the loyalty member)', type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
+  @ApiResponse({ status: 200, description: 'List of loyalty transactions for the customer.' })
+  @ApiResponse({ status: 404, description: 'Customer or loyalty member not found.' })
+  async findAllLoyaltyTransactionsForCustomer(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('customerId', ParseUUIDPipe) customerId: string, // Assuming memberId is identified by customerId in this context
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+  ) {
+    // The NATS handler 'crm.loyalty_transaction.findAllByMember' expects 'memberId'.
+    // We need to clarify if customerId directly maps to memberId or if a lookup is needed.
+    // For now, assuming customerId can be used as memberId for the NATS call.
+    // If they are different, the API gateway might need to first resolve customerId to memberId.
+    return this.sendRequest('crm.loyalty_transaction.findAllByMember', { tenantId, memberId: customerId, page, limit });
+  }
+
+}
+

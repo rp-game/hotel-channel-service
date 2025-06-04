@@ -1,0 +1,124 @@
+import { Body, Controller, Post, HttpCode, HttpStatus, Get, Query, Delete, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
+import { AuthService } from './auth.service';
+import { Public } from './decorators/public.decorator';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
+import { Resource } from '../casbin/decorators/resource.decorator';
+import { Action } from '../casbin/decorators/action.decorator';
+import { CasbinResource } from '../casbin/interfaces/casbin.constants';
+import { CasbinAction } from '../casbin/interfaces/casbin.constants';
+
+@ApiTags('auth')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  @Public()
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Authenticate a user and get access token' })
+  @ApiResponse({ 
+    status: HttpStatus.OK, 
+    description: 'User authenticated successfully'
+  })
+  @ApiResponse({ 
+    status: HttpStatus.UNAUTHORIZED, 
+    description: 'Invalid credentials' 
+  })
+  async login(@Body() authUserDto: any) {
+    return this.authService.login(authUserDto);
+  }
+
+  @Public()
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Refresh access token using refresh token' })
+  @ApiResponse({ 
+    status: HttpStatus.OK, 
+    description: 'Token refreshed successfully'
+  })
+  @ApiResponse({ 
+    status: HttpStatus.UNAUTHORIZED, 
+    description: 'Invalid or expired refresh token' 
+  })
+  async refreshToken(@Body() { refreshToken }: { refreshToken: string }) {
+    return this.authService.refreshToken(refreshToken);
+  }
+
+  @Get('validate-permission')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Validate if a user has permission to access a resource' })
+  @ApiQuery({ name: 'userId', required: true, description: 'User ID' })
+  @ApiQuery({ name: 'resource', required: true, description: 'Resource name' })
+  @ApiQuery({ name: 'action', required: true, description: 'Action name' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
+  @Resource(CasbinResource.PERMISSION)
+  @Action(CasbinAction.READ)
+  @ApiResponse({ 
+    status: HttpStatus.OK, 
+    description: 'Permission validated successfully'
+  })
+  async validatePermission(
+    @Query('userId') userId: string,
+    @Query('resource') resource: string,
+    @Query('action') action: string,
+    @Query('tenantId') tenantId?: string,
+  ) {
+    return this.authService.validatePermission(userId, resource, action, tenantId);
+  }
+
+  @Post('policy')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Add a new policy' })
+  @Resource(CasbinResource.POLICY)
+  @Action(CasbinAction.CREATE)
+  @ApiResponse({ 
+    status: HttpStatus.CREATED, 
+    description: 'Policy added successfully'
+  })
+  async addPolicy(@Body() policyDto: any) {
+    return this.authService.addPolicy(policyDto);
+  }
+
+  @Delete('policy')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Remove a policy' })
+  @Resource(CasbinResource.POLICY)
+  @Action(CasbinAction.DELETE)
+  @ApiResponse({ 
+    status: HttpStatus.OK, 
+    description: 'Policy removed successfully'
+  })
+  async removePolicy(@Body() policyDto: any) {
+    return this.authService.removePolicy(policyDto);
+  }
+
+  @Post('role')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Add a role for a user' })
+  @Resource(CasbinResource.ROLE)
+  @Action(CasbinAction.ASSIGN)
+  @ApiResponse({ 
+    status: HttpStatus.CREATED, 
+    description: 'Role added successfully'
+  })
+  async addRoleForUser(@Body() userRoleDto: any) {
+    return this.authService.addRoleForUser(userRoleDto);
+  }
+
+  @Delete('role')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Remove a role from a user' })
+  @Resource(CasbinResource.ROLE)
+  @Action(CasbinAction.UNASSIGN)
+  @ApiResponse({ 
+    status: HttpStatus.OK, 
+    description: 'Role removed successfully'
+  })
+  async removeRoleForUser(@Body() userRoleDto: any) {
+    return this.authService.removeRoleForUser(userRoleDto);
+  }
+}
