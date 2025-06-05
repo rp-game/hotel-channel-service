@@ -7,7 +7,6 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { HousekeepingModule } from './housekeeping/housekeeping.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
-import { RolesGuard } from './auth/guards/roles.guard';
 import { JwtExtractionMiddleware } from './auth/middleware/jwt-extraction.middleware';
 import { CasbinModule } from './casbin/casbin.module';
 import { CasbinAuthorizationGuard } from './casbin/guards/casbin-authorization.guard';
@@ -42,11 +41,6 @@ import { HttpModule } from '@nestjs/axios';
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
-    },
-    // Áp dụng RolesGuard toàn cục
-    {
-      provide: APP_GUARD,
-      useClass: RolesGuard,
     },
     // Áp dụng CasbinAuthorizationGuard toàn cục
     {
