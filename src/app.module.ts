@@ -12,8 +12,10 @@ import { CasbinModule } from './casbin/casbin.module';
 import { CasbinAuthorizationGuard } from './casbin/guards/casbin-authorization.guard';
 import { TenantFilterMiddleware } from './casbin/middleware/tenant-filter.middleware';
 import { InventoryModule } from './inventory/inventory.module';
+import { BookingModule } from './booking/booking.module';
 import { CrmModule } from './crm/crm.module';
 import { PricingModule } from './pricing/pricing.module';
+import { FinancialModule } from './financial/financial.module';
 import { HttpModule } from '@nestjs/axios';
 
 @Module({
@@ -30,9 +32,11 @@ import { HttpModule } from '@nestjs/axios';
     UsersModule,
     CasbinModule.register(),
     InventoryModule,
+    BookingModule,
     HousekeepingModule,
     CrmModule,
     PricingModule,
+    FinancialModule,
   ],
   controllers: [AppController],
   providers: [

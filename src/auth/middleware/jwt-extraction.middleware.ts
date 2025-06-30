@@ -1,22 +1,28 @@
-import { Injectable, NestMiddleware } from '@nestjs/common';
+import { Injectable, NestMiddleware, Logger } from '@nestjs/common';
 import { Request, Response, NextFunction } from 'express';
 import { JwtService } from '@nestjs/jwt';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
 
 @Injectable()
 export class JwtExtractionMiddleware implements NestMiddleware {
+  private readonly logger = new Logger(JwtExtractionMiddleware.name);
+  
   constructor(private jwtService: JwtService) {}
 
   use(req: Request, res: Response, next: NextFunction) {
     const authHeader = req.headers.authorization;
+    this.logger.debug(`JWT Extraction - Auth header present: ${!!authHeader}`);
     
     if (authHeader && authHeader.startsWith('Bearer ')) {
       try {
         const token = authHeader.substring(7);
+        this.logger.debug('JWT Extraction - Token extracted, attempting to verify');
         const payload = this.jwtService.verify(token) as JwtPayload;
+        this.logger.debug(`JWT Extraction - Token verified successfully for user: ${payload.email}`);
         
         // Thêm thông tin từ JWT vào request
         req['user'] = payload;
+        this.logger.debug(`JWT Extraction - User payload attached: ${JSON.stringify(payload)}`);
         
         // Thêm các thông tin cụ thể vào headers để các microservice khác có thể sử dụng
         if (payload.sub) {
@@ -29,6 +35,7 @@ export class JwtExtractionMiddleware implements NestMiddleware {
         
         if (payload.roles && Array.isArray(payload.roles)) {
           req.headers['x-user-roles'] = payload.roles.join(',');
+          this.logger.debug(`JWT Extraction - User roles: ${payload.roles.join(',')}`);
         }
         
         if (payload.tenantId) {
@@ -41,6 +48,7 @@ export class JwtExtractionMiddleware implements NestMiddleware {
       } catch (error) {
         // Nếu token không hợp lệ, không thêm thông tin vào request
         // Các guard sẽ xử lý việc từ chối truy cập sau đó
+        this.logger.error(`JWT Extraction - Token verification failed: ${error.message}`);
       }
     }
     

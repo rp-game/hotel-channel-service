@@ -2,12 +2,43 @@ import { Injectable, Logger } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { catchError, firstValueFrom } from 'rxjs';
 import { AxiosError } from 'axios';
+import { ConfigService } from '@nestjs/config';
+import { SERVICES } from '../config/services';
 
 @Injectable()
 export class InventoryService {
   private readonly logger = new Logger(InventoryService.name);
+  private readonly inventoryServiceUrl: string;
 
-  constructor(private readonly httpService: HttpService) {}
+  constructor(
+    private readonly httpService: HttpService,
+    private readonly configService: ConfigService,
+  ) {
+    this.inventoryServiceUrl = this.configService.get('INVENTORY_SERVICE_URL') || SERVICES.INVENTORY.BASE_URL;
+  }
+
+  // Room Management APIs
+  async getAllRooms(params: any) {
+    const { tenantId, hotelId, status } = params;
+    try {
+      const { data } = await firstValueFrom(
+        this.httpService
+          .get(`${this.inventoryServiceUrl}/api${SERVICES.INVENTORY.ENDPOINTS.ROOMS}`, {
+            params: { tenantId, hotelId, status },
+          })
+          .pipe(
+            catchError((error: AxiosError) => {
+              this.logger.error(`Error getting all rooms: ${error.message}`);
+              throw error;
+            }),
+          ),
+      );
+      return data;
+    } catch (error) {
+      this.logger.error(`Failed to get all rooms: ${error.message}`);
+      throw error;
+    }
+  }
 
   // Room Availability APIs
   async findAvailableRooms(params: any) {
@@ -15,7 +46,7 @@ export class InventoryService {
     try {
       const { data } = await firstValueFrom(
         this.httpService
-          .get('/room-availability/available', {
+          .get(`${this.inventoryServiceUrl}${SERVICES.INVENTORY.ENDPOINTS.ROOM_AVAILABILITY}/available`, {
             params: { date, startTime, endTime, roomTypeId, hotelId, tenantId, page, limit },
           })
           .pipe(
@@ -37,7 +68,7 @@ export class InventoryService {
     try {
       const { data } = await firstValueFrom(
         this.httpService
-          .get('/room-availability/check-availability', {
+          .get(`${this.inventoryServiceUrl}${SERVICES.INVENTORY.ENDPOINTS.ROOM_AVAILABILITY}/check-availability`, {
             params: { roomId, date, startTime, endTime, hotelId, tenantId },
           })
           .pipe(
@@ -58,7 +89,7 @@ export class InventoryService {
     try {
       const { data } = await firstValueFrom(
         this.httpService
-          .post('/room-availability/book', bookingData)
+          .post(`${this.inventoryServiceUrl}${SERVICES.INVENTORY.ENDPOINTS.ROOM_AVAILABILITY}/book`, bookingData)
           .pipe(
             catchError((error: AxiosError) => {
               this.logger.error(`Error booking room: ${error.message}`);
@@ -77,7 +108,7 @@ export class InventoryService {
     try {
       const { data } = await firstValueFrom(
         this.httpService
-          .post('/room-availability/cancel', cancelData)
+          .post(`${this.inventoryServiceUrl}${SERVICES.INVENTORY.ENDPOINTS.ROOM_AVAILABILITY}/cancel`, cancelData)
           .pipe(
             catchError((error: AxiosError) => {
               this.logger.error(`Error canceling booking: ${error.message}`);
@@ -97,7 +128,7 @@ export class InventoryService {
     try {
       const { data } = await firstValueFrom(
         this.httpService
-          .get('/room-availability/room-status', {
+          .get(`${this.inventoryServiceUrl}${SERVICES.INVENTORY.ENDPOINTS.ROOM_AVAILABILITY}/room-status`, {
             params: { date, roomTypeId, hotelId, tenantId, page, limit },
           })
           .pipe(

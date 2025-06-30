@@ -12,7 +12,7 @@ export class PricingService {
     private readonly httpService: HttpService,
     private readonly configService: ConfigService,
   ) {
-    this.pricingServiceUrl = this.configService.get<string>('PRICING_SERVICE_URL') || 'http://localhost:3005';
+    this.pricingServiceUrl = this.configService.get<string>('PRICING_SERVICE_URL') || 'http://pricing-service:3000';
   }
 
   /**

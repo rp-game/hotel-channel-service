@@ -19,6 +19,26 @@ import { CasbinAction } from '../casbin/interfaces/casbin.constants';
 export class InventoryController {
   constructor(private readonly inventoryService: InventoryService) {}
 
+  @Get('rooms')
+  @ApiOperation({ summary: 'Get all rooms' })
+  @ApiResponse({ status: 200, description: 'Returns list of all rooms' })
+  @Resource(CasbinResource.ROOM)
+  @Action(CasbinAction.READ)
+  async getAllRooms(
+    @Query('tenantId') tenantId?: string,
+    @Query('hotelId') hotelId?: string,
+    @Query('status') status?: string,
+    @Req() req?: any,
+  ) {
+    const params = {
+      tenantId: tenantId || req.user?.tenantId,
+      hotelId: hotelId || req.user?.hotelId,
+      status,
+    };
+    
+    return this.inventoryService.getAllRooms(params);
+  }
+
   @Get('rooms/available')
   @ApiOperation({ summary: 'Find available rooms' })
   @ApiResponse({ status: 200, description: 'Returns list of available rooms' })

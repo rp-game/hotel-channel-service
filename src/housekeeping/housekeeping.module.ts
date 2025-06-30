@@ -1,11 +1,13 @@
 import { Module } from '@nestjs/common';
 import { HttpModule } from '@nestjs/axios';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { CasbinModule } from '../casbin/casbin.module';
 import { HousekeepingController } from './housekeeping.controller';
 import { HousekeepingService } from './housekeeping.service';
 
 @Module({
   imports: [
+    CasbinModule.register(),
     HttpModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

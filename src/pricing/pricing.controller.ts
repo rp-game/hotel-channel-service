@@ -2,17 +2,17 @@ import { Body, Controller, Get, Param, Post, Put, Query, UseGuards } from '@nest
 import { ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { PricingService } from './pricing.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { CasbinGuard } from '../casbin/casbin.guard';
+import { CasbinAuthorizationGuard as CasbinGuard } from '../casbin/guards/casbin-authorization.guard';
 
 @ApiTags('pricing')
-@Controller('pricing/:tenantId')
+@Controller('pricing')
 @UseGuards(JwtAuthGuard, CasbinGuard)
 export class PricingController {
   constructor(private readonly pricingService: PricingService) {}
 
   @Get('rates')
   @ApiOperation({ summary: 'Get room rates based on criteria' })
-  @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
   @ApiQuery({ name: 'roomTypeId', required: false, description: 'Room type ID' })
   @ApiQuery({ name: 'checkIn', required: false, description: 'Check-in date (YYYY-MM-DD)' })
@@ -23,20 +23,19 @@ export class PricingController {
   @ApiQuery({ name: 'limit', required: false, description: 'Items per page' })
   @ApiResponse({ status: 200, description: 'Returns room rates based on the provided criteria' })
   async getRates(
-    @Param('tenantId') tenantId: string,
     @Query() query: any,
   ) {
+    const tenantId = query.tenantId;
     return this.pricingService.getRates(tenantId, query);
   }
 
   @Post('rates/calculate')
   @ApiOperation({ summary: 'Calculate real-time rates based on input parameters' })
-  @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
   @ApiResponse({ status: 200, description: 'Returns calculated rates' })
   async calculateRate(
-    @Param('tenantId') tenantId: string,
     @Body() calculateRateDto: any,
   ) {
+    const tenantId = calculateRateDto.tenantId;
     return this.pricingService.calculateRate(tenantId, calculateRateDto);
   }
 
