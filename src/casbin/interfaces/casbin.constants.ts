@@ -31,6 +31,7 @@ export enum CasbinResource {
   INVOICE = 'invoice',
   PAYMENT = 'payment',
   REPORT = 'report',
+  ADDITIONAL_SERVICE = 'additional_service',
 
   // Housekeeping management
   AMENITY_DEFINITION = 'amenity_definition',
@@ -51,4 +52,6 @@ export enum CasbinAction {
   UNASSIGN = 'unassign',
   EXPORT = 'export',
   IMPORT = 'import',
+  CHECK_IN = 'check_in',
+  CHECK_OUT = 'check_out',
 }

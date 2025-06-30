@@ -8,19 +8,21 @@ import { AuthService } from './auth.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { TenantGuard } from './guards/tenant.guard';
+import { CasbinModule } from '../casbin/casbin.module';
 
 @Module({
   imports: [
     HttpModule,
     ConfigModule,
     PassportModule.register({ defaultStrategy: 'jwt' }),
+    CasbinModule.register(),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: async (configService: ConfigService) => ({
-        secret: configService.get<string>('JWT_SECRET') || 'your-secret-key',
+        secret: configService.get<string>('JWT_SECRET'),
         signOptions: {
-          expiresIn: configService.get<string>('JWT_EXPIRATION') || '1h',
+          expiresIn: configService.get<string>('JWT_EXPIRES_IN'),
         },
       }),
     }),

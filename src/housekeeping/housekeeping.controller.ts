@@ -10,6 +10,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Resource } from '../casbin/decorators/resource.decorator';
 import { Action } from '../casbin/decorators/action.decorator';
+import { Public } from '../auth/decorators/public.decorator';
 import { CasbinResource, CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery, ApiParam } from '@nestjs/swagger';
 import { CleaningTaskStatus } from './enums/cleaning-task-status.enum';
@@ -242,5 +243,246 @@ export class HousekeepingController {
   removeStaff(@Param('id') id: string, @Query() query: any, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     return this.housekeepingService.removeStaff(id, tenantId, hotelId);
+  }
+
+  // --- Automation Endpoints ---
+  @Post('automation/checkout/:roomId')
+  @ApiOperation({ summary: 'Handle checkout automation for a room' })
+  @ApiParam({ name: 'roomId', description: 'Room ID' })
+  @ApiResponse({ status: 201, description: 'Checkout automation processed' })
+  @Resource(CasbinResource.CLEANING_TASK)
+  @Action(CasbinAction.CREATE)
+  handleCheckoutAutomation(
+    @Param('roomId') roomId: string,
+    @Body() checkoutData: { checkoutTime: string; config?: any },
+    @Req() req: any
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, checkoutData);
+    return this.housekeepingService.handleCheckoutAutomation(roomId, tenantId, hotelId, checkoutData.checkoutTime, checkoutData.config);
+  }
+
+  @Post('automation/checkin/:roomId')
+  @ApiOperation({ summary: 'Handle checkin automation for a room' })
+  @ApiParam({ name: 'roomId', description: 'Room ID' })
+  @ApiResponse({ status: 201, description: 'Checkin automation processed' })
+  @Resource(CasbinResource.CLEANING_TASK)
+  @Action(CasbinAction.CREATE)
+  handleCheckinAutomation(
+    @Param('roomId') roomId: string,
+    @Body() checkinData: { checkinTime: string; config?: any },
+    @Req() req: any
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, checkinData);
+    return this.housekeepingService.handleCheckinAutomation(roomId, tenantId, hotelId, checkinData.checkinTime, checkinData.config);
+  }
+
+  @Post('automation/assign-task/:taskId')
+  @ApiOperation({ summary: 'Auto-assign a cleaning task to available staff' })
+  @ApiParam({ name: 'taskId', description: 'Cleaning Task ID' })
+  @ApiResponse({ status: 200, description: 'Task assignment processed' })
+  @Resource(CasbinResource.CLEANING_TASK)
+  @Action(CasbinAction.UPDATE)
+  autoAssignTask(
+    @Param('taskId') taskId: string,
+    @Body() assignmentData: { strategy?: 'best-match' | 'round-robin' | 'least-busy' },
+    @Req() req: any
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, assignmentData);
+    return this.housekeepingService.autoAssignTask(taskId, tenantId, hotelId, assignmentData.strategy);
+  }
+
+  @Post('automation/trigger-assignment')
+  @ApiOperation({ summary: 'Manually trigger auto-assignment process' })
+  @ApiResponse({ status: 200, description: 'Auto-assignment triggered' })
+  @Resource(CasbinResource.CLEANING_TASK)
+  @Action(CasbinAction.UPDATE)
+  triggerAutoAssignment(@Body() data: any, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
+    return this.housekeepingService.triggerAutoAssignment(tenantId, hotelId);
+  }
+
+  @Post('automation/trigger-task-creation')
+  @ApiOperation({ summary: 'Manually trigger auto-task creation process' })
+  @ApiResponse({ status: 200, description: 'Auto-task creation triggered' })
+  @Resource(CasbinResource.CLEANING_TASK)
+  @Action(CasbinAction.CREATE)
+  triggerAutoTaskCreation(@Body() data: any, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
+    return this.housekeepingService.triggerAutoTaskCreation(tenantId, hotelId);
+  }
+
+  @Get('automation/status')
+  @ApiOperation({ summary: 'Get automation system status' })
+  @ApiQuery({ name: 'tenantId', required: false })
+  @ApiQuery({ name: 'hotelId', required: false })
+  @ApiResponse({ status: 200, description: 'Automation status retrieved' })
+  @Resource(CasbinResource.CLEANING_TASK)
+  @Action(CasbinAction.READ)
+  getAutomationStatus(@Query() query: any, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    return this.housekeepingService.getAutomationStatus(tenantId, hotelId);
+  }
+
+  // Test endpoint without authentication
+  @Public()
+  @Get('test')
+  @ApiOperation({ summary: 'Test housekeeping endpoint' })
+  @ApiResponse({ status: 200, description: 'Test response' })
+  async testEndpoint() {
+    return {
+      message: 'Housekeeping API is working!',
+      timestamp: new Date().toISOString(),
+      endpoints: [
+        '/api/housekeeping/staff',
+        '/api/housekeeping/cleaning-tasks',
+        '/api/housekeeping/automation/status'
+      ]
+    };
+  }
+
+  // Mock staff endpoint for testing
+  @Public()
+  @Get('mock/staff')
+  @ApiOperation({ summary: 'Mock staff data for testing' })
+  @ApiResponse({ status: 200, description: 'Mock staff data' })
+  async getMockStaff() {
+    return {
+      statusCode: 200,
+      data: [
+        {
+          id: '1',
+          fullName: 'Maria Garcia',
+          email: 'maria@hotel.com',
+          phone: '+1234567890',
+          position: 'Housekeeper',
+          status: 'AVAILABLE',
+          shiftStart: '08:00',
+          shiftEnd: '16:00',
+          skills: ['Deep Cleaning', 'Guest Services'],
+          rating: 4.8,
+          totalTasksCompleted: 125,
+          currentTasksCount: 2
+        },
+        {
+          id: '2',
+          fullName: 'John Smith',
+          email: 'john@hotel.com',
+          phone: '+1234567891',
+          position: 'Maintenance Staff',
+          status: 'BUSY',
+          shiftStart: '07:00',
+          shiftEnd: '15:00',
+          skills: ['Maintenance', 'Electrical', 'Plumbing'],
+          rating: 4.6,
+          totalTasksCompleted: 89,
+          currentTasksCount: 4
+        },
+        {
+          id: '3',
+          fullName: 'Sarah Johnson',
+          email: 'sarah@hotel.com',
+          phone: '+1234567892',
+          position: 'Supervisor',
+          status: 'AVAILABLE',
+          shiftStart: '09:00',
+          shiftEnd: '17:00',
+          skills: ['Management', 'Quality Control', 'Training'],
+          rating: 4.9,
+          totalTasksCompleted: 67,
+          currentTasksCount: 1
+        }
+      ]
+    };
+  }
+
+  // Mock automation status endpoint for testing
+  @Public()
+  @Get('mock/automation-status')
+  @ApiOperation({ summary: 'Mock automation status for testing' })
+  @ApiResponse({ status: 200, description: 'Mock automation status' })
+  async getMockAutomationStatus() {
+    return {
+      tenantId: '550e8400-e29b-41d4-a716-446655440000',
+      hotelId: '550e8400-e29b-41d4-a716-446655440001',
+      automationEnabled: true,
+      lastRunTimes: {
+        autoAssignment: new Date(Date.now() - 5 * 60 * 1000).toISOString(), // 5 minutes ago
+        taskCreation: new Date(Date.now() - 8 * 60 * 1000).toISOString(), // 8 minutes ago
+        overdueProcessing: new Date(Date.now() - 12 * 60 * 1000).toISOString(), // 12 minutes ago
+      },
+      activeRules: {
+        checkoutAutomation: true,
+        checkinAutomation: true,
+        autoAssignment: true,
+        overdueMonitoring: true,
+      },
+      stats: {
+        tasksAutoAssigned: 45,
+        tasksAutoCreated: 32,
+        overdueTasksProcessed: 8,
+        automationSuccessRate: 92.5,
+      }
+    };
+  }
+
+  // Mock cleaning tasks endpoint for testing
+  @Public()
+  @Get('mock/cleaning-tasks')
+  @ApiOperation({ summary: 'Mock cleaning tasks for testing' })
+  @ApiResponse({ status: 200, description: 'Mock cleaning tasks' })
+  async getMockCleaningTasks() {
+    return {
+      statusCode: 200,
+      data: [
+        {
+          id: '1',
+          roomId: 'room-101',
+          roomNumber: '101',
+          taskType: 'CHECKOUT_CLEANING',
+          status: 'IN_PROGRESS',
+          priority: 'HIGH',
+          assignedTo: {
+            id: '1',
+            fullName: 'Maria Garcia'
+          },
+          estimatedDuration: 45,
+          description: 'Standard checkout cleaning for room 101',
+          scheduledFor: new Date(Date.now() + 1 * 60 * 60 * 1000).toISOString(), // 1 hour from now
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        },
+        {
+          id: '2',
+          roomId: 'room-205',
+          roomNumber: '205',
+          taskType: 'MAINTENANCE',
+          status: 'PENDING',
+          priority: 'MEDIUM',
+          estimatedDuration: 30,
+          description: 'Fix bathroom faucet in room 205',
+          scheduledFor: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(), // 2 hours from now
+          createdAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(), // 10 minutes ago
+          updatedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString()
+        },
+        {
+          id: '3',
+          roomId: 'room-312',
+          roomNumber: '312',
+          taskType: 'DEEP_CLEANING',
+          status: 'COMPLETED',
+          priority: 'LOW',
+          assignedTo: {
+            id: '3',
+            fullName: 'Sarah Johnson'
+          },
+          estimatedDuration: 60,
+          description: 'Monthly deep cleaning for room 312',
+          scheduledFor: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(), // 1 hour ago
+          completedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(), // 10 minutes ago
+          createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), // 2 hours ago
+          updatedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString()
+        }
+      ]
+    };
   }
 }

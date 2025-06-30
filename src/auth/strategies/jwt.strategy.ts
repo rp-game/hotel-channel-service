@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
@@ -6,16 +6,25 @@ import { JwtPayload } from '../interfaces/jwt-payload.interface';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
+  private readonly logger = new Logger(JwtStrategy.name);
+  
   constructor(private configService: ConfigService) {
-    console.log('========= config', configService.get<string>('JWT_SECRET'))
+    const jwtSecret = configService.get<string>('JWT_SECRET');
+    
+    // Log JWT configuration (without exposing the actual secret)
+    console.log('JWT Strategy initialized with secret:', jwtSecret ? '[SECRET PROVIDED]' : '[SECRET MISSING]');
+    
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>('JWT_SECRET') || 'your-secret-key',
+      secretOrKey: jwtSecret || 'your_jwt_secret_key_here', // Fallback to a default if not provided
     });
   }
 
   async validate(payload: JwtPayload): Promise<JwtPayload> {
+    // Log validation attempt
+    this.logger.debug(`JWT validation for user: ${payload.email}, roles: ${JSON.stringify(payload.roles || [])}`);
+    
     // Trả về payload để NestJS tự động gắn vào request.user
     return {
       sub: payload.sub,

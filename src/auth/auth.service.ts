@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { firstValueFrom, map } from 'rxjs';
 import { AxiosResponse } from 'axios';
 import { ServiceResponse } from '../common/interfaces/service-response.interface';
+import { AuthUserDto } from './dto/auth-user.dto';
 
 @Injectable()
 export class AuthService {
@@ -16,7 +17,7 @@ export class AuthService {
     this.authServiceUrl = this.configService.get<string>('AUTH_SERVICE_URL') || 'http://localhost:3001';
   }
 
-  async login(authUserDto: any): Promise<ServiceResponse> {
+  async login(authUserDto: AuthUserDto): Promise<ServiceResponse> {
     try {
       const response = await firstValueFrom(
         this.httpService.post<any>(`${this.authServiceUrl}/auth/login`, authUserDto)

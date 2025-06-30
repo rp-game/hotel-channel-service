@@ -8,9 +8,10 @@ import { Resource } from '../casbin/decorators/resource.decorator';
 import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource } from '../casbin/interfaces/casbin.constants';
 import { CasbinAction } from '../casbin/interfaces/casbin.constants';
+import { AuthUserDto } from './dto/auth-user.dto';
 
 @ApiTags('auth')
-@ApiBearerAuth()
+@ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
 @Controller('auth')
 export class AuthController {
@@ -28,7 +29,7 @@ export class AuthController {
     status: HttpStatus.UNAUTHORIZED, 
     description: 'Invalid credentials' 
   })
-  async login(@Body() authUserDto: any) {
+  async login(@Body() authUserDto: AuthUserDto) {
     return this.authService.login(authUserDto);
   }
 

@@ -6,7 +6,7 @@ import { Resource } from '../auth/decorators/resource.decorator';
 import { Action } from '../auth/decorators/action.decorator';
 
 @ApiTags('tenants')
-@ApiBearerAuth()
+@ApiBearerAuth('JWT-auth')
 @Controller('tenants')
 export class TenantsController {
   constructor(private readonly tenantsService: TenantsService) {}

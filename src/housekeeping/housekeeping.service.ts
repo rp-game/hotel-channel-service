@@ -106,4 +106,29 @@ export class HousekeepingService {
   removeStaff(id: string, tenantId: string, hotelId: string) {
     return this.handleRequest('DELETE', `/staff/${id}`, { tenantId, hotelId });
   }
+
+  // Automation Endpoints
+  handleCheckoutAutomation(roomId: string, tenantId: string, hotelId: string, checkoutTime: string, config?: any) {
+    return this.handleRequest('POST', `/automation/checkout/${roomId}`, undefined, { tenantId, hotelId, checkoutTime, config });
+  }
+
+  handleCheckinAutomation(roomId: string, tenantId: string, hotelId: string, checkinTime: string, config?: any) {
+    return this.handleRequest('POST', `/automation/checkin/${roomId}`, undefined, { tenantId, hotelId, checkinTime, config });
+  }
+
+  autoAssignTask(taskId: string, tenantId: string, hotelId: string, strategy?: string) {
+    return this.handleRequest('POST', `/automation/assign-task/${taskId}`, undefined, { tenantId, hotelId, strategy });
+  }
+
+  triggerAutoAssignment(tenantId: string, hotelId: string) {
+    return this.handleRequest('POST', '/automation/trigger-assignment', undefined, { tenantId, hotelId });
+  }
+
+  triggerAutoTaskCreation(tenantId: string, hotelId: string) {
+    return this.handleRequest('POST', '/automation/trigger-task-creation', undefined, { tenantId, hotelId });
+  }
+
+  getAutomationStatus(tenantId: string, hotelId: string) {
+    return this.handleRequest('GET', '/automation/status', { tenantId, hotelId });
+  }
 }

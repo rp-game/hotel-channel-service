@@ -11,6 +11,7 @@ export class CasbinModule {
   static register(): DynamicModule {
     return {
       module: CasbinModule,
+      global: true,  // Make this module global
       imports: [ConfigModule],
       controllers: [CasbinController],
       providers: [
@@ -18,19 +19,31 @@ export class CasbinModule {
           provide: CASBIN_ENFORCER,
           inject: [ConfigService],
           useFactory: async (configService: ConfigService) => {
-            const modelPath = path.resolve(__dirname, '../config/rbac_model.conf');
-            // Sử dụng Enforcer constructor thay vì newEnforcer
-            const enforcer = new Enforcer(modelPath);
+            const { newEnforcer, newModel } = require('casbin');
             
-            // Tải policy từ auth service hoặc từ file
-            // Có thể sử dụng Redis adapter nếu cần
+            // Tạo model inline thay vì đọc từ file
+            const model = newModel();
+            model.addDef('r', 'r', 'sub, obj, act, tenant');
+            model.addDef('p', 'p', 'sub, obj, act, tenant');
+            model.addDef('g', 'g', '_, _');
+            model.addDef('e', 'e', 'some(where (p.eft == allow))');
+            model.addDef('m', 'm', 'g(r.sub, p.sub) && (r.obj == p.obj || p.obj == "*") && (r.act == p.act || p.act == "*") && (r.tenant == p.tenant || p.tenant == "*")');
+            
+            // Sử dụng newEnforcer với model inline
+            const enforcer = await newEnforcer(model);
+            
+            // Thêm policies cơ bản cho testing
+            await enforcer.addPolicy('SYSTEM_ADMIN', '*', '*', '*');
+            await enforcer.addPolicy('HOTEL_MANAGER', 'ROOM', '*', '*');
+            await enforcer.addPolicy('HOTEL_MANAGER', 'BOOKING', '*', '*');
+            await enforcer.addPolicy('HOTEL_MANAGER', 'INVENTORY', '*', '*');
             
             return enforcer;
           },
         },
         CasbinService,
       ],
-      exports: [CasbinService],
+      exports: [CasbinService, CASBIN_ENFORCER],
     };
   }
 }

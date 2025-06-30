@@ -1,11 +1,13 @@
 import { Module } from '@nestjs/common';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { CasbinModule } from '../casbin/casbin.module';
 import { CrmController } from './crm.controller';
-import { NATS_SERVICE } from '../../config/services';
+import { NATS_SERVICE } from '../config/services';
 
 @Module({
   imports: [
+    CasbinModule.register(),
     ClientsModule.registerAsync([
       {
         name: NATS_SERVICE, // Assuming CRM service is part of the general NATS_SERVICE pool

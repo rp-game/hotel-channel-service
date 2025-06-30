@@ -10,7 +10,7 @@ import { CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { Public } from '../auth/decorators/public.decorator';
 
 @ApiTags('users')
-@ApiBearerAuth()
+@ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
 @Controller('users')
 export class UsersController {
