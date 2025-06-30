@@ -113,6 +113,7 @@ export class CasbinController {
     return { policies };
   }
 
+
   @Get('check-permission')
   @Resource('permission')
   @Action('read')

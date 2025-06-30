@@ -3,195 +3,208 @@
 
 # --- Platform Level Policies ---
 # System Admin - Full access to everything
-p, system_admin, user, create, *, *
-p, system_admin, user, read, *, *
-p, system_admin, user, update, *, *
-p, system_admin, user, delete, *, *
-p, system_admin, user, list, *, *
-p, system_admin, user, approve, *, *
-p, system_admin, user, reject, *, *
-p, system_admin, user, cancel, *, *
-p, system_admin, user, assign, *, *
-p, system_admin, user, unassign, *, *
-p, system_admin, user, export, *, *
-p, system_admin, user, import, *, *
+p, SYSTEM_ADMIN, user, create, *, *
+p, SYSTEM_ADMIN, user, read, *, *
+p, SYSTEM_ADMIN, user, update, *, *
+p, SYSTEM_ADMIN, user, delete, *, *
+p, SYSTEM_ADMIN, user, list, *, *
+p, SYSTEM_ADMIN, user, approve, *, *
+p, SYSTEM_ADMIN, user, reject, *, *
+p, SYSTEM_ADMIN, user, cancel, *, *
+p, SYSTEM_ADMIN, user, assign, *, *
+p, SYSTEM_ADMIN, user, unassign, *, *
+p, SYSTEM_ADMIN, user, export, *, *
+p, SYSTEM_ADMIN, user, import, *, *
 
-p, system_admin, role, create, *, *
-p, system_admin, role, read, *, *
-p, system_admin, role, update, *, *
-p, system_admin, role, delete, *, *
-p, system_admin, role, list, *, *
-p, system_admin, role, approve, *, *
-p, system_admin, role, reject, *, *
-p, system_admin, role, cancel, *, *
-p, system_admin, role, assign, *, *
-p, system_admin, role, unassign, *, *
-p, system_admin, role, export, *, *
-p, system_admin, role, import, *, *
+p, SYSTEM_ADMIN, role, create, *, *
+p, SYSTEM_ADMIN, role, read, *, *
+p, SYSTEM_ADMIN, role, update, *, *
+p, SYSTEM_ADMIN, role, delete, *, *
+p, SYSTEM_ADMIN, role, list, *, *
+p, SYSTEM_ADMIN, role, approve, *, *
+p, SYSTEM_ADMIN, role, reject, *, *
+p, SYSTEM_ADMIN, role, cancel, *, *
+p, SYSTEM_ADMIN, role, assign, *, *
+p, SYSTEM_ADMIN, role, unassign, *, *
+p, SYSTEM_ADMIN, role, export, *, *
+p, SYSTEM_ADMIN, role, import, *, *
 
-p, system_admin, permission, create, *, *
-p, system_admin, permission, read, *, *
+p, SYSTEM_ADMIN, permission, create, *, *
+p, SYSTEM_ADMIN, permission, read, *, *
 # ... (USER TO COMPLETE: system_admin for 'permission' and all other actions)
 
-p, system_admin, policy, create, *, *
-p, system_admin, policy, read, *, *
+p, SYSTEM_ADMIN, policy, create, *, *
+p, SYSTEM_ADMIN, policy, read, *, *
 # ... (USER TO COMPLETE: system_admin for 'policy' and all other actions)
 
-p, system_admin, hotel, create, *, *
-p, system_admin, hotel, read, *, *
+p, SYSTEM_ADMIN, hotel, create, *, *
+p, SYSTEM_ADMIN, hotel, read, *, *
 # ... (USER TO COMPLETE: system_admin for 'hotel' and all other actions)
 
-p, system_admin, hotel_chain, create, *, *
-p, system_admin, hotel_chain, read, *, *
+p, SYSTEM_ADMIN, hotel_chain, create, *, *
+p, SYSTEM_ADMIN, hotel_chain, read, *, *
 # ... (USER TO COMPLETE: system_admin for 'hotel_chain' and all other actions)
 
-p, system_admin, room, create, *, *
-p, system_admin, room, read, *, *
+p, SYSTEM_ADMIN, room, create, *, *
+p, SYSTEM_ADMIN, room, read, *, *
 # ... (USER TO COMPLETE: system_admin for 'room' and all other actions)
 
-p, system_admin, room_type, create, *, *
-p, system_admin, room_type, read, *, *
+p, SYSTEM_ADMIN, room_type, create, *, *
+p, SYSTEM_ADMIN, room_type, read, *, *
 # ... (USER TO COMPLETE: system_admin for 'room_type' and all other actions)
 
-p, system_admin, booking, create, *, *
-p, system_admin, booking, read, *, *
+p, SYSTEM_ADMIN, booking, create, *, *
+p, SYSTEM_ADMIN, booking, read, *, *
 # ... (USER TO COMPLETE: system_admin for 'booking' and all other actions)
 
-p, system_admin, reservation, create, *, *
-p, system_admin, reservation, read, *, *
+p, SYSTEM_ADMIN, reservation, create, *, *
+p, SYSTEM_ADMIN, reservation, read, *, *
 # ... (USER TO COMPLETE: system_admin for 'reservation' and all other actions)
 
-p, system_admin, service, create, *, *
-p, system_admin, service, read, *, *
+p, SYSTEM_ADMIN, service, create, *, *
+p, SYSTEM_ADMIN, service, read, *, *
 # ... (USER TO COMPLETE: system_admin for 'service' and all other actions)
 
-p, system_admin, service_category, create, *, *
-p, system_admin, service_category, read, *, *
+p, SYSTEM_ADMIN, service_category, create, *, *
+p, SYSTEM_ADMIN, service_category, read, *, *
 # ... (USER TO COMPLETE: system_admin for 'service_category' and all other actions)
 
-p, system_admin, customer, create, *, *
-p, system_admin, customer, read, *, *
+p, SYSTEM_ADMIN, customer, create, *, *
+p, SYSTEM_ADMIN, customer, read, *, *
 # ... (USER TO COMPLETE: system_admin for 'customer' and all other actions)
 
-p, system_admin, customer_group, create, *, *
-p, system_admin, customer_group, read, *, *
+p, SYSTEM_ADMIN, customer_group, create, *, *
+p, SYSTEM_ADMIN, customer_group, read, *, *
 # ... (USER TO COMPLETE: system_admin for 'customer_group' and all other actions)
 
-p, system_admin, invoice, create, *, *
-p, system_admin, invoice, read, *, *
+p, SYSTEM_ADMIN, invoice, create, *, *
+p, SYSTEM_ADMIN, invoice, read, *, *
 # ... (USER TO COMPLETE: system_admin for 'invoice' and all other actions)
 
-p, system_admin, payment, create, *, *
-p, system_admin, payment, read, *, *
+p, SYSTEM_ADMIN, payment, create, *, *
+p, SYSTEM_ADMIN, payment, read, *, *
 # ... (USER TO COMPLETE: system_admin for 'payment' and all other actions)
 
-p, system_admin, report, create, *, *
-p, system_admin, report, read, *, *
+p, SYSTEM_ADMIN, report, create, *, *
+p, SYSTEM_ADMIN, report, read, *, *
 # ... (USER TO COMPLETE: system_admin for 'report' and all other actions)
 
-p, system_admin, amenity_definition, create, *, *
-p, system_admin, amenity_definition, read, *, *
-p, system_admin, amenity_definition, update, *, *
-p, system_admin, amenity_definition, delete, *, *
-p, system_admin, amenity_definition, list, *, *
+p, SYSTEM_ADMIN, amenity_definition, create, *, *
+p, SYSTEM_ADMIN, amenity_definition, read, *, *
+p, SYSTEM_ADMIN, amenity_definition, update, *, *
+p, SYSTEM_ADMIN, amenity_definition, delete, *, *
+p, SYSTEM_ADMIN, amenity_definition, list, *, *
 # ... (USER TO COMPLETE: system_admin for 'amenity_definition' and all other actions)
 
-p, system_admin, cleaning_task, create, *, *
-p, system_admin, cleaning_task, read, *, *
-p, system_admin, cleaning_task, update, *, *
-p, system_admin, cleaning_task, delete, *, *
-p, system_admin, cleaning_task, list, *, *
+p, SYSTEM_ADMIN, cleaning_task, create, *, *
+p, SYSTEM_ADMIN, cleaning_task, read, *, *
+p, SYSTEM_ADMIN, cleaning_task, update, *, *
+p, SYSTEM_ADMIN, cleaning_task, delete, *, *
+p, SYSTEM_ADMIN, cleaning_task, list, *, *
 # ... (USER TO COMPLETE: system_admin for 'cleaning_task' and all other actions)
 
-p, system_admin, housekeeping_staff, create, *, *
-p, system_admin, housekeeping_staff, read, *, *
-p, system_admin, housekeeping_staff, update, *, *
-p, system_admin, housekeeping_staff, delete, *, *
-p, system_admin, housekeeping_staff, list, *, *
+p, SYSTEM_ADMIN, housekeeping_staff, create, *, *
+p, SYSTEM_ADMIN, housekeeping_staff, read, *, *
+p, SYSTEM_ADMIN, housekeeping_staff, update, *, *
+p, SYSTEM_ADMIN, housekeeping_staff, delete, *, *
+p, SYSTEM_ADMIN, housekeeping_staff, list, *, *
 # ... (USER TO COMPLETE: system_admin for 'housekeeping_staff' and all other actions)
 
 
 # Platform Support - Read/List access to everything, specific write access
-p, platform_support, user, read, *, *
-p, platform_support, user, list, *, *
+p, PLATFORM_SUPPORT, user, read, *, *
+p, PLATFORM_SUPPORT, user, list, *, *
 # ... (USER TO COMPLETE: platform_support for all resources with read/list actions)
-p, platform_support, amenity_definition, read, *, *
-p, platform_support, amenity_definition, list, *, *
-p, platform_support, cleaning_task, read, *, *
-p, platform_support, cleaning_task, list, *, *
-p, platform_support, housekeeping_staff, read, *, *
-p, platform_support, housekeeping_staff, list, *, *
+p, PLATFORM_SUPPORT, amenity_definition, read, *, *
+p, PLATFORM_SUPPORT, amenity_definition, list, *, *
+p, PLATFORM_SUPPORT, cleaning_task, read, *, *
+p, PLATFORM_SUPPORT, cleaning_task, list, *, *
+p, PLATFORM_SUPPORT, housekeeping_staff, read, *, *
+p, PLATFORM_SUPPORT, housekeeping_staff, list, *, *
 
-p, platform_support, customer, update, *, *
-p, platform_support, booking, update, *, *
-p, platform_support, booking, cancel, *, *
+p, PLATFORM_SUPPORT, customer, update, *, *
+p, PLATFORM_SUPPORT, booking, update, *, *
+p, PLATFORM_SUPPORT, booking, cancel, *, *
 
 
 # --- Hotel Chain Level Policies ---
 # Chain Owner - Full access to their tenant (except policy delete)
 # (USER TO COMPLETE: Iterate all resources and actions, then omit p, chain_owner, policy, delete, *, *)
-p, chain_owner, user, create, *, *
-p, chain_owner, user, read, *, *
+p, CHAIN_OWNER, user, create, *, *
+p, CHAIN_OWNER, user, read, *, *
 # ...
 
 # Chain Manager - Full access to their tenant (except policy create, update, delete)
 # (USER TO COMPLETE: Iterate all resources and actions, then omit for 'policy' resource with create, update, delete actions)
-p, chain_manager, user, create, *, *
-p, chain_manager, user, read, *, *
+p, CHAIN_MANAGER, user, create, *, *
+p, CHAIN_MANAGER, user, read, *, *
 # ...
 
 
 # --- Hotel Level Policies ---
 # Hotel Manager - Full access to their hotel for hotelResources
 # hotelResources = [HOTEL, ROOM, ROOM_TYPE, BOOKING, RESERVATION, CUSTOMER, SERVICE, SERVICE_CATEGORY, INVOICE, PAYMENT, REPORT, CUSTOMER_GROUP]
-p, hotel_manager, hotel, create, *, *
-p, hotel_manager, hotel, read, *, *
+p, HOTEL_MANAGER, hotel, create, *, *
+p, HOTEL_MANAGER, hotel, read, *, *
 # ... (USER TO COMPLETE: hotel_manager for all hotelResources and all actions)
-p, hotel_manager, hotel_chain, read, *, * # Specific addition
+p, HOTEL_MANAGER, hotel_chain, read, *, * # Specific addition
 
 # Housekeeping Policies for Hotel Manager
-p, hotel_manager, amenity_definition, create, *, *
-p, hotel_manager, amenity_definition, read, *, *
-p, hotel_manager, amenity_definition, update, *, *
-p, hotel_manager, amenity_definition, delete, *, *
-p, hotel_manager, cleaning_task, create, *, *
-p, hotel_manager, cleaning_task, read, *, *
-p, hotel_manager, cleaning_task, update, *, *
-p, hotel_manager, cleaning_task, delete, *, *
-p, hotel_manager, housekeeping_staff, create, *, *
-p, hotel_manager, housekeeping_staff, read, *, *
-p, hotel_manager, housekeeping_staff, update, *, *
-p, hotel_manager, housekeeping_staff, delete, *, *
+p, HOTEL_MANAGER, amenity_definition, create, *, *
+p, HOTEL_MANAGER, amenity_definition, read, *, *
+p, HOTEL_MANAGER, amenity_definition, update, *, *
+p, HOTEL_MANAGER, amenity_definition, delete, *, *
+p, HOTEL_MANAGER, cleaning_task, create, *, *
+p, HOTEL_MANAGER, cleaning_task, read, *, *
+p, HOTEL_MANAGER, cleaning_task, update, *, *
+p, HOTEL_MANAGER, cleaning_task, delete, *, *
+p, HOTEL_MANAGER, housekeeping_staff, create, *, *
+p, HOTEL_MANAGER, housekeeping_staff, read, *, *
+p, HOTEL_MANAGER, housekeeping_staff, update, *, *
+p, HOTEL_MANAGER, housekeeping_staff, delete, *, *
 
 # Housekeeping Manager
-p, housekeeping_manager, amenity_definition, read, *, *
-p, housekeeping_manager, cleaning_task, create, *, *
-p, housekeeping_manager, cleaning_task, read, *, *
-p, housekeeping_manager, cleaning_task, update, *, *
-p, housekeeping_manager, cleaning_task, delete, *, *
-p, housekeeping_manager, housekeeping_staff, create, *, *
-p, housekeeping_manager, housekeeping_staff, read, *, *
-p, housekeeping_manager, housekeeping_staff, update, *, *
-p, housekeeping_manager, housekeeping_staff, delete, *, *
-p, housekeeping_manager, room, read, *, *
-p, housekeeping_manager, room, list, *, *
-p, housekeeping_manager, room, update, *, *
+p, HOUSEKEEPING_MANAGER, amenity_definition, read, *, *
+p, HOUSEKEEPING_MANAGER, cleaning_task, create, *, *
+p, HOUSEKEEPING_MANAGER, cleaning_task, read, *, *
+p, HOUSEKEEPING_MANAGER, cleaning_task, update, *, *
+p, HOUSEKEEPING_MANAGER, cleaning_task, delete, *, *
+p, HOUSEKEEPING_MANAGER, housekeeping_staff, create, *, *
+p, HOUSEKEEPING_MANAGER, housekeeping_staff, read, *, *
+p, HOUSEKEEPING_MANAGER, housekeeping_staff, update, *, *
+p, HOUSEKEEPING_MANAGER, housekeeping_staff, delete, *, *
+p, HOUSEKEEPING_MANAGER, room, read, *, *
+p, HOUSEKEEPING_MANAGER, room, list, *, *
+p, HOUSEKEEPING_MANAGER, room, update, *, *
 
 # Housekeeping Staff
-p, housekeeping_staff, cleaning_task, read, *, *
-p, housekeeping_staff, cleaning_task, update, *, *
+p, HOUSEKEEPING_STAFF, cleaning_task, read, *, *
+p, HOUSEKEEPING_STAFF, cleaning_task, update, *, *
 
 # Front Desk
 # frontDeskResources = [BOOKING, RESERVATION, CUSTOMER, ROOM, ROOM_TYPE, SERVICE, INVOICE, PAYMENT]
-p, front_desk, booking, read, *, *
-p, front_desk, booking, list, *, *
-# ... (USER TO COMPLETE: front_desk for all frontDeskResources with read/list)
-p, front_desk, booking, create, *, *
-p, front_desk, booking, update, *, *
-p, front_desk, booking, cancel, *, *
-# ... (USER TO COMPLETE: specific create/update/cancel for front_desk)
-p, front_desk, cleaning_task, read, *, *
-p, front_desk, cleaning_task, create, *, *
+p, FRONT_DESK, booking, read, *, *
+p, FRONT_DESK, booking, list, *, *
+p, FRONT_DESK, booking, create, *, *
+p, FRONT_DESK, booking, update, *, *
+p, FRONT_DESK, booking, cancel, *, *
+p, FRONT_DESK, customer, read, *, *
+p, FRONT_DESK, customer, create, *, *
+p, FRONT_DESK, customer, update, *, *
+p, FRONT_DESK, room, read, *, *
+p, FRONT_DESK, room, list, *, *
+p, FRONT_DESK, room_type, read, *, *
+p, FRONT_DESK, room_type, list, *, *
+p, FRONT_DESK, service, read, *, *
+p, FRONT_DESK, service, list, *, *
+p, FRONT_DESK, invoice, read, *, *
+p, FRONT_DESK, invoice, create, *, *
+p, FRONT_DESK, invoice, list, *, *
+p, FRONT_DESK, payment, read, *, *
+p, FRONT_DESK, payment, create, *, *
+p, FRONT_DESK, payment, list, *, *
+p, FRONT_DESK, cleaning_task, read, *, *
+p, FRONT_DESK, cleaning_task, create, *, *
 
 # Night Shift
 # ... (USER TO COMPLETE: Based on nightShiftResources and specific actions from seed-policies.ts)
@@ -202,78 +215,78 @@ p, accounting, invoice, read, *, *
 
 # --- CRM Policies ---
 # CRM Manager - Full Access
-p, crm_manager, crm.customer.create, access, *, *
-p, crm_manager, crm.customer.read, access, *, *
-p, crm_manager, crm.customer.update, access, *, *
-p, crm_manager, crm.customer.delete, access, *, *
-p, crm_manager, crm.interaction.create, access, *, *
-p, crm_manager, crm.interaction.read, access, *, *
-p, crm_manager, crm.interaction.update, access, *, *
-p, crm_manager, crm.interaction.delete, access, *, *
-p, crm_manager, crm.loyalty_program.create, access, *, *
-p, crm_manager, crm.loyalty_program.read, access, *, *
-p, crm_manager, crm.loyalty_program.update, access, *, *
-p, crm_manager, crm.loyalty_program.delete, access, *, *
-p, crm_manager, crm.loyalty_program.tier.add, access, *, *
-p, crm_manager, crm.loyalty_program.tier.read, access, *, *
-p, crm_manager, crm.loyalty_program.tier.update, access, *, *
-p, crm_manager, crm.loyalty_program.tier.delete, access, *, *
-p, crm_manager, crm.loyalty_member.create, access, *, *
-p, crm_manager, crm.loyalty_member.read, access, *, *
-p, crm_manager, crm.loyalty_member.update, access, *, *
-p, crm_manager, crm.loyalty_member.delete, access, *, *
-p, crm_manager, crm.loyalty_transaction.create, access, *, *
-p, crm_manager, crm.loyalty_transaction.read, access, *, *
+p, CRM_MANAGER, crm.customer.create, access, *, *
+p, CRM_MANAGER, crm.customer.read, access, *, *
+p, CRM_MANAGER, crm.customer.update, access, *, *
+p, CRM_MANAGER, crm.customer.delete, access, *, *
+p, CRM_MANAGER, crm.interaction.create, access, *, *
+p, CRM_MANAGER, crm.interaction.read, access, *, *
+p, CRM_MANAGER, crm.interaction.update, access, *, *
+p, CRM_MANAGER, crm.interaction.delete, access, *, *
+p, CRM_MANAGER, crm.loyalty_program.create, access, *, *
+p, CRM_MANAGER, crm.loyalty_program.read, access, *, *
+p, CRM_MANAGER, crm.loyalty_program.update, access, *, *
+p, CRM_MANAGER, crm.loyalty_program.delete, access, *, *
+p, CRM_MANAGER, crm.loyalty_program.tier.add, access, *, *
+p, CRM_MANAGER, crm.loyalty_program.tier.read, access, *, *
+p, CRM_MANAGER, crm.loyalty_program.tier.update, access, *, *
+p, CRM_MANAGER, crm.loyalty_program.tier.delete, access, *, *
+p, CRM_MANAGER, crm.loyalty_member.create, access, *, *
+p, CRM_MANAGER, crm.loyalty_member.read, access, *, *
+p, CRM_MANAGER, crm.loyalty_member.update, access, *, *
+p, CRM_MANAGER, crm.loyalty_member.delete, access, *, *
+p, CRM_MANAGER, crm.loyalty_transaction.create, access, *, *
+p, CRM_MANAGER, crm.loyalty_transaction.read, access, *, *
 
 # Hotel Manager - Full Access (same as CRM Manager for CRM module)
-p, hotel_manager, crm.customer.create, access, *, *
-p, hotel_manager, crm.customer.read, access, *, *
-p, hotel_manager, crm.customer.update, access, *, *
-p, hotel_manager, crm.customer.delete, access, *, *
-p, hotel_manager, crm.interaction.create, access, *, *
-p, hotel_manager, crm.interaction.read, access, *, *
-p, hotel_manager, crm.interaction.update, access, *, *
-p, hotel_manager, crm.interaction.delete, access, *, *
-p, hotel_manager, crm.loyalty_program.create, access, *, *
-p, hotel_manager, crm.loyalty_program.read, access, *, *
-p, hotel_manager, crm.loyalty_program.update, access, *, *
-p, hotel_manager, crm.loyalty_program.delete, access, *, *
-p, hotel_manager, crm.loyalty_program.tier.add, access, *, *
-p, hotel_manager, crm.loyalty_program.tier.read, access, *, *
-p, hotel_manager, crm.loyalty_program.tier.update, access, *, *
-p, hotel_manager, crm.loyalty_program.tier.delete, access, *, *
-p, hotel_manager, crm.loyalty_member.create, access, *, *
-p, hotel_manager, crm.loyalty_member.read, access, *, *
-p, hotel_manager, crm.loyalty_member.update, access, *, *
-p, hotel_manager, crm.loyalty_member.delete, access, *, *
-p, hotel_manager, crm.loyalty_transaction.create, access, *, *
-p, hotel_manager, crm.loyalty_transaction.read, access, *, *
+p, HOTEL_MANAGER, crm.customer.create, access, *, *
+p, HOTEL_MANAGER, crm.customer.read, access, *, *
+p, HOTEL_MANAGER, crm.customer.update, access, *, *
+p, HOTEL_MANAGER, crm.customer.delete, access, *, *
+p, HOTEL_MANAGER, crm.interaction.create, access, *, *
+p, HOTEL_MANAGER, crm.interaction.read, access, *, *
+p, HOTEL_MANAGER, crm.interaction.update, access, *, *
+p, HOTEL_MANAGER, crm.interaction.delete, access, *, *
+p, HOTEL_MANAGER, crm.loyalty_program.create, access, *, *
+p, HOTEL_MANAGER, crm.loyalty_program.read, access, *, *
+p, HOTEL_MANAGER, crm.loyalty_program.update, access, *, *
+p, HOTEL_MANAGER, crm.loyalty_program.delete, access, *, *
+p, HOTEL_MANAGER, crm.loyalty_program.tier.add, access, *, *
+p, HOTEL_MANAGER, crm.loyalty_program.tier.read, access, *, *
+p, HOTEL_MANAGER, crm.loyalty_program.tier.update, access, *, *
+p, HOTEL_MANAGER, crm.loyalty_program.tier.delete, access, *, *
+p, HOTEL_MANAGER, crm.loyalty_member.create, access, *, *
+p, HOTEL_MANAGER, crm.loyalty_member.read, access, *, *
+p, HOTEL_MANAGER, crm.loyalty_member.update, access, *, *
+p, HOTEL_MANAGER, crm.loyalty_member.delete, access, *, *
+p, HOTEL_MANAGER, crm.loyalty_transaction.create, access, *, *
+p, HOTEL_MANAGER, crm.loyalty_transaction.read, access, *, *
 
 # Front Desk - Limited Access
-p, front_desk, crm.customer.read, access, *, *
-p, front_desk, crm.customer.create, access, *, *
-p, front_desk, crm.customer.update, access, *, *
-p, front_desk, crm.loyalty_program.read, access, *, *
-p, front_desk, crm.loyalty_program.tier.read, access, *, *
-p, front_desk, crm.loyalty_member.read, access, *, *
-p, front_desk, crm.loyalty_member.create, access, *, *
-p, front_desk, crm.loyalty_transaction.create, access, *, *
-p, front_desk, crm.loyalty_transaction.read, access, *, *
+p, FRONT_DESK, crm.customer.read, access, *, *
+p, FRONT_DESK, crm.customer.create, access, *, *
+p, FRONT_DESK, crm.customer.update, access, *, *
+p, FRONT_DESK, crm.loyalty_program.read, access, *, *
+p, FRONT_DESK, crm.loyalty_program.tier.read, access, *, *
+p, FRONT_DESK, crm.loyalty_member.read, access, *, *
+p, FRONT_DESK, crm.loyalty_member.create, access, *, *
+p, FRONT_DESK, crm.loyalty_transaction.create, access, *, *
+p, FRONT_DESK, crm.loyalty_transaction.read, access, *, *
 
-p, accounting, invoice, list, *, *
+p, ACCOUNTING, invoice, list, *, *
 # ... (USER TO COMPLETE: accounting for all accountingResources with read/list)
 # ... (USER TO COMPLETE: specific create/update/export for accounting)
 
 # CRM Manager (Role.CRM_MANAGER)
 # crmResources = [CUSTOMER, CUSTOMER_GROUP, BOOKING, REPORT]
-p, crm_manager, customer, read, *, *
-p, crm_manager, customer, list, *, *
+p, CRM_MANAGER, customer, read, *, *
+p, CRM_MANAGER, customer, list, *, *
 # ... (USER TO COMPLETE: crm_manager for all crmResources with read/list)
 # ... (USER TO COMPLETE: specific create/update/delete/export for crm_manager)
 
 # Service Staff (Role.SERVICE_STAFF)
 # serviceStaffResources = [SERVICE, SERVICE_CATEGORY, ROOM, BOOKING]
-p, service_staff, service, read, *, *
-p, service_staff, service, list, *, *
+p, SERVICE_STAFF, service, read, *, *
+p, SERVICE_STAFF, service, list, *, *
 # ... (USER TO COMPLETE: service_staff for all serviceStaffResources with read/list)
-p, service_staff, service, update, *, * # Specific update
+p, SERVICE_STAFF, service, update, *, * # Specific update

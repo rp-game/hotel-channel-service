@@ -63,7 +63,6 @@ export class CasbinAuthorizationGuard implements CanActivate {
     for (const role of user.roles) {
       // Trường hợp 1: Kiểm tra quyền với tenant và hotel cụ thể
       if (tenant && hotel) {
-        // Ưu tiên kiểm tra với cả tenant và hotel
         const allowedWithBoth = await this.enforcer.enforce(role, resource, action, tenant, hotel);
         if (allowedWithBoth) {
           this.logger.log(`User with role ${role} is allowed to ${action} ${resource} in tenant ${tenant} and hotel ${hotel}`);
@@ -73,7 +72,7 @@ export class CasbinAuthorizationGuard implements CanActivate {
 
       // Trường hợp 2: Kiểm tra quyền chỉ với tenant
       if (tenant) {
-        const allowedWithTenant = await this.enforcer.enforce(role, resource, action, tenant);
+        const allowedWithTenant = await this.enforcer.enforce(role, resource, action, tenant, '*');
         if (allowedWithTenant) {
           this.logger.log(`User with role ${role} is allowed to ${action} ${resource} in tenant ${tenant}`);
           return true;
@@ -82,15 +81,15 @@ export class CasbinAuthorizationGuard implements CanActivate {
 
       // Trường hợp 3: Kiểm tra quyền chỉ với hotel
       if (hotel) {
-        const allowedWithHotel = await this.enforcer.enforce(role, resource, action, '', hotel);
+        const allowedWithHotel = await this.enforcer.enforce(role, resource, action, '*', hotel);
         if (allowedWithHotel) {
           this.logger.log(`User with role ${role} is allowed to ${action} ${resource} in hotel ${hotel}`);
           return true;
         }
       }
 
-      // Trường hợp 4: Kiểm tra quyền global (không có tenant và hotel)
-      const allowedGlobally = await this.enforcer.enforce(role, resource, action);
+      // Trường hợp 4: Kiểm tra quyền global (wildcard cho cả tenant và hotel)
+      const allowedGlobally = await this.enforcer.enforce(role, resource, action, '*', '*');
       if (allowedGlobally) {
         this.logger.log(`User with role ${role} is allowed to ${action} ${resource} globally`);
         return true;
