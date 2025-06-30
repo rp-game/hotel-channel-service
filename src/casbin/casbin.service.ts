@@ -24,36 +24,13 @@ export class CasbinService implements OnModuleInit {
       const modelPath = path.join(process.cwd(), 'src/casbin/model/model.conf');
       const policyPath = path.join(process.cwd(), 'src/casbin/model/policy.csv');
       
-      // Đảm bảo thư mục tồn tại
-      const modelDir = path.dirname(modelPath);
-      if (!fs.existsSync(modelDir)) {
-        fs.mkdirSync(modelDir, { recursive: true });
-      }
-      
-      // Tạo file model.conf nếu chưa tồn tại
+      // Kiểm tra file tồn tại
       if (!fs.existsSync(modelPath)) {
-        const modelContent = `
-[request_definition]
-r = sub, obj, act, tenant, hotel
-
-[policy_definition]
-p = sub, obj, act, tenant, hotel
-
-[role_definition]
-g = _, _
-
-[policy_effect]
-e = some(where (p.eft == allow))
-
-[matchers]
-m = g(r.sub, p.sub) && r.obj == p.obj && r.act == p.act && (r.tenant == p.tenant || p.tenant == '*') && (r.hotel == p.hotel || p.hotel == '*')
-`;
-        fs.writeFileSync(modelPath, modelContent);
+        throw new Error(`Model file not found: ${modelPath}`);
       }
       
-      // Tạo file policy.csv nếu chưa tồn tại
       if (!fs.existsSync(policyPath)) {
-        fs.writeFileSync(policyPath, '');
+        throw new Error(`Policy file not found: ${policyPath}`);
       }
       
       // Sử dụng require để tránh các vấn đề với TypeScript
@@ -69,7 +46,6 @@ m = g(r.sub, p.sub) && r.obj == p.obj && r.act == p.act && (r.tenant == p.tenant
 
   async checkPermission(sub: string, obj: string, act: string, tenant?: string, hotel?: string): Promise<boolean> {
     try {
-      // Nếu không có tenant hoặc hotel, sử dụng '*' để đại diện cho tất cả
       const tenantValue = tenant || '*';
       const hotelValue = hotel || '*';
       return await this.enforcer.enforce(sub, obj, act, tenantValue, hotelValue);
@@ -188,6 +164,7 @@ m = g(r.sub, p.sub) && r.obj == p.obj && r.act == p.act && (r.tenant == p.tenant
       return [];
     }
   }
+
 
   // Xóa tất cả policies
   async clearAllPolicies(): Promise<boolean> {

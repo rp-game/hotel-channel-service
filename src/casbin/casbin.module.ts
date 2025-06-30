@@ -19,24 +19,13 @@ export class CasbinModule {
           provide: CASBIN_ENFORCER,
           inject: [ConfigService],
           useFactory: async (configService: ConfigService) => {
-            const { newEnforcer, newModel } = require('casbin');
+            const { newEnforcer } = require('casbin');
             
-            // Tạo model inline thay vì đọc từ file
-            const model = newModel();
-            model.addDef('r', 'r', 'sub, obj, act, tenant');
-            model.addDef('p', 'p', 'sub, obj, act, tenant');
-            model.addDef('g', 'g', '_, _');
-            model.addDef('e', 'e', 'some(where (p.eft == allow))');
-            model.addDef('m', 'm', 'g(r.sub, p.sub) && (r.obj == p.obj || p.obj == "*") && (r.act == p.act || p.act == "*") && (r.tenant == p.tenant || p.tenant == "*")');
+            // Load từ file model.conf và policy.csv
+            const modelPath = path.join(process.cwd(), 'src/casbin/model/model.conf');
+            const policyPath = path.join(process.cwd(), 'src/casbin/model/policy.csv');
             
-            // Sử dụng newEnforcer với model inline
-            const enforcer = await newEnforcer(model);
-            
-            // Thêm policies cơ bản cho testing
-            await enforcer.addPolicy('SYSTEM_ADMIN', '*', '*', '*');
-            await enforcer.addPolicy('HOTEL_MANAGER', 'ROOM', '*', '*');
-            await enforcer.addPolicy('HOTEL_MANAGER', 'BOOKING', '*', '*');
-            await enforcer.addPolicy('HOTEL_MANAGER', 'INVENTORY', '*', '*');
+            const enforcer = await newEnforcer(modelPath, policyPath);
             
             return enforcer;
           },
