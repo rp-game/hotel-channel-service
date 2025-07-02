@@ -1,4 +1,5 @@
 import { Controller, Inject, OnModuleInit, Get, Post, Patch, Delete, Param, Body, Query, UseGuards, HttpCode, HttpStatus, ParseUUIDPipe, BadRequestException } from '@nestjs/common';
+import { IsString, IsUUID, IsOptional, IsBoolean, IsDateString } from 'class-validator';
 import { ClientProxy } from '@nestjs/microservices';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { firstValueFrom } from 'rxjs';
@@ -17,7 +18,30 @@ class CreateLoyaltyProgramDto { /* ... */ tenantId: string; }
 class UpdateLoyaltyProgramDto { /* ... */ tenantId?: string; }
 class CreateLoyaltyTierDto { /* ... */ }
 class UpdateLoyaltyTierDto { /* ... */ }
-class CreateLoyaltyMemberDto { /* ... */ tenantId: string; }
+class CreateLoyaltyMemberDto { 
+  @IsUUID()
+  tenantId: string; 
+  
+  @IsUUID()
+  customerId: string;
+  
+  @IsUUID()
+  programId: string;
+  
+  @IsString()
+  membershipId: string;
+  
+  @IsDateString()
+  joinDate: string;
+  
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+  
+  @IsOptional()
+  @IsUUID()
+  initialTierId?: string;
+}
 class UpdateLoyaltyMemberDto { /* ... */ tenantId?: string; }
 class CreateLoyaltyTransactionDto { /* ... */ tenantId: string; }
 

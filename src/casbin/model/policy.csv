@@ -188,6 +188,8 @@ p, FRONT_DESK, booking, list, *, *
 p, FRONT_DESK, booking, create, *, *
 p, FRONT_DESK, booking, update, *, *
 p, FRONT_DESK, booking, cancel, *, *
+p, FRONT_DESK, booking, check_in, *, *
+p, FRONT_DESK, booking, check_out, *, *
 p, FRONT_DESK, customer, read, *, *
 p, FRONT_DESK, customer, create, *, *
 p, FRONT_DESK, customer, update, *, *
