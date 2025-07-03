@@ -215,4 +215,25 @@ export class BookingService {
       throw error;
     }
   }
+
+  async getPendingCheckins(params: any) {
+    try {
+      const { data } = await firstValueFrom(
+        this.httpService
+          .get(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/pending-checkins`, {
+            params,
+          })
+          .pipe(
+            catchError((error: AxiosError) => {
+              this.logger.error(`Error getting pending checkins: ${error.message}`);
+              throw error;
+            }),
+          ),
+      );
+      return data;
+    } catch (error) {
+      this.logger.error(`Failed to get pending checkins: ${error.message}`);
+      throw error;
+    }
+  }
 }

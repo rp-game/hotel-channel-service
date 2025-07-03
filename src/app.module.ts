@@ -16,6 +16,7 @@ import { BookingModule } from './booking/booking.module';
 import { CrmModule } from './crm/crm.module';
 import { PricingModule } from './pricing/pricing.module';
 import { FinancialModule } from './financial/financial.module';
+import { RoomsModule } from './rooms/rooms.module';
 import { HttpModule } from '@nestjs/axios';
 
 @Module({
@@ -37,6 +38,7 @@ import { HttpModule } from '@nestjs/axios';
     CrmModule,
     PricingModule,
     FinancialModule,
+    RoomsModule,
   ],
   controllers: [AppController],
   providers: [

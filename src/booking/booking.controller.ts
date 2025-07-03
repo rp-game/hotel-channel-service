@@ -79,6 +79,46 @@ export class BookingController {
     return this.bookingService.getBookingStats(query);
   }
 
+  @Get('stats')
+  @ApiOperation({ summary: 'Get booking statistics' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
+  @ApiQuery({ name: 'startDate', required: false, description: 'Start date for stats' })
+  @ApiQuery({ name: 'endDate', required: false, description: 'End date for stats' })
+  @ApiResponse({ status: 200, description: 'Returns booking statistics' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.READ)
+  async getBookingStatsShort(
+    @Query() query: any,
+    @Req() req: any,
+  ) {
+    // Auto-inject tenantId from token if not provided
+    if (!query.tenantId && req.user?.tenantId) {
+      query.tenantId = req.user.tenantId;
+    }
+    
+    return this.bookingService.getBookingStats(query);
+  }
+
+  @Get('pending-checkins')
+  @ApiOperation({ summary: 'Get bookings pending check-in' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiQuery({ name: 'date', required: false, description: 'Check-in date (YYYY-MM-DD), defaults to today' })
+  @ApiResponse({ status: 200, description: 'Returns bookings pending check-in' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.READ)
+  async getPendingCheckins(
+    @Query() query: any,
+    @Req() req: any,
+  ) {
+    // Auto-inject tenantId from token if not provided
+    if (!query.tenantId && req.user?.tenantId) {
+      query.tenantId = req.user.tenantId;
+    }
+    
+    return this.bookingService.getPendingCheckins(query);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get booking by ID' })
   @ApiParam({ name: 'id', description: 'Booking ID' })

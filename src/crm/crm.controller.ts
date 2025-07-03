@@ -430,5 +430,399 @@ export class CrmController implements OnModuleInit {
     return this.sendRequest('crm.loyalty_transaction.findAllByMember', { tenantId, memberId: customerId, page, limit });
   }
 
+  // === MARKETING ENDPOINTS ===
+  
+  // Email Marketing
+  @Get('marketing/stats')
+  @Permissions('crm.marketing.read_stats')
+  @ApiOperation({ summary: 'Get marketing statistics' })
+  async getMarketingStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
+    return this.sendRequest('crm.marketing.stats', { tenantId });
+  }
+
+  @Get('marketing/email-campaigns')
+  @Permissions('crm.marketing.list_email_campaigns')
+  @ApiOperation({ summary: 'List email campaigns' })
+  @ApiQuery({ name: 'status', required: false })
+  @ApiQuery({ name: 'createdFrom', required: false })
+  @ApiQuery({ name: 'createdTo', required: false })
+  async getEmailCampaigns(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('status') status?: string,
+    @Query('createdFrom') createdFrom?: string,
+    @Query('createdTo') createdTo?: string,
+  ) {
+    return this.sendRequest('crm.email_marketing.campaigns.findAll', { 
+      tenantId, status, createdFrom, createdTo 
+    });
+  }
+
+  @Post('marketing/email-campaigns')
+  @Permissions('crm.marketing.create_email_campaign')
+  @ApiOperation({ summary: 'Create email campaign' })
+  async createEmailCampaign(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Body() createDto: any
+  ) {
+    return this.sendRequest('crm.email_marketing.campaigns.create', { 
+      tenantId, ...createDto 
+    });
+  }
+
+  // SMS Marketing
+  @Get('marketing/sms-campaigns')
+  @Permissions('crm.marketing.list_sms_campaigns')
+  @ApiOperation({ summary: 'List SMS campaigns' })
+  @ApiQuery({ name: 'status', required: false })
+  @ApiQuery({ name: 'createdFrom', required: false })
+  @ApiQuery({ name: 'createdTo', required: false })
+  async getSmsCampaigns(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('status') status?: string,
+    @Query('createdFrom') createdFrom?: string,
+    @Query('createdTo') createdTo?: string,
+  ) {
+    return this.sendRequest('crm.sms_marketing.campaigns.findAll', { 
+      tenantId, status, createdFrom, createdTo 
+    });
+  }
+
+  @Post('marketing/sms-campaigns')
+  @Permissions('crm.marketing.create_sms_campaign')
+  @ApiOperation({ summary: 'Create SMS campaign' })
+  async createSmsCampaign(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Body() createDto: any
+  ) {
+    return this.sendRequest('crm.sms_marketing.campaigns.create', { 
+      tenantId, ...createDto 
+    });
+  }
+
+  // Marketing Automation
+  @Get('marketing/automation-rules')
+  @Permissions('crm.marketing.list_automation_rules')
+  @ApiOperation({ summary: 'List automation rules' })
+  async getAutomationRules(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
+    return this.sendRequest('crm.marketing.automation.findAll', { tenantId });
+  }
+
+  @Post('marketing/automation-rules')
+  @Permissions('crm.marketing.create_automation_rule')
+  @ApiOperation({ summary: 'Create automation rule' })
+  async createAutomationRule(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Body() createDto: any
+  ) {
+    return this.sendRequest('crm.marketing.automation.create', { 
+      tenantId, ...createDto 
+    });
+  }
+
+  // === FEEDBACK ENDPOINTS ===
+  
+  @Get('feedback/stats')
+  @Permissions('crm.feedback.read_stats')
+  @ApiOperation({ summary: 'Get feedback statistics' })
+  async getFeedbackStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
+    return this.sendRequest('crm.feedback.stats', { tenantId });
+  }
+
+  @Get('feedback')
+  @Permissions('crm.feedback.list')
+  @ApiOperation({ summary: 'List customer feedback' })
+  @ApiQuery({ name: 'status', required: false })
+  @ApiQuery({ name: 'category', required: false })
+  @ApiQuery({ name: 'priority', required: false })
+  @ApiQuery({ name: 'createdFrom', required: false })
+  @ApiQuery({ name: 'createdTo', required: false })
+  async getFeedback(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('status') status?: string,
+    @Query('category') category?: string,
+    @Query('priority') priority?: string,
+    @Query('createdFrom') createdFrom?: string,
+    @Query('createdTo') createdTo?: string,
+  ) {
+    return this.sendRequest('crm.feedback.findAll', { 
+      tenantId, status, category, priority, createdFrom, createdTo 
+    });
+  }
+
+  @Patch('feedback/:feedbackId/respond')
+  @Permissions('crm.feedback.respond')
+  @ApiOperation({ summary: 'Respond to feedback' })
+  async respondToFeedback(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('feedbackId', ParseUUIDPipe) feedbackId: string,
+    @Body() responseDto: any
+  ) {
+    return this.sendRequest('crm.feedback.respond', { 
+      tenantId, feedbackId, ...responseDto 
+    });
+  }
+
+  @Get('nps-responses')
+  @Permissions('crm.feedback.list_nps')
+  @ApiOperation({ summary: 'List NPS responses' })
+  @ApiQuery({ name: 'createdFrom', required: false })
+  @ApiQuery({ name: 'createdTo', required: false })
+  async getNpsResponses(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('createdFrom') createdFrom?: string,
+    @Query('createdTo') createdTo?: string,
+  ) {
+    return this.sendRequest('crm.feedback.nps.findAll', { 
+      tenantId, createdFrom, createdTo 
+    });
+  }
+
+  // === SEGMENTATION ENDPOINTS ===
+  
+  @Get('customer-segments/stats')
+  @Permissions('crm.segmentation.read_stats')
+  @ApiOperation({ summary: 'Get segmentation statistics' })
+  async getSegmentationStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
+    return this.sendRequest('crm.segmentation.stats', { tenantId });
+  }
+
+  @Get('customer-segments')
+  @Permissions('crm.segmentation.list_segments')
+  @ApiOperation({ summary: 'List customer segments' })
+  @ApiQuery({ name: 'type', required: false })
+  @ApiQuery({ name: 'status', required: false })
+  async getCustomerSegments(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('type') type?: string,
+    @Query('status') status?: string,
+  ) {
+    return this.sendRequest('crm.segmentation.segments.findAll', { 
+      tenantId, type, status 
+    });
+  }
+
+  @Post('customer-segments')
+  @Permissions('crm.segmentation.create_segment')
+  @ApiOperation({ summary: 'Create customer segment' })
+  async createCustomerSegment(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Body() createDto: any
+  ) {
+    return this.sendRequest('crm.segmentation.segments.create', { 
+      tenantId, ...createDto 
+    });
+  }
+
+  @Patch('customer-segments/:segmentId')
+  @Permissions('crm.segmentation.update_segment')
+  @ApiOperation({ summary: 'Update customer segment' })
+  async updateCustomerSegment(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('segmentId', ParseUUIDPipe) segmentId: string,
+    @Body() updateDto: any
+  ) {
+    return this.sendRequest('crm.segmentation.segments.update', { 
+      tenantId, segmentId, ...updateDto 
+    });
+  }
+
+  @Post('customer-segments/:segmentId/recalculate')
+  @Permissions('crm.segmentation.recalculate_segment')
+  @ApiOperation({ summary: 'Recalculate customer segment' })
+  async recalculateSegment(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('segmentId', ParseUUIDPipe) segmentId: string,
+  ) {
+    return this.sendRequest('crm.segmentation.segments.recalculate', { 
+      tenantId, segmentId 
+    });
+  }
+
+  @Get('customer-segments/:segmentId/members')
+  @Permissions('crm.segmentation.list_segment_members')
+  @ApiOperation({ summary: 'List segment members' })
+  async getSegmentMembers(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('segmentId', ParseUUIDPipe) segmentId: string,
+  ) {
+    return this.sendRequest('crm.segmentation.segments.members', { 
+      tenantId, segmentId 
+    });
+  }
+
+  // === ADDITIONAL CUSTOMER ENDPOINTS ===
+  
+  @Get('customers/:customerId/bookings')
+  @Permissions('crm.customer.read_bookings')
+  @ApiOperation({ summary: 'Get customer bookings' })
+  async getCustomerBookings(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+  ) {
+    return this.sendRequest('crm.customer.bookings', { tenantId, customerId });
+  }
+
+  @Get('customers/:customerId/interactions')
+  @Permissions('crm.customer.read_interactions')
+  @ApiOperation({ summary: 'Get customer interactions' })
+  async getCustomerInteractions(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+  ) {
+    return this.sendRequest('crm.customer.interactions', { tenantId, customerId });
+  }
+
+  // === ANALYTICS ENDPOINTS ===
+
+  @Get('customer-analytics')
+  @Permissions('crm.analytics.read_customer_analytics')
+  @ApiOperation({ summary: 'Get comprehensive customer analytics' })
+  @ApiQuery({ name: 'startDate', required: false })
+  @ApiQuery({ name: 'endDate', required: false })
+  @ApiQuery({ name: 'segment', required: false })
+  async getCustomerAnalytics(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('segment') segment?: string,
+  ) {
+    return this.sendRequest('crm.analytics.customer_analytics', { 
+      tenantId, startDate, endDate, segment 
+    });
+  }
+
+  @Get('customer-analytics/export')
+  @Permissions('crm.analytics.export_customer_analytics')
+  @ApiOperation({ summary: 'Export customer analytics data' })
+  @ApiQuery({ name: 'format', required: true, enum: ['csv', 'excel', 'pdf'] })
+  @ApiQuery({ name: 'startDate', required: false })
+  @ApiQuery({ name: 'endDate', required: false })
+  async exportCustomerAnalytics(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('format') format: 'csv' | 'excel' | 'pdf',
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.sendRequest('crm.analytics.export_customer_analytics', { 
+      tenantId, format, startDate, endDate 
+    });
+  }
+
+  // === LOYALTY CAMPAIGN ENDPOINTS ===
+
+  @Get('loyalty-campaigns')
+  @Permissions('crm.loyalty.list_campaigns')
+  @ApiOperation({ summary: 'List loyalty campaigns' })
+  @ApiQuery({ name: 'status', required: false })
+  async getLoyaltyCampaigns(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('status') status?: string,
+  ) {
+    return this.sendRequest('crm.loyalty.campaigns.findAll', { 
+      tenantId, status 
+    });
+  }
+
+  @Get('loyalty-campaigns/stats')
+  @Permissions('crm.loyalty.read_campaign_stats')
+  @ApiOperation({ summary: 'Get loyalty campaign statistics' })
+  async getLoyaltyCampaignStats(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+  ) {
+    return this.sendRequest('crm.loyalty.campaigns.stats', { tenantId });
+  }
+
+  @Post('loyalty-campaigns')
+  @Permissions('crm.loyalty.create_campaign')
+  @ApiOperation({ summary: 'Create loyalty campaign' })
+  async createLoyaltyCampaign(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Body() createDto: any
+  ) {
+    return this.sendRequest('crm.loyalty.campaigns.create', { 
+      tenantId, ...createDto 
+    });
+  }
+
+  @Patch('loyalty-campaigns/:campaignId')
+  @Permissions('crm.loyalty.update_campaign')
+  @ApiOperation({ summary: 'Update loyalty campaign' })
+  async updateLoyaltyCampaign(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('campaignId', ParseUUIDPipe) campaignId: string,
+    @Body() updateDto: any
+  ) {
+    return this.sendRequest('crm.loyalty.campaigns.update', { 
+      tenantId, campaignId, ...updateDto 
+    });
+  }
+
+  @Patch('loyalty-campaigns/:campaignId/:action')
+  @Permissions('crm.loyalty.manage_campaign_status')
+  @ApiOperation({ summary: 'Manage loyalty campaign status' })
+  @ApiParam({ name: 'action', enum: ['start', 'pause', 'stop'] })
+  async manageLoyaltyCampaignStatus(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('campaignId', ParseUUIDPipe) campaignId: string,
+    @Param('action') action: 'start' | 'pause' | 'stop',
+  ) {
+    return this.sendRequest('crm.loyalty.campaigns.manage_status', { 
+      tenantId, campaignId, action 
+    });
+  }
+
+  @Get('loyalty-analytics')
+  @Permissions('crm.loyalty.read_analytics')
+  @ApiOperation({ summary: 'Get loyalty program analytics' })
+  @ApiQuery({ name: 'startDate', required: false })
+  @ApiQuery({ name: 'endDate', required: false })
+  @ApiQuery({ name: 'programId', required: false })
+  async getLoyaltyAnalytics(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('programId') programId?: string,
+  ) {
+    return this.sendRequest('crm.loyalty.analytics', { 
+      tenantId, startDate, endDate, programId 
+    });
+  }
+
+  @Get('points-expiration')
+  @Permissions('crm.loyalty.read_points_expiration')
+  @ApiOperation({ summary: 'Get points expiration data' })
+  @ApiQuery({ name: 'programId', required: false })
+  @ApiQuery({ name: 'daysFilter', required: false })
+  async getPointsExpiration(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('programId') programId?: string,
+    @Query('daysFilter') daysFilter?: string,
+  ) {
+    return this.sendRequest('crm.loyalty.points_expiration', { 
+      tenantId, programId, daysFilter 
+    });
+  }
+
+  @Get('points-expiration/stats')
+  @Permissions('crm.loyalty.read_points_expiration_stats')
+  @ApiOperation({ summary: 'Get points expiration statistics' })
+  async getPointsExpirationStats(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+  ) {
+    return this.sendRequest('crm.loyalty.points_expiration.stats', { tenantId });
+  }
+
+  @Post('points-expiration/notify')
+  @Permissions('crm.loyalty.send_expiration_notifications')
+  @ApiOperation({ summary: 'Send points expiration notifications' })
+  async sendPointsExpirationNotifications(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Body() notificationDto: any
+  ) {
+    return this.sendRequest('crm.loyalty.points_expiration.notify', { 
+      tenantId, ...notificationDto 
+    });
+  }
+
 }
 
