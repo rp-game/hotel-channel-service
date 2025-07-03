@@ -1,9 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Inject } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { catchError, firstValueFrom } from 'rxjs';
 import { AxiosError } from 'axios';
 import { ConfigService } from '@nestjs/config';
 import { SERVICES } from '../config/services';
+import { ClientProxy } from '@nestjs/microservices';
 
 @Injectable()
 export class InventoryService {
@@ -13,6 +14,7 @@ export class InventoryService {
   constructor(
     private readonly httpService: HttpService,
     private readonly configService: ConfigService,
+    @Inject('INVENTORY_SERVICE') private readonly inventoryClient: ClientProxy,
   ) {
     this.inventoryServiceUrl = this.configService.get('INVENTORY_SERVICE_URL') || SERVICES.INVENTORY.BASE_URL;
   }
@@ -126,21 +128,19 @@ export class InventoryService {
   async getRoomStatusByDate(params: any) {
     const { date, roomTypeId, hotelId, tenantId, page, limit } = params;
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .get(`${this.inventoryServiceUrl}${SERVICES.INVENTORY.ENDPOINTS.ROOM_AVAILABILITY}/room-status`, {
-            params: { date, roomTypeId, hotelId, tenantId, page, limit },
-          })
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error getting room status: ${error.message}`);
-              throw error;
-            }),
-          ),
+      const result = await firstValueFrom(
+        this.inventoryClient.send('rooms.status.get', {
+          date,
+          roomTypeId,
+          hotelId,
+          tenantId,
+          page,
+          limit,
+        })
       );
-      return data;
+      return result;
     } catch (error) {
-      this.logger.error(`Failed to get room status: ${error.message}`);
+      this.logger.error(`Failed to get room status via NATS: ${error.message}`);
       throw error;
     }
   }
