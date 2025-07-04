@@ -146,8 +146,34 @@ p, CHAIN_MANAGER, user, read, *, *
 # hotelResources = [HOTEL, ROOM, ROOM_TYPE, BOOKING, RESERVATION, CUSTOMER, SERVICE, SERVICE_CATEGORY, INVOICE, PAYMENT, REPORT, CUSTOMER_GROUP]
 p, HOTEL_MANAGER, hotel, create, *, *
 p, HOTEL_MANAGER, hotel, read, *, *
-# ... (USER TO COMPLETE: hotel_manager for all hotelResources and all actions)
+p, HOTEL_MANAGER, room, create, *, *
+p, HOTEL_MANAGER, room, read, *, *
+p, HOTEL_MANAGER, room, update, *, *
+p, HOTEL_MANAGER, room, delete, *, *
+p, HOTEL_MANAGER, room, list, *, *
+p, HOTEL_MANAGER, room_type, create, *, *
+p, HOTEL_MANAGER, room_type, read, *, *
+p, HOTEL_MANAGER, room_type, update, *, *
+p, HOTEL_MANAGER, room_type, delete, *, *
+p, HOTEL_MANAGER, room_type, list, *, *
+p, HOTEL_MANAGER, booking, create, *, *
+p, HOTEL_MANAGER, booking, read, *, *
+p, HOTEL_MANAGER, booking, update, *, *
+p, HOTEL_MANAGER, booking, delete, *, *
+p, HOTEL_MANAGER, booking, list, *, *
+p, HOTEL_MANAGER, customer, create, *, *
+p, HOTEL_MANAGER, customer, read, *, *
+p, HOTEL_MANAGER, customer, update, *, *
+p, HOTEL_MANAGER, customer, delete, *, *
+p, HOTEL_MANAGER, customer, list, *, *
+p, HOTEL_MANAGER, user, create, *, *
+p, HOTEL_MANAGER, user, read, *, *
+p, HOTEL_MANAGER, user, update, *, *
+p, HOTEL_MANAGER, user, delete, *, *
+p, HOTEL_MANAGER, user, list, *, *
 p, HOTEL_MANAGER, hotel_chain, read, *, * # Specific addition
+p, HOTEL_MANAGER, tenant, read, *, *
+p, HOTEL_MANAGER, tenant, update, *, *
 
 # Housekeeping Policies for Hotel Manager
 p, HOTEL_MANAGER, amenity_definition, create, *, *
