@@ -285,4 +285,24 @@ export class BookingController {
     
     return this.bookingService.addBookingPayment(id, paymentData);
   }
+
+  @Get('recent-activities')
+  @ApiOperation({ summary: 'Get recent booking activities' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
+  @ApiQuery({ name: 'limit', required: false, description: 'Number of activities to return (default: 10)' })
+  @ApiResponse({ status: 200, description: 'Returns recent booking activities' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.READ)
+  async getRecentActivities(
+    @Query() query: any,
+    @Req() req: any,
+  ) {
+    // Auto-inject tenant info from token if not provided
+    const tenantId = query.tenantId || req.user?.tenantId;
+    const hotelId = query.hotelId || req.user?.hotelId;
+    const limit = query.limit ? parseInt(query.limit, 10) : 10;
+
+    return this.bookingService.getRecentActivities(tenantId, hotelId, limit);
+  }
 }

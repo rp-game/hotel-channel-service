@@ -188,4 +188,141 @@ export class PricingService {
       throw error;
     }
   }
+
+  /**
+   * Get specific rate by ID
+   */
+  async getRateById(tenantId: string, id: string) {
+    this.logger.log(`Getting rate ${id} for tenant ${tenantId}`);
+    
+    const url = `${this.pricingServiceUrl}/rates/${id}?tenantId=${tenantId}`;
+    
+    try {
+      const response = await firstValueFrom(this.httpService.get(url));
+      return response.data;
+    } catch (error) {
+      this.logger.error(`Error getting rate: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Create a new rate
+   */
+  async createRate(tenantId: string, createRateDto: any) {
+    this.logger.log(`Creating rate for tenant ${tenantId}`);
+    
+    const url = `${this.pricingServiceUrl}/rates`;
+    
+    try {
+      const response = await firstValueFrom(
+        this.httpService.post(url, { tenantId, ...createRateDto }),
+      );
+      return response.data;
+    } catch (error) {
+      this.logger.error(`Error creating rate: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Update specific rate by ID
+   */
+  async updateRateById(tenantId: string, id: string, updateRateDto: any) {
+    this.logger.log(`Updating rate ${id} for tenant ${tenantId}`);
+    
+    const url = `${this.pricingServiceUrl}/rates/${id}`;
+    
+    try {
+      const response = await firstValueFrom(
+        this.httpService.put(url, { tenantId, ...updateRateDto }),
+      );
+      return response.data;
+    } catch (error) {
+      this.logger.error(`Error updating rate: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Delete specific rate by ID
+   */
+  async deleteRate(tenantId: string, id: string) {
+    this.logger.log(`Deleting rate ${id} for tenant ${tenantId}`);
+    
+    const url = `${this.pricingServiceUrl}/rates/${id}?tenantId=${tenantId}`;
+    
+    try {
+      const response = await firstValueFrom(this.httpService.delete(url));
+      return response.data;
+    } catch (error) {
+      this.logger.error(`Error deleting rate: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Get rates for specific room type
+   */
+  async getRatesByRoomType(tenantId: string, roomTypeId: string, query: any) {
+    this.logger.log(`Getting rates for room type ${roomTypeId}, tenant ${tenantId}`);
+    
+    const { hotelId, checkIn, checkOut } = query;
+    
+    const params = new URLSearchParams();
+    params.append('tenantId', tenantId);
+    params.append('hotelId', hotelId);
+    params.append('roomTypeId', roomTypeId);
+    
+    if (checkIn) params.append('checkIn', checkIn);
+    if (checkOut) params.append('checkOut', checkOut);
+    
+    const url = `${this.pricingServiceUrl}/rates/room-type/${roomTypeId}?${params.toString()}`;
+    
+    try {
+      const response = await firstValueFrom(this.httpService.get(url));
+      return response.data;
+    } catch (error) {
+      this.logger.error(`Error getting rates by room type: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Create multiple rates in bulk
+   */
+  async createBulkRates(tenantId: string, bulkCreateDto: any) {
+    this.logger.log(`Creating bulk rates for tenant ${tenantId}`);
+    
+    const url = `${this.pricingServiceUrl}/rates/bulk`;
+    
+    try {
+      const response = await firstValueFrom(
+        this.httpService.post(url, { tenantId, ...bulkCreateDto }),
+      );
+      return response.data;
+    } catch (error) {
+      this.logger.error(`Error creating bulk rates: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Update multiple rates in bulk
+   */
+  async updateBulkRates(tenantId: string, bulkUpdateDto: any) {
+    this.logger.log(`Updating bulk rates for tenant ${tenantId}`);
+    
+    const url = `${this.pricingServiceUrl}/rates/bulk`;
+    
+    try {
+      const response = await firstValueFrom(
+        this.httpService.put(url, { tenantId, ...bulkUpdateDto }),
+      );
+      return response.data;
+    } catch (error) {
+      this.logger.error(`Error updating bulk rates: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
 }
