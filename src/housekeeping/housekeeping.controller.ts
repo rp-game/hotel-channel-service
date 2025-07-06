@@ -184,13 +184,15 @@ export class HousekeepingController {
   @Action(CasbinAction.CREATE)
   createStaff(@Body() createStaffDto: CreateStaffDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, createStaffDto);
-    return this.housekeepingService.createStaff({ ...createStaffDto, tenantId, hotelId });
+    return this.housekeepingService.createStaffViaUserService({ ...createStaffDto, tenantId, hotelId });
   }
 
+  @Public()
   @Get('staff')
   @ApiOperation({ summary: 'Get all staff members for a hotel' })
   @ApiQuery({ name: 'tenantId', required: false })
   @ApiQuery({ name: 'hotelId', required: false })
+  @ApiQuery({ name: 'roles', required: false, description: 'Comma-separated list of roles to filter by' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
   @ApiResponse({ status: 200, description: 'List of staff members' })
@@ -203,7 +205,8 @@ export class HousekeepingController {
     @Query('limit') limit?: number
     ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.housekeepingService.findAllStaff(tenantId, hotelId, { page, limit });
+    // Route to user service instead of housekeeping service
+    return this.housekeepingService.findAllStaffFromUserService(hotelId, query.roles);
   }
 
   @Get('staff/:id')
@@ -340,149 +343,80 @@ export class HousekeepingController {
     };
   }
 
-  // Mock staff endpoint for testing
-  @Public()
-  @Get('mock/staff')
-  @ApiOperation({ summary: 'Mock staff data for testing' })
-  @ApiResponse({ status: 200, description: 'Mock staff data' })
-  async getMockStaff() {
-    return {
-      statusCode: 200,
-      data: [
-        {
-          id: '1',
-          fullName: 'Maria Garcia',
-          email: 'maria@hotel.com',
-          phone: '+1234567890',
-          position: 'Housekeeper',
-          status: 'AVAILABLE',
-          shiftStart: '08:00',
-          shiftEnd: '16:00',
-          skills: ['Deep Cleaning', 'Guest Services'],
-          rating: 4.8,
-          totalTasksCompleted: 125,
-          currentTasksCount: 2
-        },
-        {
-          id: '2',
-          fullName: 'John Smith',
-          email: 'john@hotel.com',
-          phone: '+1234567891',
-          position: 'Maintenance Staff',
-          status: 'BUSY',
-          shiftStart: '07:00',
-          shiftEnd: '15:00',
-          skills: ['Maintenance', 'Electrical', 'Plumbing'],
-          rating: 4.6,
-          totalTasksCompleted: 89,
-          currentTasksCount: 4
-        },
-        {
-          id: '3',
-          fullName: 'Sarah Johnson',
-          email: 'sarah@hotel.com',
-          phone: '+1234567892',
-          position: 'Supervisor',
-          status: 'AVAILABLE',
-          shiftStart: '09:00',
-          shiftEnd: '17:00',
-          skills: ['Management', 'Quality Control', 'Training'],
-          rating: 4.9,
-          totalTasksCompleted: 67,
-          currentTasksCount: 1
-        }
-      ]
-    };
+  // --- Advanced Housekeeping Endpoints for Week 6 Frontend ---
+  @Get('tasks')
+  @ApiOperation({ summary: 'Get housekeeping tasks with detailed information' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiQuery({ name: 'date', required: true, description: 'Date in YYYY-MM-DD format' })
+  @ApiResponse({ status: 200, description: 'Detailed housekeeping tasks' })
+  @Resource(CasbinResource.CLEANING_TASK)
+  @Action(CasbinAction.READ)
+  async getHousekeepingTasks(@Query() query: any, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    return this.housekeepingService.getHousekeepingTasks(hotelId, query.date);
   }
 
-  // Mock automation status endpoint for testing
-  @Public()
-  @Get('mock/automation-status')
-  @ApiOperation({ summary: 'Mock automation status for testing' })
-  @ApiResponse({ status: 200, description: 'Mock automation status' })
-  async getMockAutomationStatus() {
-    return {
-      tenantId: '550e8400-e29b-41d4-a716-446655440000',
-      hotelId: '550e8400-e29b-41d4-a716-446655440001',
-      automationEnabled: true,
-      lastRunTimes: {
-        autoAssignment: new Date(Date.now() - 5 * 60 * 1000).toISOString(), // 5 minutes ago
-        taskCreation: new Date(Date.now() - 8 * 60 * 1000).toISOString(), // 8 minutes ago
-        overdueProcessing: new Date(Date.now() - 12 * 60 * 1000).toISOString(), // 12 minutes ago
-      },
-      activeRules: {
-        checkoutAutomation: true,
-        checkinAutomation: true,
-        autoAssignment: true,
-        overdueMonitoring: true,
-      },
-      stats: {
-        tasksAutoAssigned: 45,
-        tasksAutoCreated: 32,
-        overdueTasksProcessed: 8,
-        automationSuccessRate: 92.5,
-      }
-    };
+  @Patch('tasks/:taskId/status')
+  @ApiOperation({ summary: 'Update task status' })
+  @ApiParam({ name: 'taskId', description: 'Task ID' })
+  @ApiResponse({ status: 200, description: 'Task status updated' })
+  @Resource(CasbinResource.CLEANING_TASK)
+  @Action(CasbinAction.UPDATE)
+  async updateTaskStatus(
+    @Param('taskId') taskId: string,
+    @Body() updateData: { status: string; notes?: string },
+    @Req() req: any
+  ) {
+    return this.housekeepingService.updateTaskStatus(taskId, updateData.status, updateData.notes);
   }
 
-  // Mock cleaning tasks endpoint for testing
-  @Public()
-  @Get('mock/cleaning-tasks')
-  @ApiOperation({ summary: 'Mock cleaning tasks for testing' })
-  @ApiResponse({ status: 200, description: 'Mock cleaning tasks' })
-  async getMockCleaningTasks() {
-    return {
-      statusCode: 200,
-      data: [
-        {
-          id: '1',
-          roomId: 'room-101',
-          roomNumber: '101',
-          taskType: 'CHECKOUT_CLEANING',
-          status: 'IN_PROGRESS',
-          priority: 'HIGH',
-          assignedTo: {
-            id: '1',
-            fullName: 'Maria Garcia'
-          },
-          estimatedDuration: 45,
-          description: 'Standard checkout cleaning for room 101',
-          scheduledFor: new Date(Date.now() + 1 * 60 * 60 * 1000).toISOString(), // 1 hour from now
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        },
-        {
-          id: '2',
-          roomId: 'room-205',
-          roomNumber: '205',
-          taskType: 'MAINTENANCE',
-          status: 'PENDING',
-          priority: 'MEDIUM',
-          estimatedDuration: 30,
-          description: 'Fix bathroom faucet in room 205',
-          scheduledFor: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(), // 2 hours from now
-          createdAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(), // 10 minutes ago
-          updatedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString()
-        },
-        {
-          id: '3',
-          roomId: 'room-312',
-          roomNumber: '312',
-          taskType: 'DEEP_CLEANING',
-          status: 'COMPLETED',
-          priority: 'LOW',
-          assignedTo: {
-            id: '3',
-            fullName: 'Sarah Johnson'
-          },
-          estimatedDuration: 60,
-          description: 'Monthly deep cleaning for room 312',
-          scheduledFor: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(), // 1 hour ago
-          completedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(), // 10 minutes ago
-          createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), // 2 hours ago
-          updatedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString()
-        }
-      ]
-    };
+  @Patch('tasks/:taskId/assign')
+  @ApiOperation({ summary: 'Assign task to staff member' })
+  @ApiParam({ name: 'taskId', description: 'Task ID' })
+  @ApiResponse({ status: 200, description: 'Task assigned successfully' })
+  @Resource(CasbinResource.CLEANING_TASK)
+  @Action(CasbinAction.UPDATE)
+  async assignTask(
+    @Param('taskId') taskId: string,
+    @Body() assignData: { staffId: string },
+    @Req() req: any
+  ) {
+    return this.housekeepingService.assignTask(taskId, assignData.staffId);
+  }
+
+  @Post('tasks/:taskId/photos')
+  @ApiOperation({ summary: 'Upload task completion photos' })
+  @ApiParam({ name: 'taskId', description: 'Task ID' })
+  @ApiResponse({ status: 200, description: 'Photos uploaded successfully' })
+  @Resource(CasbinResource.CLEANING_TASK)
+  @Action(CasbinAction.UPDATE)
+  async uploadTaskPhotos(
+    @Param('taskId') taskId: string,
+    @Body() photoData: { photos: any[] },
+    @Req() req: any
+  ) {
+    return this.housekeepingService.uploadTaskPhotos(taskId, photoData.photos);
+  }
+
+  @Get('performance')
+  @ApiOperation({ summary: 'Get staff performance metrics' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiQuery({ name: 'date', required: true, description: 'Date in YYYY-MM-DD format' })
+  @ApiResponse({ status: 200, description: 'Performance metrics' })
+  @Resource(CasbinResource.HOUSEKEEPING_STAFF)
+  @Action(CasbinAction.READ)
+  async getPerformanceMetrics(@Query() query: any, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    return this.housekeepingService.getPerformanceMetrics(hotelId, query.date);
+  }
+
+  @Post('automation/schedule')
+  @ApiOperation({ summary: 'Auto-schedule housekeeping tasks' })
+  @ApiResponse({ status: 200, description: 'Tasks auto-scheduled' })
+  @Resource(CasbinResource.CLEANING_TASK)
+  @Action(CasbinAction.CREATE)
+  async autoScheduleTasks(@Body() data: { hotelId: string; date: string }, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
+    return this.housekeepingService.autoScheduleTasks(hotelId, data.date);
   }
 }

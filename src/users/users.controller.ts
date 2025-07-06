@@ -16,6 +16,22 @@ import { Public } from '../auth/decorators/public.decorator';
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
+  @Get('staff')
+  @ApiOperation({ summary: 'Get staff members' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Filter staff by hotel ID' })
+  @ApiQuery({ name: 'roles', required: false, description: 'Filter staff by roles (comma-separated)' })
+  @ApiQuery({ name: 'status', required: false, description: 'Filter staff by status' })
+  @Resource(CasbinResource.USER)
+  @Action(CasbinAction.LIST)
+  @ApiResponse({ status: 200, description: 'Return staff members' })
+  async getStaff(
+    @Query('hotelId') hotelId?: string,
+    @Query('roles') roles?: string,
+    @Query('status') status?: string
+  ) {
+    return this.usersService.getStaff({ hotelId, roles, status });
+  }
+
   @Get()
   @ApiOperation({ summary: 'Get all users' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Filter users by tenant ID' })
@@ -73,4 +89,5 @@ export class UsersController {
   async remove(@Param('id') id: string) {
     return this.usersService.remove(id);
   }
+
 }

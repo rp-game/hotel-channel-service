@@ -81,6 +81,22 @@ export class CrmController implements OnModuleInit {
     return this.sendRequest('crm.customer.create', createCustomerDto);
   }
 
+  @Get('customers/stats')
+  @Permissions('crm.customer.read_stats')
+  @ApiOperation({ summary: 'Get customer statistics for the tenant' })
+  @ApiResponse({ status: 200, description: 'Customer statistics.' })
+  async getCustomerStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
+    return this.sendRequest('crm.customer.stats', { tenantId });
+  }
+
+  @Get('loyalty-tiers')
+  @Permissions('crm.loyalty_tier.list')
+  @ApiOperation({ summary: 'Get all loyalty tiers for the tenant' })
+  @ApiResponse({ status: 200, description: 'List of loyalty tiers.' })
+  async getLoyaltyTiers(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
+    return this.sendRequest('crm.loyalty_tier.findAll', { tenantId });
+  }
+
   @Get('customers')
   @Permissions('crm.customer.list')
   @ApiOperation({ summary: 'List all customers for the tenant' })

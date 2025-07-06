@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { PricingService } from './pricing.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -59,6 +59,89 @@ export class PricingController {
     @Body() syncRatesDto: any,
   ) {
     return this.pricingService.syncRates(tenantId, syncRatesDto);
+  }
+
+  @Get('rates/:id')
+  @ApiOperation({ summary: 'Get specific rate by ID' })
+  @ApiParam({ name: 'id', description: 'Rate ID' })
+  @ApiResponse({ status: 200, description: 'Returns the specific rate details' })
+  @ApiResponse({ status: 404, description: 'Rate not found' })
+  async getRateById(
+    @Param('id') id: string,
+    @Query('tenantId') tenantId: string,
+  ) {
+    return this.pricingService.getRateById(tenantId, id);
+  }
+
+  @Post('rates')
+  @ApiOperation({ summary: 'Create a new rate' })
+  @ApiResponse({ status: 201, description: 'Rate created successfully' })
+  async createRate(
+    @Body() createRateDto: any,
+  ) {
+    const tenantId = createRateDto.tenantId;
+    return this.pricingService.createRate(tenantId, createRateDto);
+  }
+
+  @Put('rates/:id')
+  @ApiOperation({ summary: 'Update specific rate by ID' })
+  @ApiParam({ name: 'id', description: 'Rate ID' })
+  @ApiResponse({ status: 200, description: 'Rate updated successfully' })
+  @ApiResponse({ status: 404, description: 'Rate not found' })
+  async updateRateById(
+    @Param('id') id: string,
+    @Body() updateRateDto: any,
+  ) {
+    const tenantId = updateRateDto.tenantId;
+    return this.pricingService.updateRateById(tenantId, id, updateRateDto);
+  }
+
+  @Delete('rates/:id')
+  @ApiOperation({ summary: 'Delete specific rate by ID' })
+  @ApiParam({ name: 'id', description: 'Rate ID' })
+  @ApiResponse({ status: 200, description: 'Rate deleted successfully' })
+  @ApiResponse({ status: 404, description: 'Rate not found' })
+  async deleteRate(
+    @Param('id') id: string,
+    @Query('tenantId') tenantId: string,
+  ) {
+    return this.pricingService.deleteRate(tenantId, id);
+  }
+
+  @Get('rates/room-type/:roomTypeId')
+  @ApiOperation({ summary: 'Get rates for specific room type' })
+  @ApiParam({ name: 'roomTypeId', description: 'Room Type ID' })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiQuery({ name: 'checkIn', required: false, description: 'Check-in date (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'checkOut', required: false, description: 'Check-out date (YYYY-MM-DD)' })
+  @ApiResponse({ status: 200, description: 'Returns rates for the specified room type' })
+  async getRatesByRoomType(
+    @Param('roomTypeId') roomTypeId: string,
+    @Query() query: any,
+  ) {
+    const tenantId = query.tenantId;
+    return this.pricingService.getRatesByRoomType(tenantId, roomTypeId, query);
+  }
+
+  @Post('rates/bulk')
+  @ApiOperation({ summary: 'Create multiple rates in bulk' })
+  @ApiResponse({ status: 201, description: 'Bulk rates created successfully' })
+  async createBulkRates(
+    @Body() bulkCreateDto: any,
+  ) {
+    const tenantId = bulkCreateDto.tenantId;
+    return this.pricingService.createBulkRates(tenantId, bulkCreateDto);
+  }
+
+  @Put('rates/bulk')
+  @ApiOperation({ summary: 'Update multiple rates in bulk' })
+  @ApiResponse({ status: 200, description: 'Bulk rates updated successfully' })
+  async updateBulkRates(
+    @Body() bulkUpdateDto: any,
+  ) {
+    const tenantId = bulkUpdateDto.tenantId;
+    return this.pricingService.updateBulkRates(tenantId, bulkUpdateDto);
   }
 
   @Get('promotions')

@@ -184,6 +184,60 @@ export class RoomsController implements OnModuleInit {
     });
   }
 
+  @Get('status-overview')
+  @Permissions('rooms.status.read')
+  @ApiOperation({ summary: 'Get comprehensive room status overview for hotel' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiQuery({ name: 'date', required: false, description: 'Date for status overview (YYYY-MM-DD), defaults to today' })
+  @ApiResponse({
+    status: 200,
+    description: 'Room status overview retrieved successfully.',
+    schema: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', format: 'date' },
+        hotelId: { type: 'string', format: 'uuid' },
+        summary: {
+          type: 'object',
+          properties: {
+            totalRooms: { type: 'number' },
+            available: { type: 'number' },
+            occupied: { type: 'number' },
+            outOfOrder: { type: 'number' },
+            cleaning: { type: 'number' },
+            maintenance: { type: 'number' }
+          }
+        },
+        roomsByStatus: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              roomId: { type: 'string', format: 'uuid' },
+              roomNumber: { type: 'string' },
+              floor: { type: 'number' },
+              roomType: { type: 'string' },
+              status: { type: 'string' },
+              currentBooking: { type: 'object' },
+              nextBooking: { type: 'object' },
+              cleaningStatus: { type: 'string' },
+              maintenanceScheduled: { type: 'boolean' }
+            }
+          }
+        }
+      }
+    }
+  })
+  async getRoomStatusOverview(
+    @Query('hotelId', ParseUUIDPipe) hotelId: string,
+    @Query('date') date?: string,
+  ) {
+    return this.sendRequest('rooms.status.overview', {
+      hotelId,
+      date: date || new Date().toISOString().split('T')[0],
+    });
+  }
+
   // === QUICK BOOKING ENDPOINTS ===
 
   @Post('quick-booking')

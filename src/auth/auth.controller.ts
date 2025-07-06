@@ -1,4 +1,4 @@
-import { Body, Controller, Post, HttpCode, HttpStatus, Get, Query, Delete, UseGuards } from '@nestjs/common';
+import { Body, Controller, Post, HttpCode, HttpStatus, Get, Query, Delete, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { Public } from './decorators/public.decorator';
@@ -121,5 +121,28 @@ export class AuthController {
   })
   async removeRoleForUser(@Body() userRoleDto: any) {
     return this.authService.removeRoleForUser(userRoleDto);
+  }
+
+  @Get('user-policies')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Get all policies and roles for current user' })
+  @ApiQuery({ name: 'format', required: false, description: 'Response format (json or csv)', enum: ['json', 'csv'] })
+  @Resource(CasbinResource.POLICY)
+  @Action(CasbinAction.READ)
+  @ApiResponse({ 
+    status: HttpStatus.OK, 
+    description: 'User policies Retrieved successfully'
+  })
+  async getUserPolicies(@Req() req: any, @Query('format') format?: string) {
+    const userId = req.user?.sub || req.user?.id;
+    const userRoles = req.user?.roles || [];
+    
+    if (!userId) {
+      throw new Error('User ID not found in token');
+    }
+    
+    console.log(`Auth Controller: Getting policies for user ${userId} with roles:`, userRoles);
+    
+    return this.authService.getUserPolicies(userId, userRoles, format);
   }
 }

@@ -236,4 +236,25 @@ export class BookingService {
       throw error;
     }
   }
+
+  async getRecentActivities(tenantId: string, hotelId: string, limit: number = 10) {
+    try {
+      const { data } = await firstValueFrom(
+        this.httpService
+          .get(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/recent-activities`, {
+            params: { tenantId, hotelId, limit },
+          })
+          .pipe(
+            catchError((error: AxiosError) => {
+              this.logger.error(`Error getting recent activities: ${error.message}`);
+              throw error;
+            }),
+          ),
+      );
+      return data;
+    } catch (error) {
+      this.logger.error(`Failed to get recent activities: ${error.message}`);
+      throw error;
+    }
+  }
 }

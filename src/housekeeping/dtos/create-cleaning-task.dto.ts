@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsString, IsEnum, IsOptional, IsDateString } from 'class-validator';
+import { IsNotEmpty, IsString, IsEnum, IsOptional, IsDateString, IsNumber } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { CleaningTaskType } from '../enums/cleaning-task-type.enum';
 import { CleaningTaskStatus } from '../enums/cleaning-task-status.enum';
 import { Priority } from '../enums/priority.enum';
@@ -39,6 +40,27 @@ export class CreateCleaningTaskDto {
   @IsOptional()
   @IsDateString()
   deadline?: string;
+
+  @ApiProperty({ example: 45, nullable: true, description: 'Estimated duration in minutes', required: false })
+  @IsOptional()
+  @Transform(({ value }) => parseInt(value))
+  @IsNumber()
+  estimatedDuration?: number;
+
+  @ApiProperty({ example: '2024-07-16T09:00:00Z', nullable: true, description: 'Scheduled start time for the task (ISO 8601 format)', required: false })
+  @IsOptional()
+  @IsDateString()
+  scheduledFor?: string;
+
+  @ApiProperty({ example: 'Auto-created task', nullable: true, description: 'Description of the task', required: false })
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @ApiProperty({ example: 'Additional notes for the task', nullable: true, description: 'Additional notes for the task', required: false })
+  @IsOptional()
+  @IsString()
+  notes?: string;
 
   @ApiProperty({ example: 'tenant-uuid-123', description: 'Tenant ID' })
   @IsNotEmpty()

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { TenantsService } from './tenants.service';
 import { Public } from '../auth/decorators/public.decorator';
@@ -43,11 +43,22 @@ export class TenantsController {
   @Patch(':id')
   @Resource('tenant')
   @Action('update')
-  @ApiOperation({ summary: 'Update a tenant' })
+  @ApiOperation({ summary: 'Update a tenant (partial)' })
   @ApiParam({ name: 'id', description: 'Tenant ID' })
   @ApiResponse({ status: 200, description: 'Tenant updated successfully' })
   @ApiResponse({ status: 404, description: 'Tenant not found' })
   async update(@Param('id') id: string, @Body() updateTenantDto: any) {
+    return this.tenantsService.update(id, updateTenantDto);
+  }
+
+  @Put(':id')
+  @Resource('tenant')
+  @Action('update')
+  @ApiOperation({ summary: 'Update a tenant (full)' })
+  @ApiParam({ name: 'id', description: 'Tenant ID' })
+  @ApiResponse({ status: 200, description: 'Tenant updated successfully' })
+  @ApiResponse({ status: 404, description: 'Tenant not found' })
+  async updateFull(@Param('id') id: string, @Body() updateTenantDto: any) {
     return this.tenantsService.update(id, updateTenantDto);
   }
 
