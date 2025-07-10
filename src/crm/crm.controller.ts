@@ -8,42 +8,20 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Permissions } from '../casbin/decorators/permissions.decorator';
 
-// Placeholder DTOs - these should mirror DTOs in crm-service or be defined in a shared library
-// For brevity, using 'any'. In a real app, define these properly.
-class CreateCustomerDto { /* ... */ tenantId: string; }
-class UpdateCustomerDto { /* ... */ tenantId?: string; }
-class CreateInteractionDto { /* ... */ tenantId: string; }
-class UpdateInteractionDto { /* ... */ tenantId?: string; }
-class CreateLoyaltyProgramDto { /* ... */ tenantId: string; }
-class UpdateLoyaltyProgramDto { /* ... */ tenantId?: string; }
-class CreateLoyaltyTierDto { /* ... */ }
-class UpdateLoyaltyTierDto { /* ... */ }
-class CreateLoyaltyMemberDto { 
-  @IsUUID()
-  tenantId: string; 
-  
-  @IsUUID()
-  customerId: string;
-  
-  @IsUUID()
-  programId: string;
-  
-  @IsString()
-  membershipId: string;
-  
-  @IsDateString()
-  joinDate: string;
-  
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
-  
-  @IsOptional()
-  @IsUUID()
-  initialTierId?: string;
-}
-class UpdateLoyaltyMemberDto { /* ... */ tenantId?: string; }
-class CreateLoyaltyTransactionDto { /* ... */ tenantId: string; }
+// Import proper DTOs
+import {
+  CreateCustomerDto,
+  UpdateCustomerDto,
+  CreateInteractionDto,
+  UpdateInteractionDto,
+  CreateLoyaltyProgramDto,
+  UpdateLoyaltyProgramDto,
+  CreateLoyaltyTierDto,
+  UpdateLoyaltyTierDto,
+  CreateLoyaltyMemberDto,
+  UpdateLoyaltyMemberDto,
+  CreateLoyaltyTransactionDto,
+} from './dto/crm.dto';
 
 @ApiTags('CRM')
 @ApiBearerAuth()
@@ -195,6 +173,14 @@ export class CrmController implements OnModuleInit {
     return this.sendRequest('crm.loyalty_program.create', createDto);
   }
 
+  @Get('loyalty-programs/stats')
+  @Permissions('crm.loyalty_program.read_stats')
+  @ApiOperation({ summary: 'Get loyalty programs statistics for the tenant' })
+  @ApiResponse({ status: 200, description: 'Loyalty programs statistics.' })
+  async getLoyaltyProgramsStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
+    return this.sendRequest('crm.loyalty_program.stats', { tenantId });
+  }
+
   @Get('loyalty-programs')
   @Permissions('crm.loyalty_program.list')
   @ApiOperation({ summary: 'List loyalty programs' })
@@ -285,6 +271,14 @@ export class CrmController implements OnModuleInit {
       throw new BadRequestException('Tenant ID mismatch in API Gateway for loyalty member enrollment.');
     }
     return this.sendRequest('crm.loyalty_member.enroll', createLoyaltyMemberDto); // Correct NATS pattern
+  }
+
+  @Get('loyalty-members/stats')
+  @Permissions('crm.loyalty_member.read_stats')
+  @ApiOperation({ summary: 'Get loyalty members statistics for the tenant' })
+  @ApiResponse({ status: 200, description: 'Loyalty members statistics.' })
+  async getLoyaltyMembersStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
+    return this.sendRequest('crm.loyalty_member.stats', { tenantId });
   }
 
   @Get('loyalty-members')
@@ -806,7 +800,7 @@ export class CrmController implements OnModuleInit {
 
   @Get('points-expiration')
   @Permissions('crm.loyalty.read_points_expiration')
-  @ApiOperation({ summary: 'Get points expiration data' })
+  @ApiOperation({ summary: 'Get points expiration overview (legacy endpoint - redirects to stats)' })
   @ApiQuery({ name: 'programId', required: false })
   @ApiQuery({ name: 'daysFilter', required: false })
   async getPointsExpiration(
@@ -814,8 +808,9 @@ export class CrmController implements OnModuleInit {
     @Query('programId') programId?: string,
     @Query('daysFilter') daysFilter?: string,
   ) {
-    return this.sendRequest('crm.loyalty.points_expiration', { 
-      tenantId, programId, daysFilter 
+    // Legacy endpoint - redirect to comprehensive stats
+    return this.sendRequest('crm.loyalty.points_expiration.stats', { 
+      tenantId 
     });
   }
 
@@ -840,5 +835,67 @@ export class CrmController implements OnModuleInit {
     });
   }
 
+}
+
+// Add additional CRM controller for guest preferences outside of tenant scope
+@ApiTags('CRM')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
+@Controller('crm')
+export class CrmGuestController implements OnModuleInit {
+  constructor(@Inject(NATS_SERVICE) private readonly client: ClientProxy) {}
+
+  async onModuleInit() {
+    try {
+      await this.client.connect();
+      console.log('NATS client connected successfully in CrmGuestController');
+    } catch (err) {
+      console.error('Failed to connect NATS client in CrmGuestController', err);
+    }
+  }
+
+  private async sendRequest(pattern: string, data: any) {
+    try {
+      return await firstValueFrom(this.client.send(pattern, data));
+    } catch (error) {
+      console.error(`Error sending request for pattern ${pattern}:`, error);
+      throw new BadRequestException(error.message || 'Error communicating with CRM service');
+    }
+  }
+
+  @Get('guest-preferences')
+  @Permissions('crm.guest.read_preferences')
+  @ApiOperation({ summary: 'Get guest preferences by email' })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
+  @ApiQuery({ name: 'email', required: true, description: 'Guest email address' })
+  @ApiResponse({ status: 200, description: 'Guest preferences data' })
+  async getGuestPreferences(
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId?: string,
+    @Query('email') email?: string,
+  ) {
+    if (!tenantId || !email) {
+      throw new BadRequestException('tenantId and email are required parameters');
+    }
+
+    return this.sendRequest('crm.guest.preferences.find', { 
+      tenantId, 
+      hotelId, 
+      email 
+    });
+  }
+
+  @Post('guest-preferences')
+  @Permissions('crm.guest.create_preferences')
+  @ApiOperation({ summary: 'Create or update guest preferences' })
+  @ApiResponse({ status: 201, description: 'Guest preferences saved successfully' })
+  async saveGuestPreferences(@Body() preferencesData: any) {
+    if (!preferencesData.tenantId || !preferencesData.email) {
+      throw new BadRequestException('tenantId and email are required');
+    }
+
+    return this.sendRequest('crm.guest.preferences.save', preferencesData);
+  }
 }
 

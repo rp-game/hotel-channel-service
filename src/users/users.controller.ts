@@ -90,4 +90,119 @@ export class UsersController {
     return this.usersService.remove(id);
   }
 
+  // User statistics
+  @Get('stats/overview')
+  @ApiOperation({ summary: 'Get user statistics' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Filter by tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Filter by hotel ID' })
+  @Resource(CasbinResource.USER)
+  @Action(CasbinAction.READ)
+  @ApiResponse({ status: 200, description: 'Return user statistics' })
+  async getUserStats(
+    @Query('tenantId') tenantId?: string,
+    @Query('hotelId') hotelId?: string
+  ) {
+    return this.usersService.getUserStats({ tenantId, hotelId });
+  }
+
+  // Search users
+  @Get('search/:query')
+  @ApiOperation({ summary: 'Search users' })
+  @ApiParam({ name: 'query', description: 'Search query' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Filter by tenant ID' })
+  @ApiQuery({ name: 'role', required: false, description: 'Filter by role' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Limit results' })
+  @Resource(CasbinResource.USER)
+  @Action(CasbinAction.READ)
+  @ApiResponse({ status: 200, description: 'Return search results' })
+  async searchUsers(
+    @Param('query') query: string,
+    @Query('tenantId') tenantId?: string,
+    @Query('role') role?: string,
+    @Query('limit') limit?: number
+  ) {
+    return this.usersService.searchUsers({ query, tenantId, role, limit });
+  }
+
+  // Role management
+  @Patch(':id/roles')
+  @ApiOperation({ summary: 'Assign roles to user' })
+  @ApiParam({ name: 'id', description: 'User ID' })
+  @Resource(CasbinResource.USER)
+  @Action(CasbinAction.UPDATE)
+  @ApiResponse({ status: 200, description: 'Roles assigned successfully' })
+  async assignRoles(
+    @Param('id') userId: string,
+    @Body() body: { roles: string[] }
+  ) {
+    return this.usersService.assignRoles({ userId, roles: body.roles });
+  }
+
+  // Activation/Deactivation
+  @Patch(':id/activate')
+  @ApiOperation({ summary: 'Activate a user' })
+  @ApiParam({ name: 'id', description: 'User ID' })
+  @Resource(CasbinResource.USER)
+  @Action(CasbinAction.UPDATE)
+  @ApiResponse({ status: 200, description: 'User activated successfully' })
+  async activateUser(@Param('id') id: string) {
+    return this.usersService.activateUser({ id });
+  }
+
+  @Patch(':id/deactivate')
+  @ApiOperation({ summary: 'Deactivate a user' })
+  @ApiParam({ name: 'id', description: 'User ID' })
+  @Resource(CasbinResource.USER)
+  @Action(CasbinAction.UPDATE)
+  @ApiResponse({ status: 200, description: 'User deactivated successfully' })
+  async deactivateUser(@Param('id') id: string) {
+    return this.usersService.deactivateUser({ id });
+  }
+
+  // Staff specific endpoints
+  @Post('staff')
+  @ApiOperation({ summary: 'Create a new staff member' })
+  @Resource(CasbinResource.STAFF)
+  @Action(CasbinAction.CREATE)
+  @ApiResponse({ status: 201, description: 'Staff member created successfully' })
+  async createStaff(@Body() createStaffDto: any) {
+    return this.usersService.createStaff(createStaffDto);
+  }
+
+  @Get('staff/:id')
+  @ApiOperation({ summary: 'Get a staff member by ID' })
+  @ApiParam({ name: 'id', description: 'Staff ID' })
+  @Resource(CasbinResource.STAFF)
+  @Action(CasbinAction.READ)
+  @ApiResponse({ status: 200, description: 'Return the staff member' })
+  async findStaffById(@Param('id') id: string) {
+    return this.usersService.findStaffById({ id });
+  }
+
+  @Patch('staff/:id/status')
+  @ApiOperation({ summary: 'Update staff status' })
+  @ApiParam({ name: 'id', description: 'Staff ID' })
+  @Resource(CasbinResource.STAFF)
+  @Action(CasbinAction.UPDATE)
+  @ApiResponse({ status: 200, description: 'Staff status updated successfully' })
+  async updateStaffStatus(
+    @Param('id') id: string,
+    @Body() body: { status: string }
+  ) {
+    return this.usersService.updateStaffStatus({ id, status: body.status });
+  }
+
+  @Patch('staff/:id/hotel')
+  @ApiOperation({ summary: 'Assign staff to hotel' })
+  @ApiParam({ name: 'id', description: 'Staff ID' })
+  @Resource(CasbinResource.STAFF)
+  @Action(CasbinAction.UPDATE)
+  @ApiResponse({ status: 200, description: 'Staff assigned to hotel successfully' })
+  async assignStaffToHotel(
+    @Param('id') id: string,
+    @Body() body: { hotelId: string }
+  ) {
+    return this.usersService.assignStaffToHotel({ id, hotelId: body.hotelId });
+  }
+
 }

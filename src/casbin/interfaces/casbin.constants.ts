@@ -5,6 +5,7 @@
 export enum CasbinResource {
   // User management
   USER = 'user',
+  STAFF = 'staff',
   ROLE = 'role',
   PERMISSION = 'permission',
   POLICY = 'policy',

@@ -64,7 +64,7 @@ export class UsersService {
   async update(id: string, updateUserDto: any): Promise<ServiceResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send('user.update', { id, ...updateUserDto })
+        this.natsClient.send('user.update', { id, updateUserDto })
       );
       return {
         statusCode: 200,
@@ -81,7 +81,7 @@ export class UsersService {
   async remove(id: string): Promise<ServiceResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send('user.delete', { id })
+        this.natsClient.send('user.remove', { id })
       );
       return {
         statusCode: 200,
@@ -100,13 +100,166 @@ export class UsersService {
       const payload = {
         hotelId: params.hotelId,
         roles: params.roles ? params.roles.split(',') : undefined,
-        status: params.status,
+        staffStatus: params.status,
       };
       
       const response = await firstValueFrom(
-        this.natsClient.send('users.staff.findByHotel', payload)
+        this.natsClient.send('user.staff.findAll', payload)
       );
       
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Internal Server Error',
+      };
+    }
+  }
+
+  async getUserStats(params: { tenantId?: string; hotelId?: string }): Promise<ServiceResponse> {
+    try {
+      const response = await firstValueFrom(
+        this.natsClient.send('user.stats', params)
+      );
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Internal Server Error',
+      };
+    }
+  }
+
+  async searchUsers(params: { query: string; tenantId?: string; role?: string; limit?: number }): Promise<ServiceResponse> {
+    try {
+      const response = await firstValueFrom(
+        this.natsClient.send('user.search', params)
+      );
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Internal Server Error',
+      };
+    }
+  }
+
+  async assignRoles(params: { userId: string; roles: string[] }): Promise<ServiceResponse> {
+    try {
+      const response = await firstValueFrom(
+        this.natsClient.send('user.roles.assign', params)
+      );
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Internal Server Error',
+      };
+    }
+  }
+
+  async activateUser(params: { id: string }): Promise<ServiceResponse> {
+    try {
+      const response = await firstValueFrom(
+        this.natsClient.send('user.activate', params)
+      );
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Internal Server Error',
+      };
+    }
+  }
+
+  async deactivateUser(params: { id: string }): Promise<ServiceResponse> {
+    try {
+      const response = await firstValueFrom(
+        this.natsClient.send('user.deactivate', params)
+      );
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Internal Server Error',
+      };
+    }
+  }
+
+  async createStaff(createStaffDto: any): Promise<ServiceResponse> {
+    try {
+      const response = await firstValueFrom(
+        this.natsClient.send('user.staff.create', createStaffDto)
+      );
+      return {
+        statusCode: 201,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Internal Server Error',
+      };
+    }
+  }
+
+  async findStaffById(params: { id: string }): Promise<ServiceResponse> {
+    try {
+      const response = await firstValueFrom(
+        this.natsClient.send('user.staff.findOne', params)
+      );
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Internal Server Error',
+      };
+    }
+  }
+
+  async updateStaffStatus(params: { id: string; status: string }): Promise<ServiceResponse> {
+    try {
+      const response = await firstValueFrom(
+        this.natsClient.send('user.staff.updateStatus', params)
+      );
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Internal Server Error',
+      };
+    }
+  }
+
+  async assignStaffToHotel(params: { id: string; hotelId: string }): Promise<ServiceResponse> {
+    try {
+      const response = await firstValueFrom(
+        this.natsClient.send('user.staff.assignHotel', params)
+      );
       return {
         statusCode: 200,
         data: response,

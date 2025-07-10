@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Query, UseGuards, Req } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Query, Param, UseGuards, Req } from '@nestjs/common';
 import { InventoryService } from './inventory.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Public } from '../auth/decorators/public.decorator';
@@ -124,5 +124,107 @@ export class InventoryController {
     }
     
     return this.inventoryService.getRoomStatusByDate(query);
+  }
+
+  // Room Types Management Endpoints
+  @Get('room-types')
+  @ApiOperation({ summary: 'Get all room types' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiResponse({ status: 200, description: 'Returns list of room types' })
+  @Resource(CasbinResource.ROOM)
+  @Action(CasbinAction.READ)
+  async getRoomTypes(
+    @Query('tenantId') tenantId?: string,
+    @Query('hotelId') hotelId?: string,
+    @Req() req?: any,
+  ) {
+    const params = {
+      tenantId: tenantId || req.user?.tenantId,
+      hotelId: hotelId || req.user?.hotelId,
+    };
+    
+    return this.inventoryService.getRoomTypes(params);
+  }
+
+  @Post('room-types')
+  @ApiOperation({ summary: 'Create a new room type' })
+  @ApiResponse({ status: 201, description: 'Room type created successfully' })
+  @Resource(CasbinResource.ROOM)
+  @Action(CasbinAction.CREATE)
+  async createRoomType(
+    @Body() roomTypeData: any,
+    @Req() req: any,
+  ) {
+    if (!roomTypeData.tenantId && req.user?.tenantId) {
+      roomTypeData.tenantId = req.user.tenantId;
+    }
+    if (!roomTypeData.hotelId && req.user?.hotelId) {
+      roomTypeData.hotelId = req.user.hotelId;
+    }
+    
+    return this.inventoryService.createRoomType(roomTypeData);
+  }
+
+  @Put('room-types/:id')
+  @ApiOperation({ summary: 'Update a room type' })
+  @ApiResponse({ status: 200, description: 'Room type updated successfully' })
+  @Resource(CasbinResource.ROOM)
+  @Action(CasbinAction.UPDATE)
+  async updateRoomType(
+    @Param('id') id: string,
+    @Body() roomTypeData: any,
+    @Req() req: any,
+  ) {
+    if (!roomTypeData.tenantId && req.user?.tenantId) {
+      roomTypeData.tenantId = req.user.tenantId;
+    }
+    if (!roomTypeData.hotelId && req.user?.hotelId) {
+      roomTypeData.hotelId = req.user.hotelId;
+    }
+    
+    return this.inventoryService.updateRoomType(id, roomTypeData);
+  }
+
+  @Delete('room-types/:id')
+  @ApiOperation({ summary: 'Delete a room type' })
+  @ApiResponse({ status: 200, description: 'Room type deleted successfully' })
+  @Resource(CasbinResource.ROOM)
+  @Action(CasbinAction.DELETE)
+  async deleteRoomType(
+    @Param('id') id: string,
+    @Query('tenantId') tenantId?: string,
+    @Query('hotelId') hotelId?: string,
+    @Req() req?: any,
+  ) {
+    const params = {
+      tenantId: tenantId || req.user?.tenantId,
+      hotelId: hotelId || req.user?.hotelId,
+    };
+    
+    return this.inventoryService.deleteRoomType(id, params);
+  }
+
+  @Get('alternatives')
+  @ApiOperation({ summary: 'Get alternative rooms for conflict resolution' })
+  @ApiQuery({ name: 'tenantId', required: false })
+  @ApiQuery({ name: 'hotelId', required: false })
+  @ApiQuery({ name: 'conflictId', required: false })
+  @ApiResponse({ status: 200, description: 'Returns alternative rooms' })
+  @Resource(CasbinResource.ROOM)
+  @Action(CasbinAction.READ)
+  async getAlternativeRooms(
+    @Query('tenantId') tenantId?: string,
+    @Query('hotelId') hotelId?: string,
+    @Query('conflictId') conflictId?: string,
+    @Req() req?: any,
+  ) {
+    const params = {
+      tenantId: tenantId || req.user?.tenantId,
+      hotelId: hotelId || req.user?.hotelId,
+      conflictId,
+    };
+    
+    return this.inventoryService.getAlternativeRooms(params);
   }
 }

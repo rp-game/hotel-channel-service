@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Put, Delete, Query, UseGuards, Req } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Put, Delete, Query, UseGuards, Req, Patch } from '@nestjs/common';
 import { BookingService } from './booking.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ApiTags, ApiOperation, ApiQuery, ApiBody, ApiResponse, ApiParam } from '@nestjs/swagger';
@@ -304,5 +304,161 @@ export class BookingController {
     const limit = query.limit ? parseInt(query.limit, 10) : 10;
 
     return this.bookingService.getRecentActivities(tenantId, hotelId, limit);
+  }
+
+  // Advanced Booking Features
+
+  @Get('calendar-data')
+  @ApiOperation({ summary: 'Get booking calendar data' })
+  @ApiQuery({ name: 'tenantId', required: false })
+  @ApiQuery({ name: 'hotelId', required: false })
+  @ApiQuery({ name: 'startDate', required: true, description: 'Start date (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'endDate', required: true, description: 'End date (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'roomId', required: false, description: 'Filter by room ID' })
+  @ApiResponse({ status: 200, description: 'Calendar booking data' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.READ)
+  async getCalendarData(@Query() query: any, @Req() req: any) {
+    const tenantId = query.tenantId || req.user?.tenantId;
+    const hotelId = query.hotelId || req.user?.hotelId;
+    return this.bookingService.getCalendarData({ ...query, tenantId, hotelId });
+  }
+
+  @Post('quick-create')
+  @ApiOperation({ summary: 'Create quick booking' })
+  @ApiBody({ description: 'Quick booking data' })
+  @ApiResponse({ status: 201, description: 'Quick booking created successfully' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.CREATE)
+  async createQuickBooking(@Body() bookingData: any, @Req() req: any) {
+    if (!bookingData.tenantId && req.user?.tenantId) {
+      bookingData.tenantId = req.user.tenantId;
+    }
+    if (!bookingData.hotelId && req.user?.hotelId) {
+      bookingData.hotelId = req.user.hotelId;
+    }
+    if (!bookingData.createdBy && req.user?.id) {
+      bookingData.createdBy = req.user.id;
+    }
+    return this.bookingService.createQuickBooking(bookingData);
+  }
+
+  @Patch(':id/move')
+  @ApiOperation({ summary: 'Move booking to different dates or room' })
+  @ApiParam({ name: 'id', description: 'Booking ID' })
+  @ApiBody({ description: 'Move booking data' })
+  @ApiResponse({ status: 200, description: 'Booking moved successfully' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.UPDATE)
+  async moveBooking(
+    @Param('id') id: string,
+    @Body() moveData: any,
+    @Req() req: any
+  ) {
+    if (!moveData.tenantId && req.user?.tenantId) {
+      moveData.tenantId = req.user.tenantId;
+    }
+    if (!moveData.updatedBy && req.user?.id) {
+      moveData.updatedBy = req.user.id;
+    }
+    return this.bookingService.moveBooking(id, moveData);
+  }
+
+  // Booking Conflicts Management
+
+  @Get('conflicts')
+  @ApiOperation({ summary: 'Get booking conflicts' })
+  @ApiQuery({ name: 'tenantId', required: false })
+  @ApiQuery({ name: 'hotelId', required: false })
+  @ApiQuery({ name: 'status', required: false, description: 'Conflict status filter' })
+  @ApiResponse({ status: 200, description: 'List of booking conflicts' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.READ)
+  async getBookingConflicts(@Query() query: any, @Req() req: any) {
+    const tenantId = query.tenantId || req.user?.tenantId;
+    const hotelId = query.hotelId || req.user?.hotelId;
+    return this.bookingService.getBookingConflicts({ ...query, tenantId, hotelId });
+  }
+
+  @Post('conflicts/:id/auto-resolve')
+  @ApiOperation({ summary: 'Auto-resolve booking conflict' })
+  @ApiParam({ name: 'id', description: 'Conflict ID' })
+  @ApiResponse({ status: 200, description: 'Conflict auto-resolved' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.UPDATE)
+  async autoResolveConflict(@Param('id') id: string, @Req() req: any) {
+    const tenantId = req.user?.tenantId;
+    const resolvedBy = req.user?.id;
+    return this.bookingService.autoResolveConflict(id, { tenantId, resolvedBy });
+  }
+
+  @Post('conflicts/:id/resolve')
+  @ApiOperation({ summary: 'Manually resolve booking conflict' })
+  @ApiParam({ name: 'id', description: 'Conflict ID' })
+  @ApiBody({ description: 'Resolution data' })
+  @ApiResponse({ status: 200, description: 'Conflict resolved' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.UPDATE)
+  async resolveConflict(
+    @Param('id') id: string,
+    @Body() resolutionData: any,
+    @Req() req: any
+  ) {
+    if (!resolutionData.tenantId && req.user?.tenantId) {
+      resolutionData.tenantId = req.user.tenantId;
+    }
+    if (!resolutionData.resolvedBy && req.user?.id) {
+      resolutionData.resolvedBy = req.user.id;
+    }
+    return this.bookingService.resolveConflict(id, resolutionData);
+  }
+
+  @Patch('conflicts/:id/ignore')
+  @ApiOperation({ summary: 'Ignore booking conflict' })
+  @ApiParam({ name: 'id', description: 'Conflict ID' })
+  @ApiResponse({ status: 200, description: 'Conflict ignored' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.UPDATE)
+  async ignoreConflict(@Param('id') id: string, @Req() req: any) {
+    const tenantId = req.user?.tenantId;
+    const ignoredBy = req.user?.id;
+    return this.bookingService.ignoreConflict(id, { tenantId, ignoredBy });
+  }
+
+  // Smart Booking Features
+
+  @Post('smart-search')
+  @ApiOperation({ summary: 'Smart booking search with AI recommendations' })
+  @ApiBody({ description: 'Smart search criteria' })
+  @ApiResponse({ status: 200, description: 'Smart booking recommendations' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.READ)
+  async smartBookingSearch(@Body() searchData: any, @Req() req: any) {
+    if (!searchData.tenantId && req.user?.tenantId) {
+      searchData.tenantId = req.user.tenantId;
+    }
+    if (!searchData.hotelId && req.user?.hotelId) {
+      searchData.hotelId = req.user.hotelId;
+    }
+    return this.bookingService.smartBookingSearch(searchData);
+  }
+
+  @Post('smart-create')
+  @ApiOperation({ summary: 'Create smart booking with AI optimization' })
+  @ApiBody({ description: 'Smart booking data' })
+  @ApiResponse({ status: 201, description: 'Smart booking created successfully' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.CREATE)
+  async createSmartBooking(@Body() bookingData: any, @Req() req: any) {
+    if (!bookingData.tenantId && req.user?.tenantId) {
+      bookingData.tenantId = req.user.tenantId;
+    }
+    if (!bookingData.hotelId && req.user?.hotelId) {
+      bookingData.hotelId = req.user.hotelId;
+    }
+    if (!bookingData.createdBy && req.user?.id) {
+      bookingData.createdBy = req.user.id;
+    }
+    return this.bookingService.createSmartBooking(bookingData);
   }
 }

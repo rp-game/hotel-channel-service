@@ -16,6 +16,8 @@ import { BookingModule } from './booking/booking.module';
 import { CrmModule } from './crm/crm.module';
 import { PricingModule } from './pricing/pricing.module';
 import { FinancialModule } from './financial/financial.module';
+import { PaymentModule } from './payment/payment.module';
+import { ReportModule } from './report/report.module';
 import { RoomsModule } from './rooms/rooms.module';
 import { TimelineModule } from './timeline/timeline.module';
 import { HttpModule } from '@nestjs/axios';
@@ -39,6 +41,8 @@ import { HttpModule } from '@nestjs/axios';
     CrmModule,
     PricingModule,
     FinancialModule,
+    PaymentModule,
+    ReportModule,
     RoomsModule,
     TimelineModule,
   ],

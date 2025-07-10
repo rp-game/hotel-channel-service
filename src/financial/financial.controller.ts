@@ -194,6 +194,30 @@ export class FinancialController {
     return this.financialService.getServiceCategories({ ...query, tenantId, hotelId });
   }
 
+  @Get('additional-services/stats')
+  @ApiOperation({ summary: 'Get additional services statistics' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiResponse({ status: 200, description: 'Additional services statistics' })
+  @Resource(CasbinResource.ADDITIONAL_SERVICE)
+  @Action(CasbinAction.READ)
+  getAdditionalServicesStats(@Query() query: any, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    return this.financialService.getAdditionalServicesStats({ tenantId, hotelId });
+  }
+
+  @Get('additional-services/dashboard')
+  @ApiOperation({ summary: 'Get additional services dashboard data' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiResponse({ status: 200, description: 'Additional services dashboard data' })
+  @Resource(CasbinResource.ADDITIONAL_SERVICE)
+  @Action(CasbinAction.READ)
+  getAdditionalServicesDashboard(@Query() query: any, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    return this.financialService.getAdditionalServicesDashboard({ tenantId, hotelId });
+  }
+
   @Get('additional-services/:id')
   @ApiOperation({ summary: 'Get an additional service by ID' })
   @ApiParam({ name: 'id', description: 'Service ID' })
@@ -246,4 +270,86 @@ export class FinancialController {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     return this.financialService.deleteAdditionalService(id, { ...query, tenantId, hotelId });
   }
+
+  // Service booking endpoints
+  @Post('service-bookings')
+  @ApiOperation({ summary: 'Create a new service booking' })
+  @ApiResponse({ status: 201, description: 'Service booking created successfully' })
+  @Resource(CasbinResource.ADDITIONAL_SERVICE)
+  @Action(CasbinAction.CREATE)
+  createServiceBooking(@Body() bookingData: any, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, bookingData);
+    return this.financialService.createServiceBooking({ ...bookingData, tenantId, hotelId });
+  }
+
+  @Get('service-bookings')
+  @ApiOperation({ summary: 'Get all service bookings for a hotel' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiQuery({ name: 'serviceId', required: false, description: 'Filter by service ID' })
+  @ApiQuery({ name: 'customerId', required: false, description: 'Filter by customer ID' })
+  @ApiQuery({ name: 'status', required: false, description: 'Filter by booking status' })
+  @ApiQuery({ name: 'serviceDateFrom', required: false, description: 'Filter from service date (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'serviceDateTo', required: false, description: 'Filter to service date (YYYY-MM-DD)' })
+  @ApiResponse({ status: 200, description: 'List of service bookings' })
+  @Resource(CasbinResource.ADDITIONAL_SERVICE)
+  @Action(CasbinAction.READ)
+  getServiceBookings(@Query() query: any, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    return this.financialService.getServiceBookings({ ...query, tenantId, hotelId });
+  }
+
+  @Get('service-bookings/:id')
+  @ApiOperation({ summary: 'Get a service booking by ID' })
+  @ApiParam({ name: 'id', description: 'Booking ID' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiResponse({ status: 200, description: 'Service booking details' })
+  @Resource(CasbinResource.ADDITIONAL_SERVICE)
+  @Action(CasbinAction.READ)
+  getServiceBooking(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: any,
+    @Req() req: any
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    return this.financialService.getServiceBooking(id, { ...query, tenantId, hotelId });
+  }
+
+  @Patch('service-bookings/:id')
+  @ApiOperation({ summary: 'Update a service booking' })
+  @ApiParam({ name: 'id', description: 'Booking ID' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiResponse({ status: 200, description: 'Service booking updated successfully' })
+  @Resource(CasbinResource.ADDITIONAL_SERVICE)
+  @Action(CasbinAction.UPDATE)
+  updateServiceBooking(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() bookingData: any,
+    @Query() query: any,
+    @Req() req: any
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, { ...query, ...bookingData });
+    return this.financialService.updateServiceBooking(id, bookingData, { ...query, tenantId, hotelId });
+  }
+
+  @Delete('service-bookings/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a service booking' })
+  @ApiParam({ name: 'id', description: 'Booking ID' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiResponse({ status: 204, description: 'Service booking deleted successfully' })
+  @Resource(CasbinResource.ADDITIONAL_SERVICE)
+  @Action(CasbinAction.DELETE)
+  deleteServiceBooking(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: any,
+    @Req() req: any
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    return this.financialService.deleteServiceBooking(id, { ...query, tenantId, hotelId });
+  }
+
 }

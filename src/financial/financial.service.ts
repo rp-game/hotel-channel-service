@@ -1,27 +1,20 @@
-import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
-import { ConfigService } from '@nestjs/config';
+import { Injectable, HttpException, HttpStatus, Inject } from '@nestjs/common';
+import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
-import { AxiosError } from 'axios';
+import { NATS_SERVICE } from '../config/services';
 
 @Injectable()
 export class FinancialService {
-  private readonly financialServiceUrl: string;
-
   constructor(
-    private readonly httpService: HttpService,
-    private readonly configService: ConfigService,
-  ) {
-    this.financialServiceUrl = this.configService.get<string>('FINANCIAL_SERVICE_URL') || 'http://localhost:3006';
-  }
+    @Inject(NATS_SERVICE) private readonly natsClient: ClientProxy,
+  ) {}
 
   // Invoice operations
   async createInvoice(invoiceData: any) {
     try {
-      const response = await firstValueFrom(
-        this.httpService.post(`${this.financialServiceUrl}/invoices`, invoiceData)
+      return await firstValueFrom(
+        this.natsClient.send('payment.invoice.create', invoiceData)
       );
-      return response.data;
     } catch (error) {
       this.handleError(error);
     }
@@ -29,10 +22,9 @@ export class FinancialService {
 
   async getInvoices(params: any) {
     try {
-      const response = await firstValueFrom(
-        this.httpService.get(`${this.financialServiceUrl}/invoices`, { params })
+      return await firstValueFrom(
+        this.natsClient.send('payment.invoice.findAll', params)
       );
-      return response.data;
     } catch (error) {
       this.handleError(error);
     }
@@ -40,10 +32,9 @@ export class FinancialService {
 
   async getInvoice(id: string, params: any) {
     try {
-      const response = await firstValueFrom(
-        this.httpService.get(`${this.financialServiceUrl}/invoices/${id}`, { params })
+      return await firstValueFrom(
+        this.natsClient.send('payment.invoice.findOne', { id, ...params })
       );
-      return response.data;
     } catch (error) {
       this.handleError(error);
     }
@@ -51,10 +42,13 @@ export class FinancialService {
 
   async updateInvoice(id: string, invoiceData: any, params: any) {
     try {
-      const response = await firstValueFrom(
-        this.httpService.patch(`${this.financialServiceUrl}/invoices/${id}`, invoiceData, { params })
+      return await firstValueFrom(
+        this.natsClient.send('payment.invoice.update', {
+          id,
+          updateInvoiceDto: invoiceData,
+          ...params
+        })
       );
-      return response.data;
     } catch (error) {
       this.handleError(error);
     }
@@ -62,10 +56,9 @@ export class FinancialService {
 
   async deleteInvoice(id: string, params: any) {
     try {
-      const response = await firstValueFrom(
-        this.httpService.delete(`${this.financialServiceUrl}/invoices/${id}`, { params })
+      return await firstValueFrom(
+        this.natsClient.send('payment.invoice.remove', { id, ...params })
       );
-      return response.data;
     } catch (error) {
       this.handleError(error);
     }
@@ -73,10 +66,13 @@ export class FinancialService {
 
   async markInvoiceAsPaid(id: string, paidAmount: number, params: any) {
     try {
-      const response = await firstValueFrom(
-        this.httpService.post(`${this.financialServiceUrl}/invoices/${id}/mark-paid`, { paidAmount }, { params })
+      return await firstValueFrom(
+        this.natsClient.send('payment.invoice.markPaid', {
+          id,
+          paidAmount,
+          ...params
+        })
       );
-      return response.data;
     } catch (error) {
       this.handleError(error);
     }
@@ -84,10 +80,9 @@ export class FinancialService {
 
   async getFinancialStats(params: any) {
     try {
-      const response = await firstValueFrom(
-        this.httpService.get(`${this.financialServiceUrl}/invoices/stats`, { params })
+      return await firstValueFrom(
+        this.natsClient.send('payment.invoice.stats', params)
       );
-      return response.data;
     } catch (error) {
       this.handleError(error);
     }
@@ -96,10 +91,9 @@ export class FinancialService {
   // Additional services operations
   async createAdditionalService(serviceData: any) {
     try {
-      const response = await firstValueFrom(
-        this.httpService.post(`${this.financialServiceUrl}/billing/additional-services`, serviceData)
+      return await firstValueFrom(
+        this.natsClient.send('additional-services.service.create', serviceData)
       );
-      return response.data;
     } catch (error) {
       this.handleError(error);
     }
@@ -107,10 +101,9 @@ export class FinancialService {
 
   async getAdditionalServices(params: any) {
     try {
-      const response = await firstValueFrom(
-        this.httpService.get(`${this.financialServiceUrl}/billing/additional-services`, { params })
+      return await firstValueFrom(
+        this.natsClient.send('additional-services.service.findAll', params)
       );
-      return response.data;
     } catch (error) {
       this.handleError(error);
     }
@@ -118,10 +111,9 @@ export class FinancialService {
 
   async getAdditionalService(id: string, params: any) {
     try {
-      const response = await firstValueFrom(
-        this.httpService.get(`${this.financialServiceUrl}/billing/additional-services/${id}`, { params })
+      return await firstValueFrom(
+        this.natsClient.send('additional-services.service.findOne', { id, ...params })
       );
-      return response.data;
     } catch (error) {
       this.handleError(error);
     }
@@ -129,10 +121,13 @@ export class FinancialService {
 
   async updateAdditionalService(id: string, serviceData: any, params: any) {
     try {
-      const response = await firstValueFrom(
-        this.httpService.patch(`${this.financialServiceUrl}/billing/additional-services/${id}`, serviceData, { params })
+      return await firstValueFrom(
+        this.natsClient.send('additional-services.service.update', {
+          id,
+          updateServiceDto: serviceData,
+          ...params
+        })
       );
-      return response.data;
     } catch (error) {
       this.handleError(error);
     }
@@ -140,10 +135,9 @@ export class FinancialService {
 
   async deleteAdditionalService(id: string, params: any) {
     try {
-      const response = await firstValueFrom(
-        this.httpService.delete(`${this.financialServiceUrl}/billing/additional-services/${id}`, { params })
+      return await firstValueFrom(
+        this.natsClient.send('additional-services.service.remove', { id, ...params })
       );
-      return response.data;
     } catch (error) {
       this.handleError(error);
     }
@@ -151,21 +145,106 @@ export class FinancialService {
 
   async getServiceCategories(params: any) {
     try {
-      const response = await firstValueFrom(
-        this.httpService.get(`${this.financialServiceUrl}/billing/additional-services/categories`, { params })
+      // Return predefined categories from the enum
+      return {
+        categories: [
+          'ROOM_SERVICE',
+          'SPA_WELLNESS',
+          'TRANSPORTATION',
+          'FOOD_BEVERAGE',
+          'LAUNDRY_CLEANING',
+          'BUSINESS_SERVICES',
+          'ENTERTAINMENT',
+          'CONCIERGE',
+          'PET_SERVICES',
+          'OTHER'
+        ]
+      };
+    } catch (error) {
+      this.handleError(error);
+    }
+  }
+
+  // Service booking operations
+  async createServiceBooking(bookingData: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('additional-services.booking.create', bookingData)
       );
-      return response.data;
+    } catch (error) {
+      this.handleError(error);
+    }
+  }
+
+  async getServiceBookings(params: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('additional-services.booking.findAll', params)
+      );
+    } catch (error) {
+      this.handleError(error);
+    }
+  }
+
+  async getServiceBooking(id: string, params: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('additional-services.booking.findOne', { id, ...params })
+      );
+    } catch (error) {
+      this.handleError(error);
+    }
+  }
+
+  async updateServiceBooking(id: string, bookingData: any, params: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('additional-services.booking.update', {
+          id,
+          updateBookingDto: bookingData,
+          ...params
+        })
+      );
+    } catch (error) {
+      this.handleError(error);
+    }
+  }
+
+  async deleteServiceBooking(id: string, params: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('additional-services.booking.remove', { id, ...params })
+      );
+    } catch (error) {
+      this.handleError(error);
+    }
+  }
+
+  async getAdditionalServicesStats(params: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('additional-services.stats', params)
+      );
+    } catch (error) {
+      this.handleError(error);
+    }
+  }
+
+  async getAdditionalServicesDashboard(params: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('additional-services.dashboard', params)
+      );
     } catch (error) {
       this.handleError(error);
     }
   }
 
   private handleError(error: any) {
-    if (error.response) {
-      const axiosError = error as AxiosError;
+    if (error && error.message) {
       throw new HttpException(
-        axiosError.response?.data || 'Financial service error',
-        axiosError.response?.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || 'Financial service error',
+        error.statusCode || HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
     throw new HttpException(
