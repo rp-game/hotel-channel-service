@@ -1,10 +1,27 @@
 import { Module } from '@nestjs/common';
-import { HttpModule } from '@nestjs/axios';
+import { ClientsModule, Transport } from '@nestjs/microservices';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { BookingController } from './booking.controller';
 import { BookingService } from './booking.service';
+import { NATS_SERVICE } from '../config/services';
 
 @Module({
-  imports: [HttpModule],
+  imports: [
+    ClientsModule.registerAsync([
+      {
+        name: NATS_SERVICE,
+        imports: [ConfigModule],
+        useFactory: (configService: ConfigService) => ({
+          transport: Transport.NATS,
+          options: {
+            servers: [configService.get<string>('NATS_URL', 'nats://localhost:4222')],
+            queue: 'booking_queue',
+          },
+        }),
+        inject: [ConfigService],
+      },
+    ]),
+  ],
   controllers: [BookingController],
   providers: [BookingService],
   exports: [BookingService],

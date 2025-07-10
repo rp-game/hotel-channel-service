@@ -1,36 +1,22 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
-import { catchError, firstValueFrom } from 'rxjs';
-import { AxiosError } from 'axios';
-import { ConfigService } from '@nestjs/config';
-import { SERVICES } from '../config/services';
+import { Injectable, Logger, Inject } from '@nestjs/common';
+import { ClientProxy } from '@nestjs/microservices';
+import { firstValueFrom } from 'rxjs';
+import { NATS_SERVICE } from '../config/services';
 
 @Injectable()
 export class BookingService {
   private readonly logger = new Logger(BookingService.name);
-  private readonly bookingServiceUrl: string;
 
   constructor(
-    private readonly httpService: HttpService,
-    private readonly configService: ConfigService,
-  ) {
-    this.bookingServiceUrl = this.configService.get('BOOKING_SERVICE_URL') || SERVICES.BOOKING.BASE_URL;
-  }
+    @Inject(NATS_SERVICE) private readonly natsClient: ClientProxy,
+  ) {}
 
   // Booking Management APIs
   async createBooking(bookingData: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .post(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}`, bookingData)
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error creating booking: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.create', bookingData)
       );
-      return data;
     } catch (error) {
       this.logger.error(`Failed to create booking: ${error.message}`);
       throw error;
@@ -39,59 +25,31 @@ export class BookingService {
 
   async findBookings(params: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .get(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}`, {
-            params,
-          })
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error finding bookings: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.find_all', params)
       );
-      return data;
     } catch (error) {
       this.logger.error(`Failed to find bookings: ${error.message}`);
       throw error;
     }
   }
 
-  async getBookingById(id: string, tenantId: string, hotelId: string) {
+  async findBookingById(id: string, params: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .get(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/${id}`, {
-            params: { tenantId, hotelId },
-          })
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error getting booking by ID: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.find_one', { id, ...params })
       );
-      return data;
     } catch (error) {
-      this.logger.error(`Failed to get booking by ID: ${error.message}`);
+      this.logger.error(`Failed to find booking: ${error.message}`);
       throw error;
     }
   }
 
   async updateBooking(id: string, updateData: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .put(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/${id}`, updateData)
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error updating booking: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.update', { id, updateData })
       );
-      return data;
     } catch (error) {
       this.logger.error(`Failed to update booking: ${error.message}`);
       throw error;
@@ -100,38 +58,42 @@ export class BookingService {
 
   async cancelBooking(id: string, params: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .post(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/${id}/cancel`, null, {
-            params,
-          })
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error canceling booking: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.cancel', { id, ...params })
       );
-      return data;
     } catch (error) {
       this.logger.error(`Failed to cancel booking: ${error.message}`);
       throw error;
     }
   }
 
+  async deleteBooking(id: string, params: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('booking.delete', { id, ...params })
+      );
+    } catch (error) {
+      this.logger.error(`Failed to delete booking: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async confirmBooking(id: string, params: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('booking.confirm', { id, ...params })
+      );
+    } catch (error) {
+      this.logger.error(`Failed to confirm booking: ${error.message}`);
+      throw error;
+    }
+  }
+
   async checkInBooking(id: string, checkInData: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .post(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/${id}/check-in`, checkInData)
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error checking in booking: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.check_in', { id, checkInBookingDto: checkInData })
       );
-      return data;
     } catch (error) {
       this.logger.error(`Failed to check in booking: ${error.message}`);
       throw error;
@@ -140,36 +102,42 @@ export class BookingService {
 
   async checkOutBooking(id: string, checkOutData: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .post(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/${id}/check-out`, checkOutData)
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error checking out booking: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.check_out', { id, checkOutBookingDto: checkOutData })
       );
-      return data;
     } catch (error) {
       this.logger.error(`Failed to check out booking: ${error.message}`);
       throw error;
     }
   }
 
+  async modifyBooking(id: string, modificationData: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('booking.modify', { id, modificationData })
+      );
+    } catch (error) {
+      this.logger.error(`Failed to modify booking: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async assignRoom(id: string, roomData: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('booking.assign_room', { id, ...roomData })
+      );
+    } catch (error) {
+      this.logger.error(`Failed to assign room: ${error.message}`);
+      throw error;
+    }
+  }
+
   async addBookingService(id: string, serviceData: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .post(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/${id}/services`, serviceData)
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error adding booking service: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.add_service', { id, addServiceDto: serviceData })
       );
-      return data;
     } catch (error) {
       this.logger.error(`Failed to add booking service: ${error.message}`);
       throw error;
@@ -178,164 +146,88 @@ export class BookingService {
 
   async addBookingPayment(id: string, paymentData: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .post(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/${id}/payments`, paymentData)
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error adding booking payment: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.add_payment', { id, addPaymentDto: paymentData })
       );
-      return data;
     } catch (error) {
       this.logger.error(`Failed to add booking payment: ${error.message}`);
       throw error;
     }
   }
 
-  async getBookingStats(params: any) {
+  async splitBooking(id: string, splitData: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .get(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/stats/summary`, {
-            params,
-          })
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error getting booking stats: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.split', { id, splitData })
       );
-      return data;
     } catch (error) {
-      this.logger.error(`Failed to get booking stats: ${error.message}`);
+      this.logger.error(`Failed to split booking: ${error.message}`);
       throw error;
     }
   }
 
-  async getPendingCheckins(params: any) {
+  // Room Assignment APIs
+  async getUnassignedBookings(params: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .get(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/pending-checkins`, {
-            params,
-          })
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error getting pending checkins: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('bookings.unassigned.get', params)
       );
-      return data;
     } catch (error) {
-      this.logger.error(`Failed to get pending checkins: ${error.message}`);
+      this.logger.error(`Failed to get unassigned bookings: ${error.message}`);
       throw error;
     }
   }
 
-  async getRecentActivities(tenantId: string, hotelId: string, limit: number = 10) {
+  async getRoomAssignments(params: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .get(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/recent-activities`, {
-            params: { tenantId, hotelId, limit },
-          })
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error getting recent activities: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.assignments.get', params)
       );
-      return data;
     } catch (error) {
-      this.logger.error(`Failed to get recent activities: ${error.message}`);
+      this.logger.error(`Failed to get room assignments: ${error.message}`);
       throw error;
     }
   }
 
-  // Advanced Booking Features
-
-  async getCalendarData(params: any) {
+  async createRoomAssignment(assignmentData: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .get(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/calendar-data`, {
-            params,
-          })
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error getting calendar data: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.assignment.create', assignmentData)
       );
-      return data;
     } catch (error) {
-      this.logger.error(`Failed to get calendar data: ${error.message}`);
+      this.logger.error(`Failed to create room assignment: ${error.message}`);
       throw error;
     }
   }
 
-  async createQuickBooking(bookingData: any) {
+  async updateRoomAssignment(id: string, updateData: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .post(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/quick-create`, bookingData)
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error creating quick booking: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.assignment.update', { id, updateData })
       );
-      return data;
     } catch (error) {
-      this.logger.error(`Failed to create quick booking: ${error.message}`);
+      this.logger.error(`Failed to update room assignment: ${error.message}`);
       throw error;
     }
   }
 
-  async moveBooking(id: string, moveData: any) {
+  async removeRoomAssignment(id: string, params: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .patch(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/${id}/move`, moveData)
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error moving booking: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.assignment.remove', { id, ...params })
       );
-      return data;
     } catch (error) {
-      this.logger.error(`Failed to move booking: ${error.message}`);
+      this.logger.error(`Failed to remove room assignment: ${error.message}`);
       throw error;
     }
   }
 
   // Booking Conflicts Management
-
   async getBookingConflicts(params: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .get(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/conflicts`, {
-            params,
-          })
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error getting booking conflicts: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.conflicts.get', params)
       );
-      return data;
     } catch (error) {
       this.logger.error(`Failed to get booking conflicts: ${error.message}`);
       throw error;
@@ -344,36 +236,20 @@ export class BookingService {
 
   async autoResolveConflict(id: string, data: any) {
     try {
-      const { data: result } = await firstValueFrom(
-        this.httpService
-          .post(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/conflicts/${id}/auto-resolve`, data)
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error auto-resolving conflict: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.conflicts.autoResolve', { id, ...data })
       );
-      return result;
     } catch (error) {
-      this.logger.error(`Failed to auto-resolve conflict: ${error.message}`);
+      this.logger.error(`Failed to auto resolve conflict: ${error.message}`);
       throw error;
     }
   }
 
-  async resolveConflict(id: string, resolutionData: any) {
+  async resolveConflict(id: string, resolutionData: any, data: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .post(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/conflicts/${id}/resolve`, resolutionData)
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error resolving conflict: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.conflicts.resolve', { id, resolutionData, ...data })
       );
-      return data;
     } catch (error) {
       this.logger.error(`Failed to resolve conflict: ${error.message}`);
       throw error;
@@ -382,57 +258,155 @@ export class BookingService {
 
   async ignoreConflict(id: string, data: any) {
     try {
-      const { data: result } = await firstValueFrom(
-        this.httpService
-          .patch(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/conflicts/${id}/ignore`, data)
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error ignoring conflict: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.conflicts.ignore', { id, ...data })
       );
-      return result;
     } catch (error) {
       this.logger.error(`Failed to ignore conflict: ${error.message}`);
       throw error;
     }
   }
 
-  // Smart Booking Features
+  // Booking Analytics and Statistics
+  async getBookingStats(params: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('booking.stats', params)
+      );
+    } catch (error) {
+      this.logger.error(`Failed to get booking stats: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async getRevenueStats(params: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('booking.revenue.stats', params)
+      );
+    } catch (error) {
+      this.logger.error(`Failed to get revenue stats: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async getOccupancyStats(params: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('booking.occupancy.stats', params)
+      );
+    } catch (error) {
+      this.logger.error(`Failed to get occupancy stats: ${error.message}`);
+      throw error;
+    }
+  }
+
+  // Booking Timeline and Calendar
+  async getBookingTimeline(params: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('booking.timeline.get', params)
+      );
+    } catch (error) {
+      this.logger.error(`Failed to get booking timeline: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async getBookingCalendar(params: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('booking.calendar.get', params)
+      );
+    } catch (error) {
+      this.logger.error(`Failed to get booking calendar: ${error.message}`);
+      throw error;
+    }
+  }
+
+  // Additional methods needed by controller
+  async getPendingCheckins(params: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('booking.checkins.pending', params)
+      );
+    } catch (error) {
+      this.logger.error(`Failed to get pending checkins: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async getBookingById(id: string, tenantId: string, hotelId: string) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('booking.get_by_id', { bookingId: id })
+      );
+    } catch (error) {
+      this.logger.error(`Failed to get booking by ID: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async getRecentActivities(tenantId: string, hotelId: string, limit?: number) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('booking.recent_activities', { tenantId, hotelId, limit })
+      );
+    } catch (error) {
+      this.logger.error(`Failed to get recent activities: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async getCalendarData(params: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('booking.calendar.data', params)
+      );
+    } catch (error) {
+      this.logger.error(`Failed to get calendar data: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async createQuickBooking(bookingData: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('booking.quick.create', bookingData)
+      );
+    } catch (error) {
+      this.logger.error(`Failed to create quick booking: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async moveBooking(id: string, moveData: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('booking.move', { id, moveData })
+      );
+    } catch (error) {
+      this.logger.error(`Failed to move booking: ${error.message}`);
+      throw error;
+    }
+  }
 
   async smartBookingSearch(searchData: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .post(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/smart-search`, searchData)
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error in smart booking search: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.search.smart', searchData)
       );
-      return data;
     } catch (error) {
-      this.logger.error(`Failed smart booking search: ${error.message}`);
+      this.logger.error(`Failed to perform smart booking search: ${error.message}`);
       throw error;
     }
   }
 
   async createSmartBooking(bookingData: any) {
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .post(`${this.bookingServiceUrl}${SERVICES.BOOKING.ENDPOINTS.BOOKINGS}/smart-create`, bookingData)
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error creating smart booking: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.natsClient.send('booking.smart.create', bookingData)
       );
-      return data;
     } catch (error) {
       this.logger.error(`Failed to create smart booking: ${error.message}`);
       throw error;

@@ -119,6 +119,20 @@ export class BookingController {
     return this.bookingService.getPendingCheckins(query);
   }
 
+  @Get('conflicts')
+  @ApiOperation({ summary: 'Get booking conflicts' })
+  @ApiQuery({ name: 'tenantId', required: false })
+  @ApiQuery({ name: 'hotelId', required: false })
+  @ApiQuery({ name: 'status', required: false, description: 'Conflict status filter' })
+  @ApiResponse({ status: 200, description: 'List of booking conflicts' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.READ)
+  async getBookingConflicts(@Query() query: any, @Req() req: any) {
+    const tenantId = query.tenantId || req.user?.tenantId;
+    const hotelId = query.hotelId || req.user?.hotelId;
+    return this.bookingService.getBookingConflicts({ ...query, tenantId, hotelId });
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get booking by ID' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
@@ -366,20 +380,6 @@ export class BookingController {
 
   // Booking Conflicts Management
 
-  @Get('conflicts')
-  @ApiOperation({ summary: 'Get booking conflicts' })
-  @ApiQuery({ name: 'tenantId', required: false })
-  @ApiQuery({ name: 'hotelId', required: false })
-  @ApiQuery({ name: 'status', required: false, description: 'Conflict status filter' })
-  @ApiResponse({ status: 200, description: 'List of booking conflicts' })
-  @Resource(CasbinResource.BOOKING)
-  @Action(CasbinAction.READ)
-  async getBookingConflicts(@Query() query: any, @Req() req: any) {
-    const tenantId = query.tenantId || req.user?.tenantId;
-    const hotelId = query.hotelId || req.user?.hotelId;
-    return this.bookingService.getBookingConflicts({ ...query, tenantId, hotelId });
-  }
-
   @Post('conflicts/:id/auto-resolve')
   @ApiOperation({ summary: 'Auto-resolve booking conflict' })
   @ApiParam({ name: 'id', description: 'Conflict ID' })
@@ -410,7 +410,7 @@ export class BookingController {
     if (!resolutionData.resolvedBy && req.user?.id) {
       resolutionData.resolvedBy = req.user.id;
     }
-    return this.bookingService.resolveConflict(id, resolutionData);
+    return this.bookingService.resolveConflict(id, resolutionData, { tenantId: req.user?.tenantId });
   }
 
   @Patch('conflicts/:id/ignore')
