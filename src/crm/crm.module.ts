@@ -2,7 +2,8 @@ import { Module } from '@nestjs/common';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { CasbinModule } from '../casbin/casbin.module';
-import { CrmController } from './crm.controller';
+import { CrmController, CrmGuestController } from './crm.controller';
+import { PointsExpirationController } from './points-expiration.controller';
 import { NATS_SERVICE } from '../config/services';
 
 @Module({
@@ -23,7 +24,7 @@ import { NATS_SERVICE } from '../config/services';
       },
     ]),
   ],
-  controllers: [CrmController],
+  controllers: [CrmController, CrmGuestController, PointsExpirationController],
   providers: [], // No new providers needed here, controller uses injected client
 })
 export class CrmModule {}

@@ -23,21 +23,15 @@ export class InventoryService {
   async getAllRooms(params: any) {
     const { tenantId, hotelId, status } = params;
     try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .get(`${this.inventoryServiceUrl}/api${SERVICES.INVENTORY.ENDPOINTS.ROOMS}`, {
-            params: { tenantId, hotelId, status },
-          })
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error getting all rooms: ${error.message}`);
-              throw error;
-            }),
-          ),
+      return await firstValueFrom(
+        this.inventoryClient.send('inventory.rooms.findAll', {
+          tenantId,
+          hotelId,
+          status
+        })
       );
-      return data;
     } catch (error) {
-      this.logger.error(`Failed to get all rooms: ${error.message}`);
+      this.logger.error(`Failed to get all rooms via NATS: ${error.message}`);
       throw error;
     }
   }
@@ -141,6 +135,82 @@ export class InventoryService {
       return result;
     } catch (error) {
       this.logger.error(`Failed to get room status via NATS: ${error.message}`);
+      throw error;
+    }
+  }
+
+  // Room Types Management APIs
+  async getRoomTypes(params: any) {
+    const { tenantId, hotelId } = params;
+    try {
+      const result = await firstValueFrom(
+        this.inventoryClient.send('room-types.findAll', {
+          tenantId,
+          hotelId,
+        })
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to get room types: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async createRoomType(roomTypeData: any) {
+    try {
+      const result = await firstValueFrom(
+        this.inventoryClient.send('room-types.create', roomTypeData)
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to create room type: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async updateRoomType(id: string, roomTypeData: any) {
+    try {
+      const result = await firstValueFrom(
+        this.inventoryClient.send('room-types.update', {
+          id,
+          ...roomTypeData,
+        })
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to update room type: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async deleteRoomType(id: string, params: any) {
+    try {
+      const result = await firstValueFrom(
+        this.inventoryClient.send('room-types.delete', {
+          id,
+          ...params,
+        })
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to delete room type: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async getAlternativeRooms(params: any) {
+    const { tenantId, hotelId, conflictId } = params;
+    try {
+      const result = await firstValueFrom(
+        this.inventoryClient.send('rooms.alternatives.get', {
+          tenantId,
+          hotelId,
+          conflictId,
+        })
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to get alternative rooms: ${error.message}`);
       throw error;
     }
   }
