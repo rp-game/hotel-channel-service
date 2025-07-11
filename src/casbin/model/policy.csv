@@ -4,18 +4,86 @@
 
 # === PLATFORM LEVEL ROLES ===
 
-# SYSTEM_ADMIN - Full system access across all tenants
+# SYSTEM_ADMIN - Full system access across all tenants (Emergency only)
 p, SYSTEM_ADMIN, *, *, *, *
 
-# PLATFORM_SUPPORT - Read/list everything + specific update permissions
+# PLATFORM_ADMIN - Full platform administrative access
+p, PLATFORM_ADMIN, platform, *, *, *
+p, PLATFORM_ADMIN, tenant, *, *, *
+p, PLATFORM_ADMIN, tenant_subscription, *, *, *
+p, PLATFORM_ADMIN, tenant_onboarding, *, *, *
+p, PLATFORM_ADMIN, tenant_hierarchy, *, *, *
+p, PLATFORM_ADMIN, hotel_chain, *, *, *
+p, PLATFORM_ADMIN, hotel, *, *, *
+p, PLATFORM_ADMIN, user, *, *, *
+p, PLATFORM_ADMIN, platform_config, *, *, *
+p, PLATFORM_ADMIN, system_monitoring, *, *, *
+p, PLATFORM_ADMIN, system_logs, *, *, *
+p, PLATFORM_ADMIN, cross_tenant_analytics, *, *, *
+p, PLATFORM_ADMIN, platform_billing, *, *, *
+p, PLATFORM_ADMIN, platform_users, *, *, *
+p, PLATFORM_ADMIN, booking, *, *, *
+p, PLATFORM_ADMIN, reservation, *, *, *
+p, PLATFORM_ADMIN, customer, *, *, *
+p, PLATFORM_ADMIN, room, *, *, *
+p, PLATFORM_ADMIN, invoice, *, *, *
+p, PLATFORM_ADMIN, payment, *, *, *
+p, PLATFORM_ADMIN, report, *, *, *
+
+# PLATFORM_OPERATIONS - Operations and support
+p, PLATFORM_OPERATIONS, platform, read, *, *
+p, PLATFORM_OPERATIONS, tenant, read, *, *
+p, PLATFORM_OPERATIONS, tenant_onboarding, *, *, *
+p, PLATFORM_OPERATIONS, hotel_chain, read, *, *
+p, PLATFORM_OPERATIONS, hotel, read, *, *
+p, PLATFORM_OPERATIONS, customer, update, *, *
+p, PLATFORM_OPERATIONS, booking, update, *, *
+p, PLATFORM_OPERATIONS, booking, cancel, *, *
+p, PLATFORM_OPERATIONS, system_monitoring, *, *, *
+p, PLATFORM_OPERATIONS, system_logs, *, *, *
+p, PLATFORM_OPERATIONS, cross_tenant_analytics, read, *, *
+p, PLATFORM_OPERATIONS, platform_config, read, *, *
+
+# PLATFORM_BILLING - Billing and subscription management
+p, PLATFORM_BILLING, platform, read, *, *
+p, PLATFORM_BILLING, tenant, read, *, *
+p, PLATFORM_BILLING, tenant_subscription, *, *, *
+p, PLATFORM_BILLING, platform_billing, *, *, *
+p, PLATFORM_BILLING, payment, read, *, *
+p, PLATFORM_BILLING, invoice, *, *, *
+p, PLATFORM_BILLING, report, read, *, *
+p, PLATFORM_BILLING, cross_tenant_analytics, read, *, *
+p, PLATFORM_BILLING, system_monitoring, read, *, *
+
+# PLATFORM_ANALYTICS - Analytics and reporting
+p, PLATFORM_ANALYTICS, platform, read, *, *
+p, PLATFORM_ANALYTICS, tenant, read, *, *
+p, PLATFORM_ANALYTICS, hotel_chain, read, *, *
+p, PLATFORM_ANALYTICS, hotel, read, *, *
+p, PLATFORM_ANALYTICS, customer, read, *, *
+p, PLATFORM_ANALYTICS, booking, read, *, *
+p, PLATFORM_ANALYTICS, cross_tenant_analytics, *, *, *
+p, PLATFORM_ANALYTICS, report, read, *, *
+p, PLATFORM_ANALYTICS, analytics, read, *, *
+p, PLATFORM_ANALYTICS, system_monitoring, read, *, *
+p, PLATFORM_ANALYTICS, system_logs, read, *, *
+
+# PLATFORM_SUPPORT - Legacy support role (read/list everything + specific updates)
 p, PLATFORM_SUPPORT, *, read, *, *
 p, PLATFORM_SUPPORT, *, list, *, *
 p, PLATFORM_SUPPORT, customer, update, *, *
 p, PLATFORM_SUPPORT, booking, update, *, *
 p, PLATFORM_SUPPORT, booking, cancel, *, *
+p, PLATFORM_SUPPORT, platform, read, *, *
+p, PLATFORM_SUPPORT, system_monitoring, read, *, *
+p, PLATFORM_SUPPORT, system_logs, read, *, *
 
 # === POLICY ACCESS FOR ALL AUTHENTICATED ROLES ===
 p, SYSTEM_ADMIN, policy, read, *, *
+p, PLATFORM_ADMIN, policy, read, *, *
+p, PLATFORM_OPERATIONS, policy, read, *, *
+p, PLATFORM_BILLING, policy, read, *, *
+p, PLATFORM_ANALYTICS, policy, read, *, *
 p, PLATFORM_SUPPORT, policy, read, *, *
 p, CHAIN_OWNER, policy, read, *, *
 p, CHAIN_MANAGER, policy, read, *, *

@@ -5,6 +5,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
+import { TenantsModule } from './tenants/tenants.module';
 import { HousekeepingModule } from './housekeeping/housekeeping.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { JwtExtractionMiddleware } from './auth/middleware/jwt-extraction.middleware';
@@ -20,6 +21,7 @@ import { PaymentModule } from './payment/payment.module';
 import { ReportModule } from './report/report.module';
 import { RoomsModule } from './rooms/rooms.module';
 import { TimelineModule } from './timeline/timeline.module';
+import { PlatformModule } from './platform/platform.module';
 import { HttpModule } from '@nestjs/axios';
 
 @Module({
@@ -34,6 +36,7 @@ import { HttpModule } from '@nestjs/axios';
     // Feature Modules
     AuthModule,
     UsersModule,
+    TenantsModule,
     CasbinModule.register(),
     InventoryModule,
     BookingModule,
@@ -45,6 +48,7 @@ import { HttpModule } from '@nestjs/axios';
     ReportModule,
     RoomsModule,
     TimelineModule,
+    PlatformModule,
   ],
   controllers: [AppController],
   providers: [

@@ -1,0 +1,433 @@
+import { Injectable, Inject, Logger } from '@nestjs/common';
+import { ClientProxy } from '@nestjs/microservices';
+import { firstValueFrom } from 'rxjs';
+
+@Injectable()
+export class HotelChainsService {
+  private readonly logger = new Logger(HotelChainsService.name);
+
+  constructor(
+    @Inject('INVENTORY_SERVICE') private inventoryClient: ClientProxy,
+    @Inject('USER_SERVICE') private userClient: ClientProxy,
+    @Inject('CRM_SERVICE') private crmClient: ClientProxy,
+  ) {}
+
+  async findAll(filters: any = {}) {
+    try {
+      this.logger.log('Fetching all hotel chains with filters:', filters);
+      
+      const chains = await firstValueFrom(
+        this.inventoryClient.send('hotel-chains.findAll', filters)
+      );
+
+      // Enrich with hotel count and basic stats
+      const enrichedChains = await Promise.all(
+        chains.map(async (chain: any) => {
+          try {
+            const hotels = await this.getChainHotels(chain.id);
+            return {
+              ...chain,
+              hotelCount: hotels?.length || 0,
+              countries: [...new Set(hotels?.map((h: any) => h.country))],
+              cities: [...new Set(hotels?.map((h: any) => h.city))]
+            };
+          } catch (error) {
+            this.logger.warn(`Failed to enrich chain ${chain.id}:`, error);
+            return chain;
+          }
+        })
+      );
+
+      return enrichedChains;
+    } catch (error) {
+      this.logger.error('Failed to fetch hotel chains:', error);
+      throw error;
+    }
+  }
+
+  async findOne(id: string) {
+    try {
+      this.logger.log(`Fetching hotel chain with ID: ${id}`);
+      
+      const chain = await firstValueFrom(
+        this.inventoryClient.send('hotel-chains.findOne', { id })
+      );
+
+      if (!chain) {
+        throw new Error(`Hotel chain with ID ${id} not found`);
+      }
+
+      // Get chain hotels and analytics
+      const [hotels, analytics, standards] = await Promise.allSettled([
+        this.getChainHotels(id),
+        this.getChainAnalytics(id),
+        this.getBrandStandards(id)
+      ]);
+
+      return {
+        ...chain,
+        hotels: hotels.status === 'fulfilled' ? hotels.value : [],
+        hotelCount: hotels.status === 'fulfilled' ? hotels.value?.length || 0 : 0,
+        analytics: analytics.status === 'fulfilled' ? analytics.value : null,
+        brandStandards: standards.status === 'fulfilled' ? standards.value : null
+      };
+    } catch (error) {
+      this.logger.error(`Failed to fetch hotel chain ${id}:`, error);
+      throw error;
+    }
+  }
+
+  async create(createHotelChainDto: any) {
+    try {
+      this.logger.log('Creating new hotel chain:', createHotelChainDto);
+
+      // Validate tenant if provided
+      if (createHotelChainDto.tenantId) {
+        const tenant = await firstValueFrom(
+          this.userClient.send('tenants.findById', { id: createHotelChainDto.tenantId })
+        );
+
+        if (!tenant) {
+          throw new Error(`Tenant with ID ${createHotelChainDto.tenantId} not found`);
+        }
+      }
+
+      const chain = await firstValueFrom(
+        this.inventoryClient.send('hotel-chains.create', createHotelChainDto)
+      );
+
+      // Initialize default brand standards
+      if (chain.id) {
+        await this.initializeDefaultBrandStandards(chain.id);
+      }
+
+      this.logger.log(`Hotel chain created successfully with ID: ${chain.id}`);
+      return chain;
+    } catch (error) {
+      this.logger.error('Failed to create hotel chain:', error);
+      throw error;
+    }
+  }
+
+  async update(id: string, updateHotelChainDto: any) {
+    try {
+      this.logger.log(`Updating hotel chain ${id}:`, updateHotelChainDto);
+
+      const chain = await firstValueFrom(
+        this.inventoryClient.send('hotel-chains.update', { id, ...updateHotelChainDto })
+      );
+
+      this.logger.log(`Hotel chain ${id} updated successfully`);
+      return chain;
+    } catch (error) {
+      this.logger.error(`Failed to update hotel chain ${id}:`, error);
+      throw error;
+    }
+  }
+
+  async remove(id: string) {
+    try {
+      this.logger.log(`Deleting hotel chain ${id}`);
+
+      // Check if chain has hotels
+      const hotels = await this.getChainHotels(id);
+      if (hotels && hotels.length > 0) {
+        throw new Error('Cannot delete hotel chain that has hotels. Remove hotels first.');
+      }
+
+      const result = await firstValueFrom(
+        this.inventoryClient.send('hotel-chains.delete', { id })
+      );
+
+      this.logger.log(`Hotel chain ${id} deleted successfully`);
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to delete hotel chain ${id}:`, error);
+      throw error;
+    }
+  }
+
+  async getChainHotels(chainId: string, filters: any = {}) {
+    try {
+      this.logger.log(`Fetching hotels for chain ${chainId} with filters:`, filters);
+
+      const hotels = await firstValueFrom(
+        this.inventoryClient.send('hotels.findByChain', { chainId, ...filters })
+      );
+
+      return hotels;
+    } catch (error) {
+      this.logger.error(`Failed to fetch hotels for chain ${chainId}:`, error);
+      throw error;
+    }
+  }
+
+  async addHotelToChain(chainId: string, createHotelDto: any) {
+    try {
+      this.logger.log(`Adding hotel to chain ${chainId}:`, createHotelDto);
+
+      // Verify chain exists
+      await this.findOne(chainId);
+
+      // Create hotel with chain reference
+      const hotelData = {
+        ...createHotelDto,
+        chainId
+      };
+
+      const hotel = await firstValueFrom(
+        this.inventoryClient.send('hotels.create', hotelData)
+      );
+
+      // Apply chain brand standards to new hotel
+      await this.applyBrandStandardsToHotel(chainId, hotel.id);
+
+      this.logger.log(`Hotel ${hotel.id} added to chain ${chainId} successfully`);
+      return hotel;
+    } catch (error) {
+      this.logger.error(`Failed to add hotel to chain ${chainId}:`, error);
+      throw error;
+    }
+  }
+
+  async removeHotelFromChain(chainId: string, hotelId: string) {
+    try {
+      this.logger.log(`Removing hotel ${hotelId} from chain ${chainId}`);
+
+      // Update hotel to remove chain reference
+      const hotel = await firstValueFrom(
+        this.inventoryClient.send('hotels.update', { 
+          id: hotelId,
+          chainId: null
+        })
+      );
+
+      this.logger.log(`Hotel ${hotelId} removed from chain ${chainId} successfully`);
+      return hotel;
+    } catch (error) {
+      this.logger.error(`Failed to remove hotel ${hotelId} from chain ${chainId}:`, error);
+      throw error;
+    }
+  }
+
+  async getChainAnalytics(chainId: string, period: string = 'monthly') {
+    try {
+      this.logger.log(`Fetching analytics for hotel chain ${chainId}, period: ${period}`);
+
+      // Get all hotels in chain
+      const hotels = await this.getChainHotels(chainId);
+      const hotelIds = hotels.map((hotel: any) => hotel.id);
+
+      if (hotelIds.length === 0) {
+        return {
+          totalHotels: 0,
+          totalRooms: 0,
+          averageOccupancy: 0,
+          totalRevenue: 0,
+          period
+        };
+      }
+
+      // Get aggregated analytics from all hotels
+      const [occupancyData, revenueData, customerData] = await Promise.allSettled([
+        firstValueFrom(
+          this.inventoryClient.send('hotels.analytics.occupancy.aggregate', { hotelIds, period })
+        ),
+        firstValueFrom(
+          this.inventoryClient.send('hotels.analytics.revenue.aggregate', { hotelIds, period })
+        ),
+        firstValueFrom(
+          this.crmClient.send('hotels.analytics.customers.aggregate', { hotelIds, period })
+        )
+      ]);
+
+      return {
+        totalHotels: hotels.length,
+        totalRooms: hotels.reduce((sum: number, hotel: any) => sum + (hotel.roomCount || 0), 0),
+        occupancy: occupancyData.status === 'fulfilled' ? occupancyData.value : null,
+        revenue: revenueData.status === 'fulfilled' ? revenueData.value : null,
+        customers: customerData.status === 'fulfilled' ? customerData.value : null,
+        period
+      };
+    } catch (error) {
+      this.logger.error(`Failed to fetch analytics for hotel chain ${chainId}:`, error);
+      throw error;
+    }
+  }
+
+  async getChainPerformance(chainId: string, metric: string = 'occupancy') {
+    try {
+      this.logger.log(`Fetching performance data for chain ${chainId}, metric: ${metric}`);
+
+      const hotels = await this.getChainHotels(chainId);
+      
+      if (!hotels || hotels.length === 0) {
+        return { hotels: [], chainAverage: 0, metric };
+      }
+
+      // Get performance data for each hotel
+      const hotelPerformance = await Promise.allSettled(
+        hotels.map(async (hotel: any) => {
+          try {
+            const performance = await firstValueFrom(
+              this.inventoryClient.send('hotels.performance', { hotelId: hotel.id, metric })
+            );
+            return {
+              hotelId: hotel.id,
+              hotelName: hotel.name,
+              city: hotel.city,
+              country: hotel.country,
+              value: performance.value,
+              rank: 0 // Will be calculated after sorting
+            };
+          } catch (error) {
+            this.logger.warn(`Failed to get performance for hotel ${hotel.id}:`, error);
+            return {
+              hotelId: hotel.id,
+              hotelName: hotel.name,
+              city: hotel.city,
+              country: hotel.country,
+              value: 0,
+              rank: 0
+            };
+          }
+        })
+      );
+
+      const performanceData = hotelPerformance
+        .filter(result => result.status === 'fulfilled')
+        .map(result => result.value)
+        .sort((a: any, b: any) => b.value - a.value)
+        .map((hotel: any, index: number) => ({
+          ...hotel,
+          rank: index + 1
+        }));
+
+      const chainAverage = performanceData.length > 0 
+        ? performanceData.reduce((sum: number, hotel: any) => sum + hotel.value, 0) / performanceData.length
+        : 0;
+
+      return {
+        hotels: performanceData,
+        chainAverage,
+        metric,
+        totalHotels: performanceData.length
+      };
+    } catch (error) {
+      this.logger.error(`Failed to fetch performance for chain ${chainId}:`, error);
+      throw error;
+    }
+  }
+
+  async setBrandStandards(chainId: string, standards: any) {
+    try {
+      this.logger.log(`Setting brand standards for chain ${chainId}:`, standards);
+
+      const updatedStandards = await firstValueFrom(
+        this.inventoryClient.send('hotel-chains.standards.update', { chainId, standards })
+      );
+
+      // Apply standards to all hotels in chain
+      await this.applyBrandStandardsToAllHotels(chainId, standards);
+
+      this.logger.log(`Brand standards updated for chain ${chainId}`);
+      return updatedStandards;
+    } catch (error) {
+      this.logger.error(`Failed to set brand standards for chain ${chainId}:`, error);
+      throw error;
+    }
+  }
+
+  async getBrandStandards(chainId: string) {
+    try {
+      this.logger.log(`Fetching brand standards for chain ${chainId}`);
+
+      const standards = await firstValueFrom(
+        this.inventoryClient.send('hotel-chains.standards.get', { chainId })
+      );
+
+      return standards;
+    } catch (error) {
+      this.logger.error(`Failed to fetch brand standards for chain ${chainId}:`, error);
+      throw error;
+    }
+  }
+
+  async syncLoyaltyPrograms(chainId: string) {
+    try {
+      this.logger.log(`Syncing loyalty programs for chain ${chainId}`);
+
+      const hotels = await this.getChainHotels(chainId);
+      const hotelIds = hotels.map((hotel: any) => hotel.id);
+
+      // Sync loyalty programs across all hotels
+      const syncResult = await firstValueFrom(
+        this.crmClient.send('loyalty.sync.chain', { chainId, hotelIds })
+      );
+
+      this.logger.log(`Loyalty programs synced for chain ${chainId}`);
+      return syncResult;
+    } catch (error) {
+      this.logger.error(`Failed to sync loyalty programs for chain ${chainId}:`, error);
+      throw error;
+    }
+  }
+
+  private async initializeDefaultBrandStandards(chainId: string) {
+    const defaultStandards = {
+      serviceStandards: {
+        checkInTime: '15:00',
+        checkOutTime: '11:00',
+        responseTime: 24, // hours
+        cleaningStandards: 'high',
+        amenities: ['wifi', 'parking', 'breakfast']
+      },
+      qualityStandards: {
+        roomInspectionFrequency: 'weekly',
+        maintenanceResponseTime: 4, // hours
+        customerServiceTraining: 'monthly'
+      },
+      loyaltyProgram: {
+        pointsPerDollar: 1,
+        tierBenefits: ['bronze', 'silver', 'gold', 'platinum'],
+        crossChainRedemption: true
+      }
+    };
+
+    try {
+      await this.setBrandStandards(chainId, defaultStandards);
+    } catch (error) {
+      this.logger.warn(`Failed to initialize default brand standards for chain ${chainId}:`, error);
+    }
+  }
+
+  private async applyBrandStandardsToHotel(chainId: string, hotelId: string) {
+    try {
+      const standards = await this.getBrandStandards(chainId);
+      
+      if (standards) {
+        await firstValueFrom(
+          this.inventoryClient.send('hotels.standards.apply', { hotelId, standards })
+        );
+      }
+    } catch (error) {
+      this.logger.warn(`Failed to apply brand standards to hotel ${hotelId}:`, error);
+    }
+  }
+
+  private async applyBrandStandardsToAllHotels(chainId: string, standards: any) {
+    try {
+      const hotels = await this.getChainHotels(chainId);
+      
+      await Promise.allSettled(
+        hotels.map((hotel: any) =>
+          firstValueFrom(
+            this.inventoryClient.send('hotels.standards.apply', { hotelId: hotel.id, standards })
+          )
+        )
+      );
+    } catch (error) {
+      this.logger.warn(`Failed to apply brand standards to all hotels in chain ${chainId}:`, error);
+    }
+  }
+}

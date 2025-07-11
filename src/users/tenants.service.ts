@@ -13,7 +13,7 @@ export class TenantsService {
   async findAll(): Promise<ServiceResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send('tenant.findAll', {})
+        this.natsClient.send('tenants.findAll', {})
       );
       return {
         statusCode: 200,
@@ -30,7 +30,7 @@ export class TenantsService {
   async findOne(id: string): Promise<ServiceResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send('tenant.findOne', { id })
+        this.natsClient.send('tenants.findById', { id })
       );
       return {
         statusCode: 200,
@@ -47,7 +47,7 @@ export class TenantsService {
   async create(createTenantDto: any): Promise<ServiceResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send('tenant.create', createTenantDto)
+        this.natsClient.send('tenants.create', createTenantDto)
       );
       return {
         statusCode: 201,
@@ -64,7 +64,7 @@ export class TenantsService {
   async update(id: string, updateTenantDto: any): Promise<ServiceResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send('tenant.update', { id, ...updateTenantDto })
+        this.natsClient.send('tenants.update', { id, ...updateTenantDto })
       );
       return {
         statusCode: 200,
@@ -81,7 +81,7 @@ export class TenantsService {
   async remove(id: string): Promise<ServiceResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send('tenant.delete', { id })
+        this.natsClient.send('tenants.delete', { id })
       );
       return {
         statusCode: 200,
