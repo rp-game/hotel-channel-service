@@ -3,6 +3,19 @@
  */
 
 export enum CasbinResource {
+  // Platform management
+  PLATFORM = 'platform',
+  TENANT = 'tenant',
+  TENANT_SUBSCRIPTION = 'tenant_subscription',
+  PLATFORM_CONFIG = 'platform_config',
+  SYSTEM_MONITORING = 'system_monitoring',
+  CROSS_TENANT_ANALYTICS = 'cross_tenant_analytics',
+  PLATFORM_BILLING = 'platform_billing',
+  TENANT_ONBOARDING = 'tenant_onboarding',
+  TENANT_HIERARCHY = 'tenant_hierarchy',
+  SYSTEM_LOGS = 'system_logs',
+  PLATFORM_USERS = 'platform_users',
+  
   // User management
   USER = 'user',
   STAFF = 'staff',
