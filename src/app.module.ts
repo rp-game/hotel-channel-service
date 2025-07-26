@@ -22,6 +22,7 @@ import { ReportModule } from './report/report.module';
 import { RoomsModule } from './rooms/rooms.module';
 import { TimelineModule } from './timeline/timeline.module';
 import { PlatformModule } from './platform/platform.module';
+import { BillingModule } from './billing/billing.module';
 import { HttpModule } from '@nestjs/axios';
 
 @Module({
@@ -49,6 +50,7 @@ import { HttpModule } from '@nestjs/axios';
     RoomsModule,
     TimelineModule,
     PlatformModule,
+    BillingModule,
   ],
   controllers: [AppController],
   providers: [
