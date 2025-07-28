@@ -271,7 +271,7 @@ export class BookingService {
   async getBookingStats(params: any) {
     try {
       return await firstValueFrom(
-        this.natsClient.send('booking.stats', params)
+        this.natsClient.send('booking.get_stats', params)
       );
     } catch (error) {
       this.logger.error(`Failed to get booking stats: ${error.message}`);
