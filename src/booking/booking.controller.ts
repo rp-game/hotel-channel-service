@@ -133,6 +133,22 @@ export class BookingController {
     return this.bookingService.getBookingConflicts({ ...query, tenantId, hotelId });
   }
 
+  @Get('calendar-data')
+  @ApiOperation({ summary: 'Get booking calendar data' })
+  @ApiQuery({ name: 'tenantId', required: false })
+  @ApiQuery({ name: 'hotelId', required: false })
+  @ApiQuery({ name: 'startDate', required: true, description: 'Start date (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'endDate', required: true, description: 'End date (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'roomId', required: false, description: 'Filter by room ID' })
+  @ApiResponse({ status: 200, description: 'Calendar booking data' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.READ)
+  async getCalendarData(@Query() query: any, @Req() req: any) {
+    const tenantId = query.tenantId || req.user?.tenantId;
+    const hotelId = query.hotelId || req.user?.hotelId;
+    return this.bookingService.getCalendarData({ ...query, tenantId, hotelId });
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get booking by ID' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
@@ -322,22 +338,6 @@ export class BookingController {
 
   // Advanced Booking Features
 
-  @Get('calendar-data')
-  @ApiOperation({ summary: 'Get booking calendar data' })
-  @ApiQuery({ name: 'tenantId', required: false })
-  @ApiQuery({ name: 'hotelId', required: false })
-  @ApiQuery({ name: 'startDate', required: true, description: 'Start date (YYYY-MM-DD)' })
-  @ApiQuery({ name: 'endDate', required: true, description: 'End date (YYYY-MM-DD)' })
-  @ApiQuery({ name: 'roomId', required: false, description: 'Filter by room ID' })
-  @ApiResponse({ status: 200, description: 'Calendar booking data' })
-  @Resource(CasbinResource.BOOKING)
-  @Action(CasbinAction.READ)
-  async getCalendarData(@Query() query: any, @Req() req: any) {
-    const tenantId = query.tenantId || req.user?.tenantId;
-    const hotelId = query.hotelId || req.user?.hotelId;
-    return this.bookingService.getCalendarData({ ...query, tenantId, hotelId });
-  }
-
   @Post('quick-create')
   @ApiOperation({ summary: 'Create quick booking' })
   @ApiBody({ description: 'Quick booking data' })
@@ -460,5 +460,26 @@ export class BookingController {
       bookingData.createdBy = req.user.id;
     }
     return this.bookingService.createSmartBooking(bookingData);
+  }
+
+  @Get('guests/search')
+  @ApiOperation({ summary: 'Search guests by phone number' })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiQuery({ name: 'phone', required: true, description: 'Phone number to search' })
+  @ApiResponse({ status: 200, description: 'Guest search results' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.READ)
+  async searchGuests(
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+    @Query('phone') phone: string,
+  ) {
+    if (!tenantId || !hotelId || !phone) {
+      throw new Error('tenantId, hotelId, and phone are required parameters');
+    }
+    
+    const guest = await this.bookingService.findGuestByPhone(tenantId, hotelId, phone);
+    return { data: guest ? [guest] : [] };
   }
 }

@@ -75,6 +75,30 @@ export class CrmController implements OnModuleInit {
     return this.sendRequest('crm.loyalty_tier.findAll', { tenantId });
   }
 
+  @Get('customers/search')
+  @Permissions('crm.customer.search')
+  @ApiOperation({ summary: 'Search customers by phone or email' })
+  @ApiQuery({ name: 'phone', required: false, description: 'Search by phone number' })
+  @ApiQuery({ name: 'email', required: false, description: 'Search by email address' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Limit results' })
+  @ApiResponse({ status: 200, description: 'Search results.' })
+  async searchCustomers(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('phone') phone?: string,
+    @Query('email') email?: string,
+    @Query('limit') limit?: number
+  ) {
+    if (phone) {
+      const customer = await this.sendRequest('crm.customer.findByPhone', { tenantId, phone });
+      return { data: customer ? [customer] : [] };
+    }
+    if (email) {
+      const customer = await this.sendRequest('crm.customer.findByEmail', { tenantId, email });
+      return { data: customer ? [customer] : [] };
+    }
+    throw new BadRequestException('Please provide either phone or email parameter');
+  }
+
   @Get('customers')
   @Permissions('crm.customer.list')
   @ApiOperation({ summary: 'List all customers for the tenant' })
