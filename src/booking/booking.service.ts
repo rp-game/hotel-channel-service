@@ -48,7 +48,7 @@ export class BookingService {
   async updateBooking(id: string, updateData: any) {
     try {
       return await firstValueFrom(
-        this.natsClient.send('booking.update', { id, updateData })
+        this.natsClient.send('booking.update', { id, updateBookingDto: updateData, updatedBy: updateData.updatedBy })
       );
     } catch (error) {
       this.logger.error(`Failed to update booking: ${error.message}`);
@@ -103,10 +103,28 @@ export class BookingService {
   async checkOutBooking(id: string, checkOutData: any) {
     try {
       return await firstValueFrom(
-        this.natsClient.send('booking.check_out', { id, checkOutBookingDto: checkOutData })
+        this.natsClient.send('booking.check_out', { id, checkOutBookingDto: checkOutData, checkedOutBy: checkOutData.checkedOutBy })
       );
     } catch (error) {
       this.logger.error(`Failed to check out booking: ${error.message}`);
+      this.logger.error(`Full error object:`, error);
+      
+      // Check if this is a structured error from the booking service
+      if (error && typeof error === 'object') {
+        if (error.status === 'error' && error.message) {
+          // Re-throw with proper HTTP status based on statusCode
+          const { BadRequestException, NotFoundException, InternalServerErrorException } = require('@nestjs/common');
+          
+          if (error.statusCode === 400) {
+            throw new BadRequestException(error.message);
+          } else if (error.statusCode === 404) {
+            throw new NotFoundException(error.message);
+          } else {
+            throw new InternalServerErrorException(error.message);
+          }
+        }
+      }
+      
       throw error;
     }
   }
@@ -339,7 +357,7 @@ export class BookingService {
   async getBookingById(id: string, tenantId: string, hotelId: string) {
     try {
       return await firstValueFrom(
-        this.natsClient.send('booking.get_by_id', { bookingId: id })
+        this.natsClient.send('booking.find_one', { id, tenantId, hotelId })
       );
     } catch (error) {
       this.logger.error(`Failed to get booking by ID: ${error.message}`);
@@ -410,6 +428,17 @@ export class BookingService {
     } catch (error) {
       this.logger.error(`Failed to create smart booking: ${error.message}`);
       throw error;
+    }
+  }
+
+  async findGuestByPhone(tenantId: string, hotelId: string, phone: string) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('booking.guest.findByPhone', { tenantId, hotelId, phone })
+      );
+    } catch (error) {
+      this.logger.error(`Failed to find guest by phone: ${error.message}`);
+      return null;
     }
   }
 }
