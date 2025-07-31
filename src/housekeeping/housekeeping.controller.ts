@@ -137,6 +137,18 @@ export class HousekeepingController {
     return this.housekeepingService.findAllCleaningTasks(tenantId, hotelId, { roomId, assignedToId, status, taskType, priority, page, limit });
   }
 
+  @Get('cleaning-tasks/stats')
+  @ApiOperation({ summary: 'Get cleaning task statistics' })
+  @ApiQuery({ name: 'tenantId', required: false })
+  @ApiQuery({ name: 'hotelId', required: false })
+  @ApiResponse({ status: 200, description: 'Task statistics' })
+  @Resource(CasbinResource.CLEANING_TASK)
+  @Action(CasbinAction.READ)
+  getCleaningTaskStats(@Query() query: any, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    return this.housekeepingService.getCleaningTaskStats(tenantId, hotelId);
+  }
+
   @Get('cleaning-tasks/:id')
   @ApiOperation({ summary: 'Get a cleaning task by ID' })
   @ApiParam({ name: 'id', description: 'Cleaning Task ID' })
