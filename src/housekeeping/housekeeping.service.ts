@@ -21,6 +21,7 @@ export class HousekeepingService {
     private readonly configService: ConfigService,
     @Inject('HOUSEKEEPING_SERVICE') private readonly housekeepingClient: ClientProxy,
     @Inject('USER_SERVICE') private readonly userClient: ClientProxy,
+    @Inject('INVENTORY_SERVICE') private readonly inventoryClient: ClientProxy,
   ) {
     this.baseUrl = this.configService.get<string>('HOUSEKEEPING_SERVICE_URL') || 'http://localhost:3003';
   }
@@ -76,8 +77,18 @@ export class HousekeepingService {
   }
 
   async findAllCleaningTasks(tenantId: string, hotelId: string, filters: any) {
-    return firstValueFrom(
+    const tasksResult = await firstValueFrom(
       this.housekeepingClient.send('housekeeping.cleaning-tasks.findAll', { tenantId, hotelId, ...filters })
+    );
+
+    console.log('getCleaningTaskStats: ', JSON.stringify(tasksResult))
+    
+    return tasksResult;
+  }
+
+  async getCleaningTaskStats(tenantId: string, hotelId: string) {
+    return firstValueFrom(
+      this.housekeepingClient.send('housekeeping.cleaning-tasks.stats', { tenantId, hotelId })
     );
   }
 

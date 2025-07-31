@@ -42,6 +42,17 @@ import { HousekeepingService } from './housekeeping.service';
           },
         }),
       },
+      {
+        name: 'INVENTORY_SERVICE',
+        imports: [ConfigModule],
+        inject: [ConfigService],
+        useFactory: (configService: ConfigService) => ({
+          transport: Transport.NATS,
+          options: {
+            servers: [configService.get<string>('NATS_URL', 'nats://localhost:4222')],
+          },
+        }),
+      },
     ]),
   ],
   controllers: [HousekeepingController],
