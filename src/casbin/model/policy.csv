@@ -502,6 +502,8 @@ p, HOUSEKEEPING_MANAGER, staff, *, *, *
 p, HOUSEKEEPING_MANAGER, rooms.timeline, read, *, *
 p, HOUSEKEEPING_MANAGER, rooms.status, update, *, *
 p, HOUSEKEEPING_MANAGER, rooms.cleaning, *, *, *
+p, HOUSEKEEPING_MANAGER, booking, read, *, *
+p, HOUSEKEEPING_MANAGER, customer, read, *, *
 
 # HOUSEKEEPING_SUPERVISOR
 p, HOUSEKEEPING_SUPERVISOR, cleaning_task, *, *, *
