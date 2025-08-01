@@ -120,9 +120,9 @@ export class HousekeepingService {
   }
 
   // Route staff requests to user service via NATS
-  async findAllStaffFromUserService(hotelId: string, roles?: string) {
+  async findAllStaffFromUserService(hotelId: string, userRoles?: string[]) {
     try {
-      const rolesArray = roles ? roles.split(',') : ['HOUSEKEEPING_STAFF', 'HOUSEKEEPING_MANAGER'];
+      const rolesArray = userRoles;
       
       const staffData = await firstValueFrom(
         this.userClient.send('users.staff.findByHotel', { 

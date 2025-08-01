@@ -199,7 +199,6 @@ export class HousekeepingController {
     return this.housekeepingService.createStaffViaUserService({ ...createStaffDto, tenantId, hotelId });
   }
 
-  @Public()
   @Get('staff')
   @ApiOperation({ summary: 'Get all staff members for a hotel' })
   @ApiQuery({ name: 'tenantId', required: false })
@@ -217,8 +216,9 @@ export class HousekeepingController {
     @Query('limit') limit?: number
     ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    // Route to user service instead of housekeeping service
-    return this.housekeepingService.findAllStaffFromUserService(hotelId, query.roles);
+    // Extract roles from JWT token for filtering
+    const userRoles = req.user?.roles;
+    return this.housekeepingService.findAllStaffFromUserService(hotelId, userRoles);
   }
 
   @Get('staff/:id')
@@ -394,8 +394,7 @@ export class HousekeepingController {
     return this.housekeepingService.getAutomationStatistics(tenantId, hotelId, query.startDate, query.endDate);
   }
 
-  // Test endpoint without authentication
-  @Public()
+  // Test endpoint - now controlled by Casbin
   @Get('test')
   @ApiOperation({ summary: 'Test housekeeping endpoint' })
   @ApiResponse({ status: 200, description: 'Test response' })

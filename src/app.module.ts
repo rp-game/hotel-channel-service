@@ -72,9 +72,10 @@ import { HttpModule } from '@nestjs/axios';
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     // Áp dụng JwtExtractionMiddleware cho tất cả các routes
-    consumer
-      .apply(JwtExtractionMiddleware)
-      .forRoutes({ path: '*', method: RequestMethod.ALL });
+    // TEMPORARY DISABLE - Causing JWT verification conflicts
+    // consumer
+    //   .apply(JwtExtractionMiddleware)
+    //   .forRoutes({ path: '*', method: RequestMethod.ALL });
       
     // Áp dụng TenantFilterMiddleware cho tất cả các routes
     consumer
