@@ -47,6 +47,25 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
   
   // Override handleRequest để cung cấp thông tin lỗi chi tiết hơn
   handleRequest(err: any, user: any, info: any, context: ExecutionContext) {
+    const request = context.switchToHttp().getRequest();
+    const token = this.extractTokenFromHeader(request);
+    
+    // Log all headers để debug
+    this.logger.debug(`JWT Debug - All headers: ${JSON.stringify(request.headers)}`);
+    this.logger.debug(`JWT Debug - Authorization header: ${request.headers.authorization}`);
+    this.logger.debug(`JWT Debug - Token extracted: ${token ? token.substring(0, 50) + '...' : 'None'}`);
+    this.logger.debug(`JWT Debug - Token present: ${!!token}`);
+    
+    if (token) {
+      this.logger.debug(`JWT Debug - Token length: ${token.length}`);
+      this.logger.debug(`JWT Debug - Token first 50 chars: ${token.substring(0, 50)}`);
+      this.logger.debug(`JWT Debug - Token last 50 chars: ${token.substring(token.length - 50)}`);
+    }
+    
+    this.logger.debug(`JWT Debug - Error: ${err?.message || 'None'}`);
+    this.logger.debug(`JWT Debug - User: ${user ? `${user.email}` : 'None'}`);
+    this.logger.debug(`JWT Debug - Info: ${info?.message || 'None'}`);
+    
     if (err || !user) {
       this.logger.error(`Authentication failed: ${err?.message || info?.message || 'Unknown error'}`);
       throw err || new UnauthorizedException('Unauthorized access - Invalid or missing JWT token');
