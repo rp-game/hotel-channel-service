@@ -122,13 +122,14 @@ export class HousekeepingService {
   // Route staff requests to user service via NATS
   async findAllStaffFromUserService(hotelId: string, userRoles?: string[]) {
     try {
-      const rolesArray = userRoles;
+      this.logger.log(`Finding staff for hotelId: ${hotelId}, userRoles: ${JSON.stringify(userRoles)}`);
+      
+      // For task assignment, get all staff regardless of roles
+      const requestPayload = { hotelId };
+      this.logger.log(`Sending NATS request: ${JSON.stringify(requestPayload)}`);
       
       const staffData = await firstValueFrom(
-        this.userClient.send('users.staff.findByHotel', { 
-          hotelId,
-          roles: rolesArray 
-        })
+        this.userClient.send('users.staff.findByHotel', requestPayload)
       );
       
       // Transform the data to include fullName for compatibility

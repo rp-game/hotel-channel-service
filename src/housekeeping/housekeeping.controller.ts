@@ -394,6 +394,7 @@ export class HousekeepingController {
     return this.housekeepingService.getAutomationStatistics(tenantId, hotelId, query.startDate, query.endDate);
   }
 
+
   // Test endpoint - now controlled by Casbin
   @Get('test')
   @ApiOperation({ summary: 'Test housekeeping endpoint' })
