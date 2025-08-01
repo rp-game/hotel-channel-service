@@ -336,25 +336,25 @@ export class HousekeepingService {
 
   async getPhotoById(photoId: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.housekeepingClient.send('housekeeping.photo.get', { photoId, tenantId, hotelId })
+      this.housekeepingClient.send('housekeeping.tasks.photos.getById', { photoId, tenantId, hotelId })
     );
   }
 
   async updatePhoto(photoId: string, updateData: any, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.housekeepingClient.send('housekeeping.photo.update', { photoId, updateData, tenantId, hotelId })
+      this.housekeepingClient.send('housekeeping.tasks.photos.update', { photoId, updateData, tenantId, hotelId })
     );
   }
 
   async reviewPhoto(photoId: string, reviewData: any, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.housekeepingClient.send('housekeeping.photo.review', { photoId, reviewData, tenantId, hotelId })
+      this.housekeepingClient.send('housekeeping.tasks.photos.review', { photoId, reviewData, tenantId, hotelId })
     );
   }
 
   async deletePhoto(photoId: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.housekeepingClient.send('housekeeping.photo.delete', { photoId, tenantId, hotelId })
+      this.housekeepingClient.send('housekeeping.tasks.photos.delete', { photoId, tenantId, hotelId })
     );
   }
 
