@@ -189,29 +189,118 @@ export class HousekeepingService {
     return this.handleRequest('DELETE', `/staff/${id}`, { tenantId, hotelId });
   }
 
-  // Automation Endpoints
-  handleCheckoutAutomation(roomId: string, tenantId: string, hotelId: string, checkoutTime: string, config?: any) {
-    return this.handleRequest('POST', `/automation/checkout/${roomId}`, undefined, { tenantId, hotelId, checkoutTime, config });
+  // Automation Endpoints - NATS-based
+  async handleCheckoutAutomation(roomId: string, tenantId: string, hotelId: string, checkoutTime: string, config?: any) {
+    return firstValueFrom(
+      this.housekeepingClient.send('housekeeping.automation.checkout', {
+        tenantId,
+        hotelId,
+        roomId,
+        checkoutTime,
+        config,
+      })
+    );
   }
 
-  handleCheckinAutomation(roomId: string, tenantId: string, hotelId: string, checkinTime: string, config?: any) {
-    return this.handleRequest('POST', `/automation/checkin/${roomId}`, undefined, { tenantId, hotelId, checkinTime, config });
+  async handleCheckinAutomation(roomId: string, tenantId: string, hotelId: string, checkinTime: string, config?: any) {
+    return firstValueFrom(
+      this.housekeepingClient.send('housekeeping.automation.checkin', {
+        tenantId,
+        hotelId,
+        roomId,
+        checkinTime,
+        config,
+      })
+    );
   }
 
-  autoAssignTask(taskId: string, tenantId: string, hotelId: string, strategy?: string) {
-    return this.handleRequest('POST', `/automation/assign-task/${taskId}`, undefined, { tenantId, hotelId, strategy });
+  async autoAssignTask(taskId: string, tenantId: string, hotelId: string, strategy?: string) {
+    return firstValueFrom(
+      this.housekeepingClient.send('housekeeping.automation.assign', {
+        tenantId,
+        hotelId,
+        taskId,
+        strategy,
+      })
+    );
   }
 
-  triggerAutoAssignment(tenantId: string, hotelId: string) {
-    return this.handleRequest('POST', '/automation/trigger-assignment', undefined, { tenantId, hotelId });
+  async triggerAutoAssignment(tenantId: string, hotelId: string) {
+    return firstValueFrom(
+      this.housekeepingClient.send('housekeeping.automation.trigger.assignment', {
+        tenantId,
+        hotelId,
+      })
+    );
   }
 
-  triggerAutoTaskCreation(tenantId: string, hotelId: string) {
-    return this.handleRequest('POST', '/automation/trigger-task-creation', undefined, { tenantId, hotelId });
+  async triggerAutoTaskCreation(tenantId: string, hotelId: string) {
+    return firstValueFrom(
+      this.housekeepingClient.send('housekeeping.automation.trigger.creation', {
+        tenantId,
+        hotelId,
+      })
+    );
   }
 
-  getAutomationStatus(tenantId: string, hotelId: string) {
-    return this.handleRequest('GET', '/automation/status', { tenantId, hotelId });
+  async getAutomationStatus(tenantId: string, hotelId: string) {
+    return firstValueFrom(
+      this.housekeepingClient.send('housekeeping.automation.status', {
+        tenantId,
+        hotelId,
+      })
+    );
+  }
+
+  async getAutomationSettings(tenantId: string, hotelId: string) {
+    return firstValueFrom(
+      this.housekeepingClient.send('housekeeping.automation.settings.get', {
+        tenantId,
+        hotelId,
+      })
+    );
+  }
+
+  async updateAutomationSettings(tenantId: string, hotelId: string, settings: any) {
+    return firstValueFrom(
+      this.housekeepingClient.send('housekeeping.automation.settings.update', {
+        tenantId,
+        hotelId,
+        settings,
+      })
+    );
+  }
+
+  async toggleAutomation(tenantId: string, hotelId: string, enabled: boolean) {
+    return firstValueFrom(
+      this.housekeepingClient.send('housekeeping.automation.settings.toggle', {
+        tenantId,
+        hotelId,
+        enabled,
+      })
+    );
+  }
+
+  async toggleAutomationRule(tenantId: string, hotelId: string, ruleKey: string, enabled: boolean) {
+    return firstValueFrom(
+      this.housekeepingClient.send('housekeeping.automation.rule.toggle', {
+        tenantId,
+        hotelId,
+        ruleKey,
+        enabled,
+      })
+    );
+  }
+
+  async getAutomationStatistics(tenantId: string, hotelId: string, startDate?: string, endDate?: string) {
+    return firstValueFrom(
+      this.housekeepingClient.send('housekeeping.automation.statistics', {
+        tenantId,
+        hotelId,
+        startDate,
+        endDate,
+      })
+    );
   }
 
   // --- NATS-based methods for Week 6 frontend ---
@@ -233,9 +322,39 @@ export class HousekeepingService {
     );
   }
 
-  async uploadTaskPhotos(taskId: string, photos: any[]) {
+  async uploadTaskPhotos(taskId: string, photos: any[], tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.housekeepingClient.send('housekeeping.tasks.photos', { taskId, photos })
+      this.housekeepingClient.send('housekeeping.tasks.photos.upload', { taskId, photos, tenantId, hotelId })
+    );
+  }
+
+  async getTaskPhotos(taskId: string, tenantId: string, hotelId: string, category?: string) {
+    return firstValueFrom(
+      this.housekeepingClient.send('housekeeping.tasks.photos.get', { taskId, tenantId, hotelId, category })
+    );
+  }
+
+  async getPhotoById(photoId: string, tenantId: string, hotelId: string) {
+    return firstValueFrom(
+      this.housekeepingClient.send('housekeeping.photo.get', { photoId, tenantId, hotelId })
+    );
+  }
+
+  async updatePhoto(photoId: string, updateData: any, tenantId: string, hotelId: string) {
+    return firstValueFrom(
+      this.housekeepingClient.send('housekeeping.photo.update', { photoId, updateData, tenantId, hotelId })
+    );
+  }
+
+  async reviewPhoto(photoId: string, reviewData: any, tenantId: string, hotelId: string) {
+    return firstValueFrom(
+      this.housekeepingClient.send('housekeeping.photo.review', { photoId, reviewData, tenantId, hotelId })
+    );
+  }
+
+  async deletePhoto(photoId: string, tenantId: string, hotelId: string) {
+    return firstValueFrom(
+      this.housekeepingClient.send('housekeeping.photo.delete', { photoId, tenantId, hotelId })
     );
   }
 
@@ -249,5 +368,168 @@ export class HousekeepingService {
     return firstValueFrom(
       this.housekeepingClient.send('housekeeping.automation.schedule', { hotelId, date })
     );
+  }
+
+  // --- Quality Standards Methods ---
+  async createQualityStandard(createData: any, tenantId: string, hotelId: string) {
+    return this.handleRequest('POST', '/inspection/quality-standards', { tenantId, hotelId }, createData);
+  }
+
+  async getAllQualityStandards(tenantId: string, hotelId: string, filters: any) {
+    const params = { tenantId, hotelId, ...filters };
+    return this.handleRequest('GET', '/inspection/quality-standards', params);
+  }
+
+  async getQualityStandardsStatistics(tenantId: string, hotelId: string, filters: any) {
+    const params = { tenantId, hotelId, ...filters };
+    return this.handleRequest('GET', '/inspection/quality-standards/statistics', params);
+  }
+
+  async getActiveQualityStandardByRoomType(roomType: string, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId };
+    return this.handleRequest('GET', `/inspection/quality-standards/room-type/${roomType}/active`, params);
+  }
+
+  async getQualityStandardById(id: string, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId };
+    return this.handleRequest('GET', `/inspection/quality-standards/${id}`, params);
+  }
+
+  async updateQualityStandard(id: string, updateData: any, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId };
+    return this.handleRequest('PATCH', `/inspection/quality-standards/${id}`, params, updateData);
+  }
+
+  async deactivateQualityStandard(id: string, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId };
+    return this.handleRequest('PATCH', `/inspection/quality-standards/${id}/deactivate`, params);
+  }
+
+  async deleteQualityStandard(id: string, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId };
+    return this.handleRequest('DELETE', `/inspection/quality-standards/${id}`, params);
+  }
+
+  // --- Timer Methods ---
+  async startTaskTimer(taskId: string, startData: any, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId };
+    return this.handleRequest('POST', `/cleaning-tasks/${taskId}/timer/start`, params, startData);
+  }
+
+  async pauseTaskTimer(taskId: string, pauseData: any, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId, staffId: pauseData.staffId };
+    return this.handleRequest('PATCH', `/cleaning-tasks/${taskId}/timer/pause`, params, pauseData);
+  }
+
+  async resumeTaskTimer(taskId: string, resumeData: any, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId, staffId: resumeData.staffId };
+    return this.handleRequest('PATCH', `/cleaning-tasks/${taskId}/timer/resume`, params, resumeData);
+  }
+
+  async stopTaskTimer(taskId: string, stopData: any, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId, staffId: stopData.staffId };
+    return this.handleRequest('PATCH', `/cleaning-tasks/${taskId}/timer/stop`, params, stopData);
+  }
+
+  async getTaskTimerStats(taskId: string, staffId: string, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId, staffId };
+    return this.handleRequest('GET', `/cleaning-tasks/${taskId}/timer/stats`, params);
+  }
+
+  async getTaskTimers(taskId: string, tenantId: string, hotelId: string, filters: any) {
+    const params = { tenantId, hotelId, ...filters };
+    return this.handleRequest('GET', `/cleaning-tasks/${taskId}/timer/history`, params);
+  }
+
+  async reviewTimer(timerId: string, reviewData: any, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId };
+    return this.handleRequest('PATCH', `/timers/${timerId}/review`, params, reviewData);
+  }
+
+  async getTimerReport(tenantId: string, hotelId: string, filters: any) {
+    const params = { tenantId, hotelId, ...filters };
+    return this.handleRequest('GET', '/timers/report', params);
+  }
+
+  // --- Notification Methods ---
+  async createNotification(createData: any, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId };
+    return this.handleRequest('POST', '/notifications', params, createData);
+  }
+
+  async sendNotificationFromTemplate(sendData: any, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId };
+    return this.handleRequest('POST', '/notifications/send-from-template', params, sendData);
+  }
+
+  async sendBulkNotifications(bulkData: any, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId };
+    return this.handleRequest('POST', '/notifications/bulk', params, bulkData);
+  }
+
+  async getNotifications(recipientId: string, tenantId: string, hotelId: string, filters: any) {
+    const params = { tenantId, hotelId, ...filters };
+    return this.handleRequest('GET', `/notifications/recipient/${recipientId}`, params);
+  }
+
+  async getUnreadNotificationCount(recipientId: string, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId };
+    return this.handleRequest('GET', `/notifications/recipient/${recipientId}/unread-count`, params);
+  }
+
+  async getNotificationStats(recipientId: string, tenantId: string, hotelId: string, filters: any) {
+    const params = { tenantId, hotelId, ...filters };
+    return this.handleRequest('GET', `/notifications/recipient/${recipientId}/stats`, params);
+  }
+
+  async markNotificationAsRead(id: string, readData: any, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId };
+    return this.handleRequest('PATCH', `/notifications/${id}/read`, params, readData);
+  }
+
+  async markAllNotificationsAsRead(recipientId: string, tenantId: string, hotelId: string, filters: any) {
+    const params = { tenantId, hotelId, ...filters };
+    return this.handleRequest('PATCH', `/notifications/recipient/${recipientId}/mark-all-read`, params);
+  }
+
+  async deleteNotification(id: string, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId };
+    return this.handleRequest('DELETE', `/notifications/${id}`, params);
+  }
+
+  // --- Analytics Methods ---
+  async calculateMetric(calculateData: any, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId };
+    return this.handleRequest('POST', '/analytics/metrics/calculate', params, calculateData);
+  }
+
+  async queryMetrics(queryData: any, tenantId: string, hotelId: string) {
+    const params = { tenantId, hotelId };
+    return this.handleRequest('POST', '/analytics/metrics/query', params, queryData);
+  }
+
+  async getAnalyticsDashboardSummary(tenantId: string, hotelId: string, filters: any) {
+    const params = { tenantId, hotelId, ...filters };
+    return this.handleRequest('GET', '/analytics/dashboard/summary', params);
+  }
+
+  async getAnalyticsKPIs(tenantId: string, hotelId: string, filters: any) {
+    const params = { tenantId, hotelId, ...filters };
+    return this.handleRequest('GET', '/analytics/kpis', params);
+  }
+
+  async generatePerformanceReport(tenantId: string, hotelId: string, filters: any) {
+    const params = { tenantId, hotelId, ...filters };
+    return this.handleRequest('GET', '/analytics/reports/performance', params);
+  }
+
+  async getAnalyticsTrends(metricType: string, tenantId: string, hotelId: string, filters: any) {
+    const params = { tenantId, hotelId, ...filters };
+    return this.handleRequest('GET', `/analytics/trends/${metricType}`, params);
+  }
+
+  async getAnalyticsComparison(tenantId: string, hotelId: string, filters: any) {
+    const params = { tenantId, hotelId, ...filters };
+    return this.handleRequest('GET', '/analytics/comparison', params);
   }
 }

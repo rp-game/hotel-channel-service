@@ -146,7 +146,7 @@ export class PricingController {
 
   @Get('promotions')
   @ApiOperation({ summary: 'Get available promotions' })
-  @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
   @ApiQuery({ name: 'roomTypeId', required: false, description: 'Room type ID' })
   @ApiQuery({ name: 'checkIn', required: false, description: 'Check-in date (YYYY-MM-DD)' })
@@ -157,9 +157,9 @@ export class PricingController {
   @ApiQuery({ name: 'limit', required: false, description: 'Items per page' })
   @ApiResponse({ status: 200, description: 'Returns a list of available promotions' })
   async getPromotions(
-    @Param('tenantId') tenantId: string,
     @Query() query: any,
   ) {
+    const tenantId = query.tenantId;
     return this.pricingService.getPromotions(tenantId, query);
   }
 
