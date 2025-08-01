@@ -51,6 +51,7 @@ export enum CasbinResource {
   AMENITY_DEFINITION = 'amenity_definition',
   CLEANING_TASK = 'cleaning_task',
   HOUSEKEEPING_STAFF = 'housekeeping_staff',
+  HOUSEKEEPING_MANAGER = 'housekeeping_manager',
 }
 
 export enum CasbinAction {

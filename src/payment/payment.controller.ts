@@ -27,6 +27,7 @@ import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.
 import { Resource } from '../casbin/decorators/resource.decorator';
 import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource, CasbinAction } from '../casbin/interfaces/casbin.constants';
+import { Public } from '../auth/decorators/public.decorator';
 
 @ApiTags('Payment')
 @ApiBearerAuth()
