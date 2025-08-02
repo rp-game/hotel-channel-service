@@ -517,13 +517,11 @@ p, HOUSEKEEPING_SUPERVISOR, amenity_definition, list, *, *
 p, HOUSEKEEPING_SUPERVISOR, rooms.timeline, read, *, *
 p, HOUSEKEEPING_SUPERVISOR, rooms.status, update, *, *
 
-# HOUSEKEEPING_STAFF
+# HOUSEKEEPING_STAFF - Limited permissions for staff level
 p, HOUSEKEEPING_STAFF, cleaning_task, read, *, *
 p, HOUSEKEEPING_STAFF, cleaning_task, update, *, *
 p, HOUSEKEEPING_STAFF, room, read, *, *
-p, HOUSEKEEPING_STAFF, room, list, *, *
-p, HOUSEKEEPING_STAFF, room, update, *, *
-p, HOUSEKEEPING_STAFF, rooms.status, update, *, *
+p, HOUSEKEEPING_STAFF, housekeeping_staff, read, *, *
 
 # === FINANCIAL ROLES ===
 
