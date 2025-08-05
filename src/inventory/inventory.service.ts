@@ -36,6 +36,63 @@ export class InventoryService {
     }
   }
 
+  async getRoom(id: string, params: any) {
+    const { tenantId } = params;
+    try {
+      return await firstValueFrom(
+        this.inventoryClient.send('inventory.rooms.findOne', {
+          id,
+          tenantId
+        })
+      );
+    } catch (error) {
+      this.logger.error(`Failed to get room ${id} via NATS: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async createRoom(roomData: any) {
+    try {
+      return await firstValueFrom(
+        this.inventoryClient.send('inventory.rooms.create', roomData)
+      );
+    } catch (error) {
+      this.logger.error(`Failed to create room via NATS: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async updateRoom(id: string, roomData: any, params: any) {
+    const { tenantId } = params;
+    try {
+      return await firstValueFrom(
+        this.inventoryClient.send('inventory.rooms.update', {
+          id,
+          tenantId,
+          data: roomData
+        })
+      );
+    } catch (error) {
+      this.logger.error(`Failed to update room ${id} via NATS: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async deleteRoom(id: string, params: any) {
+    const { tenantId } = params;
+    try {
+      return await firstValueFrom(
+        this.inventoryClient.send('inventory.rooms.delete', {
+          id,
+          tenantId
+        })
+      );
+    } catch (error) {
+      this.logger.error(`Failed to delete room ${id} via NATS: ${error.message}`);
+      throw error;
+    }
+  }
+
   // Room Availability APIs
   async findAvailableRooms(params: any) {
     const { date, startTime, endTime, roomTypeId, hotelId, tenantId, page, limit } = params;
