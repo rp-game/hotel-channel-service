@@ -186,9 +186,12 @@ export class RoomsController implements OnModuleInit {
 
   @Get('status-overview')
   @Permissions('rooms.status.read')
-  @ApiOperation({ summary: 'Get comprehensive room status overview for hotel' })
+  @ApiOperation({ summary: 'Get comprehensive room status overview for hotel with search and filter options' })
   @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
   @ApiQuery({ name: 'date', required: false, description: 'Date for status overview (YYYY-MM-DD), defaults to today' })
+  @ApiQuery({ name: 'roomNumber', required: false, description: 'Search by room number (partial match)' })
+  @ApiQuery({ name: 'roomType', required: false, description: 'Filter by room type name or ID' })
+  @ApiQuery({ name: 'status', required: false, description: 'Filter by room status (AVAILABLE, OCCUPIED, CLEANING, MAINTENANCE, OUT_OF_ORDER)' })
   @ApiResponse({
     status: 200,
     description: 'Room status overview retrieved successfully.',
@@ -231,10 +234,16 @@ export class RoomsController implements OnModuleInit {
   async getRoomStatusOverview(
     @Query('hotelId', ParseUUIDPipe) hotelId: string,
     @Query('date') date?: string,
+    @Query('roomNumber') roomNumber?: string,
+    @Query('roomType') roomType?: string,
+    @Query('status') status?: string,
   ) {
     return this.sendRequest('rooms.status.overview', {
       hotelId,
       date: date || new Date().toISOString().split('T')[0],
+      roomNumber,
+      roomType,
+      status,
     });
   }
 

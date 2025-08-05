@@ -39,6 +39,77 @@ export class InventoryController {
     return this.inventoryService.getAllRooms(params);
   }
 
+  @Get('rooms/:id')
+  @ApiOperation({ summary: 'Get a room by ID' })
+  @ApiResponse({ status: 200, description: 'Returns room details' })
+  @Resource(CasbinResource.ROOM)
+  @Action(CasbinAction.READ)
+  async getRoom(
+    @Param('id') id: string,
+    @Query('tenantId') tenantId?: string,
+    @Req() req?: any,
+  ) {
+    const params = {
+      tenantId: tenantId || req.user?.tenantId,
+    };
+    
+    return this.inventoryService.getRoom(id, params);
+  }
+
+  @Post('rooms')
+  @ApiOperation({ summary: 'Create a new room' })
+  @ApiResponse({ status: 201, description: 'Room created successfully' })
+  @Resource(CasbinResource.ROOM)
+  @Action(CasbinAction.CREATE)
+  async createRoom(
+    @Body() roomData: any,
+    @Req() req: any,
+  ) {
+    if (!roomData.tenantId && req.user?.tenantId) {
+      roomData.tenantId = req.user.tenantId;
+    }
+    if (!roomData.hotelId && req.user?.hotelId) {
+      roomData.hotelId = req.user.hotelId;
+    }
+    
+    return this.inventoryService.createRoom(roomData);
+  }
+
+  @Put('rooms/:id')
+  @ApiOperation({ summary: 'Update a room' })
+  @ApiResponse({ status: 200, description: 'Room updated successfully' })
+  @Resource(CasbinResource.ROOM)
+  @Action(CasbinAction.UPDATE)
+  async updateRoom(
+    @Param('id') id: string,
+    @Body() roomData: any,
+    @Query('tenantId') tenantId?: string,
+    @Req() req?: any,
+  ) {
+    const params = {
+      tenantId: tenantId || req.user?.tenantId,
+    };
+    
+    return this.inventoryService.updateRoom(id, roomData, params);
+  }
+
+  @Delete('rooms/:id')
+  @ApiOperation({ summary: 'Delete a room' })
+  @ApiResponse({ status: 200, description: 'Room deleted successfully' })
+  @Resource(CasbinResource.ROOM)
+  @Action(CasbinAction.DELETE)
+  async deleteRoom(
+    @Param('id') id: string,
+    @Query('tenantId') tenantId?: string,
+    @Req() req?: any,
+  ) {
+    const params = {
+      tenantId: tenantId || req.user?.tenantId,
+    };
+    
+    return this.inventoryService.deleteRoom(id, params);
+  }
+
   @Get('rooms/available')
   @ApiOperation({ summary: 'Find available rooms' })
   @ApiResponse({ status: 200, description: 'Returns list of available rooms' })
