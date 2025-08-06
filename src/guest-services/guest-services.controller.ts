@@ -9,6 +9,7 @@ import {
   Query,
   UseGuards,
   Logger,
+  Req,
 } from '@nestjs/common';
 import { GuestServicesService } from './guest-services.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -117,14 +118,14 @@ export class GuestServicesController {
     return this.guestServicesService.cancelAmenityRequest(id, tenantId, hotelId, cancelDto);
   }
 
-  // Service endpoints
-  @Get('services')
+  // Booking Service endpoints (prefixed with booking-)
+  @Get('booking-services')
   async getServices(@Query() query: any) {
     this.logger.log(`Getting services with filters: ${JSON.stringify(query)}`);
     return this.guestServicesService.getServices(query);
   }
 
-  @Get('services/stats')
+  @Get('booking-services/stats')
   async getServiceStats(
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
@@ -133,7 +134,7 @@ export class GuestServicesController {
     return this.guestServicesService.getServiceStats(tenantId, hotelId);
   }
 
-  @Get('services/:id')
+  @Get('booking-services/:id')
   async getServiceById(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
@@ -143,14 +144,14 @@ export class GuestServicesController {
     return this.guestServicesService.getServiceById(id, tenantId, hotelId);
   }
 
-  @Post('services')
-  async createService(@Body() createDto: any) {
+  @Post('booking-services')
+  async createBookingService(@Body() createDto: any) {
     this.logger.log(`Creating service for tenant: ${createDto.tenantId}`);
     return this.guestServicesService.createService(createDto);
   }
 
-  @Patch('services/:id')
-  async updateService(
+  @Patch('booking-services/:id')
+  async updateBookingService(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
@@ -160,8 +161,8 @@ export class GuestServicesController {
     return this.guestServicesService.updateService(id, tenantId, hotelId, updateData);
   }
 
-  @Delete('services/:id')
-  async deleteService(
+  @Delete('booking-services/:id')
+  async deleteBookingService(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
@@ -170,7 +171,7 @@ export class GuestServicesController {
     return this.guestServicesService.deleteService(id, tenantId, hotelId);
   }
 
-  @Get('services/:id/availability')
+  @Get('booking-services/:id/availability')
   async checkServiceAvailability(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
@@ -187,7 +188,15 @@ export class GuestServicesController {
   @Get('bookings')
   async getServiceBookings(@Query() query: any) {
     this.logger.log(`Getting service bookings with filters: ${JSON.stringify(query)}`);
-    return this.guestServicesService.getServiceBookings(query);
+    const result = await this.guestServicesService.getServiceBookings(query);
+    return {
+      success: true,
+      data: result,
+      total: result.length,
+      page: 1,
+      limit: 100,
+      totalPages: 1
+    };
   }
 
   @Get('bookings/stats')
@@ -214,7 +223,11 @@ export class GuestServicesController {
   @Post('bookings')
   async createServiceBooking(@Body() createDto: any) {
     this.logger.log(`Creating service booking for tenant: ${createDto.tenantId}`);
-    return this.guestServicesService.createServiceBooking(createDto);
+    const result = await this.guestServicesService.createServiceBooking(createDto);
+    return {
+      success: true,
+      data: result
+    };
   }
 
   @Patch('bookings/:id')
@@ -236,7 +249,11 @@ export class GuestServicesController {
     @Body() body: { status: string },
   ) {
     this.logger.log(`Updating service booking ${id} status to ${body.status}`);
-    return this.guestServicesService.updateServiceBookingStatus(id, tenantId, hotelId, body.status);
+    const result = await this.guestServicesService.updateServiceBookingStatus(id, tenantId, hotelId, body.status);
+    return {
+      success: true,
+      data: result
+    };
   }
 
   @Post('bookings/:id/cancel')
@@ -247,7 +264,11 @@ export class GuestServicesController {
     @Body() body: { reason?: string },
   ) {
     this.logger.log(`Cancelling service booking ${id}`);
-    return this.guestServicesService.cancelServiceBooking(id, tenantId, hotelId, body.reason);
+    const result = await this.guestServicesService.cancelServiceBooking(id, tenantId, hotelId, body.reason);
+    return {
+      success: true,
+      data: result
+    };
   }
 
   @Delete('bookings/:id')
@@ -258,5 +279,78 @@ export class GuestServicesController {
   ) {
     this.logger.log(`Deleting service booking ${id} for tenant: ${tenantId}`);
     return this.guestServicesService.deleteServiceBooking(id, tenantId, hotelId);
+  }
+
+  // Guest Services Management endpoints - delegate to CRM service
+  @Post('services')
+  async createGuestService(@Req() req: any, @Body() createDto: any) {
+    const tenantId = req.user?.tenantId;
+    this.logger.log(`Creating guest service for tenant: ${tenantId}`);
+    const result = await this.guestServicesService.createGuestService(tenantId, createDto);
+    return {
+      success: true,
+      data: result
+    };
+  }
+
+  @Get('services')
+  async getAllGuestServices(
+    @Req() req: any,
+    @Query('hotelId') hotelId?: string
+  ) {
+    const tenantId = req.user?.tenantId;
+    this.logger.log(`Getting guest services for tenant: ${tenantId}, hotel: ${hotelId}`);
+    const result = await this.guestServicesService.getAllGuestServices(tenantId, hotelId);
+    return {
+      success: true,
+      data: result,
+      total: result.length,
+      page: 1,
+      limit: 100,
+      totalPages: 1
+    };
+  }
+
+  @Get('services/:id')
+  async getGuestServiceById(
+    @Req() req: any,
+    @Param('id') serviceId: string
+  ) {
+    const tenantId = req.user?.tenantId;
+    this.logger.log(`Getting guest service ${serviceId} for tenant: ${tenantId}`);
+    const result = await this.guestServicesService.getGuestServiceById(tenantId, serviceId);
+    return {
+      success: true,
+      data: result
+    };
+  }
+
+  @Patch('services/:id')
+  async updateGuestService(
+    @Req() req: any,
+    @Param('id') serviceId: string,
+    @Body() updateDto: any
+  ) {
+    const tenantId = req.user?.tenantId;
+    this.logger.log(`Updating guest service ${serviceId} for tenant: ${tenantId}`);
+    const result = await this.guestServicesService.updateGuestService(tenantId, serviceId, updateDto);
+    return {
+      success: true,
+      data: result
+    };
+  }
+
+  @Delete('services/:id')
+  async deleteGuestService(
+    @Req() req: any,
+    @Param('id') serviceId: string
+  ) {
+    const tenantId = req.user?.tenantId;
+    this.logger.log(`Deleting guest service ${serviceId} for tenant: ${tenantId}`);
+    await this.guestServicesService.deleteGuestService(tenantId, serviceId);
+    return {
+      success: true,
+      message: 'Guest service deleted successfully'
+    };
   }
 }
