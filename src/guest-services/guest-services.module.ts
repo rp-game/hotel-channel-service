@@ -2,13 +2,20 @@ import { Module } from '@nestjs/common';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { GuestServicesController } from './guest-services.controller';
 import { GuestServicesService } from './guest-services.service';
-import { BOOKING_SERVICE } from '../config/services';
+import { BOOKING_SERVICE, CRM_SERVICE } from '../config/services';
 
 @Module({
   imports: [
     ClientsModule.register([
       {
         name: BOOKING_SERVICE,
+        transport: Transport.NATS,
+        options: {
+          servers: [process.env.NATS_URL || 'nats://nats:4222'],
+        },
+      },
+      {
+        name: CRM_SERVICE,
         transport: Transport.NATS,
         options: {
           servers: [process.env.NATS_URL || 'nats://nats:4222'],

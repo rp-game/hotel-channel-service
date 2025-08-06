@@ -1,5 +1,6 @@
 export const NATS_SERVICE = 'NATS_SERVICE';
 export const BOOKING_SERVICE = 'BOOKING_SERVICE';
+export const CRM_SERVICE = 'CRM_SERVICE';
 
 // Service Configuration
 export const SERVICES = {
