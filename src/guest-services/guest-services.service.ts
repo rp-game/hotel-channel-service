@@ -1,7 +1,8 @@
 import { Injectable, Logger, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
-import { BOOKING_SERVICE } from '../config/services';
+import { fromZonedTime } from 'date-fns-tz';
+import { BOOKING_SERVICE, CRM_SERVICE } from '../config/services';
 
 @Injectable()
 export class GuestServicesService {
@@ -9,6 +10,7 @@ export class GuestServicesService {
 
   constructor(
     @Inject(BOOKING_SERVICE) private readonly bookingClient: ClientProxy,
+    @Inject(CRM_SERVICE) private readonly crmClient: ClientProxy,
   ) {}
 
   // Amenity Requests methods - delegate to booking service
@@ -222,7 +224,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Fetching service bookings with query: ${JSON.stringify(query)}`);
       return await firstValueFrom(
-        this.bookingClient.send('service_bookings.find_all', query)
+        this.crmClient.send('guest_services.bookings.find_all', query)
       );
     } catch (error) {
       this.logger.error(`Failed to get service bookings: ${error.message}`, error.stack);
@@ -234,7 +236,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Fetching service booking ${id} for tenant ${tenantId}`);
       return await firstValueFrom(
-        this.bookingClient.send('service_bookings.find_one', { id, tenantId, hotelId })
+        this.crmClient.send('guest_services.bookings.find_one', { id, tenantId, hotelId })
       );
     } catch (error) {
       this.logger.error(`Failed to get service booking ${id}: ${error.message}`, error.stack);
@@ -245,8 +247,45 @@ export class GuestServicesService {
   async createServiceBooking(createDto: any) {
     try {
       this.logger.log(`Creating service booking for tenant ${createDto.tenantId}`);
+      
+      // Transform frontend fields to backend DTO format
+      const mappedDto = { ...createDto };
+      
+      // Combine bookingDate and bookingTime into serviceDate
+      if (createDto.bookingDate && createDto.bookingTime) {
+        // Get hotel timezone - fallback to Asia/Ho_Chi_Minh if not set
+        const hotelTimezone = await this.getHotelTimezone(createDto.tenantId, createDto.hotelId);
+        
+        try {
+          // Convert hotel local time to UTC using helper method
+          mappedDto.serviceDate = this.convertHotelTimeToUTC(
+            createDto.bookingDate, 
+            createDto.bookingTime, 
+            hotelTimezone
+          );
+        } catch (error) {
+          // Fallback if datetime parsing fails
+          this.logger.error(`Failed to parse datetime ${createDto.bookingDate} ${createDto.bookingTime}: ${error.message}`);
+          throw new Error('Invalid date/time format');
+        }
+        
+        delete mappedDto.bookingDate;
+        delete mappedDto.bookingTime;
+      }
+      
+      // For now, create a placeholder customerId if not provided
+      if (!mappedDto.customerId && createDto.customerEmail) {
+        // Generate a UUID based on email or use a placeholder
+        mappedDto.customerId = '550e8400-e29b-41d4-a716-446655440001'; // Placeholder customer ID
+      }
+      
+      // Convert numberOfGuests from string to number if needed
+      if (typeof mappedDto.numberOfGuests === 'string') {
+        mappedDto.numberOfGuests = parseInt(mappedDto.numberOfGuests, 10);
+      }
+
       return await firstValueFrom(
-        this.bookingClient.send('service_bookings.create', createDto)
+        this.crmClient.send('guest_services.bookings.create', mappedDto)
       );
     } catch (error) {
       this.logger.error(`Failed to create service booking: ${error.message}`, error.stack);
@@ -258,7 +297,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Updating service booking ${id} for tenant ${tenantId}`);
       return await firstValueFrom(
-        this.bookingClient.send('service_bookings.update', { id, tenantId, hotelId, updateData })
+        this.crmClient.send('guest_services.bookings.update', { id, tenantId, hotelId, updateData })
       );
     } catch (error) {
       this.logger.error(`Failed to update service booking ${id}: ${error.message}`, error.stack);
@@ -270,7 +309,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Updating service booking ${id} status to ${status}`);
       return await firstValueFrom(
-        this.bookingClient.send('service_bookings.update_status', { id, tenantId, hotelId, status })
+        this.crmClient.send('guest_services.bookings.update_status', { id, tenantId, hotelId, status })
       );
     } catch (error) {
       this.logger.error(`Failed to update service booking status ${id}: ${error.message}`, error.stack);
@@ -282,7 +321,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Cancelling service booking ${id}`);
       return await firstValueFrom(
-        this.bookingClient.send('service_bookings.cancel', { id, tenantId, hotelId, reason })
+        this.crmClient.send('guest_services.bookings.cancel', { id, tenantId, hotelId, reason })
       );
     } catch (error) {
       this.logger.error(`Failed to cancel service booking ${id}: ${error.message}`, error.stack);
@@ -294,7 +333,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Deleting service booking ${id} for tenant ${tenantId}`);
       return await firstValueFrom(
-        this.bookingClient.send('service_bookings.remove', { id, tenantId, hotelId })
+        this.crmClient.send('guest_services.bookings.cancel', { id, tenantId, hotelId })
       );
     } catch (error) {
       this.logger.error(`Failed to delete service booking ${id}: ${error.message}`, error.stack);
@@ -306,10 +345,198 @@ export class GuestServicesService {
     try {
       this.logger.log(`Getting service booking stats for tenant ${tenantId}, hotel ${hotelId}`);
       return await firstValueFrom(
-        this.bookingClient.send('service_bookings.stats', { tenantId, hotelId, startDate, endDate })
+        this.crmClient.send('guest_services.bookings.stats', { tenantId, hotelId, startDate, endDate })
       );
     } catch (error) {
       this.logger.error(`Failed to get service booking stats: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  // Helper method to get hotel timezone
+  private async getHotelTimezone(tenantId: string, hotelId: string): Promise<string> {
+    try {
+      // TODO: Get hotel timezone from user service or hotel database
+      // For now, return default Asia/Ho_Chi_Minh timezone
+      // In the future, this should query the hotel entity to get timezone
+      
+      // Example implementation:
+      // const hotel = await this.userServiceClient.send('hotels.find_one', { tenantId, hotelId });
+      // return hotel.timezone || 'Asia/Ho_Chi_Minh';
+      
+      return 'Asia/Ho_Chi_Minh'; // Default for Vietnam hotels
+    } catch (error) {
+      this.logger.warn(`Failed to get hotel timezone, using default: ${error.message}`);
+      return 'Asia/Ho_Chi_Minh'; // Fallback
+    }
+  }
+
+  // Helper method to convert hotel local time to UTC using date-fns-tz
+  private convertHotelTimeToUTC(date: string, time: string, timezone: string): string {
+    try {
+      // Create datetime string and parse to Date object
+      const localDateTime = `${date}T${time}:00`;
+      const localDate = new Date(localDateTime);
+      
+      // Use date-fns-tz to convert from hotel timezone to UTC
+      // fromZonedTime treats the date as being in the specified timezone
+      // and returns the equivalent UTC time
+      const utcTime = fromZonedTime(localDate, timezone);
+      
+      return utcTime.toISOString();
+    } catch (error) {
+      this.logger.error(`Failed to convert ${date} ${time} from ${timezone} to UTC: ${error.message}`);
+      throw new Error(`Failed to convert time: ${error.message}`);
+    }
+  }
+
+  // Guest Services Management methods - delegate to CRM service
+  async createGuestService(tenantId: string, createDto: any) {
+    try {
+      this.logger.log(`Creating guest service for tenant ${tenantId}`);
+      
+      // Map frontend field names to backend DTO field names
+      const mappedDto = {
+        ...createDto,
+        tenantId, // Ensure tenantId is set
+      };
+      
+      // Map category to serviceType
+      if (createDto.category) {
+        mappedDto.serviceType = createDto.category;
+        delete mappedDto.category;
+      }
+      
+      // Map basePrice to price
+      if (createDto.basePrice !== undefined) {
+        mappedDto.price = createDto.basePrice;
+        delete mappedDto.basePrice;
+      }
+      
+      // Convert operating hours from object to string if needed
+      if (createDto.operatingHours && typeof createDto.operatingHours === 'object') {
+        mappedDto.operatingHours = JSON.stringify(createDto.operatingHours);
+      }
+
+      const result = await firstValueFrom(
+        this.crmClient.send('guest_services.services.create', mappedDto)
+      );
+      
+      // Map backend fields to frontend expectations
+      if (result && result.price !== undefined) {
+        result.basePrice = result.price;
+        delete result.price;
+      }
+      
+      // Map serviceType back to category for frontend
+      if (result && result.serviceType !== undefined) {
+        result.category = result.serviceType;
+        delete result.serviceType;
+      }
+      
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to create guest service: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  async getAllGuestServices(tenantId: string, hotelId?: string) {
+    try {
+      this.logger.log(`Getting guest services for tenant ${tenantId}, hotel ${hotelId}`);
+      const result = await firstValueFrom(
+        this.crmClient.send('guest_services.services.find_all', { tenantId, hotelId })
+      );
+      
+      // Map backend fields to frontend expectations for array of services
+      if (Array.isArray(result)) {
+        result.forEach(service => {
+          if (service.price !== undefined) {
+            service.basePrice = service.price;
+            delete service.price;
+          }
+          if (service.serviceType !== undefined) {
+            service.category = service.serviceType;
+            delete service.serviceType;
+          }
+        });
+      }
+      
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to get guest services: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  async getGuestServiceById(tenantId: string, serviceId: string) {
+    try {
+      this.logger.log(`Getting guest service ${serviceId} for tenant ${tenantId}`);
+      const result = await firstValueFrom(
+        this.crmClient.send('guest_services.services.find_one', { tenantId, serviceId })
+      );
+      
+      // Map backend fields to frontend expectations
+      if (result && result.price !== undefined) {
+        result.basePrice = result.price;
+        delete result.price;
+      }
+      if (result && result.serviceType !== undefined) {
+        result.category = result.serviceType;
+        delete result.serviceType;
+      }
+      
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to get guest service ${serviceId}: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  async updateGuestService(tenantId: string, serviceId: string, updateDto: any) {
+    try {
+      this.logger.log(`Updating guest service ${serviceId} for tenant ${tenantId}`);
+      
+      // Map frontend fields to backend expectations for update
+      const mappedDto = { ...updateDto };
+      if (updateDto.category) {
+        mappedDto.serviceType = updateDto.category;
+        delete mappedDto.category;
+      }
+      if (updateDto.basePrice !== undefined) {
+        mappedDto.price = updateDto.basePrice;
+        delete mappedDto.basePrice;
+      }
+      
+      const result = await firstValueFrom(
+        this.crmClient.send('guest_services.services.update', { tenantId, serviceId, updateDto: mappedDto })
+      );
+      
+      // Map backend fields to frontend expectations
+      if (result && result.price !== undefined) {
+        result.basePrice = result.price;
+        delete result.price;
+      }
+      if (result && result.serviceType !== undefined) {
+        result.category = result.serviceType;
+        delete result.serviceType;
+      }
+      
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to update guest service ${serviceId}: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  async deleteGuestService(tenantId: string, serviceId: string) {
+    try {
+      this.logger.log(`Deleting guest service ${serviceId} for tenant ${tenantId}`);
+      return await firstValueFrom(
+        this.crmClient.send('guest_services.services.delete', { tenantId, serviceId })
+      );
+    } catch (error) {
+      this.logger.error(`Failed to delete guest service ${serviceId}: ${error.message}`, error.stack);
       throw error;
     }
   }
