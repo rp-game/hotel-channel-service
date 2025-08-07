@@ -178,23 +178,46 @@ export class PricingController {
 
   @Post('promotions')
   @ApiOperation({ summary: 'Create a new promotion' })
-  @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
   @ApiResponse({ status: 201, description: 'Promotion created successfully' })
   async createPromotion(
-    @Param('tenantId') tenantId: string,
     @Body() createPromotionDto: any,
   ) {
+    const tenantId = createPromotionDto.tenantId;
     return this.pricingService.createPromotion(tenantId, createPromotionDto);
+  }
+
+  @Put('promotions/:id')
+  @ApiOperation({ summary: 'Update a promotion' })
+  @ApiParam({ name: 'id', description: 'Promotion ID' })
+  @ApiResponse({ status: 200, description: 'Promotion updated successfully' })
+  @ApiResponse({ status: 404, description: 'Promotion not found' })
+  async updatePromotion(
+    @Param('id') id: string,
+    @Body() updatePromotionDto: any,
+  ) {
+    const tenantId = updatePromotionDto.tenantId;
+    return this.pricingService.updatePromotion(tenantId, id, updatePromotionDto);
+  }
+
+  @Delete('promotions/:id')
+  @ApiOperation({ summary: 'Delete (deactivate) a promotion' })
+  @ApiParam({ name: 'id', description: 'Promotion ID' })
+  @ApiResponse({ status: 200, description: 'Promotion deactivated successfully' })
+  @ApiResponse({ status: 404, description: 'Promotion not found' })
+  async deletePromotion(
+    @Param('id') id: string,
+    @Query('tenantId') tenantId: string,
+  ) {
+    return this.pricingService.deletePromotion(tenantId, id);
   }
 
   @Post('promotions/validate')
   @ApiOperation({ summary: 'Validate a promotion code' })
-  @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
   @ApiResponse({ status: 200, description: 'Returns validation result and applicable discount' })
   async validatePromotion(
-    @Param('tenantId') tenantId: string,
     @Body() validatePromotionDto: any,
   ) {
+    const tenantId = validatePromotionDto.tenantId;
     return this.pricingService.validatePromotion(tenantId, validatePromotionDto);
   }
 }
