@@ -171,6 +171,42 @@ export class PricingService {
   }
 
   /**
+   * Update a promotion
+   */
+  async updatePromotion(tenantId: string, id: string, updatePromotionDto: any) {
+    this.logger.log(`Updating promotion ${id} for tenant ${tenantId}`);
+    
+    const url = `${this.pricingServiceUrl}/promotions/${id}`;
+    
+    try {
+      const response = await firstValueFrom(
+        this.httpService.put(url, { tenantId, ...updatePromotionDto }),
+      );
+      return response.data;
+    } catch (error) {
+      this.logger.error(`Error updating promotion: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Delete (deactivate) a promotion
+   */
+  async deletePromotion(tenantId: string, id: string) {
+    this.logger.log(`Deleting promotion ${id} for tenant ${tenantId}`);
+    
+    const url = `${this.pricingServiceUrl}/promotions/${id}?tenantId=${tenantId}`;
+    
+    try {
+      const response = await firstValueFrom(this.httpService.delete(url));
+      return response.data;
+    } catch (error) {
+      this.logger.error(`Error deleting promotion: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
    * Validate a promotion code
    */
   async validatePromotion(tenantId: string, validatePromotionDto: any) {
