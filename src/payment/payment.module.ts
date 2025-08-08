@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { HttpModule } from '@nestjs/axios';
 import { ConfigModule } from '@nestjs/config';
 import { ClientsModule, Transport } from '@nestjs/microservices';
-import { PaymentController } from './payment.controller';
+import { PaymentController, GatewaysController } from './payment.controller';
 import { PaymentService } from './payment.service';
 
 @Module({
@@ -19,7 +19,7 @@ import { PaymentService } from './payment.service';
       },
     ]),
   ],
-  controllers: [PaymentController],
+  controllers: [PaymentController, GatewaysController],
   providers: [PaymentService],
   exports: [PaymentService],
 })
