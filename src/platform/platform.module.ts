@@ -13,6 +13,8 @@ import { PlatformAnalyticsController } from './platform-analytics.controller';
 import { PlatformAnalyticsService } from './platform-analytics.service';
 import { PlatformLoggingController } from './platform-logging.controller';
 import { PlatformLoggingService } from './platform-logging.service';
+import { PlatformDashboardController } from './platform-dashboard.controller';
+import { PlatformDashboardService } from './platform-dashboard.service';
 
 @Module({
   imports: [
@@ -33,7 +35,8 @@ import { PlatformLoggingService } from './platform-logging.service';
     PlatformSubscriptionsController,
     PlatformMonitoringController,
     PlatformAnalyticsController,
-    PlatformLoggingController
+    PlatformLoggingController,
+    PlatformDashboardController
   ],
   providers: [
     PlatformOnboardingService, 
@@ -41,7 +44,8 @@ import { PlatformLoggingService } from './platform-logging.service';
     PlatformSubscriptionsService,
     PlatformMonitoringService,
     PlatformAnalyticsService,
-    PlatformLoggingService
+    PlatformLoggingService,
+    PlatformDashboardService
   ],
   exports: [
     PlatformOnboardingService, 
@@ -49,7 +53,8 @@ import { PlatformLoggingService } from './platform-logging.service';
     PlatformSubscriptionsService,
     PlatformMonitoringService,
     PlatformAnalyticsService,
-    PlatformLoggingService
+    PlatformLoggingService,
+    PlatformDashboardService
   ],
 })
 export class PlatformModule {}

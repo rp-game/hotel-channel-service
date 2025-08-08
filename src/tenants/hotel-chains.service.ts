@@ -357,16 +357,86 @@ export class HotelChainsService {
     try {
       this.logger.log(`Syncing loyalty programs for chain ${chainId}`);
 
+      // Get chain information to determine tenant
+      const chain = await firstValueFrom(
+        this.inventoryClient.send('hotel-chains.findOne', { id: chainId })
+      );
+
+      if (!chain || !chain.tenantId) {
+        throw new Error(`Chain ${chainId} or tenant not found`);
+      }
+
       const hotels = await this.getChainHotels(chainId);
       const hotelIds = hotels.map((hotel: any) => hotel.id);
 
-      // Sync loyalty programs across all hotels
-      const syncResult = await firstValueFrom(
-        this.crmClient.send('loyalty.sync.chain', { chainId, hotelIds })
+      if (hotelIds.length === 0) {
+        this.logger.warn(`No hotels found for chain ${chainId}, nothing to sync`);
+        return { syncedPrograms: 0, affectedHotels: 0 };
+      }
+
+      // Get all loyalty programs for the tenant
+      const loyaltyPrograms = await firstValueFrom(
+        this.crmClient.send('crm.loyalty_program.findAll', { 
+          tenantId: chain.tenantId 
+        })
       );
 
-      this.logger.log(`Loyalty programs synced for chain ${chainId}`);
-      return syncResult;
+      if (!loyaltyPrograms || loyaltyPrograms.length === 0) {
+        this.logger.warn(`No loyalty programs found for tenant ${chain.tenantId}`);
+        return { syncedPrograms: 0, affectedHotels: hotelIds.length };
+      }
+
+      // Update brand standards for all hotels with current loyalty program information
+      const loyaltyStandards = await this.getDefaultLoyaltyProgramStandards(chainId);
+      const updatedStandards = {
+        loyaltyProgram: loyaltyStandards
+      };
+
+      // Apply updated loyalty standards to all hotels
+      const syncResults = await Promise.allSettled(
+        hotelIds.map(async (hotelId: string) => {
+          try {
+            return await firstValueFrom(
+              this.inventoryClient.send('hotels.standards.apply', { 
+                hotelId, 
+                standards: updatedStandards 
+              })
+            );
+          } catch (error) {
+            this.logger.warn(`Failed to sync loyalty standards to hotel ${hotelId}: ${error.message}`);
+            throw error;
+          }
+        })
+      );
+
+      const successCount = syncResults.filter(result => result.status === 'fulfilled').length;
+      const failedCount = syncResults.filter(result => result.status === 'rejected').length;
+
+      // Also trigger CRM service to update any cached loyalty data
+      try {
+        await firstValueFrom(
+          this.crmClient.send('loyalty.sync.chain', { 
+            chainId, 
+            tenantId: chain.tenantId,
+            hotelIds,
+            programIds: loyaltyPrograms.map((program: any) => program.id)
+          })
+        );
+      } catch (error) {
+        this.logger.warn(`CRM loyalty sync warning: ${error.message}`);
+      }
+
+      const result = {
+        syncedPrograms: loyaltyPrograms.length,
+        affectedHotels: successCount,
+        failedHotels: failedCount,
+        totalHotels: hotelIds.length,
+        chainId,
+        tenantId: chain.tenantId
+      };
+
+      this.logger.log(`Loyalty programs synced for chain ${chainId}:`, result);
+      return result;
     } catch (error) {
       this.logger.error(`Failed to sync loyalty programs for chain ${chainId}:`, error);
       throw error;
@@ -387,11 +457,7 @@ export class HotelChainsService {
         maintenanceResponseTime: 4, // hours
         customerServiceTraining: 'monthly'
       },
-      loyaltyProgram: {
-        pointsPerDollar: 1,
-        tierBenefits: ['bronze', 'silver', 'gold', 'platinum'],
-        crossChainRedemption: true
-      }
+      loyaltyProgram: await this.getDefaultLoyaltyProgramStandards(chainId)
     };
 
     try {
@@ -399,6 +465,77 @@ export class HotelChainsService {
     } catch (error) {
       this.logger.warn(`Failed to initialize default brand standards for chain ${chainId}:`, error);
     }
+  }
+
+  private async getDefaultLoyaltyProgramStandards(chainId: string) {
+    try {
+      this.logger.log(`Fetching default loyalty program standards for chain ${chainId}`);
+      
+      // Get chain information to determine tenant
+      const chain = await firstValueFrom(
+        this.inventoryClient.send('hotel-chains.findOne', { id: chainId })
+      );
+
+      if (!chain || !chain.tenantId) {
+        this.logger.warn(`Chain ${chainId} or tenant not found, using fallback loyalty standards`);
+        return this.getFallbackLoyaltyStandards();
+      }
+
+      // Get tenant's default loyalty programs from CRM service
+      const loyaltyPrograms = await firstValueFrom(
+        this.crmClient.send('crm.loyalty_program.findAll', { 
+          tenantId: chain.tenantId, 
+          page: 1, 
+          limit: 1 
+        })
+      );
+
+      if (loyaltyPrograms && loyaltyPrograms.length > 0) {
+        const defaultProgram = loyaltyPrograms[0];
+        
+        // Get loyalty tiers for the default program
+        const loyaltyTiers = await firstValueFrom(
+          this.crmClient.send('crm.loyalty_tier.findAll', { 
+            tenantId: chain.tenantId 
+          })
+        );
+
+        const tierNames = loyaltyTiers && loyaltyTiers.length > 0 
+          ? loyaltyTiers.map((tier: any) => tier.name.toLowerCase()).sort()
+          : ['bronze', 'silver', 'gold', 'platinum'];
+
+        // Extract earning rules for points per dollar calculation
+        const earningRules = defaultProgram.earningRules || {};
+        const pointsPerDollar = earningRules.pointsPerDollar || earningRules.basePointsPerDollar || 1;
+
+        return {
+          programId: defaultProgram.id,
+          programName: defaultProgram.name,
+          pointsPerDollar: pointsPerDollar,
+          tierBenefits: tierNames,
+          crossChainRedemption: true,
+          pointsValidityPeriod: defaultProgram.pointsValidityPeriod || 12
+        };
+      }
+
+      this.logger.warn(`No loyalty programs found for tenant ${chain.tenantId}, using fallback standards`);
+      return this.getFallbackLoyaltyStandards();
+      
+    } catch (error) {
+      this.logger.error(`Failed to fetch loyalty program standards for chain ${chainId}: ${error.message}`, error.stack);
+      return this.getFallbackLoyaltyStandards();
+    }
+  }
+
+  private getFallbackLoyaltyStandards() {
+    return {
+      programId: null,
+      programName: 'Default Loyalty Program',
+      pointsPerDollar: 1,
+      tierBenefits: ['bronze', 'silver', 'gold', 'platinum'],
+      crossChainRedemption: true,
+      pointsValidityPeriod: 12
+    };
   }
 
   private async applyBrandStandardsToHotel(chainId: string, hotelId: string) {
