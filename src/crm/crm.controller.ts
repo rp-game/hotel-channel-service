@@ -1,4 +1,4 @@
-import { Controller, Inject, OnModuleInit, Get, Post, Patch, Delete, Param, Body, Query, UseGuards, HttpCode, HttpStatus, ParseUUIDPipe, BadRequestException } from '@nestjs/common';
+import { Controller, Inject, OnModuleInit, Get, Post, Patch, Delete, Param, Body, Query, UseGuards, HttpCode, HttpStatus, ParseUUIDPipe, BadRequestException, NotFoundException, ConflictException } from '@nestjs/common';
 import { IsString, IsUUID, IsOptional, IsBoolean, IsDateString } from 'class-validator';
 import { ClientProxy } from '@nestjs/microservices';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
@@ -41,11 +41,61 @@ export class CrmController implements OnModuleInit {
 
   private async sendRequest(pattern: string, data: any) {
     try {
-      return await firstValueFrom(this.client.send(pattern, data));
+      const result = await firstValueFrom(this.client.send(pattern, data));
+      
+      // Handle structured response from CRM service
+      if (result && typeof result === 'object' && result.hasOwnProperty('success')) {
+        if (!result.success) {
+          console.error(`Structured error from pattern ${pattern}:`, JSON.stringify(result, null, 2));
+          
+          // Map structured error responses to appropriate HTTP exceptions
+          switch (result.error) {
+            case 'CONFLICT':
+              throw new ConflictException(result.message);
+            case 'NOT_FOUND':
+              throw new NotFoundException(result.message);
+            case 'VALIDATION_ERROR':
+            case 'BAD_REQUEST':
+              throw new BadRequestException(result.message);
+            case 'INTERNAL_ERROR':
+            default:
+              throw new BadRequestException(result.message || 'Service error');
+          }
+        }
+        
+        // Return the data from successful response
+        return result.data || result;
+      }
+      
+      // Return result as-is if it's not structured response (backward compatibility)
+      return result;
+      
     } catch (error) {
-      console.error(`Error sending request for pattern ${pattern}:`, error);
-      // Consider re-throwing a more specific HTTP exception or a generic one
-      throw new BadRequestException(error.message || 'Error communicating with CRM service');
+      console.error(`Error sending request for pattern ${pattern}:`, JSON.stringify(error, null, 2));
+      
+      // Handle legacy NATS error responses
+      if (error && typeof error === 'object') {
+        // Handle specific patterns with better error messages for legacy errors
+        if (pattern === 'crm.loyalty_transaction.findAllByCustomer') {
+          throw new NotFoundException('No loyalty member found for this customer. The customer is not enrolled in any loyalty program.');
+        }
+        
+        if (error.message) {
+          // Check for specific error types and map to appropriate HTTP exceptions
+          if (error.message.includes('not found') || error.message.includes('No loyalty member found')) {
+            throw new NotFoundException(error.message);
+          }
+          if (error.message.includes('already exists') || error.message.includes('duplicate') || error.message.includes('already a member')) {
+            throw new ConflictException(error.message);
+          }
+          if (error.message.includes('invalid') || error.message.includes('validation')) {
+            throw new BadRequestException(error.message);
+          }
+        }
+      }
+      
+      // Default to BadRequestException for other errors
+      throw new BadRequestException(error?.message || 'Error communicating with CRM service');
     }
   }
 
@@ -291,9 +341,27 @@ export class CrmController implements OnModuleInit {
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createLoyaltyMemberDto: CreateLoyaltyMemberDto, // DTO name updated for clarity
   ) {
+    // Set tenantId from URL parameter if not provided
+    if (!createLoyaltyMemberDto.tenantId) {
+      createLoyaltyMemberDto.tenantId = tenantId;
+    }
+    
+    // Validate tenantId matches URL parameter
     if (createLoyaltyMemberDto.tenantId !== tenantId) {
       throw new BadRequestException('Tenant ID mismatch in API Gateway for loyalty member enrollment.');
     }
+
+    // Generate membershipId if not provided
+    if (!createLoyaltyMemberDto.membershipId) {
+      const timestamp = Date.now();
+      createLoyaltyMemberDto.membershipId = `MEMBER-${timestamp}`;
+    }
+
+    // Set joinDate to current date if not provided
+    if (!createLoyaltyMemberDto.joinDate) {
+      createLoyaltyMemberDto.joinDate = new Date().toISOString();
+    }
+
     return this.sendRequest('crm.loyalty_member.enroll', createLoyaltyMemberDto); // Correct NATS pattern
   }
 
@@ -453,15 +521,12 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({ status: 404, description: 'Customer or loyalty member not found.' })
   async findAllLoyaltyTransactionsForCustomer(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Param('customerId', ParseUUIDPipe) customerId: string, // Assuming memberId is identified by customerId in this context
+    @Param('customerId', ParseUUIDPipe) customerId: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
   ) {
-    // The NATS handler 'crm.loyalty_transaction.findAllByMember' expects 'memberId'.
-    // We need to clarify if customerId directly maps to memberId or if a lookup is needed.
-    // For now, assuming customerId can be used as memberId for the NATS call.
-    // If they are different, the API gateway might need to first resolve customerId to memberId.
-    return this.sendRequest('crm.loyalty_transaction.findAllByMember', { tenantId, memberId: customerId, page, limit });
+    // Use the new NATS pattern that finds loyalty member by customerId
+    return this.sendRequest('crm.loyalty_transaction.findAllByCustomer', { tenantId, customerId, page, limit });
   }
 
   // === MARKETING ENDPOINTS ===
