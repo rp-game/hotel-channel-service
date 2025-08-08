@@ -163,6 +163,30 @@ export class PaymentService {
     }
   }
 
+  async getHotelPaymentGateways(params: any) {
+    try {
+      const result = await firstValueFrom(
+        this.paymentClient.send('gateway.findHotel', params)
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to get hotel payment gateways: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async getChainPaymentGateways(params: any) {
+    try {
+      const result = await firstValueFrom(
+        this.paymentClient.send('gateway.findChain', params)
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to get chain payment gateways: ${error.message}`);
+      throw error;
+    }
+  }
+
   async updatePaymentGateway(id: string, gatewayData: any) {
     try {
       const result = await firstValueFrom(

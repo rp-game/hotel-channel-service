@@ -210,13 +210,39 @@ export class PaymentController {
   // Payment Gateway Management
   @Get('gateways')
   @ApiOperation({ summary: 'Get payment gateways' })
-  @ApiQuery({ name: 'tenantId', required: false })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
   @ApiResponse({ status: 200, description: 'List of payment gateways' })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
   getPaymentGateways(@Query() query: any, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    return this.paymentService.getPaymentGateways({ tenantId, hotelId });
+  }
+
+  @Get('gateways/hotel')
+  @ApiOperation({ summary: 'Get hotel-level payment gateways' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiResponse({ status: 200, description: 'List of hotel-level payment gateways' })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.READ)
+  getHotelPaymentGateways(@Query() query: any, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    return this.paymentService.getHotelPaymentGateways({ tenantId, hotelId });
+  }
+
+  @Get('gateways/chain')
+  @ApiOperation({ summary: 'Get chain-level payment gateways' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'chainId', required: false, description: 'Chain ID (defaults to user context)' })
+  @ApiResponse({ status: 200, description: 'List of chain-level payment gateways' })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.READ)
+  getChainPaymentGateways(@Query() query: any, @Req() req: any) {
     const { tenantId } = this.getTenantAndHotelId(req, query);
-    return this.paymentService.getPaymentGateways({ tenantId });
+    const chainId = query.chainId || req.user?.chainId;
+    return this.paymentService.getChainPaymentGateways({ tenantId, chainId });
   }
 
   @Put('gateways/:id')
@@ -269,5 +295,57 @@ export class PaymentController {
   updatePaymentSettings(@Body() settingsData: any, @Req() req: any) {
     const { tenantId } = this.getTenantAndHotelId(req, settingsData);
     return this.paymentService.updatePaymentSettings({ ...settingsData, tenantId });
+  }
+}
+
+// Separate controller for /api/gateways routes to match frontend expectations
+@ApiTags('Payment Gateways')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
+@Controller('gateways')
+export class GatewaysController {
+  constructor(private readonly paymentService: PaymentService) {}
+
+  private getTenantAndHotelId(req: any, queryOrBody: any): { tenantId: string, hotelId: string } {
+    const tenantId = queryOrBody.tenantId || req.user?.tenantId;
+    const hotelId = queryOrBody.hotelId || req.user?.hotelId;
+    return { tenantId, hotelId };
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Get payment gateways' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiResponse({ status: 200, description: 'List of payment gateways' })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.READ)
+  getPaymentGateways(@Query() query: any, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    return this.paymentService.getPaymentGateways({ tenantId, hotelId });
+  }
+
+  @Get('hotel')
+  @ApiOperation({ summary: 'Get hotel-level payment gateways' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiResponse({ status: 200, description: 'List of hotel-level payment gateways' })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.READ)
+  getHotelPaymentGateways(@Query() query: any, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    return this.paymentService.getHotelPaymentGateways({ tenantId, hotelId });
+  }
+
+  @Get('chain')
+  @ApiOperation({ summary: 'Get chain-level payment gateways' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'chainId', required: false, description: 'Chain ID (defaults to user context)' })
+  @ApiResponse({ status: 200, description: 'List of chain-level payment gateways' })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.READ)
+  getChainPaymentGateways(@Query() query: any, @Req() req: any) {
+    const { tenantId } = this.getTenantAndHotelId(req, query);
+    const chainId = query.chainId || req.user?.chainId;
+    return this.paymentService.getChainPaymentGateways({ tenantId, chainId });
   }
 }
