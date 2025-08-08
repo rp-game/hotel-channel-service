@@ -7,6 +7,12 @@ import { PlatformBillingController } from './platform-billing.controller';
 import { PlatformBillingService } from './platform-billing.service';
 import { PlatformSubscriptionsController } from './platform-subscriptions.controller';
 import { PlatformSubscriptionsService } from './platform-subscriptions.service';
+import { PlatformMonitoringController } from './platform-monitoring.controller';
+import { PlatformMonitoringService } from './platform-monitoring.service';
+import { PlatformAnalyticsController } from './platform-analytics.controller';
+import { PlatformAnalyticsService } from './platform-analytics.service';
+import { PlatformLoggingController } from './platform-logging.controller';
+import { PlatformLoggingService } from './platform-logging.service';
 
 @Module({
   imports: [
@@ -24,17 +30,26 @@ import { PlatformSubscriptionsService } from './platform-subscriptions.service';
   controllers: [
     PlatformOnboardingController, 
     PlatformBillingController, 
-    PlatformSubscriptionsController
+    PlatformSubscriptionsController,
+    PlatformMonitoringController,
+    PlatformAnalyticsController,
+    PlatformLoggingController
   ],
   providers: [
     PlatformOnboardingService, 
     PlatformBillingService, 
-    PlatformSubscriptionsService
+    PlatformSubscriptionsService,
+    PlatformMonitoringService,
+    PlatformAnalyticsService,
+    PlatformLoggingService
   ],
   exports: [
     PlatformOnboardingService, 
     PlatformBillingService, 
-    PlatformSubscriptionsService
+    PlatformSubscriptionsService,
+    PlatformMonitoringService,
+    PlatformAnalyticsService,
+    PlatformLoggingService
   ],
 })
 export class PlatformModule {}

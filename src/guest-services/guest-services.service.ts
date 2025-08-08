@@ -2,7 +2,7 @@ import { Injectable, Logger, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { fromZonedTime } from 'date-fns-tz';
-import { BOOKING_SERVICE, CRM_SERVICE } from '../config/services';
+import { BOOKING_SERVICE, CRM_SERVICE, SERVICES } from '../config/services';
 
 @Injectable()
 export class GuestServicesService {
@@ -11,6 +11,7 @@ export class GuestServicesService {
   constructor(
     @Inject(BOOKING_SERVICE) private readonly bookingClient: ClientProxy,
     @Inject(CRM_SERVICE) private readonly crmClient: ClientProxy,
+    @Inject(SERVICES.USER.NAME) private readonly userClient: ClientProxy,
   ) {}
 
   // Amenity Requests methods - delegate to booking service
@@ -356,18 +357,36 @@ export class GuestServicesService {
   // Helper method to get hotel timezone
   private async getHotelTimezone(tenantId: string, hotelId: string): Promise<string> {
     try {
-      // TODO: Get hotel timezone from user service or hotel database
-      // For now, return default Asia/Ho_Chi_Minh timezone
-      // In the future, this should query the hotel entity to get timezone
+      this.logger.debug(`Getting hotel timezone for tenant ${tenantId}, hotel ${hotelId}`);
       
-      // Example implementation:
-      // const hotel = await this.userServiceClient.send('hotels.find_one', { tenantId, hotelId });
-      // return hotel.timezone || 'Asia/Ho_Chi_Minh';
+      // Query user service to get hotel information
+      const hotel = await firstValueFrom(
+        this.userClient.send('hotels.find_one', { tenantId, hotelId })
+      );
       
-      return 'Asia/Ho_Chi_Minh'; // Default for Vietnam hotels
+      if (hotel && hotel.timezone) {
+        this.logger.debug(`Retrieved hotel timezone: ${hotel.timezone}`);
+        return hotel.timezone;
+      }
+      
+      // If hotel doesn't have timezone, try to get from tenant settings
+      const tenant = await firstValueFrom(
+        this.userClient.send('tenants.find_one', { id: tenantId })
+      );
+      
+      if (tenant && tenant.defaultTimezone) {
+        this.logger.debug(`Using tenant default timezone: ${tenant.defaultTimezone}`);
+        return tenant.defaultTimezone;
+      }
+      
+      // Fallback to Asia/Ho_Chi_Minh for Vietnam hotels
+      this.logger.debug('No timezone found, using default Asia/Ho_Chi_Minh');
+      return 'Asia/Ho_Chi_Minh';
+      
     } catch (error) {
-      this.logger.warn(`Failed to get hotel timezone, using default: ${error.message}`);
-      return 'Asia/Ho_Chi_Minh'; // Fallback
+      this.logger.warn(`Failed to get hotel timezone: ${error.message}. Using default Asia/Ho_Chi_Minh`);
+      // Fallback timezone for Vietnam hotels
+      return 'Asia/Ho_Chi_Minh';
     }
   }
 

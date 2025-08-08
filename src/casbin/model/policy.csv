@@ -18,8 +18,11 @@ p, PLATFORM_ADMIN, hotel, *, *, *
 p, PLATFORM_ADMIN, user, *, *, *
 p, PLATFORM_ADMIN, platform_config, *, *, *
 p, PLATFORM_ADMIN, system_monitoring, *, *, *
+p, PLATFORM_ADMIN, monitoring, *, *, *
 p, PLATFORM_ADMIN, system_logs, *, *, *
+p, PLATFORM_ADMIN, logging, *, *, *
 p, PLATFORM_ADMIN, cross_tenant_analytics, *, *, *
+p, PLATFORM_ADMIN, analytics, *, *, *
 p, PLATFORM_ADMIN, platform_billing, *, *, *
 p, PLATFORM_ADMIN, platform_users, *, *, *
 p, PLATFORM_ADMIN, booking, *, *, *
@@ -40,8 +43,11 @@ p, PLATFORM_OPERATIONS, customer, update, *, *
 p, PLATFORM_OPERATIONS, booking, update, *, *
 p, PLATFORM_OPERATIONS, booking, cancel, *, *
 p, PLATFORM_OPERATIONS, system_monitoring, *, *, *
+p, PLATFORM_OPERATIONS, monitoring, *, *, *
 p, PLATFORM_OPERATIONS, system_logs, *, *, *
+p, PLATFORM_OPERATIONS, logging, *, *, *
 p, PLATFORM_OPERATIONS, cross_tenant_analytics, read, *, *
+p, PLATFORM_OPERATIONS, analytics, read, *, *
 p, PLATFORM_OPERATIONS, platform_config, read, *, *
 
 # PLATFORM_BILLING - Billing and subscription management
@@ -54,6 +60,7 @@ p, PLATFORM_BILLING, invoice, *, *, *
 p, PLATFORM_BILLING, report, read, *, *
 p, PLATFORM_BILLING, cross_tenant_analytics, read, *, *
 p, PLATFORM_BILLING, system_monitoring, read, *, *
+p, PLATFORM_BILLING, monitoring, read, *, *
 
 # PLATFORM_ANALYTICS - Analytics and reporting
 p, PLATFORM_ANALYTICS, platform, read, *, *
@@ -63,10 +70,13 @@ p, PLATFORM_ANALYTICS, hotel, read, *, *
 p, PLATFORM_ANALYTICS, customer, read, *, *
 p, PLATFORM_ANALYTICS, booking, read, *, *
 p, PLATFORM_ANALYTICS, cross_tenant_analytics, *, *, *
+p, PLATFORM_ANALYTICS, analytics, *, *, *
 p, PLATFORM_ANALYTICS, report, read, *, *
 p, PLATFORM_ANALYTICS, analytics, read, *, *
 p, PLATFORM_ANALYTICS, system_monitoring, read, *, *
+p, PLATFORM_ANALYTICS, monitoring, read, *, *
 p, PLATFORM_ANALYTICS, system_logs, read, *, *
+p, PLATFORM_ANALYTICS, logging, read, *, *
 
 # PLATFORM_SUPPORT - Legacy support role (read/list everything + specific updates)
 p, PLATFORM_SUPPORT, *, read, *, *
@@ -76,7 +86,9 @@ p, PLATFORM_SUPPORT, booking, update, *, *
 p, PLATFORM_SUPPORT, booking, cancel, *, *
 p, PLATFORM_SUPPORT, platform, read, *, *
 p, PLATFORM_SUPPORT, system_monitoring, read, *, *
+p, PLATFORM_SUPPORT, monitoring, read, *, *
 p, PLATFORM_SUPPORT, system_logs, read, *, *
+p, PLATFORM_SUPPORT, logging, read, *, *
 
 # === GUEST ROLE (Unauthenticated Users) ===
 # Guest users can only access public authentication endpoints
