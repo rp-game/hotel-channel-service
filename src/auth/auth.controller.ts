@@ -1,7 +1,6 @@
 import { Body, Controller, Post, HttpCode, HttpStatus, Get, Query, Delete, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
-import { Public } from './decorators/public.decorator';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Resource } from '../casbin/decorators/resource.decorator';
@@ -17,7 +16,8 @@ import { AuthUserDto } from './dto/auth-user.dto';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @Public()
+  @Resource('auth')
+  @Action('login')
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Authenticate a user and get access token' })
@@ -33,7 +33,8 @@ export class AuthController {
     return this.authService.login(authUserDto);
   }
 
-  @Public()
+  @Resource('auth')
+  @Action('refresh')
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh access token using refresh token' })

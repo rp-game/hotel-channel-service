@@ -1,14 +1,12 @@
 import { Injectable, ExecutionContext, Logger, UnauthorizedException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { Reflector } from '@nestjs/core';
 import { Observable } from 'rxjs';
-import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
   private readonly logger = new Logger(JwtAuthGuard.name);
   
-  constructor(private reflector: Reflector) {
+  constructor() {
     super();
   }
 
@@ -17,22 +15,17 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
   ): boolean | Promise<boolean> | Observable<boolean> {
     this.logger.debug('JwtAuthGuard canActivate - Starting authentication check');
     
-    // Kiểm tra xem route có được đánh dấu là public không
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
+    const request = context.switchToHttp().getRequest();
+    const token = this.extractTokenFromHeader(request);
     
-    this.logger.debug(`JwtAuthGuard canActivate - Route is public: ${isPublic}`);
-
-    // Nếu route là public, cho phép truy cập mà không cần xác thực
-    if (isPublic) {
+    // If no token is provided, allow request to continue as guest user
+    if (!token) {
+      this.logger.debug('No JWT token provided, continuing as guest user');
       return true;
     }
     
-    this.logger.debug('JwtAuthGuard canActivate - Route requires authentication, checking JWT');
-
-    // Sử dụng xác thực JWT mặc định
+    this.logger.debug('JWT token found, proceeding with authentication');
+    // Use default JWT authentication
     return super.canActivate(context);
   }
   
@@ -50,26 +43,23 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     const request = context.switchToHttp().getRequest();
     const token = this.extractTokenFromHeader(request);
     
-    // Log all headers để debug
-    this.logger.debug(`JWT Debug - All headers: ${JSON.stringify(request.headers)}`);
-    this.logger.debug(`JWT Debug - Authorization header: ${request.headers.authorization}`);
-    this.logger.debug(`JWT Debug - Token extracted: ${token ? token.substring(0, 50) + '...' : 'None'}`);
     this.logger.debug(`JWT Debug - Token present: ${!!token}`);
-    
-    if (token) {
-      this.logger.debug(`JWT Debug - Token length: ${token.length}`);
-      this.logger.debug(`JWT Debug - Token first 50 chars: ${token.substring(0, 50)}`);
-      this.logger.debug(`JWT Debug - Token last 50 chars: ${token.substring(token.length - 50)}`);
-    }
-    
     this.logger.debug(`JWT Debug - Error: ${err?.message || 'None'}`);
     this.logger.debug(`JWT Debug - User: ${user ? `${user.email}` : 'None'}`);
     this.logger.debug(`JWT Debug - Info: ${info?.message || 'None'}`);
     
+    // If no token was provided, this is expected for guest users
+    if (!token) {
+      this.logger.debug('No token provided - guest access');
+      return null; // Return null, let Casbin handle as guest
+    }
+    
+    // If token was provided but authentication failed, throw error
     if (err || !user) {
       this.logger.error(`Authentication failed: ${err?.message || info?.message || 'Unknown error'}`);
-      throw err || new UnauthorizedException('Unauthorized access - Invalid or missing JWT token');
+      throw err || new UnauthorizedException('Unauthorized access - Invalid JWT token');
     }
+    
     this.logger.debug(`Authentication successful for user: ${user.email}`);
     return user;
   }

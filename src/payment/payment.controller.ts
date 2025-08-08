@@ -53,6 +53,16 @@ export class PaymentController {
     return this.paymentService.createInvoice({ ...invoiceData, tenantId, hotelId });
   }
 
+  @Post('invoices/manual')
+  @ApiOperation({ summary: 'Create a manual invoice for additional services' })
+  @ApiResponse({ status: 201, description: 'Manual invoice created successfully' })
+  @Resource(CasbinResource.INVOICE)
+  @Action(CasbinAction.CREATE)
+  createManualInvoice(@Body() invoiceData: any, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, invoiceData);
+    return this.paymentService.createManualInvoice({ ...invoiceData, tenantId, hotelId });
+  }
+
   @Get('invoices')
   @ApiOperation({ summary: 'Get all invoices for a hotel' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })

@@ -28,6 +28,18 @@ export class PaymentService {
     }
   }
 
+  async createManualInvoice(invoiceData: any) {
+    try {
+      const result = await firstValueFrom(
+        this.paymentClient.send('invoice.createManual', invoiceData)
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to create manual invoice: ${error.message}`);
+      throw error;
+    }
+  }
+
   async getInvoices(params: any) {
     try {
       const result = await firstValueFrom(

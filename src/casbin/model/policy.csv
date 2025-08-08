@@ -78,6 +78,45 @@ p, PLATFORM_SUPPORT, platform, read, *, *
 p, PLATFORM_SUPPORT, system_monitoring, read, *, *
 p, PLATFORM_SUPPORT, system_logs, read, *, *
 
+# === GUEST ROLE (Unauthenticated Users) ===
+# Guest users can only access public authentication endpoints
+p, guest, auth, login, *, *
+p, guest, auth, refresh, *, *
+
+# === ROLE GROUP ASSIGNMENTS ===
+# All roles inherit from guest to access public endpoints
+g, SYSTEM_ADMIN, guest
+g, PLATFORM_ADMIN, guest
+g, PLATFORM_OPERATIONS, guest
+g, PLATFORM_BILLING, guest
+g, PLATFORM_ANALYTICS, guest
+g, PLATFORM_SUPPORT, guest
+g, CHAIN_OWNER, guest
+g, CHAIN_MANAGER, guest
+g, HOTEL_MANAGER, guest
+g, ASSISTANT_MANAGER, guest
+g, FRONT_DESK_MANAGER, guest
+g, FRONT_DESK, guest
+g, NIGHT_AUDITOR, guest
+g, GUEST_SERVICES_MANAGER, guest
+g, CONCIERGE, guest
+g, HOUSEKEEPING_MANAGER, guest
+g, HOUSEKEEPING_SUPERVISOR, guest
+g, HOUSEKEEPING_STAFF, guest
+g, FINANCIAL_MANAGER, guest
+g, ACCOUNTING, guest
+g, REVENUE_MANAGER, guest
+g, SALES_MANAGER, guest
+g, MARKETING_MANAGER, guest
+g, CRM_MANAGER, guest
+g, CRM_SPECIALIST, guest
+g, SERVICE_MANAGER, guest
+g, SERVICE_STAFF, guest
+g, MAINTENANCE_MANAGER, guest
+g, MAINTENANCE_STAFF, guest
+g, SECURITY_MANAGER, guest
+g, SECURITY_STAFF, guest
+
 # === POLICY ACCESS FOR ALL AUTHENTICATED ROLES ===
 p, SYSTEM_ADMIN, policy, read, *, *
 p, PLATFORM_ADMIN, policy, read, *, *

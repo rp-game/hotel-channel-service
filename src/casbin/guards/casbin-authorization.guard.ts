@@ -35,15 +35,28 @@ export class CasbinAuthorizationGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
     const user = request.user as JwtPayload;
 
-    // Nếu không có thông tin người dùng, từ chối truy cập
+    // Nếu không có thông tin người dùng, tạo guest user
+    let effectiveUser: JwtPayload;
     if (!user) {
-      this.logger.warn('User information is missing');
-      throw new UnauthorizedException('User information is required for authorization');
+      this.logger.debug('No user information found, creating guest user context');
+      effectiveUser = {
+        sub: 'guest',
+        email: 'guest@system',
+        roles: ['guest'],
+        tenantId: '*',
+        hotelId: '*',
+        iat: Math.floor(Date.now() / 1000),
+        exp: Math.floor(Date.now() / 1000) + 3600
+      };
+      // Add guest user to request for downstream use
+      request.user = effectiveUser;
+    } else {
+      effectiveUser = user;
     }
 
-    // Lấy tenant ID và hotel ID từ user nếu có
-    const tenant = user.tenantId;
-    const hotel = user.hotelId;
+    // Lấy tenant ID và hotel ID từ effectiveUser
+    const tenant = effectiveUser.tenantId;
+    const hotel = effectiveUser.hotelId;
 
     // Thêm thông tin Casbin vào request để các middleware và controller có thể sử dụng
     request.casbinInfo = {
@@ -54,13 +67,13 @@ export class CasbinAuthorizationGuard implements CanActivate {
     } as CasbinInfo;
 
     // Nếu không có roles, từ chối truy cập
-    if (!user.roles || user.roles.length === 0) {
-      this.logger.warn(`User ${user.sub} has no roles assigned`);
+    if (!effectiveUser.roles || effectiveUser.roles.length === 0) {
+      this.logger.warn(`User ${effectiveUser.sub} has no roles assigned`);
       throw new ForbiddenException('User has no roles assigned');
     }
 
-    // Kiểm tra quyền truy cập cho từng role của user
-    for (const role of user.roles) {
+    // Kiểm tra quyền truy cập cho từng role của effectiveUser
+    for (const role of effectiveUser.roles) {
       // Trường hợp 1: Kiểm tra quyền với tenant và hotel cụ thể
       if (tenant && hotel) {
         const allowedWithBoth = await this.enforcer.enforce(role, resource, action, tenant, hotel);
@@ -96,7 +109,7 @@ export class CasbinAuthorizationGuard implements CanActivate {
       }
     }
 
-    this.logger.warn(`User ${user.sub} with roles ${user.roles.join(', ')} is not allowed to ${action} ${resource}`);
+    this.logger.warn(`User ${effectiveUser.sub} with roles ${effectiveUser.roles.join(', ')} is not allowed to ${action} ${resource}`);
     throw new ForbiddenException(`You do not have permission to ${action} ${resource}`);
   }
 }

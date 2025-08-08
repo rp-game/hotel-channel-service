@@ -495,10 +495,10 @@ export class UpdateLoyaltyProgramDto {
 }
 
 export class CreateLoyaltyMemberDto {
-  @ApiProperty({ description: 'Tenant ID' })
+  @ApiPropertyOptional({ description: 'Tenant ID - will be set from URL parameter if not provided' })
+  @IsOptional()
   @IsUUID()
-  @IsNotEmpty()
-  tenantId: string;
+  tenantId?: string;
 
   @ApiProperty({ description: 'Customer ID' })
   @IsUUID()
@@ -510,15 +510,15 @@ export class CreateLoyaltyMemberDto {
   @IsNotEmpty()
   programId: string;
 
-  @ApiProperty({ description: 'Unique membership ID' })
+  @ApiPropertyOptional({ description: 'Unique membership ID - will be auto-generated if not provided' })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  membershipId: string;
+  membershipId?: string;
 
-  @ApiProperty({ description: 'Join date (YYYY-MM-DD)' })
+  @ApiPropertyOptional({ description: 'Join date - will default to current date if not provided' })
+  @IsOptional()
   @IsDateString()
-  @IsNotEmpty()
-  joinDate: string;
+  joinDate?: string;
 
   @ApiPropertyOptional({ description: 'Whether the membership is active', default: true })
   @IsOptional()
@@ -529,6 +529,23 @@ export class CreateLoyaltyMemberDto {
   @IsOptional()
   @IsUUID()
   initialTierId?: string;
+
+  // Additional fields that frontend might send
+  @ApiPropertyOptional({ description: 'Initial points to award upon enrollment' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  initialPoints?: number;
+
+  @ApiPropertyOptional({ description: 'Channel through which enrollment happened' })
+  @IsOptional()
+  @IsString()
+  enrollmentChannel?: string;
+
+  @ApiPropertyOptional({ description: 'Staff ID who processed the enrollment' })
+  @IsOptional()
+  @IsUUID()
+  staffId?: string;
 }
 
 export class UpdateLoyaltyMemberDto {
