@@ -187,14 +187,27 @@ export class PaymentService {
     }
   }
 
-  async updatePaymentGateway(id: string, gatewayData: any) {
+
+  async updateHotelPaymentGateway(gatewayId: string, gatewayData: any) {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send('gateway.update', { id, ...gatewayData })
+        this.paymentClient.send('gateway.updateHotel', { gatewayId, ...gatewayData })
       );
       return result;
     } catch (error) {
-      this.logger.error(`Failed to update payment gateway: ${error.message}`);
+      this.logger.error(`Failed to update hotel payment gateway: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async updateChainPaymentGateway(gatewayId: string, gatewayData: any) {
+    try {
+      const result = await firstValueFrom(
+        this.paymentClient.send('gateway.updateChain', { gatewayId, ...gatewayData })
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to update chain payment gateway: ${error.message}`);
       throw error;
     }
   }

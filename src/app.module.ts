@@ -24,6 +24,7 @@ import { TimelineModule } from './timeline/timeline.module';
 import { PlatformModule } from './platform/platform.module';
 import { BillingModule } from './billing/billing.module';
 import { GuestServicesModule } from './guest-services/guest-services.module';
+import { WebhooksController } from './webhooks/webhooks.controller';
 import { HttpModule } from '@nestjs/axios';
 
 @Module({
@@ -54,7 +55,7 @@ import { HttpModule } from '@nestjs/axios';
     BillingModule,
     GuestServicesModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, WebhooksController],
   providers: [
     AppService,
     // Áp dụng JwtAuthGuard toàn cục
