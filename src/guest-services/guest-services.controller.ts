@@ -311,13 +311,32 @@ export class GuestServicesController {
     };
   }
 
+  @Get('services/stats')
+  async getGuestServiceStats(
+    @Req() req: any,
+    @Query('hotelId') hotelId?: string
+  ) {
+    const tenantId = req.user?.tenantId;
+    this.logger.log(`Getting guest service stats for tenant: ${tenantId}, hotel: ${hotelId}`);
+    const result = await this.guestServicesService.getGuestServiceStats(tenantId, hotelId);
+    return {
+      success: true,
+      data: result
+    };
+  }
+
   @Get('services/:id')
   async getGuestServiceById(
     @Req() req: any,
     @Param('id') serviceId: string
   ) {
     const tenantId = req.user?.tenantId;
-    this.logger.log(`Getting guest service ${serviceId} for tenant: ${tenantId}`);
+    this.logger.log(`[DEBUG] services/:id route hit with serviceId: ${serviceId} for tenant: ${tenantId}`);
+    if (serviceId === 'stats') {
+      this.logger.error(`[DEBUG] ERROR: services/:id route incorrectly matched 'stats' - this should go to services/stats route!`);
+      throw new Error('Route conflict: stats should not be handled by services/:id');
+    }
+    this.logger.log(`Getting guest service by ID: ${serviceId} for tenant: ${tenantId}`);
     const result = await this.guestServicesService.getGuestServiceById(tenantId, serviceId);
     return {
       success: true,

@@ -71,4 +71,8 @@ export class CreateCleaningTaskDto {
   @IsNotEmpty()
   @IsString()
   hotelId: string;
+
+  @ApiProperty({ example: false, description: 'Force create task ignoring conflicts', required: false })
+  @IsOptional()
+  forceCreate?: boolean;
 }

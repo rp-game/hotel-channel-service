@@ -245,20 +245,48 @@ export class PaymentController {
     return this.paymentService.getChainPaymentGateways({ tenantId, chainId });
   }
 
-  @Put('gateways/:id')
-  @ApiOperation({ summary: 'Update payment gateway configuration' })
-  @ApiParam({ name: 'id', description: 'Gateway ID' })
-  @ApiResponse({ status: 200, description: 'Gateway updated successfully' })
+  @Put('gateways/hotel/:hotelId/:gatewayId')
+  @ApiOperation({ summary: 'Update hotel-level payment gateway configuration' })
+  @ApiParam({ name: 'hotelId', description: 'Hotel ID' })
+  @ApiParam({ name: 'gatewayId', description: 'Gateway ID' })
+  @ApiResponse({ status: 200, description: 'Hotel gateway updated successfully' })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.UPDATE)
-  updatePaymentGateway(
-    @Param('id') id: string,
+  updateHotelPaymentGateway(
+    @Param('hotelId') hotelId: string,
+    @Param('gatewayId') gatewayId: string,
     @Body() gatewayData: any,
     @Req() req: any
   ) {
     const { tenantId } = this.getTenantAndHotelId(req, gatewayData);
-    return this.paymentService.updatePaymentGateway(id, { ...gatewayData, tenantId });
+    return this.paymentService.updateHotelPaymentGateway(gatewayId, { 
+      ...gatewayData, 
+      tenantId, 
+      hotelId 
+    });
   }
+
+  @Put('gateways/chain/:chainId/:gatewayId')
+  @ApiOperation({ summary: 'Update chain-level payment gateway configuration' })
+  @ApiParam({ name: 'chainId', description: 'Chain ID' })
+  @ApiParam({ name: 'gatewayId', description: 'Gateway ID' })
+  @ApiResponse({ status: 200, description: 'Chain gateway updated successfully' })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.UPDATE)
+  updateChainPaymentGateway(
+    @Param('chainId') chainId: string,
+    @Param('gatewayId') gatewayId: string,
+    @Body() gatewayData: any,
+    @Req() req: any
+  ) {
+    const { tenantId } = this.getTenantAndHotelId(req, gatewayData);
+    return this.paymentService.updateChainPaymentGateway(gatewayId, { 
+      ...gatewayData, 
+      tenantId, 
+      chainId 
+    });
+  }
+
 
   @Post('gateways/:id/test')
   @ApiOperation({ summary: 'Test payment gateway' })

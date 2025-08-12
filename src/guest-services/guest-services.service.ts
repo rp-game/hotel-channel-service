@@ -559,4 +559,24 @@ export class GuestServicesService {
       throw error;
     }
   }
+
+  // Guest Service Statistics methods
+  async getGuestServiceStats(tenantId: string, hotelId?: string) {
+    try {
+      this.logger.log(`Getting guest service stats for tenant ${tenantId}, hotel ${hotelId}`);
+      
+      // Get service stats from CRM service  
+      this.logger.log(`[DEBUG] Sending NATS message: guest_services.services.stats with data:`, { tenantId, hotelId });
+      const result = await firstValueFrom(
+        this.crmClient.send('guest_services.services.stats', { tenantId, hotelId })
+      );
+      this.logger.log(`[DEBUG] NATS response received:`, result);
+      
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to get guest service stats: ${error.message}`, error.stack);
+      this.logger.error(`[DEBUG] Full error:`, error);
+      throw { status: 'error', message: 'Internal server error' };
+    }
+  }
 }
