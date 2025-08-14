@@ -268,6 +268,71 @@ export class BookingController {
     return this.bookingService.checkOutBooking(id, checkOutData);
   }
 
+  @Get(':id/room-assignment-history')
+  @ApiOperation({ summary: 'Get room assignment history for a booking' })
+  @ApiParam({ name: 'id', description: 'Booking ID' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
+  @ApiResponse({ status: 200, description: 'Returns room assignment history for the booking' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.READ)
+  async getRoomAssignmentHistory(
+    @Param('id') id: string,
+    @Query() query: any,
+    @Req() req: any,
+  ) {
+    // Auto-inject tenantId from token if not provided
+    if (!query.tenantId && req.user?.tenantId) {
+      query.tenantId = req.user.tenantId;
+    }
+    
+    if (!query.hotelId && req.user?.hotelId) {
+      query.hotelId = req.user.hotelId;
+    }
+    
+    return this.bookingService.getRoomAssignmentHistory(id, query);
+  }
+
+  @Post('room/reassign')
+  @ApiOperation({ summary: 'Reassign booking to a different room' })
+  @ApiBody({ 
+    description: 'Room reassignment data',
+    schema: {
+      type: 'object',
+      required: ['bookingId', 'newRoomId', 'assignedBy'],
+      properties: {
+        bookingId: { type: 'string', format: 'uuid' },
+        newRoomId: { type: 'string', format: 'uuid' },
+        assignedBy: { type: 'string', format: 'uuid' },
+        reason: { type: 'string' },
+        tenantId: { type: 'string', format: 'uuid' },
+        hotelId: { type: 'string', format: 'uuid' }
+      }
+    }
+  })
+  @ApiResponse({ status: 200, description: 'Room reassigned successfully' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.UPDATE)
+  async reassignRoom(
+    @Body() reassignData: any,
+    @Req() req: any,
+  ) {
+    // Auto-inject metadata from token if not provided
+    if (!reassignData.tenantId && req.user?.tenantId) {
+      reassignData.tenantId = req.user.tenantId;
+    }
+    
+    if (!reassignData.hotelId && req.user?.hotelId) {
+      reassignData.hotelId = req.user.hotelId;
+    }
+    
+    if (!reassignData.assignedBy && req.user?.id) {
+      reassignData.assignedBy = req.user.id;
+    }
+    
+    return this.bookingService.reassignRoom(reassignData);
+  }
+
   @Post(':id/services')
   @ApiOperation({ summary: 'Add service to booking' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
