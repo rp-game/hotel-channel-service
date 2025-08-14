@@ -1,4 +1,4 @@
-import { Injectable, Logger, Inject } from '@nestjs/common';
+import { Injectable, Logger, Inject, BadRequestException, NotFoundException } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
@@ -95,8 +95,34 @@ export class BookingService {
         this.natsClient.send('booking.check_in', { id, checkInBookingDto: checkInData })
       );
     } catch (error) {
-      this.logger.error(`Failed to check in booking: ${error.message}`);
-      throw error;
+      this.logger.error(`Failed to check in booking: ${error.message}`, error);
+      
+      // NATS errors come wrapped with {status: 'error', message: 'error message'}
+      const errorMessage = error.message || error.error || 'Unknown error occurred';
+      
+      // If it's just "Internal server error", we need to check the booking service logs
+      // But for now, provide a more user-friendly message
+      if (errorMessage === 'Internal server error') {
+        throw new BadRequestException('Check-in failed. Please check if the booking status allows check-in. If the booking is already checked in, it cannot be checked in again.');
+      }
+      
+      // Extract meaningful error message from booking service
+      if (errorMessage.includes('Cannot check-in booking with status')) {
+        throw new BadRequestException(errorMessage);
+      }
+      
+      // Handle other known error types
+      if (errorMessage.includes('not found')) {
+        throw new NotFoundException('Booking not found');
+      }
+      
+      // Handle validation errors
+      if (errorMessage.includes('BadRequestException')) {
+        throw new BadRequestException(errorMessage.replace('BadRequestException: ', ''));
+      }
+      
+      // Generic fallback with more context
+      throw new BadRequestException(`Check-in failed: ${errorMessage}`);
     }
   }
 
@@ -439,6 +465,35 @@ export class BookingService {
     } catch (error) {
       this.logger.error(`Failed to find guest by phone: ${error.message}`);
       return null;
+    }
+  }
+
+  async getRoomAssignmentHistory(bookingId: string, params: any) {
+    try {
+      const payload = {
+        bookingId,
+        tenantId: params.tenantId,
+        hotelId: params.hotelId,
+      };
+
+      // First try direct HTTP call to booking service
+      return await firstValueFrom(
+        this.natsClient.send('booking.room_assignment_history.get', payload)
+      );
+    } catch (error) {
+      this.logger.error(`Failed to get room assignment history for booking ${bookingId}: ${error.message}`);
+      throw error;
+    }
+  }
+
+  async reassignRoom(reassignData: any) {
+    try {
+      return await firstValueFrom(
+        this.natsClient.send('booking.room.reassign', reassignData)
+      );
+    } catch (error) {
+      this.logger.error(`Failed to reassign room for booking ${reassignData.bookingId}: ${error.message}`);
+      throw error;
     }
   }
 }

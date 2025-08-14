@@ -451,7 +451,7 @@ export class RoomsController implements OnModuleInit {
   async assignRoom(@Body() assignmentData: any, @Request() req: any) {
     return this.sendRequest('rooms.assignment.assign', {
       ...assignmentData,
-      assignedBy: req.user?.sub || 'system', // Get user ID from JWT token
+      assignedBy: req.user?.sub || '00000000-0000-0000-0000-000000000000', // Get user ID from JWT token
     });
   }
 
@@ -471,7 +471,7 @@ export class RoomsController implements OnModuleInit {
   async autoAssignBookings(@Body() autoAssignmentData: any, @Request() req: any) {
     return this.sendRequest('rooms.assignment.auto', {
       ...autoAssignmentData,
-      assignedBy: req.user?.sub || 'system', // Get user ID from JWT token
+      assignedBy: req.user?.sub || '00000000-0000-0000-0000-000000000000', // Get user ID from JWT token
     });
   }
 
@@ -511,7 +511,7 @@ export class RoomsController implements OnModuleInit {
   async unassignRoom(@Body() unassignmentData: any, @Request() req: any) {
     return this.sendRequest('rooms.assignment.unassign', {
       ...unassignmentData,
-      unassignedBy: req.user?.sub || 'system', // Get user ID from JWT token
+      unassignedBy: req.user?.sub || '00000000-0000-0000-0000-000000000000', // Get user ID from JWT token
     });
   }
 
