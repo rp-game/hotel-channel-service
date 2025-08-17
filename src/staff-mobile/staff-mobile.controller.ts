@@ -469,10 +469,11 @@ export class StaffMobileController {
     @Param('taskId') taskId: string,
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
+    @Headers('X-Hotel-ID') hotelId: string,
     @Body() updateDto: MobileTaskUpdateDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.updateMobileTask(taskId, staffId, tenantId, updateDto);
+    return this.staffMobileService.updateMobileTask(taskId, staffId, tenantId, hotelId, updateDto);
   }
 
   // ==================== CHECKOUT ENDPOINTS ====================
