@@ -24,6 +24,7 @@ import { TimelineModule } from './timeline/timeline.module';
 import { PlatformModule } from './platform/platform.module';
 import { BillingModule } from './billing/billing.module';
 import { GuestServicesModule } from './guest-services/guest-services.module';
+import { StaffMobileModule } from './staff-mobile/staff-mobile.module';
 import { WebhooksController } from './webhooks/webhooks.controller';
 import { HttpModule } from '@nestjs/axios';
 
@@ -54,6 +55,7 @@ import { HttpModule } from '@nestjs/axios';
     PlatformModule,
     BillingModule,
     GuestServicesModule,
+    StaffMobileModule,
   ],
   controllers: [AppController, WebhooksController],
   providers: [
