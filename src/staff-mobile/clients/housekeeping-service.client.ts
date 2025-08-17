@@ -169,4 +169,16 @@ export class HousekeepingServiceClient {
       this.client.send('housekeeping.tasks.quickComplete', request)
     );
   }
+
+  async updateTask(taskId: string, staffId: string, tenantId: string, hotelId: string, updateData: any): Promise<any> {
+    return firstValueFrom(
+      this.client.send('housekeeping.cleaning-tasks.update', {
+        id: taskId,
+        tenantId,
+        hotelId,
+        staffId,
+        ...updateData,
+      })
+    );
+  }
 }

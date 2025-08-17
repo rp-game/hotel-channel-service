@@ -151,9 +151,20 @@ export class StaffMobileService {
       
       const response = await this.housekeepingClient.findTasks(tenantId, hotelId, taskFilters);
       
+      // Transform response to match MobileTaskListResponse format
+      const transformedData = {
+        data: response.data || [],
+        total: response.total || 0,
+        page: response.page || page,
+        limit: response.limit || limit,
+        hasNext: (response.page || page) * (response.limit || limit) < (response.total || 0),
+        hasPrev: (response.page || page) > 1,
+        totalCount: response.total || 0,
+      };
+      
       return {
         statusCode: 200,
-        data: response,
+        data: transformedData,
       };
     } catch (error) {
       return {
@@ -183,9 +194,15 @@ export class StaffMobileService {
     try {
       const response = await this.housekeepingClient.getRecentTasks(tenantId, hotelId, staffId, limit);
       
+      // Transform response to match expected format
+      const transformedData = {
+        success: true,
+        data: response.data || response || [],
+      };
+      
       return {
         statusCode: 200,
-        data: response,
+        data: transformedData,
       };
     } catch (error) {
       return {
@@ -783,12 +800,21 @@ export class StaffMobileService {
 
   // ==================== MISSING TASK/CHECKOUT METHODS ====================
 
-  async updateMobileTask(taskId: string, staffId: string, tenantId: string, updateDto: any): Promise<ServiceResponse<any>> {
-    // TODO: Implement housekeeping service call
-    return {
-      statusCode: 200,
-      data: { id: taskId, status: 'updated' },
-    };
+  async updateMobileTask(taskId: string, staffId: string, tenantId: string, hotelId: string, updateDto: any): Promise<ServiceResponse<any>> {
+    try {
+      // Update task via housekeeping service
+      const response = await this.housekeepingClient.updateTask(taskId, staffId, tenantId, hotelId, updateDto);
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to update task',
+      };
+    }
   }
 
   async getTodayCheckoutStats(tenantId: string, hotelId: string): Promise<ServiceResponse<any>> {
