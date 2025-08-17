@@ -568,11 +568,29 @@ p, HOUSEKEEPING_SUPERVISOR, amenity_definition, list, *, *
 p, HOUSEKEEPING_SUPERVISOR, rooms.timeline, read, *, *
 p, HOUSEKEEPING_SUPERVISOR, rooms.status, update, *, *
 
-# HOUSEKEEPING_STAFF - Limited permissions for staff level
+# HOUSEKEEPING_STAFF - Limited permissions for staff level + mobile app access
 p, HOUSEKEEPING_STAFF, cleaning_task, read, *, *
 p, HOUSEKEEPING_STAFF, cleaning_task, update, *, *
 p, HOUSEKEEPING_STAFF, room, read, *, *
 p, HOUSEKEEPING_STAFF, housekeeping_staff, read, *, *
+# Personal operations for mobile app  
+p, HOUSEKEEPING_STAFF, user, profile, *, *
+p, HOUSEKEEPING_STAFF, user, public_read, *, *
+p, HOUSEKEEPING_STAFF, notification, read, *, *
+p, HOUSEKEEPING_STAFF, notification, update, *, *
+p, HOUSEKEEPING_STAFF, notification, delete, *, *
+p, HOUSEKEEPING_STAFF, photo, create, *, *
+# Mobile app dashboard and stats access - TEMPORARY WILDCARD FOR TESTING
+p, HOUSEKEEPING_STAFF, housekeeping, *, *, *
+p, HOUSEKEEPING_STAFF, dashboard, *, *, *
+p, HOUSEKEEPING_STAFF, stats, *, *, *
+p, HOUSEKEEPING_STAFF, shift, *, *, *
+# Booking and checkout permissions for mobile app functionality
+p, HOUSEKEEPING_STAFF, booking, read, *, *
+p, HOUSEKEEPING_STAFF, booking, check_out, *, *
+p, HOUSEKEEPING_STAFF, booking, checkout_items, *, *
+p, HOUSEKEEPING_STAFF, customer, read, *, *
+p, HOUSEKEEPING_STAFF, guest, read, *, *
 
 # === FINANCIAL ROLES ===
 

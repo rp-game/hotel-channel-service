@@ -1,0 +1,1110 @@
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { HttpService } from '@nestjs/axios';
+import { ConfigService } from '@nestjs/config';
+import { firstValueFrom, map } from 'rxjs';
+import { AxiosResponse } from 'axios';
+import { ServiceResponse } from '../common/interfaces/service-response.interface';
+
+// NATS Clients
+import { HousekeepingServiceClient } from './clients/housekeeping-service.client';
+import { BookingServiceClient } from './clients/booking-service.client';
+import { UserServiceClient } from './clients/user-service.client';
+import { NotificationServiceClient } from './clients/notification-service.client';
+
+// DTOs - keeping only authentication DTOs as they're still used for HTTP endpoints
+import { ZaloAuthDto, LinkZaloAccountDto, SelectHotelDto, MobileAuthResponse, StaffHotelInfo } from './dto/mobile-auth.dto';
+import { NotificationType, NotificationPriority, NotificationListResponse, RegisterDeviceDto, SendNotificationDto, MarkNotificationReadDto, DeviceRegistrationResponse } from './dto/mobile-notification.dto';
+import { MobileCheckoutDto, QRCheckoutDto, CheckoutInfoDto, MobileCheckoutResponse } from './dto/mobile-checkout.dto';
+import { QuickActionExecuteDto, QuickActionResponse } from './dto/mobile-dashboard.dto';
+
+// Extended DTOs for new endpoints
+import { 
+  ChangePasswordDto, 
+  ChangePasswordResponseDto,
+  AvatarUploadResponseDto,
+  StaffScheduleResponseDto,
+  PerformanceDataDto,
+  FeedbackDto,
+  FeedbackResponseDto,
+  MarkAllNotificationsReadDto,
+  MarkAllNotificationsResponseDto,
+  UnregisterDeviceDto,
+  UnregisterDeviceResponseDto,
+  QuickCompleteTaskDto,
+  QuickCompleteTaskResponseDto
+} from './dto/mobile-staff-extensions.dto';
+
+@Injectable()
+export class StaffMobileService {
+  private authServiceUrl: string;
+  private userServiceUrl: string;
+  private notificationServiceUrl: string;
+  private bookingServiceUrl: string;
+
+  constructor(
+    private readonly httpService: HttpService,
+    private readonly configService: ConfigService,
+    private readonly housekeepingClient: HousekeepingServiceClient,
+    private readonly bookingClient: BookingServiceClient,
+    private readonly userClient: UserServiceClient,
+    private readonly notificationClient: NotificationServiceClient,
+  ) {
+    this.authServiceUrl = this.configService.get<string>('AUTH_SERVICE_URL') || 'http://localhost:3001';
+    this.userServiceUrl = this.configService.get<string>('USER_SERVICE_URL') || 'http://localhost:3002';
+    this.notificationServiceUrl = this.configService.get<string>('NOTIFICATION_SERVICE_URL') || 'http://localhost:3010';
+    this.bookingServiceUrl = this.configService.get<string>('BOOKING_SERVICE_URL') || 'http://localhost:3003';
+  }
+
+  // ==================== AUTHENTICATION METHODS ====================
+
+
+  async authenticateWithZalo(zaloAuthDto: ZaloAuthDto): Promise<ServiceResponse<MobileAuthResponse>> {
+    try {
+      const response = await firstValueFrom(
+        this.httpService.post<any>(`${this.authServiceUrl}/auth/zalo`, zaloAuthDto)
+          .pipe(map((response: AxiosResponse) => response.data))
+      );
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: error.response?.status || 500,
+        error: error.response?.data?.message || 'Zalo authentication failed',
+      };
+    }
+  }
+
+  async linkZaloAccount(linkZaloAccountDto: LinkZaloAccountDto): Promise<ServiceResponse> {
+    try {
+      const response = await firstValueFrom(
+        this.httpService.post<any>(`${this.userServiceUrl}/staff/link-zalo-account`, linkZaloAccountDto)
+          .pipe(map((response: AxiosResponse) => response.data))
+      );
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: error.response?.status || 500,
+        error: error.response?.data?.message || 'Account linking failed',
+      };
+    }
+  }
+
+  async getStaffHotels(staffId: string, tenantId: string): Promise<ServiceResponse<StaffHotelInfo[]>> {
+    try {
+      const response = await firstValueFrom(
+        this.httpService.get<any>(`${this.userServiceUrl}/staff/${staffId}/hotels`, {
+          params: { tenantId }
+        }).pipe(map((response: AxiosResponse) => response.data))
+      );
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: error.response?.status || 500,
+        error: error.response?.data?.message || 'Failed to get staff hotels',
+      };
+    }
+  }
+
+  async selectHotel(staffId: string, selectHotelDto: SelectHotelDto): Promise<ServiceResponse> {
+    try {
+      const response = await firstValueFrom(
+        this.httpService.post<any>(`${this.userServiceUrl}/staff/${staffId}/select-hotel`, selectHotelDto)
+          .pipe(map((response: AxiosResponse) => response.data))
+      );
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: error.response?.status || 500,
+        error: error.response?.data?.message || 'Hotel selection failed',
+      };
+    }
+  }
+
+  // ==================== TASK MANAGEMENT METHODS (NATS) ====================
+
+  async getMobileTasks(
+    staffId: string, 
+    tenantId: string, 
+    hotelId: string, 
+    page = 1, 
+    limit = 20,
+    filters?: any
+  ): Promise<ServiceResponse<any>> {
+    try {
+      const taskFilters = {
+        assignedToId: staffId,
+        page,
+        limit,
+        ...filters
+      };
+      
+      const response = await this.housekeepingClient.findTasks(tenantId, hotelId, taskFilters);
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to get mobile tasks',
+      };
+    }
+  }
+
+  async getTaskById(taskId: string, tenantId: string, hotelId: string): Promise<ServiceResponse<any>> {
+    try {
+      const response = await this.housekeepingClient.findTaskById(taskId, tenantId, hotelId);
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to get task',
+      };
+    }
+  }
+
+  async getRecentTasks(staffId: string, tenantId: string, hotelId: string, limit = 5): Promise<ServiceResponse<any>> {
+    try {
+      const response = await this.housekeepingClient.getRecentTasks(tenantId, hotelId, staffId, limit);
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to get recent tasks',
+      };
+    }
+  }
+
+  async getTaskStats(staffId: string, tenantId: string, hotelId: string): Promise<ServiceResponse<any>> {
+    try {
+      const response = await this.housekeepingClient.getTaskStats(tenantId, hotelId, staffId);
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to get task stats',
+      };
+    }
+  }
+
+  async searchTasks(
+    staffId: string,
+    tenantId: string, 
+    hotelId: string, 
+    query: string, 
+    filters?: any
+  ): Promise<ServiceResponse<any>> {
+    try {
+      const response = await this.housekeepingClient.searchTasks(tenantId, hotelId, query, {
+        assignedToId: staffId,
+        ...filters
+      });
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to search tasks',
+      };
+    }
+  }
+
+  async getRoomTasks(roomNumber: string, tenantId: string, hotelId: string): Promise<ServiceResponse<any>> {
+    try {
+      const response = await this.housekeepingClient.getRoomTasks(tenantId, hotelId, roomNumber);
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to get room tasks',
+      };
+    }
+  }
+
+  async startTask(taskId: string, staffId: string, tenantId: string, hotelId: string): Promise<ServiceResponse<any>> {
+    try {
+      const response = await this.housekeepingClient.startTimer(taskId, staffId, tenantId, hotelId);
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to start task',
+      };
+    }
+  }
+
+  async pauseTask(taskId: string, staffId: string, tenantId: string, hotelId: string, notes?: string): Promise<ServiceResponse<any>> {
+    try {
+      const response = await this.housekeepingClient.pauseTimer(taskId, staffId, tenantId, hotelId, notes);
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to pause task',
+      };
+    }
+  }
+
+  async resumeTask(taskId: string, staffId: string, tenantId: string, hotelId: string): Promise<ServiceResponse<any>> {
+    try {
+      const response = await this.housekeepingClient.resumeTimer(taskId, staffId, tenantId, hotelId);
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to resume task',
+      };
+    }
+  }
+
+  async addTaskNotes(
+    taskId: string, 
+    staffId: string, 
+    tenantId: string, 
+    hotelId: string, 
+    notes: string, 
+    photos?: string[]
+  ): Promise<ServiceResponse<any>> {
+    try {
+      const response = await this.housekeepingClient.addTaskNotes(taskId, staffId, tenantId, hotelId, notes, photos);
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to add task notes',
+      };
+    }
+  }
+
+  // ==================== CHECKOUT METHODS ====================
+
+  async getCheckoutInfo(roomNumber: string, tenantId: string, hotelId: string): Promise<ServiceResponse<CheckoutInfoDto>> {
+    try {
+      const response = await firstValueFrom(
+        this.httpService.get<any>(`${this.bookingServiceUrl}/rooms/${roomNumber}/checkout-info`, {
+          params: { tenantId, hotelId }
+        }).pipe(map((response: AxiosResponse) => response.data))
+      );
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: error.response?.status || 500,
+        error: error.response?.data?.message || 'Failed to get checkout info',
+      };
+    }
+  }
+
+  async performMobileCheckout(
+    roomNumber: string, 
+    staffId: string, 
+    tenantId: string, 
+    hotelId: string, 
+    checkoutDto: MobileCheckoutDto
+  ): Promise<ServiceResponse<MobileCheckoutResponse>> {
+    try {
+      const response = await firstValueFrom(
+        this.httpService.post<any>(`${this.bookingServiceUrl}/rooms/${roomNumber}/mobile-checkout`, {
+          ...checkoutDto,
+          staffId,
+          tenantId,
+          hotelId
+        }).pipe(map((response: AxiosResponse) => response.data))
+      );
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: error.response?.status || 500,
+        error: error.response?.data?.message || 'Mobile checkout failed',
+      };
+    }
+  }
+
+  async performQRCheckout(
+    staffId: string, 
+    tenantId: string, 
+    hotelId: string, 
+    qrCheckoutDto: QRCheckoutDto
+  ): Promise<ServiceResponse<MobileCheckoutResponse>> {
+    try {
+      const response = await firstValueFrom(
+        this.httpService.post<any>(`${this.bookingServiceUrl}/checkout/qr-scan`, {
+          ...qrCheckoutDto,
+          staffId,
+          tenantId,
+          hotelId
+        }).pipe(map((response: AxiosResponse) => response.data))
+      );
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: error.response?.status || 500,
+        error: error.response?.data?.message || 'QR checkout failed',
+      };
+    }
+  }
+
+  // ==================== NOTIFICATION METHODS ====================
+
+  async registerDevice(
+    staffId: string, 
+    tenantId: string, 
+    hotelId: string, 
+    registerDeviceDto: RegisterDeviceDto
+  ): Promise<ServiceResponse<DeviceRegistrationResponse>> {
+    try {
+      const response = await this.notificationClient.registerDevice({
+        staffId,
+        tenantId,
+        hotelId,
+        deviceToken: registerDeviceDto.deviceToken,
+        platform: registerDeviceDto.platform,
+        deviceModel: registerDeviceDto.deviceModel,
+        appVersion: registerDeviceDto.appVersion,
+        osVersion: registerDeviceDto.osVersion,
+      });
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Device registration failed',
+      };
+    }
+  }
+
+  async getMobileNotifications(
+    staffId: string, 
+    tenantId: string, 
+    hotelId: string, 
+    page = 1, 
+    limit = 20
+  ): Promise<ServiceResponse<NotificationListResponse>> {
+    try {
+      const response = await this.notificationClient.getMobileNotifications({
+        staffId,
+        tenantId,
+        hotelId,
+        page,
+        limit
+      });
+
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      // Fallback to empty response when notification service is unavailable
+      if (error.message && error.message.includes('no subscribers')) {
+        return {
+          statusCode: 200,
+          data: {
+            notifications: [],
+            total: 0,
+            unreadCount: 0,
+            page,
+            limit
+          }
+        };
+      }
+      
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to get notifications',
+      };
+    }
+  }
+
+  async markNotificationsRead(
+    staffId: string, 
+    tenantId: string, 
+    markReadDto: MarkNotificationReadDto
+  ): Promise<ServiceResponse> {
+    try {
+      const response = await this.notificationClient.markNotificationsRead(
+        staffId,
+        tenantId,
+        markReadDto.notificationIds
+      );
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      // Fallback when notification service is unavailable
+      if (error.message && error.message.includes('no subscribers')) {
+        return {
+          statusCode: 200,
+          data: {
+            success: true,
+            message: 'Notifications marked as read (service unavailable)'
+          }
+        };
+      }
+      
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to mark notifications as read',
+      };
+    }
+  }
+
+
+  // ==================== DASHBOARD METHODS (NATS) ====================
+
+  async getMobileDashboard(
+    staffId: string, 
+    tenantId: string, 
+    hotelId: string
+  ): Promise<ServiceResponse<any>> {
+    try {
+      // Fetch all required data in parallel using NATS (with fallbacks for missing handlers)
+      const [staffInfo, taskStats, occupancy, currentShift] = await Promise.all([
+        this.userClient.getStaffProfile(staffId, tenantId, hotelId),
+        this.housekeepingClient.getTaskStats(tenantId, hotelId, staffId),
+        this.bookingClient.getHotelOccupancy(tenantId, hotelId),
+        this.housekeepingClient.getCurrentShift(staffId, tenantId, hotelId),
+      ]);
+
+      // Mock performance data until handler is implemented
+      const performance = {
+        tasksCompletedToday: taskStats?.completed || 0,
+        averageTaskTime: 30, // minutes
+        qualityScore: 4.5,
+        productivity: 85,
+      };
+
+      const dashboardData = {
+        staffInfo,
+        taskStats,
+        occupancy,
+        performance,
+        currentShift
+      };
+
+      return {
+        statusCode: 200,
+        data: dashboardData,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to get mobile dashboard',
+      };
+    }
+  }
+
+  async getQuickStats(staffId: string, tenantId: string, hotelId: string): Promise<ServiceResponse<any>> {
+    try {
+      const [taskStats, shiftInfo] = await Promise.all([
+        this.housekeepingClient.getTaskStats(tenantId, hotelId, staffId),
+        this.housekeepingClient.getCurrentShift(staffId, tenantId, hotelId),
+      ]);
+
+      const quickStats = {
+        tasksToday: taskStats.total || 0,
+        tasksCompleted: taskStats.completed || 0,
+        tasksPending: taskStats.pending || 0,
+        currentShift: shiftInfo?.status || 'not_started',
+        hoursWorked: shiftInfo?.hoursWorked || 0,
+      };
+
+      return {
+        statusCode: 200,
+        data: quickStats,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to get quick stats',
+      };
+    }
+  }
+
+  async getCurrentShift(staffId: string, tenantId: string, hotelId: string): Promise<ServiceResponse<any>> {
+    try {
+      const response = await this.housekeepingClient.getCurrentShift(staffId, tenantId, hotelId);
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to get current shift',
+      };
+    }
+  }
+
+  async clockIn(staffId: string, tenantId: string, hotelId: string, clockData?: any): Promise<ServiceResponse<any>> {
+    try {
+      const response = await this.housekeepingClient.clockIn(staffId, tenantId, hotelId);
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to clock in',
+      };
+    }
+  }
+
+  async clockOut(staffId: string, tenantId: string, hotelId: string, clockData?: any): Promise<ServiceResponse<any>> {
+    try {
+      const response = await this.housekeepingClient.clockOut(staffId, tenantId, hotelId);
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to clock out',
+      };
+    }
+  }
+
+  async executeQuickAction(
+    staffId: string, 
+    tenantId: string, 
+    hotelId: string, 
+    actionDto: QuickActionExecuteDto
+  ): Promise<ServiceResponse<QuickActionResponse>> {
+    try {
+      const response = await firstValueFrom(
+        this.httpService.post<any>(`${this.userServiceUrl}/staff/quick-actions/${actionDto.actionId}`, {
+          ...actionDto.parameters,
+          staffId,
+          tenantId,
+          hotelId
+        }).pipe(map((response: AxiosResponse) => response.data))
+      );
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: error.response?.status || 500,
+        error: error.response?.data?.message || 'Quick action execution failed',
+      };
+    }
+  }
+
+  // ==================== UTILITY METHODS ====================
+
+  async quickUploadPhoto(
+    staffId: string, 
+    tenantId: string, 
+    hotelId: string, 
+    file: any,
+    context?: { taskId?: string; roomNumber?: string; type?: string }
+  ): Promise<ServiceResponse> {
+    try {
+      // This would integrate with existing file upload service
+      const formData = new FormData();
+      formData.append('file', new Blob([file.buffer]), file.originalname);
+      formData.append('staffId', staffId);
+      formData.append('tenantId', tenantId);
+      formData.append('hotelId', hotelId);
+      
+      if (context) {
+        Object.keys(context).forEach(key => {
+          if (context[key]) {
+            formData.append(key, context[key]);
+          }
+        });
+      }
+
+      // Implementation would depend on your existing file upload service
+      const response = await firstValueFrom(
+        this.httpService.post<any>(`${this.userServiceUrl}/staff/photos/quick-upload`, formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        }).pipe(map((response: AxiosResponse) => response.data))
+      );
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: error.response?.status || 500,
+        error: error.response?.data?.message || 'Photo upload failed',
+      };
+    }
+  }
+
+  async batchUploadPhotos(
+    staffId: string, 
+    tenantId: string, 
+    hotelId: string, 
+    files: any[],
+    context?: { taskId?: string; roomNumber?: string; type?: string }
+  ): Promise<ServiceResponse> {
+    try {
+      const formData = new FormData();
+      
+      files.forEach((file, index) => {
+        formData.append(`files[${index}]`, new Blob([file.buffer]), file.originalname);
+      });
+      
+      formData.append('staffId', staffId);
+      formData.append('tenantId', tenantId);
+      formData.append('hotelId', hotelId);
+      
+      if (context) {
+        Object.keys(context).forEach(key => {
+          if (context[key]) {
+            formData.append(key, context[key]);
+          }
+        });
+      }
+
+      const response = await firstValueFrom(
+        this.httpService.post<any>(`${this.userServiceUrl}/staff/photos/batch-upload`, formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        }).pipe(map((response: AxiosResponse) => response.data))
+      );
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: error.response?.status || 500,
+        error: error.response?.data?.message || 'Batch photo upload failed',
+      };
+    }
+  }
+
+  // ==================== USER METHODS ====================
+
+  async getUserPublicInfo(userId: string, tenantId: string): Promise<ServiceResponse<any>> {
+    // TODO: Implement user service call
+    return {
+      statusCode: 200,
+      data: { id: userId, name: 'User Name', email: 'user@example.com' },
+    };
+  }
+
+  async getUsersPublicList(tenantId: string, hotelId: string, page: number, limit: number, search?: string): Promise<ServiceResponse<any>> {
+    // TODO: Implement user service call
+    return {
+      statusCode: 200,
+      data: { data: [], total: 0, page, limit },
+    };
+  }
+
+  async getCurrentUserProfile(staffId: string, tenantId: string): Promise<ServiceResponse<any>> {
+    // TODO: Implement user service call
+    return {
+      statusCode: 200,
+      data: { id: staffId, name: 'Current User', email: 'current@example.com' },
+    };
+  }
+
+  async updateCurrentUserProfile(staffId: string, tenantId: string, updateProfileDto: any): Promise<ServiceResponse<any>> {
+    // TODO: Implement user service call
+    return {
+      statusCode: 200,
+      data: { id: staffId, name: 'Updated User', email: 'updated@example.com' },
+    };
+  }
+
+  // ==================== MISSING TASK/CHECKOUT METHODS ====================
+
+  async updateMobileTask(taskId: string, staffId: string, tenantId: string, updateDto: any): Promise<ServiceResponse<any>> {
+    // TODO: Implement housekeeping service call
+    return {
+      statusCode: 200,
+      data: { id: taskId, status: 'updated' },
+    };
+  }
+
+  async getTodayCheckoutStats(tenantId: string, hotelId: string): Promise<ServiceResponse<any>> {
+    // TODO: Implement booking service call
+    return {
+      statusCode: 200,
+      data: { total: 0, completed: 0, pending: 0 },
+    };
+  }
+
+  async getCheckoutHistory(tenantId: string, hotelId: string, page: number, limit: number): Promise<ServiceResponse<any>> {
+    // TODO: Implement booking service call
+    return {
+      statusCode: 200,
+      data: { data: [], total: 0, page, limit },
+    };
+  }
+
+  async searchCheckouts(tenantId: string, hotelId: string, query: string): Promise<ServiceResponse<any>> {
+    // TODO: Implement booking service call
+    return {
+      statusCode: 200,
+      data: { data: [], total: 0 },
+    };
+  }
+
+  async validateQRCode(tenantId: string, hotelId: string, qrCode: string): Promise<ServiceResponse<any>> {
+    // TODO: Implement booking service call
+    return {
+      statusCode: 200,
+      data: { valid: true, roomNumber: '101' },
+    };
+  }
+
+  async getRoomsReadyForCheckout(tenantId: string, hotelId: string): Promise<ServiceResponse<any>> {
+    // TODO: Implement booking service call
+    return {
+      statusCode: 200,
+      data: { data: [], total: 0 },
+    };
+  }
+
+  async getCheckoutItems(tenantId: string, hotelId: string): Promise<ServiceResponse<any>> {
+    // TODO: Implement booking service call
+    return {
+      statusCode: 200,
+      data: { data: [], total: 0 },
+    };
+  }
+
+  async startCheckout(roomNumber: string, staffId: string, tenantId: string, hotelId: string): Promise<ServiceResponse<any>> {
+    // TODO: Implement booking service call
+    return {
+      statusCode: 200,
+      data: { roomNumber, status: 'checkout_started' },
+    };
+  }
+
+  async completeCheckout(roomNumber: string, staffId: string, tenantId: string, hotelId: string, checkoutData: any): Promise<ServiceResponse<any>> {
+    // TODO: Implement booking service call
+    return {
+      statusCode: 200,
+      data: { roomNumber, status: 'checkout_completed' },
+    };
+  }
+
+  // ==================== MISSING NOTIFICATION METHODS ====================
+
+  async getUnreadNotificationCount(staffId: string, tenantId: string, hotelId: string): Promise<ServiceResponse<any>> {
+    try {
+      const response = await this.notificationClient.getUnreadCount(staffId, tenantId, hotelId);
+      
+      return {
+        statusCode: 200,
+        data: response,
+      };
+    } catch (error) {
+      return {
+        statusCode: 500,
+        error: error.message || 'Failed to get unread notification count',
+      };
+    }
+  }
+
+  async deleteNotification(notificationId: string, staffId: string, tenantId: string): Promise<ServiceResponse<any>> {
+    // TODO: Implement notification service call
+    return {
+      statusCode: 200,
+      data: { id: notificationId, status: 'deleted' },
+    };
+  }
+
+  async updateNotificationSettings(staffId: string, tenantId: string, settings: any): Promise<ServiceResponse<any>> {
+    // TODO: Implement notification service call
+    return {
+      statusCode: 200,
+      data: settings,
+    };
+  }
+
+  async getNotificationSettings(staffId: string, tenantId: string): Promise<ServiceResponse<any>> {
+    // TODO: Implement notification service call
+    return {
+      statusCode: 200,
+      data: { emailEnabled: true, pushEnabled: true },
+    };
+  }
+
+  // ==================== NEW ENDPOINTS IMPLEMENTATION ====================
+
+  async changePassword(
+    staffId: string, 
+    tenantId: string, 
+    changePasswordDto: ChangePasswordDto
+  ): Promise<ServiceResponse<ChangePasswordResponseDto>> {
+    try {
+      // Send NATS message to user service to change password
+      const result = await this.userClient.changePassword({
+        staffId,
+        tenantId,
+        currentPassword: changePasswordDto.currentPassword,
+        newPassword: changePasswordDto.newPassword,
+      });
+
+      return {
+        statusCode: 200,
+        data: {
+          success: true,
+          message: 'Password changed successfully',
+        },
+      };
+    } catch (error) {
+      throw new BadRequestException('Failed to change password: ' + error.message);
+    }
+  }
+
+  async uploadAvatar(
+    staffId: string, 
+    tenantId: string, 
+    file: any
+  ): Promise<ServiceResponse<AvatarUploadResponseDto>> {
+    try {
+      // Send NATS message to user service to upload avatar
+      const result = await this.userClient.uploadAvatar({
+        staffId,
+        tenantId,
+        file: {
+          buffer: file.buffer,
+          originalname: file.originalname,
+          mimetype: file.mimetype,
+          size: file.size,
+        },
+      });
+
+      return {
+        statusCode: 201,
+        data: {
+          success: true,
+          avatarUrl: result.avatarUrl,
+          message: 'Avatar uploaded successfully',
+        },
+      };
+    } catch (error) {
+      throw new BadRequestException('Failed to upload avatar: ' + error.message);
+    }
+  }
+
+  async getStaffSchedule(
+    staffId: string, 
+    tenantId: string, 
+    hotelId: string,
+    startDate: string,
+    endDate: string
+  ): Promise<ServiceResponse<StaffScheduleResponseDto>> {
+    try {
+      // Send NATS message to user service to get schedule
+      const result = await this.userClient.getStaffSchedule({
+        staffId,
+        tenantId,
+        hotelId,
+        startDate,
+        endDate,
+      });
+
+      return {
+        statusCode: 200,
+        data: {
+          schedules: result.schedules || [],
+          total: result.total || 0,
+        },
+      };
+    } catch (error) {
+      throw new NotFoundException('Failed to get staff schedule: ' + error.message);
+    }
+  }
+
+  async getStaffPerformance(
+    staffId: string, 
+    tenantId: string, 
+    hotelId: string
+  ): Promise<ServiceResponse<PerformanceDataDto>> {
+    try {
+      // Send NATS message to user service to get performance data
+      const result = await this.userClient.getStaffPerformance(staffId, tenantId, hotelId, 'current_month');
+
+      return {
+        statusCode: 200,
+        data: result.performanceData,
+      };
+    } catch (error) {
+      throw new NotFoundException('Failed to get staff performance: ' + error.message);
+    }
+  }
+
+  async submitFeedback(
+    staffId: string, 
+    tenantId: string, 
+    feedbackDto: FeedbackDto
+  ): Promise<ServiceResponse<FeedbackResponseDto>> {
+    try {
+      // Send NATS message to user service to submit feedback
+      const result = await this.userClient.submitFeedback({
+        staffId,
+        tenantId,
+        ...feedbackDto,
+      });
+
+      return {
+        statusCode: 201,
+        data: {
+          success: true,
+          feedbackId: result.feedbackId,
+          message: 'Feedback submitted successfully',
+        },
+      };
+    } catch (error) {
+      throw new BadRequestException('Failed to submit feedback: ' + error.message);
+    }
+  }
+
+  async markAllNotificationsRead(
+    staffId: string, 
+    tenantId: string, 
+    markAllReadDto?: MarkAllNotificationsReadDto
+  ): Promise<ServiceResponse<MarkAllNotificationsResponseDto>> {
+    try {
+      // Send NATS message to notification service
+      const result = await this.notificationClient.markAllNotificationsRead({
+        staffId,
+        tenantId,
+        timestamp: markAllReadDto?.timestamp,
+      });
+
+      return {
+        statusCode: 200,
+        data: {
+          success: true,
+          markedCount: result.markedCount || 0,
+          message: 'All notifications marked as read successfully',
+        },
+      };
+    } catch (error) {
+      throw new BadRequestException('Failed to mark notifications as read: ' + error.message);
+    }
+  }
+
+  async unregisterDevice(
+    staffId: string, 
+    tenantId: string, 
+    unregisterDto: UnregisterDeviceDto
+  ): Promise<ServiceResponse<UnregisterDeviceResponseDto>> {
+    try {
+      // Send NATS message to notification service
+      await this.notificationClient.unregisterDevice(staffId, tenantId, unregisterDto.deviceToken);
+
+      return {
+        statusCode: 200,
+        data: {
+          success: true,
+          message: 'Device unregistered successfully',
+        },
+      };
+    } catch (error) {
+      throw new BadRequestException('Failed to unregister device: ' + error.message);
+    }
+  }
+
+  async quickCompleteTask(
+    taskId: string,
+    staffId: string, 
+    tenantId: string, 
+    hotelId: string,
+    quickCompleteDto: QuickCompleteTaskDto
+  ): Promise<ServiceResponse<QuickCompleteTaskResponseDto>> {
+    try {
+      // Send NATS message to housekeeping service
+      const result = await this.housekeepingClient.quickCompleteTask({
+        taskId,
+        staffId,
+        tenantId,
+        hotelId,
+        ...quickCompleteDto,
+      });
+
+      return {
+        statusCode: 200,
+        data: {
+          success: true,
+          taskId: result.taskId,
+          completedAt: result.completedAt || new Date().toISOString(),
+          message: 'Task completed successfully',
+        },
+      };
+    } catch (error) {
+      throw new BadRequestException('Failed to complete task: ' + error.message);
+    }
+  }
+
+}

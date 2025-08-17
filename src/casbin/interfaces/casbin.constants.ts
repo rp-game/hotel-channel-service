@@ -22,6 +22,7 @@ export enum CasbinResource {
   ROLE = 'role',
   PERMISSION = 'permission',
   POLICY = 'policy',
+  AUTH = 'auth',
   
   // Hotel management
   HOTEL = 'hotel',
@@ -52,6 +53,10 @@ export enum CasbinResource {
   CLEANING_TASK = 'cleaning_task',
   HOUSEKEEPING_STAFF = 'housekeeping_staff',
   HOUSEKEEPING_MANAGER = 'housekeeping_manager',
+  HOUSEKEEPING = 'housekeeping',
+  
+  // Notification management
+  NOTIFICATION = 'notification',
 }
 
 export enum CasbinAction {
@@ -69,4 +74,8 @@ export enum CasbinAction {
   IMPORT = 'import',
   CHECK_IN = 'check_in',
   CHECK_OUT = 'check_out',
+  LOGIN = 'login',
+  // Personal operations
+  PROFILE = 'profile',
+  PUBLIC_READ = 'public_read',
 }
