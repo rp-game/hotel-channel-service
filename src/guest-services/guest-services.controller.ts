@@ -118,6 +118,68 @@ export class GuestServicesController {
     return this.guestServicesService.cancelAmenityRequest(id, tenantId, hotelId, cancelDto);
   }
 
+  // TH4.2 Special Request Processing APIs
+  @Get('special-request-categories')
+  async getSpecialRequestCategories(@Query('tenantId') tenantId: string) {
+    this.logger.log(`Getting special request categories for tenant: ${tenantId}`);
+    return this.guestServicesService.getSpecialRequestCategories();
+  }
+
+  @Post('amenity-requests/:id/feasibility-assessment')
+  async assessFeasibility(
+    @Param('id') id: string,
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+    @Body() assessmentDto: any,
+  ) {
+    this.logger.log(`Assessing feasibility for amenity request ${id}`);
+    return this.guestServicesService.assessRequestFeasibility(id, tenantId, hotelId, assessmentDto);
+  }
+
+  @Post('amenity-requests/:id/quality-check')
+  async performQualityCheck(
+    @Param('id') id: string,
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+    @Body() qualityCheckDto: any,
+  ) {
+    this.logger.log(`Performing quality check for amenity request ${id}`);
+    return this.guestServicesService.performQualityCheck(id, tenantId, hotelId, qualityCheckDto);
+  }
+
+  @Post('amenity-requests/:id/guest-approval')
+  async requestGuestApproval(
+    @Param('id') id: string,
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+    @Body() approvalDto: any,
+  ) {
+    this.logger.log(`Requesting guest approval for amenity request ${id}`);
+    return this.guestServicesService.requestGuestApproval(id, tenantId, hotelId, approvalDto);
+  }
+
+  @Post('amenity-requests/:id/coordinate-departments')
+  async coordinateDepartments(
+    @Param('id') id: string,
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+    @Body() coordinationDto: any,
+  ) {
+    this.logger.log(`Coordinating departments for amenity request ${id}`);
+    return this.guestServicesService.coordinateDepartments(id, tenantId, hotelId, coordinationDto);
+  }
+
+  @Get('amenity-requests/:id/preferences-suggestions')
+  async getPreferencesSuggestions(
+    @Param('id') id: string,
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+    @Query('customerId') customerId?: string,
+  ) {
+    this.logger.log(`Getting preferences suggestions for amenity request ${id}`);
+    return this.guestServicesService.getPreferencesSuggestions(id, tenantId, hotelId, customerId);
+  }
+
   // Booking Service endpoints (prefixed with booking-)
   @Get('booking-services')
   async getServices(@Query() query: any) {

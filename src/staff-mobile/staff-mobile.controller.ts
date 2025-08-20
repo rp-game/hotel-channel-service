@@ -492,6 +492,20 @@ export class StaffMobileController {
     return this.staffMobileService.getCheckoutInfo(roomNumber, tenantId, hotelId);
   }
 
+  @Get('rooms/:roomNumber/checkout-detail')
+  @ApiOperation({ summary: 'Get detailed checkout information for a room' })
+  @ApiParam({ name: 'roomNumber', description: 'Room number to get checkout detail for' })
+  @ApiResponse({ status: 200, description: 'Checkout detail retrieved successfully' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.READ)
+  async getCheckoutDetail(
+    @Param('roomNumber') roomNumber: string,
+    @Headers('X-Tenant-ID') tenantId: string,
+    @Headers('X-Hotel-ID') hotelId: string
+  ) {
+    return this.staffMobileService.getCheckoutDetail(roomNumber, tenantId, hotelId);
+  }
+
   @Post('rooms/:roomNumber/mobile-checkout')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Perform mobile checkout for a room' })

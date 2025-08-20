@@ -135,6 +135,153 @@ export class GuestServicesService {
     }
   }
 
+  // TH4.2 Special Request Processing methods
+  async getSpecialRequestCategories() {
+    try {
+      this.logger.log('Getting special request categories');
+      return await firstValueFrom(
+        this.bookingClient.send('amenity_requests.special_categories', {})
+      );
+    } catch (error) {
+      this.logger.error(`Failed to get special request categories: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  async assessRequestFeasibility(id: string, tenantId: string, hotelId: string, assessmentDto: any) {
+    try {
+      this.logger.log(`Assessing feasibility for amenity request ${id}`);
+      return await firstValueFrom(
+        this.bookingClient.send('amenity_requests.assess_feasibility', { 
+          id, 
+          tenantId, 
+          hotelId, 
+          ...assessmentDto 
+        })
+      );
+    } catch (error) {
+      this.logger.error(`Failed to assess feasibility for request ${id}: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  async performQualityCheck(id: string, tenantId: string, hotelId: string, qualityCheckDto: any) {
+    try {
+      this.logger.log(`Performing quality check for amenity request ${id}`);
+      return await firstValueFrom(
+        this.bookingClient.send('amenity_requests.quality_check', { 
+          id, 
+          tenantId, 
+          hotelId, 
+          ...qualityCheckDto 
+        })
+      );
+    } catch (error) {
+      this.logger.error(`Failed to perform quality check for request ${id}: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  async requestGuestApproval(id: string, tenantId: string, hotelId: string, approvalDto: any) {
+    try {
+      this.logger.log(`Requesting guest approval for amenity request ${id}`);
+      return await firstValueFrom(
+        this.bookingClient.send('amenity_requests.request_guest_approval', { 
+          id, 
+          tenantId, 
+          hotelId, 
+          ...approvalDto 
+        })
+      );
+    } catch (error) {
+      this.logger.error(`Failed to request guest approval for request ${id}: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  async coordinateDepartments(id: string, tenantId: string, hotelId: string, coordinationDto: any) {
+    try {
+      this.logger.log(`Coordinating departments for amenity request ${id}`);
+      return await firstValueFrom(
+        this.bookingClient.send('amenity_requests.coordinate_departments', { 
+          id, 
+          tenantId, 
+          hotelId, 
+          ...coordinationDto 
+        })
+      );
+    } catch (error) {
+      this.logger.error(`Failed to coordinate departments for request ${id}: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  async getPreferencesSuggestions(id: string, tenantId: string, hotelId: string, customerId?: string) {
+    try {
+      this.logger.log(`Getting preferences suggestions for amenity request ${id}`);
+      
+      // First, get the amenity request details
+      const request = await firstValueFrom(
+        this.bookingClient.send('amenity_requests.find_one', { id, tenantId, hotelId })
+      );
+
+      // Get customer preferences from CRM service
+      const customerPrefs = customerId ? await firstValueFrom(
+        this.crmClient.send('customer_preferences.find_by_customer', { 
+          customerId, 
+          tenantId, 
+          hotelId 
+        })
+      ) : [];
+
+      // Combine request details with preferences
+      return {
+        request,
+        preferences: customerPrefs,
+        suggestions: this.generatePreferencesSuggestions(request, customerPrefs)
+      };
+    } catch (error) {
+      this.logger.error(`Failed to get preferences suggestions for request ${id}: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  private generatePreferencesSuggestions(request: any, preferences: any[]): any[] {
+    // Generate intelligent suggestions based on request category and customer preferences
+    const suggestions: any[] = [];
+    
+    if (request?.requestCategory) {
+      const relevantPrefs = preferences.filter(pref => 
+        this.isPreferenceRelevant(pref.preferenceType, request.requestCategory)
+      );
+      
+      for (const pref of relevantPrefs) {
+        suggestions.push({
+          type: 'AUTO_APPLY',
+          description: `Apply customer preference: ${pref.preferenceDescription || pref.preferenceValue}`,
+          preferenceId: pref.id,
+          priority: pref.priority || 5
+        });
+      }
+    }
+
+    return suggestions.sort((a, b) => b.priority - a.priority);
+  }
+
+  private isPreferenceRelevant(preferenceType: string, requestCategory: string): boolean {
+    const relevanceMap = {
+      'ROOM_PREFERENCE': ['ROOM_TYPE', 'FLOOR_PREFERENCE', 'BED_TYPE', 'ROOM_TEMPERATURE'],
+      'ACCESSIBILITY_NEEDS': ['ACCESSIBILITY_NEEDS'],
+      'DIETARY_REQUIREMENTS': ['DIETARY_RESTRICTIONS'],
+      'CELEBRATION_SERVICES': ['SPECIAL_OCCASIONS'],
+      'BUSINESS_NEEDS': ['COMMUNICATION_METHOD', 'LANGUAGE'],
+      'AMENITIES': ['AMENITIES', 'PILLOW_TYPE'],
+      'SERVICES': ['SERVICES']
+    };
+
+    return relevanceMap[requestCategory]?.includes(preferenceType) || false;
+  }
+
   // Service Booking methods - delegate to booking service
   async getServices(query: any) {
     try {

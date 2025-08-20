@@ -1,0 +1,519 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Delete,
+  Body,
+  Param,
+  Query,
+  HttpStatus,
+  HttpException,
+  UseGuards,
+  Logger,
+  ParseUUIDPipe,
+  ParseIntPipe,
+  ValidationPipe,
+  Headers
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { TenantGuard } from '../auth/guards/tenant.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { RoomMoveService } from './room-move.service';
+
+@ApiTags('Room Moves')
+@ApiBearerAuth()
+@Controller('room-moves')
+@UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
+export class RoomMoveController {
+  private readonly logger = new Logger(RoomMoveController.name);
+
+  constructor(private readonly roomMoveService: RoomMoveService) {}
+
+  @Post('initiate')
+  @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
+  @ApiOperation({ summary: 'Initiate a room move request' })
+  @ApiResponse({ status: 201, description: 'Room move request created successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid request data' })
+  @ApiResponse({ status: 404, description: 'Booking not found' })
+  async initiateRoomMove(
+    @Body(ValidationPipe) dto: any,
+    @Headers('user-id') userId: string,
+    @Headers('user-name') userName: string,
+    @Headers('tenant-id') tenantId: string,
+    @Headers('hotel-id') hotelId: string
+  ) {
+    try {
+      this.logger.log(`Initiating room move for booking ${dto.bookingId} by user ${userId}`);
+
+      const enrichedDto = {
+        ...dto,
+        requestedBy: userId,
+        requestedByName: userName,
+        tenantId,
+        hotelId: dto.hotelId || hotelId
+      };
+
+      return await this.roomMoveService.initiateRoomMove(enrichedDto);
+
+    } catch (error) {
+      this.logger.error(`Failed to initiate room move: ${error.message}`, error.stack);
+      throw new HttpException(
+        error.message || 'Failed to initiate room move',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Put(':id/approve')
+  @Roles('MANAGER', 'ADMIN', 'FRONT_DESK_SUPERVISOR')
+  @ApiOperation({ summary: 'Approve a room move request' })
+  @ApiParam({ name: 'id', description: 'Room move request ID' })
+  @ApiResponse({ status: 200, description: 'Room move approved successfully' })
+  @ApiResponse({ status: 404, description: 'Room move request not found' })
+  async approveRoomMove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(ValidationPipe) dto: any,
+    @Headers('user-id') userId: string,
+    @Headers('user-name') userName: string,
+    @Headers('tenant-id') tenantId: string
+  ) {
+    try {
+      this.logger.log(`Approving room move ${id} by user ${userId}`);
+
+      const enrichedDto = {
+        ...dto,
+        approvedBy: userId,
+        approvedByName: userName,
+        tenantId
+      };
+
+      return await this.roomMoveService.approveRoomMove(id, enrichedDto);
+
+    } catch (error) {
+      this.logger.error(`Failed to approve room move: ${error.message}`, error.stack);
+      throw new HttpException(
+        error.message || 'Failed to approve room move',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Put(':id/reject')
+  @Roles('MANAGER', 'ADMIN', 'FRONT_DESK_SUPERVISOR')
+  @ApiOperation({ summary: 'Reject a room move request' })
+  @ApiParam({ name: 'id', description: 'Room move request ID' })
+  @ApiResponse({ status: 200, description: 'Room move rejected successfully' })
+  @ApiResponse({ status: 404, description: 'Room move request not found' })
+  async rejectRoomMove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(ValidationPipe) dto: any,
+    @Headers('user-id') userId: string,
+    @Headers('user-name') userName: string,
+    @Headers('tenant-id') tenantId: string
+  ) {
+    try {
+      this.logger.log(`Rejecting room move ${id} by user ${userId}`);
+
+      const enrichedDto = {
+        ...dto,
+        rejectedBy: userId,
+        rejectedByName: userName,
+        tenantId
+      };
+
+      return await this.roomMoveService.rejectRoomMove(id, enrichedDto);
+
+    } catch (error) {
+      this.logger.error(`Failed to reject room move: ${error.message}`, error.stack);
+      throw new HttpException(
+        error.message || 'Failed to reject room move',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Put(':id/schedule')
+  @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
+  @ApiOperation({ summary: 'Schedule an approved room move' })
+  @ApiParam({ name: 'id', description: 'Room move request ID' })
+  @ApiResponse({ status: 200, description: 'Room move scheduled successfully' })
+  @ApiResponse({ status: 404, description: 'Room move request not found' })
+  async scheduleRoomMove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(ValidationPipe) dto: any,
+    @Headers('user-id') userId: string,
+    @Headers('user-name') userName: string,
+    @Headers('tenant-id') tenantId: string
+  ) {
+    try {
+      this.logger.log(`Scheduling room move ${id} by user ${userId}`);
+
+      const enrichedDto = {
+        ...dto,
+        scheduledBy: userId,
+        scheduledByName: userName,
+        tenantId
+      };
+
+      return await this.roomMoveService.scheduleRoomMove(id, enrichedDto);
+
+    } catch (error) {
+      this.logger.error(`Failed to schedule room move: ${error.message}`, error.stack);
+      throw new HttpException(
+        error.message || 'Failed to schedule room move',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Put(':id/execute')
+  @Roles('FRONT_DESK', 'PORTER', 'MANAGER', 'ADMIN')
+  @ApiOperation({ summary: 'Execute a scheduled room move' })
+  @ApiParam({ name: 'id', description: 'Room move request ID' })
+  @ApiResponse({ status: 200, description: 'Room move executed successfully' })
+  @ApiResponse({ status: 404, description: 'Room move request not found' })
+  async executeRoomMove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(ValidationPipe) dto: any,
+    @Headers('user-id') userId: string,
+    @Headers('user-name') userName: string,
+    @Headers('tenant-id') tenantId: string
+  ) {
+    try {
+      this.logger.log(`Executing room move ${id} by user ${userId}`);
+
+      const enrichedDto = {
+        ...dto,
+        executedBy: userId,
+        executedByName: userName,
+        tenantId
+      };
+
+      return await this.roomMoveService.executeRoomMove(id, enrichedDto);
+
+    } catch (error) {
+      this.logger.error(`Failed to execute room move: ${error.message}`, error.stack);
+      throw new HttpException(
+        error.message || 'Failed to execute room move',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Put(':id/cancel')
+  @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
+  @ApiOperation({ summary: 'Cancel a room move request' })
+  @ApiParam({ name: 'id', description: 'Room move request ID' })
+  @ApiResponse({ status: 200, description: 'Room move cancelled successfully' })
+  @ApiResponse({ status: 404, description: 'Room move request not found' })
+  async cancelRoomMove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { reason?: string; notes?: string },
+    @Headers('user-id') userId: string,
+    @Headers('user-name') userName: string,
+    @Headers('tenant-id') tenantId: string
+  ) {
+    try {
+      this.logger.log(`Cancelling room move ${id} by user ${userId}`);
+
+      return await this.roomMoveService.cancelRoomMove(id, {
+        cancelledBy: userId,
+        cancelledByName: userName,
+        cancellationReason: body.reason || 'Cancelled by user',
+        notes: body.notes,
+        tenantId
+      });
+
+    } catch (error) {
+      this.logger.error(`Failed to cancel room move: ${error.message}`, error.stack);
+      throw new HttpException(
+        error.message || 'Failed to cancel room move',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Post('transfer/:bookingId')
+  @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
+  @ApiOperation({ summary: 'Quick room transfer (immediate move)' })
+  @ApiParam({ name: 'bookingId', description: 'Booking ID to transfer' })
+  @ApiResponse({ status: 201, description: 'Room transferred successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid transfer request' })
+  async transferRoom(
+    @Param('bookingId', ParseUUIDPipe) bookingId: string,
+    @Body(ValidationPipe) dto: any,
+    @Headers('user-id') userId: string,
+    @Headers('user-name') userName: string,
+    @Headers('tenant-id') tenantId: string
+  ) {
+    try {
+      this.logger.log(`Quick transferring room for booking ${bookingId} by user ${userId}`);
+
+      const enrichedDto = {
+        ...dto,
+        transferredBy: userId,
+        transferredByName: userName,
+        tenantId
+      };
+
+      return await this.roomMoveService.quickTransferRoom(bookingId, enrichedDto);
+
+    } catch (error) {
+      this.logger.error(`Failed to transfer room: ${error.message}`, error.stack);
+      throw new HttpException(
+        error.message || 'Failed to transfer room',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Get(':id')
+  @Roles('FRONT_DESK', 'PORTER', 'MANAGER', 'ADMIN', 'HOUSEKEEPING')
+  @ApiOperation({ summary: 'Get room move details by ID' })
+  @ApiParam({ name: 'id', description: 'Room move request ID' })
+  @ApiQuery({ name: 'includeTimeline', required: false, type: 'boolean', description: 'Include timeline events' })
+  @ApiQuery({ name: 'includeDetails', required: false, type: 'boolean', description: 'Include related details' })
+  @ApiResponse({ status: 200, description: 'Room move details retrieved successfully' })
+  @ApiResponse({ status: 404, description: 'Room move request not found' })
+  async getRoomMove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Headers('tenant-id') tenantId: string,
+    @Query('includeTimeline') includeTimeline?: boolean,
+    @Query('includeDetails') includeDetails?: boolean
+  ) {
+    try {
+      this.logger.log(`Getting room move details for ${id}`);
+
+      const moveRequest = await this.roomMoveService.getRoomMoveById(id, tenantId, {
+        includeTimeline: includeTimeline === true,
+        includeBookingDetails: includeDetails === true,
+        includeGuestDetails: includeDetails === true,
+        includeStaffDetails: includeDetails === true,
+        includeRoomDetails: includeDetails === true
+      });
+
+      if (!moveRequest) {
+        throw new HttpException('Room move request not found', HttpStatus.NOT_FOUND);
+      }
+
+      return moveRequest;
+
+    } catch (error) {
+      this.logger.error(`Failed to get room move: ${error.message}`, error.stack);
+      throw new HttpException(
+        error.message || 'Failed to get room move',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Get('booking/:bookingId')
+  @Roles('FRONT_DESK', 'MANAGER', 'ADMIN', 'HOUSEKEEPING')
+  @ApiOperation({ summary: 'Get room moves for a specific booking' })
+  @ApiParam({ name: 'bookingId', description: 'Booking ID' })
+  @ApiResponse({ status: 200, description: 'Room moves retrieved successfully' })
+  async getRoomMovesByBooking(
+    @Param('bookingId', ParseUUIDPipe) bookingId: string,
+    @Headers('tenant-id') tenantId: string
+  ) {
+    try {
+      this.logger.log(`Getting room moves for booking ${bookingId}`);
+
+      return await this.roomMoveService.getRoomMovesByBooking(bookingId, tenantId);
+
+    } catch (error) {
+      this.logger.error(`Failed to get room moves by booking: ${error.message}`, error.stack);
+      throw new HttpException(
+        error.message || 'Failed to get room moves',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Get()
+  @Roles('FRONT_DESK', 'MANAGER', 'ADMIN', 'HOUSEKEEPING')
+  @ApiOperation({ summary: 'Search and list room moves with filters' })
+  @ApiQuery({ name: 'status', required: false, description: 'Filter by status' })
+  @ApiQuery({ name: 'priority', required: false, description: 'Filter by priority' })
+  @ApiQuery({ name: 'reason', required: false, description: 'Filter by reason' })
+  @ApiQuery({ name: 'hotelId', required: false, type: 'string', description: 'Filter by hotel' })
+  @ApiQuery({ name: 'fromDate', required: false, type: 'string', description: 'Filter from date (ISO)' })
+  @ApiQuery({ name: 'toDate', required: false, type: 'string', description: 'Filter to date (ISO)' })
+  @ApiQuery({ name: 'page', required: false, type: 'number', description: 'Page number (default: 1)' })
+  @ApiQuery({ name: 'limit', required: false, type: 'number', description: 'Items per page (default: 20)' })
+  @ApiQuery({ name: 'sortBy', required: false, type: 'string', description: 'Sort field' })
+  @ApiQuery({ name: 'sortOrder', required: false, description: 'Sort order' })
+  @ApiResponse({ status: 200, description: 'Room moves retrieved successfully' })
+  async searchRoomMoves(
+    @Headers('tenant-id') tenantId: string,
+    @Query('status') status?: string,
+    @Query('priority') priority?: string,
+    @Query('reason') reason?: string,
+    @Query('hotelId') hotelId?: string,
+    @Query('fromDate') fromDate?: string,
+    @Query('toDate') toDate?: string,
+    @Query('page', new ParseIntPipe({ optional: true })) page: number = 1,
+    @Query('limit', new ParseIntPipe({ optional: true })) limit: number = 20,
+    @Query('sortBy') sortBy: string = 'requestedAt',
+    @Query('sortOrder') sortOrder: 'ASC' | 'DESC' = 'DESC'
+  ) {
+    try {
+      this.logger.log(`Searching room moves with filters`);
+
+      const searchCriteria = {
+        tenantId,
+        hotelId,
+        status,
+        priority,
+        reason,
+        fromDate: fromDate ? new Date(fromDate) : undefined,
+        toDate: toDate ? new Date(toDate) : undefined,
+        page,
+        limit: Math.min(limit, 100), // Max 100 items per page
+        sortBy,
+        sortOrder
+      };
+
+      return await this.roomMoveService.searchRoomMoves(searchCriteria);
+
+    } catch (error) {
+      this.logger.error(`Failed to search room moves: ${error.message}`, error.stack);
+      throw new HttpException(
+        error.message || 'Failed to search room moves',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Get('available-rooms/:bookingId')
+  @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
+  @ApiOperation({ summary: 'Get available rooms for move' })
+  @ApiParam({ name: 'bookingId', description: 'Booking ID to find alternative rooms for' })
+  @ApiQuery({ name: 'moveType', required: false, description: 'Type of move' })
+  @ApiQuery({ name: 'maxRateDifference', required: false, type: 'number', description: 'Maximum rate difference' })
+  @ApiQuery({ name: 'limit', required: false, type: 'number', description: 'Maximum number of rooms to return' })
+  @ApiResponse({ status: 200, description: 'Available rooms retrieved successfully' })
+  async getAvailableRooms(
+    @Param('bookingId', ParseUUIDPipe) bookingId: string,
+    @Headers('tenant-id') tenantId: string,
+    @Query('moveType') moveType?: string,
+    @Query('maxRateDifference', new ParseIntPipe({ optional: true })) maxRateDifference?: number,
+    @Query('limit', new ParseIntPipe({ optional: true })) limit: number = 20
+  ) {
+    try {
+      this.logger.log(`Getting available rooms for booking ${bookingId}`);
+
+      return await this.roomMoveService.getAvailableRooms(
+        bookingId,
+        tenantId,
+        { moveType, maxRateDifference, limit }
+      );
+
+    } catch (error) {
+      this.logger.error(`Failed to get available rooms: ${error.message}`, error.stack);
+      throw new HttpException(
+        error.message || 'Failed to get available rooms',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Post('pricing/calculate')
+  @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
+  @ApiOperation({ summary: 'Calculate pricing for room move' })
+  @ApiResponse({ status: 200, description: 'Pricing calculated successfully' })
+  async calculateMovePricing(
+    @Body() request: {
+      bookingId: string;
+      targetRoomId: string;
+      moveReason: string;
+      loyaltyLevel?: string;
+    },
+    @Headers('tenant-id') tenantId: string
+  ) {
+    try {
+      this.logger.log(`Calculating move pricing for booking ${request.bookingId}`);
+
+      return await this.roomMoveService.calculateMovePricing({
+        ...request,
+        tenantId
+      });
+
+    } catch (error) {
+      this.logger.error(`Failed to calculate pricing: ${error.message}`, error.stack);
+      throw new HttpException(
+        error.message || 'Failed to calculate pricing',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Get('pricing/quick-estimate/:currentRoomId/:targetRoomId')
+  @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
+  @ApiOperation({ summary: 'Get quick pricing estimate for room move' })
+  @ApiParam({ name: 'currentRoomId', description: 'Current room ID' })
+  @ApiParam({ name: 'targetRoomId', description: 'Target room ID' })
+  @ApiQuery({ name: 'nights', required: true, type: 'number', description: 'Number of remaining nights' })
+  @ApiResponse({ status: 200, description: 'Quick estimate retrieved successfully' })
+  async getQuickPricingEstimate(
+    @Param('currentRoomId', ParseUUIDPipe) currentRoomId: string,
+    @Param('targetRoomId', ParseUUIDPipe) targetRoomId: string,
+    @Query('nights', ParseIntPipe) nights: number,
+    @Headers('tenant-id') tenantId: string,
+    @Headers('hotel-id') hotelId: string
+  ) {
+    try {
+      this.logger.log(`Getting quick pricing estimate: ${currentRoomId} -> ${targetRoomId}`);
+
+      return await this.roomMoveService.getQuickPricingEstimate(
+        currentRoomId,
+        targetRoomId,
+        nights,
+        tenantId,
+        hotelId
+      );
+
+    } catch (error) {
+      this.logger.error(`Failed to get quick estimate: ${error.message}`, error.stack);
+      throw new HttpException(
+        error.message || 'Failed to get quick estimate',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Get('dashboard/stats')
+  @Roles('MANAGER', 'ADMIN')
+  @ApiOperation({ summary: 'Get room move dashboard statistics' })
+  @ApiQuery({ name: 'hotelId', required: false, type: 'string', description: 'Filter by hotel' })
+  @ApiQuery({ name: 'fromDate', required: false, type: 'string', description: 'From date for stats' })
+  @ApiQuery({ name: 'toDate', required: false, type: 'string', description: 'To date for stats' })
+  @ApiResponse({ status: 200, description: 'Dashboard stats retrieved successfully' })
+  async getDashboardStats(
+    @Headers('tenant-id') tenantId: string,
+    @Query('hotelId') hotelId?: string,
+    @Query('fromDate') fromDate?: string,
+    @Query('toDate') toDate?: string
+  ) {
+    try {
+      this.logger.log(`Getting room move dashboard stats`);
+
+      return await this.roomMoveService.getDashboardStats({
+        tenantId,
+        hotelId,
+        fromDate: fromDate ? new Date(fromDate) : undefined,
+        toDate: toDate ? new Date(toDate) : undefined
+      });
+
+    } catch (error) {
+      this.logger.error(`Failed to get dashboard stats: ${error.message}`, error.stack);
+      throw new HttpException(
+        error.message || 'Failed to get dashboard stats',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+}
