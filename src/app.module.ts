@@ -25,6 +25,7 @@ import { PlatformModule } from './platform/platform.module';
 import { BillingModule } from './billing/billing.module';
 import { GuestServicesModule } from './guest-services/guest-services.module';
 import { StaffMobileModule } from './staff-mobile/staff-mobile.module';
+import { RoomMoveModule } from './room-move/room-move.module';
 import { WebhooksController } from './webhooks/webhooks.controller';
 import { HttpModule } from '@nestjs/axios';
 
@@ -56,6 +57,7 @@ import { HttpModule } from '@nestjs/axios';
     BillingModule,
     GuestServicesModule,
     StaffMobileModule,
+    RoomMoveModule,
   ],
   controllers: [AppController, WebhooksController],
   providers: [
