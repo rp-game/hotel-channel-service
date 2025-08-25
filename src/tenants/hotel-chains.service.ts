@@ -2,6 +2,140 @@ import { Injectable, Inject, Logger } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 
+// Response Types
+export interface NatsResponse<T = any> {
+  data?: T;
+  status?: string;
+  message?: string;
+  error?: string;
+}
+
+export interface HotelChain {
+  id: string;
+  name: string;
+  description?: string;
+  tenantId?: string;
+  hotelCount?: number;
+  countries?: string[];
+  cities?: string[];
+}
+
+export interface Hotel {
+  id: string;
+  name: string;
+  chainId?: string;
+  city: string;
+  country: string;
+  roomCount?: number;
+}
+
+export interface Tenant {
+  id: string;
+  name: string;
+}
+
+export interface ServiceStandards {
+  checkInTime: string;
+  checkOutTime: string;
+  responseTime: number;
+  cleaningStandards: string;
+  amenities: string[];
+}
+
+export interface QualityStandards {
+  roomInspectionFrequency: string;
+  maintenanceResponseTime: number;
+  customerServiceTraining: string;
+}
+
+export interface LoyaltyProgramStandards {
+  programId: string | null;
+  programName: string;
+  pointsPerDollar: number;
+  tierBenefits: string[];
+  crossChainRedemption: boolean;
+  pointsValidityPeriod: number;
+}
+
+export interface BrandStandards {
+  serviceStandards: ServiceStandards;
+  qualityStandards: QualityStandards;
+  loyaltyProgram: LoyaltyProgramStandards;
+}
+
+export interface OccupancyData {
+  occupancyRate: number;
+  totalRooms: number;
+  occupiedRooms: number;
+  availableRooms: number;
+}
+
+export interface RevenueData {
+  totalRevenue: number;
+  monthlyRevenue: number;
+  averageRoomRate: number;
+  revenuePerRoom: number;
+}
+
+export interface CustomerData {
+  totalCustomers: number;
+  newCustomers: number;
+  returningCustomers: number;
+  averageStayDuration: number;
+}
+
+export interface Analytics {
+  totalHotels: number;
+  totalRooms: number;
+  occupancy: OccupancyData | null;
+  revenue: RevenueData | null;
+  customers: CustomerData | null;
+  period: string;
+}
+
+export interface HotelPerformance {
+  hotelId: string;
+  hotelName: string;
+  city: string;
+  country: string;
+  value: number;
+  rank: number;
+}
+
+export interface Performance {
+  hotels: HotelPerformance[];
+  chainAverage: number;
+  metric: string;
+  totalHotels: number;
+}
+
+export interface EarningRules {
+  pointsPerDollar?: number;
+  basePointsPerDollar?: number;
+  bonusMultipliers?: { [key: string]: number };
+}
+
+export interface LoyaltyProgram {
+  id: string;
+  name: string;
+  earningRules: EarningRules;
+  pointsValidityPeriod: number;
+}
+
+export interface LoyaltyTier {
+  id: string;
+  name: string;
+}
+
+export interface LoyaltySyncResult {
+  syncedPrograms: number;
+  affectedHotels: number;
+  failedHotels: number;
+  totalHotels: number;
+  chainId: string;
+  tenantId: string;
+}
+
 @Injectable()
 export class HotelChainsService {
   private readonly logger = new Logger(HotelChainsService.name);
@@ -17,19 +151,19 @@ export class HotelChainsService {
       this.logger.log('Fetching all hotel chains with filters:', filters);
       
       const chains = await firstValueFrom(
-        this.inventoryClient.send('hotel-chains.findAll', filters)
+        this.inventoryClient.send<NatsResponse<HotelChain[]>, { [key: string]: string | number | boolean }>('hotel-chains.findAll', filters)
       );
 
       // Enrich with hotel count and basic stats
       const enrichedChains = await Promise.all(
-        chains.map(async (chain: any) => {
+        (chains?.data || []).map(async (chain: HotelChain) => {
           try {
             const hotels = await this.getChainHotels(chain.id);
             return {
               ...chain,
               hotelCount: hotels?.length || 0,
-              countries: [...new Set(hotels?.map((h: any) => h.country))],
-              cities: [...new Set(hotels?.map((h: any) => h.city))]
+              countries: [...new Set(hotels?.map((h: Hotel) => h.country))],
+              cities: [...new Set(hotels?.map((h: Hotel) => h.city))]
             };
           } catch (error) {
             this.logger.warn(`Failed to enrich chain ${chain.id}:`, error);
@@ -50,10 +184,10 @@ export class HotelChainsService {
       this.logger.log(`Fetching hotel chain with ID: ${id}`);
       
       const chain = await firstValueFrom(
-        this.inventoryClient.send('hotel-chains.findOne', { id })
+        this.inventoryClient.send<NatsResponse<HotelChain>, { id: string }>('hotel-chains.findOne', { id })
       );
 
-      if (!chain) {
+      if (!chain?.data) {
         throw new Error(`Hotel chain with ID ${id} not found`);
       }
 
@@ -65,7 +199,7 @@ export class HotelChainsService {
       ]);
 
       return {
-        ...chain,
+        ...chain.data,
         hotels: hotels.status === 'fulfilled' ? hotels.value : [],
         hotelCount: hotels.status === 'fulfilled' ? hotels.value?.length || 0 : 0,
         analytics: analytics.status === 'fulfilled' ? analytics.value : null,
@@ -84,25 +218,25 @@ export class HotelChainsService {
       // Validate tenant if provided
       if (createHotelChainDto.tenantId) {
         const tenant = await firstValueFrom(
-          this.userClient.send('tenants.findById', { id: createHotelChainDto.tenantId })
+          this.userClient.send<NatsResponse<Tenant>, { id: string }>('tenants.findById', { id: createHotelChainDto.tenantId })
         );
 
-        if (!tenant) {
+        if (!tenant?.data) {
           throw new Error(`Tenant with ID ${createHotelChainDto.tenantId} not found`);
         }
       }
 
       const chain = await firstValueFrom(
-        this.inventoryClient.send('hotel-chains.create', createHotelChainDto)
+        this.inventoryClient.send<NatsResponse<HotelChain>, any>('hotel-chains.create', createHotelChainDto)
       );
 
       // Initialize default brand standards
-      if (chain.id) {
-        await this.initializeDefaultBrandStandards(chain.id);
+      if (chain?.data?.id) {
+        await this.initializeDefaultBrandStandards(chain.data.id);
       }
 
-      this.logger.log(`Hotel chain created successfully with ID: ${chain.id}`);
-      return chain;
+      this.logger.log(`Hotel chain created successfully with ID: ${chain?.data?.id}`);
+      return chain?.data || null;
     } catch (error) {
       this.logger.error('Failed to create hotel chain:', error);
       throw error;
@@ -114,11 +248,11 @@ export class HotelChainsService {
       this.logger.log(`Updating hotel chain ${id}:`, updateHotelChainDto);
 
       const chain = await firstValueFrom(
-        this.inventoryClient.send('hotel-chains.update', { id, ...updateHotelChainDto })
+        this.inventoryClient.send<NatsResponse<HotelChain>, { id: string; [key: string]: any }>('hotel-chains.update', { id, ...updateHotelChainDto })
       );
 
       this.logger.log(`Hotel chain ${id} updated successfully`);
-      return chain;
+      return chain?.data || null;
     } catch (error) {
       this.logger.error(`Failed to update hotel chain ${id}:`, error);
       throw error;
@@ -136,11 +270,11 @@ export class HotelChainsService {
       }
 
       const result = await firstValueFrom(
-        this.inventoryClient.send('hotel-chains.delete', { id })
+        this.inventoryClient.send<NatsResponse<{ success: boolean; message: string }>, { id: string }>('hotel-chains.delete', { id })
       );
 
       this.logger.log(`Hotel chain ${id} deleted successfully`);
-      return result;
+      return result?.data || null;
     } catch (error) {
       this.logger.error(`Failed to delete hotel chain ${id}:`, error);
       throw error;
@@ -152,10 +286,10 @@ export class HotelChainsService {
       this.logger.log(`Fetching hotels for chain ${chainId} with filters:`, filters);
 
       const hotels = await firstValueFrom(
-        this.inventoryClient.send('hotels.findByChain', { chainId, ...filters })
+        this.inventoryClient.send<NatsResponse<Hotel[]>, { chainId: string; [key: string]: any }>('hotels.findByChain', { chainId, ...filters })
       );
 
-      return hotels;
+      return hotels?.data || [];
     } catch (error) {
       this.logger.error(`Failed to fetch hotels for chain ${chainId}:`, error);
       throw error;
@@ -176,14 +310,16 @@ export class HotelChainsService {
       };
 
       const hotel = await firstValueFrom(
-        this.inventoryClient.send('hotels.create', hotelData)
+        this.inventoryClient.send<NatsResponse<Hotel>, any>('hotels.create', hotelData)
       );
 
       // Apply chain brand standards to new hotel
-      await this.applyBrandStandardsToHotel(chainId, hotel.id);
+      if (hotel?.data?.id) {
+        await this.applyBrandStandardsToHotel(chainId, hotel.data.id);
+      }
 
-      this.logger.log(`Hotel ${hotel.id} added to chain ${chainId} successfully`);
-      return hotel;
+      this.logger.log(`Hotel ${hotel?.data?.id} added to chain ${chainId} successfully`);
+      return hotel?.data || null;
     } catch (error) {
       this.logger.error(`Failed to add hotel to chain ${chainId}:`, error);
       throw error;
@@ -196,14 +332,14 @@ export class HotelChainsService {
 
       // Update hotel to remove chain reference
       const hotel = await firstValueFrom(
-        this.inventoryClient.send('hotels.update', { 
+        this.inventoryClient.send<NatsResponse<Hotel>, { id: string; chainId: null }>('hotels.update', { 
           id: hotelId,
           chainId: null
         })
       );
 
       this.logger.log(`Hotel ${hotelId} removed from chain ${chainId} successfully`);
-      return hotel;
+      return hotel?.data || null;
     } catch (error) {
       this.logger.error(`Failed to remove hotel ${hotelId} from chain ${chainId}:`, error);
       throw error;
@@ -231,22 +367,22 @@ export class HotelChainsService {
       // Get aggregated analytics from all hotels
       const [occupancyData, revenueData, customerData] = await Promise.allSettled([
         firstValueFrom(
-          this.inventoryClient.send('hotels.analytics.occupancy.aggregate', { hotelIds, period })
+          this.inventoryClient.send<NatsResponse<OccupancyData>, { hotelIds: string[]; period: string }>('hotels.analytics.occupancy.aggregate', { hotelIds, period })
         ),
         firstValueFrom(
-          this.inventoryClient.send('hotels.analytics.revenue.aggregate', { hotelIds, period })
+          this.inventoryClient.send<NatsResponse<RevenueData>, { hotelIds: string[]; period: string }>('hotels.analytics.revenue.aggregate', { hotelIds, period })
         ),
         firstValueFrom(
-          this.crmClient.send('hotels.analytics.customers.aggregate', { hotelIds, period })
+          this.crmClient.send<NatsResponse<CustomerData>, { hotelIds: string[]; period: string }>('hotels.analytics.customers.aggregate', { hotelIds, period })
         )
       ]);
 
       return {
         totalHotels: hotels.length,
         totalRooms: hotels.reduce((sum: number, hotel: any) => sum + (hotel.roomCount || 0), 0),
-        occupancy: occupancyData.status === 'fulfilled' ? occupancyData.value : null,
-        revenue: revenueData.status === 'fulfilled' ? revenueData.value : null,
-        customers: customerData.status === 'fulfilled' ? customerData.value : null,
+        occupancy: occupancyData.status === 'fulfilled' ? occupancyData.value?.data : null,
+        revenue: revenueData.status === 'fulfilled' ? revenueData.value?.data : null,
+        customers: customerData.status === 'fulfilled' ? customerData.value?.data : null,
         period
       };
     } catch (error) {
@@ -270,14 +406,14 @@ export class HotelChainsService {
         hotels.map(async (hotel: any) => {
           try {
             const performance = await firstValueFrom(
-              this.inventoryClient.send('hotels.performance', { hotelId: hotel.id, metric })
+              this.inventoryClient.send<NatsResponse<{ value: number }>, { hotelId: string; metric: string }>('hotels.performance', { hotelId: hotel.id, metric })
             );
             return {
               hotelId: hotel.id,
               hotelName: hotel.name,
               city: hotel.city,
               country: hotel.country,
-              value: performance.value,
+              value: performance?.data?.value || 0,
               rank: 0 // Will be calculated after sorting
             };
           } catch (error) {
@@ -324,14 +460,14 @@ export class HotelChainsService {
       this.logger.log(`Setting brand standards for chain ${chainId}:`, standards);
 
       const updatedStandards = await firstValueFrom(
-        this.inventoryClient.send('hotel-chains.standards.update', { chainId, standards })
+        this.inventoryClient.send<NatsResponse<BrandStandards>, { chainId: string; standards: any }>('hotel-chains.standards.update', { chainId, standards })
       );
 
       // Apply standards to all hotels in chain
       await this.applyBrandStandardsToAllHotels(chainId, standards);
 
       this.logger.log(`Brand standards updated for chain ${chainId}`);
-      return updatedStandards;
+      return updatedStandards?.data || null;
     } catch (error) {
       this.logger.error(`Failed to set brand standards for chain ${chainId}:`, error);
       throw error;
@@ -343,10 +479,10 @@ export class HotelChainsService {
       this.logger.log(`Fetching brand standards for chain ${chainId}`);
 
       const standards = await firstValueFrom(
-        this.inventoryClient.send('hotel-chains.standards.get', { chainId })
+        this.inventoryClient.send<NatsResponse<BrandStandards>, { chainId: string }>('hotel-chains.standards.get', { chainId })
       );
 
-      return standards;
+      return standards?.data || null;
     } catch (error) {
       this.logger.error(`Failed to fetch brand standards for chain ${chainId}:`, error);
       throw error;
@@ -359,10 +495,10 @@ export class HotelChainsService {
 
       // Get chain information to determine tenant
       const chain = await firstValueFrom(
-        this.inventoryClient.send('hotel-chains.findOne', { id: chainId })
+        this.inventoryClient.send<NatsResponse<HotelChain>, { id: string }>('hotel-chains.findOne', { id: chainId })
       );
 
-      if (!chain || !chain.tenantId) {
+      if (!chain?.data || !chain.data.tenantId) {
         throw new Error(`Chain ${chainId} or tenant not found`);
       }
 
@@ -376,13 +512,13 @@ export class HotelChainsService {
 
       // Get all loyalty programs for the tenant
       const loyaltyPrograms = await firstValueFrom(
-        this.crmClient.send('crm.loyalty_program.findAll', { 
-          tenantId: chain.tenantId 
+        this.crmClient.send<NatsResponse<LoyaltyProgram[]>, { tenantId: string }>('crm.loyalty_program.findAll', { 
+          tenantId: chain.data.tenantId 
         })
       );
 
-      if (!loyaltyPrograms || loyaltyPrograms.length === 0) {
-        this.logger.warn(`No loyalty programs found for tenant ${chain.tenantId}`);
+      if (!loyaltyPrograms?.data || loyaltyPrograms.data.length === 0) {
+        this.logger.warn(`No loyalty programs found for tenant ${chain.data?.tenantId}`);
         return { syncedPrograms: 0, affectedHotels: hotelIds.length };
       }
 
@@ -397,7 +533,7 @@ export class HotelChainsService {
         hotelIds.map(async (hotelId: string) => {
           try {
             return await firstValueFrom(
-              this.inventoryClient.send('hotels.standards.apply', { 
+              this.inventoryClient.send<NatsResponse<{ success: boolean }>, { hotelId: string; standards: any }>('hotels.standards.apply', { 
                 hotelId, 
                 standards: updatedStandards 
               })
@@ -415,11 +551,11 @@ export class HotelChainsService {
       // Also trigger CRM service to update any cached loyalty data
       try {
         await firstValueFrom(
-          this.crmClient.send('loyalty.sync.chain', { 
+          this.crmClient.send<NatsResponse<LoyaltySyncResult>, { chainId: string; tenantId: string; hotelIds: string[]; programIds: string[] }>('loyalty.sync.chain', { 
             chainId, 
-            tenantId: chain.tenantId,
+            tenantId: chain.data.tenantId,
             hotelIds,
-            programIds: loyaltyPrograms.map((program: any) => program.id)
+            programIds: loyaltyPrograms.data?.map((program: any) => program.id) || []
           })
         );
       } catch (error) {
@@ -427,12 +563,12 @@ export class HotelChainsService {
       }
 
       const result = {
-        syncedPrograms: loyaltyPrograms.length,
+        syncedPrograms: loyaltyPrograms.data?.length || 0,
         affectedHotels: successCount,
         failedHotels: failedCount,
         totalHotels: hotelIds.length,
         chainId,
-        tenantId: chain.tenantId
+        tenantId: chain.data.tenantId
       };
 
       this.logger.log(`Loyalty programs synced for chain ${chainId}:`, result);
@@ -473,35 +609,35 @@ export class HotelChainsService {
       
       // Get chain information to determine tenant
       const chain = await firstValueFrom(
-        this.inventoryClient.send('hotel-chains.findOne', { id: chainId })
+        this.inventoryClient.send<NatsResponse<HotelChain>, { id: string }>('hotel-chains.findOne', { id: chainId })
       );
 
-      if (!chain || !chain.tenantId) {
+      if (!chain?.data || !chain.data.tenantId) {
         this.logger.warn(`Chain ${chainId} or tenant not found, using fallback loyalty standards`);
         return this.getFallbackLoyaltyStandards();
       }
 
       // Get tenant's default loyalty programs from CRM service
       const loyaltyPrograms = await firstValueFrom(
-        this.crmClient.send('crm.loyalty_program.findAll', { 
-          tenantId: chain.tenantId, 
+        this.crmClient.send<NatsResponse<LoyaltyProgram[]>, { tenantId: string; page: number; limit: number }>('crm.loyalty_program.findAll', { 
+          tenantId: chain.data.tenantId, 
           page: 1, 
           limit: 1 
         })
       );
 
-      if (loyaltyPrograms && loyaltyPrograms.length > 0) {
-        const defaultProgram = loyaltyPrograms[0];
+      if (loyaltyPrograms?.data && loyaltyPrograms.data.length > 0) {
+        const defaultProgram = loyaltyPrograms.data[0];
         
         // Get loyalty tiers for the default program
         const loyaltyTiers = await firstValueFrom(
-          this.crmClient.send('crm.loyalty_tier.findAll', { 
-            tenantId: chain.tenantId 
+          this.crmClient.send<NatsResponse<LoyaltyTier[]>, { tenantId: string }>('crm.loyalty_tier.findAll', { 
+            tenantId: chain.data.tenantId 
           })
         );
 
-        const tierNames = loyaltyTiers && loyaltyTiers.length > 0 
-          ? loyaltyTiers.map((tier: any) => tier.name.toLowerCase()).sort()
+        const tierNames = loyaltyTiers?.data && loyaltyTiers.data.length > 0 
+          ? loyaltyTiers.data.map((tier: any) => tier.name.toLowerCase()).sort()
           : ['bronze', 'silver', 'gold', 'platinum'];
 
         // Extract earning rules for points per dollar calculation
@@ -518,7 +654,7 @@ export class HotelChainsService {
         };
       }
 
-      this.logger.warn(`No loyalty programs found for tenant ${chain.tenantId}, using fallback standards`);
+      this.logger.warn(`No loyalty programs found for tenant ${chain.data.tenantId}, using fallback standards`);
       return this.getFallbackLoyaltyStandards();
       
     } catch (error) {
@@ -544,7 +680,7 @@ export class HotelChainsService {
       
       if (standards) {
         await firstValueFrom(
-          this.inventoryClient.send('hotels.standards.apply', { hotelId, standards })
+          this.inventoryClient.send<NatsResponse<{ success: boolean }>, { hotelId: string; standards: any }>('hotels.standards.apply', { hotelId, standards })
         );
       }
     } catch (error) {
@@ -559,7 +695,7 @@ export class HotelChainsService {
       await Promise.allSettled(
         hotels.map((hotel: any) =>
           firstValueFrom(
-            this.inventoryClient.send('hotels.standards.apply', { hotelId: hotel.id, standards })
+            this.inventoryClient.send<NatsResponse<{ success: boolean }>, { hotelId: string; standards: any }>('hotels.standards.apply', { hotelId: hotel.id, standards })
           )
         )
       );

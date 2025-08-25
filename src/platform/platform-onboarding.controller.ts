@@ -44,7 +44,7 @@ export class PlatformOnboardingController {
   @ApiResponse({ status: 200, description: 'List of onboarding applications', type: [OnboardingApplicationDto] })
   findAllApplications(): Observable<OnboardingApplicationDto[]> {
     return this.onboardingService.findAllApplications().pipe(
-      map(applications => applications.map(app => ({
+      map(response => (response?.data || []).map(app => ({
         ...app,
         progressPercentage: this.onboardingService.calculateProgress(app)
       })))
@@ -58,10 +58,14 @@ export class PlatformOnboardingController {
   @ApiResponse({ status: 404, description: 'Application not found' })
   findApplicationById(@Param('id', ParseUUIDPipe) id: string): Observable<OnboardingApplicationDto> {
     return this.onboardingService.findApplicationById(id).pipe(
-      map(app => ({
-        ...app,
-        progressPercentage: this.onboardingService.calculateProgress(app)
-      }))
+      map(response => {
+        const app = response?.data;
+        if (!app) throw new Error('Application not found');
+        return {
+          ...app,
+          progressPercentage: this.onboardingService.calculateProgress(app)
+        };
+      })
     );
   }
 
@@ -70,7 +74,12 @@ export class PlatformOnboardingController {
   @ApiResponse({ status: 201, description: 'Application created successfully', type: OnboardingApplicationDto })
   @ApiResponse({ status: 400, description: 'Bad request' })
   createApplication(@Body() createDto: CreateOnboardingApplicationDto): Observable<OnboardingApplicationDto> {
-    return this.onboardingService.createApplication(createDto);
+    return this.onboardingService.createApplication(createDto).pipe(
+      map(response => {
+        if (!response?.data) throw new Error('Failed to create application');
+        return response.data;
+      })
+    );
   }
 
   @Post('tenants/:id/approve')
@@ -80,7 +89,12 @@ export class PlatformOnboardingController {
   @ApiResponse({ status: 404, description: 'Application not found' })
   @HttpCode(HttpStatus.OK)
   approveApplication(@Param('id', ParseUUIDPipe) id: string): Observable<OnboardingApplicationDto> {
-    return this.onboardingService.approveApplication(id);
+    return this.onboardingService.approveApplication(id).pipe(
+      map(response => {
+        if (!response?.data) throw new Error('Failed to approve application');
+        return response.data;
+      })
+    );
   }
 
   @Post('tenants/:id/reject')
@@ -102,7 +116,12 @@ export class PlatformOnboardingController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body('reason') reason: string
   ): Observable<OnboardingApplicationDto> {
-    return this.onboardingService.rejectApplication(id, reason);
+    return this.onboardingService.rejectApplication(id, reason).pipe(
+      map(response => {
+        if (!response?.data) throw new Error('Failed to reject application');
+        return response.data;
+      })
+    );
   }
 
   @Put('tenants/:id/assign-reviewer')
@@ -114,7 +133,12 @@ export class PlatformOnboardingController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() assignDto: AssignReviewerDto
   ): Observable<OnboardingApplicationDto> {
-    return this.onboardingService.assignReviewer(id, assignDto);
+    return this.onboardingService.assignReviewer(id, assignDto).pipe(
+      map(response => {
+        if (!response?.data) throw new Error('Failed to assign reviewer');
+        return response.data;
+      })
+    );
   }
 
   @Put('tenants/:id/status')
@@ -126,7 +150,12 @@ export class PlatformOnboardingController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateDto: UpdateOnboardingStatusDto
   ): Observable<OnboardingApplicationDto> {
-    return this.onboardingService.updateApplicationStatus(id, updateDto);
+    return this.onboardingService.updateApplicationStatus(id, updateDto).pipe(
+      map(response => {
+        if (!response?.data) throw new Error('Failed to update application status');
+        return response.data;
+      })
+    );
   }
 
   // Document Management Endpoints
@@ -136,7 +165,9 @@ export class PlatformOnboardingController {
   @ApiParam({ name: 'id', description: 'Application ID' })
   @ApiResponse({ status: 200, description: 'List of documents', type: [OnboardingDocumentDto] })
   findDocumentsByApplication(@Param('id', ParseUUIDPipe) applicationId: string): Observable<OnboardingDocumentDto[]> {
-    return this.onboardingService.findDocumentsByApplication(applicationId);
+    return this.onboardingService.findDocumentsByApplication(applicationId).pipe(
+      map(response => response?.data || [])
+    );
   }
 
   @Post('documents/upload')
@@ -160,7 +191,12 @@ export class PlatformOnboardingController {
     @Body('documentType') documentType: string,
     @UploadedFile() file: any
   ): Observable<OnboardingDocumentDto> {
-    return this.onboardingService.uploadDocument(applicationId, documentType, file);
+    return this.onboardingService.uploadDocument(applicationId, documentType, file).pipe(
+      map(response => {
+        if (!response?.data) throw new Error('Failed to upload document');
+        return response.data;
+      })
+    );
   }
 
   @Post('documents/:id/verify')
@@ -170,7 +206,12 @@ export class PlatformOnboardingController {
   @ApiResponse({ status: 404, description: 'Document not found' })
   @HttpCode(HttpStatus.OK)
   verifyDocument(@Param('id', ParseUUIDPipe) documentId: string): Observable<OnboardingDocumentDto> {
-    return this.onboardingService.verifyDocument(documentId);
+    return this.onboardingService.verifyDocument(documentId).pipe(
+      map(response => {
+        if (!response?.data) throw new Error('Failed to verify document');
+        return response.data;
+      })
+    );
   }
 
   @Post('documents/:id/reject')
@@ -192,7 +233,12 @@ export class PlatformOnboardingController {
     @Param('id', ParseUUIDPipe) documentId: string,
     @Body('reason') reason: string
   ): Observable<OnboardingDocumentDto> {
-    return this.onboardingService.rejectDocument(documentId, reason);
+    return this.onboardingService.rejectDocument(documentId, reason).pipe(
+      map(response => {
+        if (!response?.data) throw new Error('Failed to reject document');
+        return response.data;
+      })
+    );
   }
 
   @Put('documents/:id/status')
@@ -204,7 +250,12 @@ export class PlatformOnboardingController {
     @Param('id', ParseUUIDPipe) documentId: string,
     @Body() updateDto: UpdateDocumentStatusDto
   ): Observable<OnboardingDocumentDto> {
-    return this.onboardingService.updateDocumentStatus(documentId, updateDto);
+    return this.onboardingService.updateDocumentStatus(documentId, updateDto).pipe(
+      map(response => {
+        if (!response?.data) throw new Error('Failed to update document status');
+        return response.data;
+      })
+    );
   }
 
   @Delete('documents/:id')
@@ -213,8 +264,10 @@ export class PlatformOnboardingController {
   @ApiResponse({ status: 204, description: 'Document deleted successfully' })
   @ApiResponse({ status: 404, description: 'Document not found' })
   @HttpCode(HttpStatus.NO_CONTENT)
-  deleteDocument(@Param('id', ParseUUIDPipe) documentId: string): Observable<void> {
-    return this.onboardingService.deleteDocument(documentId);
+  deleteDocument(@Param('id', ParseUUIDPipe) documentId: string): Observable<any> {
+    return this.onboardingService.deleteDocument(documentId).pipe(
+      map(response => response?.data)
+    );
   }
 
   // Statistics and Timeline Endpoints
@@ -223,7 +276,12 @@ export class PlatformOnboardingController {
   @ApiOperation({ summary: 'Get onboarding statistics' })
   @ApiResponse({ status: 200, description: 'Onboarding statistics', type: OnboardingStatsDto })
   getOnboardingStats(): Observable<OnboardingStatsDto> {
-    return this.onboardingService.getOnboardingStats();
+    return this.onboardingService.getOnboardingStats().pipe(
+      map(response => {
+        if (!response?.data) throw new Error('Failed to get onboarding stats');
+        return response.data;
+      })
+    );
   }
 
   @Get('timeline/:tenantId')
@@ -231,6 +289,8 @@ export class PlatformOnboardingController {
   @ApiParam({ name: 'tenantId', description: 'Application ID' })
   @ApiResponse({ status: 200, description: 'Application timeline', type: [OnboardingTimelineDto] })
   getApplicationTimeline(@Param('tenantId', ParseUUIDPipe) applicationId: string): Observable<OnboardingTimelineDto[]> {
-    return this.onboardingService.getApplicationTimeline(applicationId);
+    return this.onboardingService.getApplicationTimeline(applicationId).pipe(
+      map(response => response?.data || [])
+    );
   }
 }

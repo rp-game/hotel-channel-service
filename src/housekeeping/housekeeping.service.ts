@@ -11,6 +11,151 @@ import { UpdateCleaningTaskDto } from './dtos/update-cleaning-task.dto';
 import { CreateStaffDto } from './dtos/create-staff.dto';
 import { UpdateStaffDto } from './dtos/update-staff.dto';
 
+// Types from housekeeping-service
+export interface NatsResponse<T = any> {
+  success: boolean;
+  data?: T;
+  error?: {
+    vi: string;
+    en: string;
+  };
+}
+
+// Exact types from housekeeping-service handlers - exported for controller
+export interface TaskData {
+  id: string;
+  title?: string;
+  description?: string;
+  instructions?: string;
+  roomId: string;
+  roomType?: string;
+  priority?: string;
+  status?: string;
+  estimatedMinutes?: number;
+  actualMinutes?: number;
+}
+
+export interface MobileTaskResponse {
+  id: string;
+  title: string;
+  description: string;
+  roomNumber: string;
+  roomType: string;
+  priority: string;
+  status: string;
+  estimatedDuration: number;
+  actualDuration?: number;
+  assignedAt?: Date;
+}
+
+interface FindAllTasksPayload {
+  tenantId: string;
+  hotelId: string;
+  [key: string]: unknown;
+}
+
+interface FindOneTaskPayload {
+  id: string;
+  tenantId: string;
+  hotelId: string;
+}
+
+interface UpdateTaskPayload {
+  id: string;
+  tenantId: string;
+  hotelId: string;
+  [key: string]: unknown;
+}
+
+interface RemoveTaskPayload {
+  id: string;
+  tenantId: string;
+  hotelId: string;
+}
+
+interface TaskStatsPayload {
+  tenantId: string;
+  hotelId: string;
+}
+
+// Automation types
+interface CheckoutAutomationPayload {
+  tenantId: string;
+  hotelId: string;
+  roomId: string;
+  checkoutTime: string;
+  config?: any;
+}
+
+interface CheckinAutomationPayload {
+  tenantId: string;
+  hotelId: string;
+  roomId: string;
+  checkinTime: string;
+  config?: any;
+}
+
+interface AutoAssignPayload {
+  tenantId: string;
+  hotelId: string;
+  taskId: string;
+  strategy?: string;
+}
+
+interface TriggerAutomationPayload {
+  tenantId: string;
+  hotelId: string;
+}
+
+interface AutomationStatusPayload {
+  tenantId: string;
+  hotelId: string;
+}
+
+interface AutomationSettingsPayload {
+  tenantId: string;
+  hotelId: string;
+}
+
+interface UpdateSettingsPayload {
+  tenantId: string;
+  hotelId: string;
+  settings: object;
+}
+
+interface ToggleAutomationPayload {
+  tenantId: string;
+  hotelId: string;
+  enabled: boolean;
+}
+
+interface ToggleRulePayload {
+  tenantId: string;
+  hotelId: string;
+  ruleKey: string;
+  enabled: boolean;
+}
+
+interface StatisticsPayload {
+  tenantId: string;
+  hotelId: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface AutomationResult {
+  success: boolean;
+  message: string;
+  data?: object;
+}
+
+export interface AutomationStatusResult {
+  tenantId: string;
+  hotelId: string;
+  enabled: boolean;
+  rules: object;
+}
+
 @Injectable()
 export class HousekeepingService {
   private readonly logger = new Logger(HousekeepingService.name);
@@ -72,13 +217,13 @@ export class HousekeepingService {
   // Cleaning Task Endpoints - Using NATS
   async createCleaningTask(createCleaningTaskDto: CreateCleaningTaskDto) {
     return firstValueFrom(
-      this.housekeepingClient.send('housekeeping.cleaning-tasks.create', createCleaningTaskDto)
+      this.housekeepingClient.send<NatsResponse<TaskData>, CreateCleaningTaskDto>('housekeeping.cleaning-tasks.create', createCleaningTaskDto)
     );
   }
 
   async findAllCleaningTasks(tenantId: string, hotelId: string, filters: any) {
     const tasksResult = await firstValueFrom(
-      this.housekeepingClient.send('housekeeping.cleaning-tasks.findAll', { tenantId, hotelId, ...filters })
+      this.housekeepingClient.send<NatsResponse<MobileTaskResponse[]>, FindAllTasksPayload>('housekeeping.cleaning-tasks.findAll', { tenantId, hotelId, ...filters })
     );
 
     console.log('getCleaningTaskStats: ', JSON.stringify(tasksResult))
@@ -88,25 +233,25 @@ export class HousekeepingService {
 
   async getCleaningTaskStats(tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.housekeepingClient.send('housekeeping.cleaning-tasks.stats', { tenantId, hotelId })
+      this.housekeepingClient.send<NatsResponse<object>, TaskStatsPayload>('housekeeping.cleaning-tasks.stats', { tenantId, hotelId })
     );
   }
 
   async findOneCleaningTask(id: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.housekeepingClient.send('housekeeping.cleaning-tasks.findOne', { id, tenantId, hotelId })
+      this.housekeepingClient.send<NatsResponse<object>, FindOneTaskPayload>('housekeeping.cleaning-tasks.findOne', { id, tenantId, hotelId })
     );
   }
 
   async updateCleaningTask(id: string, updateCleaningTaskDto: UpdateCleaningTaskDto, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.housekeepingClient.send('housekeeping.cleaning-tasks.update', { id, ...updateCleaningTaskDto, tenantId, hotelId })
+      this.housekeepingClient.send<NatsResponse<TaskData>, UpdateTaskPayload>('housekeeping.cleaning-tasks.update', { id, ...updateCleaningTaskDto, tenantId, hotelId })
     );
   }
 
   async removeCleaningTask(id: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.housekeepingClient.send('housekeeping.cleaning-tasks.remove', { id, tenantId, hotelId })
+      this.housekeepingClient.send<NatsResponse<object>, RemoveTaskPayload>('housekeeping.cleaning-tasks.remove', { id, tenantId, hotelId })
     );
   }
 
@@ -129,11 +274,12 @@ export class HousekeepingService {
       this.logger.log(`Sending NATS request: ${JSON.stringify(requestPayload)}`);
       
       const staffData = await firstValueFrom(
-        this.userClient.send('users.staff.findByHotel', requestPayload)
+        this.userClient.send<NatsResponse<any[]>, { hotelId: string }>('users.staff.findByHotel', requestPayload)
       );
       
       // Transform the data to include fullName for compatibility
-      const transformedData = staffData.map((staff: any) => ({
+      const staffArray = staffData?.data || [];
+      const transformedData = staffArray.map((staff: any) => ({
         ...staff,
         fullName: staff.fullName || `${staff.firstName} ${staff.lastName}`
       }));
@@ -168,7 +314,7 @@ export class HousekeepingService {
       };
       
       const result = await firstValueFrom(
-        this.userClient.send('users.staff.create', userData)
+        this.userClient.send<NatsResponse<{ staff: any; message: string }>, any>('users.staff.create', userData)
       );
       
       return result;
@@ -193,7 +339,7 @@ export class HousekeepingService {
   // Automation Endpoints - NATS-based
   async handleCheckoutAutomation(roomId: string, tenantId: string, hotelId: string, checkoutTime: string, config?: any) {
     return firstValueFrom(
-      this.housekeepingClient.send('housekeeping.automation.checkout', {
+      this.housekeepingClient.send<NatsResponse<AutomationResult>, CheckoutAutomationPayload>('housekeeping.automation.checkout', {
         tenantId,
         hotelId,
         roomId,
@@ -205,7 +351,7 @@ export class HousekeepingService {
 
   async handleCheckinAutomation(roomId: string, tenantId: string, hotelId: string, checkinTime: string, config?: any) {
     return firstValueFrom(
-      this.housekeepingClient.send('housekeeping.automation.checkin', {
+      this.housekeepingClient.send<NatsResponse<AutomationResult>, CheckinAutomationPayload>('housekeeping.automation.checkin', {
         tenantId,
         hotelId,
         roomId,
@@ -217,7 +363,7 @@ export class HousekeepingService {
 
   async autoAssignTask(taskId: string, tenantId: string, hotelId: string, strategy?: string) {
     return firstValueFrom(
-      this.housekeepingClient.send('housekeeping.automation.assign', {
+      this.housekeepingClient.send<NatsResponse<AutomationResult>, AutoAssignPayload>('housekeeping.automation.assign', {
         tenantId,
         hotelId,
         taskId,
@@ -228,7 +374,7 @@ export class HousekeepingService {
 
   async triggerAutoAssignment(tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.housekeepingClient.send('housekeeping.automation.trigger.assignment', {
+      this.housekeepingClient.send<NatsResponse<AutomationResult>, TriggerAutomationPayload>('housekeeping.automation.trigger.assignment', {
         tenantId,
         hotelId,
       })
@@ -237,7 +383,7 @@ export class HousekeepingService {
 
   async triggerAutoTaskCreation(tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.housekeepingClient.send('housekeeping.automation.trigger.creation', {
+      this.housekeepingClient.send<NatsResponse<AutomationResult>, TriggerAutomationPayload>('housekeeping.automation.trigger.creation', {
         tenantId,
         hotelId,
       })
@@ -246,7 +392,7 @@ export class HousekeepingService {
 
   async getAutomationStatus(tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.housekeepingClient.send('housekeeping.automation.status', {
+      this.housekeepingClient.send<NatsResponse<AutomationStatusResult>, AutomationStatusPayload>('housekeeping.automation.status', {
         tenantId,
         hotelId,
       })
@@ -255,7 +401,7 @@ export class HousekeepingService {
 
   async getAutomationSettings(tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.housekeepingClient.send('housekeeping.automation.settings.get', {
+      this.housekeepingClient.send<NatsResponse<object>, AutomationSettingsPayload>('housekeeping.automation.settings.get', {
         tenantId,
         hotelId,
       })

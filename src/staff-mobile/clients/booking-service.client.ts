@@ -2,6 +2,60 @@ import { Injectable, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 
+// Response Types
+interface NatsResponse<T = any> {
+  data?: T;
+  status?: string;
+  message?: string;
+  error?: string;
+}
+
+interface CheckoutStatsData {
+  total: number;
+  completed: number;
+  pending: number;
+  inProgress: number;
+}
+
+interface CheckoutData {
+  id: string;
+  bookingId: string;
+  roomNumber: string;
+  guestName: string;
+  status: string;
+  checkoutTime?: string;
+  staffId?: string;
+}
+
+interface OccupancyData {
+  totalRooms: number;
+  occupied: number;
+  available: number;
+  outOfOrder: number;
+  checkingOut: number;
+  checkingIn: number;
+}
+
+interface BookingData {
+  id: string;
+  tenantId: string;
+  hotelId: string;
+  roomId: string;
+  guestId: string;
+  checkInDate: string;
+  checkOutDate: string;
+  status: string;
+}
+
+interface GuestData {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone?: string;
+  preferences?: any;
+}
+
 @Injectable()
 export class BookingServiceClient {
   constructor(
@@ -10,9 +64,9 @@ export class BookingServiceClient {
 
   // ==================== CHECKOUT MANAGEMENT ====================
 
-  async getTodayCheckoutStats(tenantId: string, hotelId: string): Promise<any> {
+  async getTodayCheckoutStats(tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send('booking.checkout.todayStats', {
+      this.client.send<NatsResponse<CheckoutStatsData>, { tenantId: string; hotelId: string; date: string }>('booking.checkout.todayStats', {
         tenantId,
         hotelId,
         date: new Date().toISOString().split('T')[0],
@@ -20,9 +74,9 @@ export class BookingServiceClient {
     );
   }
 
-  async getCheckoutHistory(tenantId: string, hotelId: string, staffId: string, filters: any): Promise<any> {
+  async getCheckoutHistory(tenantId: string, hotelId: string, staffId: string, filters: any) {
     return firstValueFrom(
-      this.client.send('booking.checkout.history', {
+      this.client.send<NatsResponse<{ data: CheckoutData[]; total: number; page: number; limit: number }>, { tenantId: string; hotelId: string; staffId: string; [key: string]: any }>('booking.checkout.history', {
         tenantId,
         hotelId,
         staffId,
@@ -31,9 +85,9 @@ export class BookingServiceClient {
     );
   }
 
-  async searchCheckouts(tenantId: string, hotelId: string, query: string, filters: any): Promise<any> {
+  async searchCheckouts(tenantId: string, hotelId: string, query: string, filters: any) {
     return firstValueFrom(
-      this.client.send('booking.checkout.search', {
+      this.client.send<NatsResponse<{ data: CheckoutData[]; total: number }>, { tenantId: string; hotelId: string; query: string; [key: string]: any }>('booking.checkout.search', {
         tenantId,
         hotelId,
         query,
@@ -42,9 +96,9 @@ export class BookingServiceClient {
     );
   }
 
-  async validateQRCode(qrCode: string, tenantId: string, hotelId: string): Promise<any> {
+  async validateQRCode(qrCode: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send('booking.checkout.validateQR', {
+      this.client.send<NatsResponse<{ valid: boolean; roomNumber?: string; bookingId?: string; message?: string }>, { qrCode: string; tenantId: string; hotelId: string }>('booking.checkout.validateQR', {
         qrCode,
         tenantId,
         hotelId,
@@ -52,9 +106,9 @@ export class BookingServiceClient {
     );
   }
 
-  async getRoomsReadyForCheckout(tenantId: string, hotelId: string): Promise<any> {
+  async getRoomsReadyForCheckout(tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send('booking.checkout.readyRooms', {
+      this.client.send<NatsResponse<{ data: CheckoutData[]; total: number }>, { tenantId: string; hotelId: string; date: string }>('booking.checkout.readyRooms', {
         tenantId,
         hotelId,
         date: new Date().toISOString().split('T')[0],
@@ -62,9 +116,9 @@ export class BookingServiceClient {
     );
   }
 
-  async getCheckoutItems(bookingId: string, tenantId: string, hotelId: string): Promise<any> {
+  async getCheckoutItems(bookingId: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send('booking.checkout.items', {
+      this.client.send<NatsResponse<{ items: any[]; total: number }>, { bookingId: string; tenantId: string; hotelId: string }>('booking.checkout.items', {
         bookingId,
         tenantId,
         hotelId,
@@ -72,9 +126,9 @@ export class BookingServiceClient {
     );
   }
 
-  async startCheckout(bookingId: string, staffId: string, tenantId: string, hotelId: string): Promise<any> {
+  async startCheckout(bookingId: string, staffId: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send('booking.checkout.start', {
+      this.client.send<NatsResponse<{ success: boolean; checkoutId: string; message: string }>, { bookingId: string; staffId: string; tenantId: string; hotelId: string; startTime: Date }>('booking.checkout.start', {
         bookingId,
         staffId,
         tenantId,
@@ -90,9 +144,9 @@ export class BookingServiceClient {
     tenantId: string, 
     hotelId: string, 
     checkoutData: any
-  ): Promise<any> {
+  ) {
     return firstValueFrom(
-      this.client.send('booking.checkout.complete', {
+      this.client.send<NatsResponse<{ success: boolean; checkoutId: string; message: string }>, { bookingId: string; staffId: string; tenantId: string; hotelId: string; completedTime: Date; [key: string]: any }>('booking.checkout.complete', {
         bookingId,
         staffId,
         tenantId,
@@ -105,9 +159,9 @@ export class BookingServiceClient {
 
   // ==================== ROOM STATUS ====================
 
-  async getHotelOccupancy(tenantId: string, hotelId: string): Promise<any> {
+  async getHotelOccupancy(tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send('booking.occupancy.current', {
+      this.client.send<NatsResponse<OccupancyData>, { tenantId: string; hotelId: string; date: string }>('booking.occupancy.current', {
         tenantId,
         hotelId,
         date: new Date().toISOString().split('T')[0],
@@ -115,9 +169,9 @@ export class BookingServiceClient {
     );
   }
 
-  async getRoomsByStatus(tenantId: string, hotelId: string, status: string): Promise<any> {
+  async getRoomsByStatus(tenantId: string, hotelId: string, status: string) {
     return firstValueFrom(
-      this.client.send('booking.rooms.byStatus', {
+      this.client.send<NatsResponse<{ data: any[]; total: number }>, { tenantId: string; hotelId: string; status: string }>('booking.rooms.byStatus', {
         tenantId,
         hotelId,
         status,
@@ -127,9 +181,9 @@ export class BookingServiceClient {
 
   // ==================== BOOKING INFORMATION ====================
 
-  async getBookingById(bookingId: string, tenantId: string, hotelId: string): Promise<any> {
+  async getBookingById(bookingId: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send('booking.bookings.findOne', {
+      this.client.send<NatsResponse<BookingData>, { id: string; tenantId: string; hotelId: string }>('booking.bookings.findOne', {
         id: bookingId,
         tenantId,
         hotelId,
@@ -137,9 +191,9 @@ export class BookingServiceClient {
     );
   }
 
-  async getGuestInfo(guestId: string, tenantId: string, hotelId: string): Promise<any> {
+  async getGuestInfo(guestId: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send('booking.guests.findOne', {
+      this.client.send<NatsResponse<GuestData>, { id: string; tenantId: string; hotelId: string }>('booking.guests.findOne', {
         id: guestId,
         tenantId,
         hotelId,

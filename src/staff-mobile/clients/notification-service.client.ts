@@ -1,6 +1,7 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom, timeout } from 'rxjs';
+import { NatsResponse } from '../dto/mobile-notification.dto';
 
 export interface RegisterDeviceRequest {
   staffId: string;
@@ -48,7 +49,7 @@ export class NotificationServiceClient {
       this.logger.debug('Registering device via NATS', request);
       const result = await firstValueFrom(
         this.notificationClient
-          .send('notification.register_device', request)
+          .send<NatsResponse<{ success: boolean; deviceId?: string; message?: string }>, RegisterDeviceRequest>('notification.register_device', request)
           .pipe(timeout(5000))
       );
       return result;
@@ -63,7 +64,7 @@ export class NotificationServiceClient {
       this.logger.debug('Unregistering device via NATS', { staffId, tenantId, deviceToken });
       const result = await firstValueFrom(
         this.notificationClient
-          .send('notification.unregister_device', { staffId, tenantId, deviceToken })
+          .send<NatsResponse<{ success: boolean; message: string }>, { staffId: string; tenantId: string; deviceToken: string }>('notification.unregister_device', { staffId, tenantId, deviceToken })
           .pipe(timeout(5000))
       );
       return result;
@@ -78,7 +79,7 @@ export class NotificationServiceClient {
       this.logger.debug('Getting mobile notifications via NATS', request);
       const result = await firstValueFrom(
         this.notificationClient
-          .send('notification.get_mobile_notifications', request)
+          .send<NatsResponse<{ notifications: any[]; total: number; page: number; limit: number; unreadCount: number }>, NotificationListRequest>('notification.get_mobile_notifications', request)
           .pipe(timeout(10000))
       );
       return result;
@@ -93,7 +94,7 @@ export class NotificationServiceClient {
       this.logger.debug('Marking notifications as read via NATS', { staffId, tenantId, notificationIds });
       const result = await firstValueFrom(
         this.notificationClient
-          .send('notification.mark_read', { staffId, tenantId, notificationIds })
+          .send<NatsResponse<{ success: boolean; message: string }>, { staffId: string; tenantId: string; notificationIds: string[] }>('notification.mark_read', { staffId, tenantId, notificationIds })
           .pipe(timeout(5000))
       );
       return result;
@@ -108,7 +109,7 @@ export class NotificationServiceClient {
       this.logger.debug('Sending notification via NATS', request);
       const result = await firstValueFrom(
         this.notificationClient
-          .send('notification.send', request)
+          .send<NatsResponse<{ success: boolean; messageId?: string }>, SendNotificationRequest>('notification.send', request)
           .pipe(timeout(5000))
       );
       return result;
@@ -123,7 +124,7 @@ export class NotificationServiceClient {
       this.logger.debug('Getting unread count via NATS', { staffId, tenantId, hotelId });
       const result = await firstValueFrom(
         this.notificationClient
-          .send('notification.get_unread_count', { staffId, tenantId, hotelId })
+          .send<NatsResponse<{ count: number }>, { staffId: string; tenantId: string; hotelId: string }>('notification.get_unread_count', { staffId, tenantId, hotelId })
           .pipe(timeout(5000))
       );
       return result;
@@ -142,7 +143,7 @@ export class NotificationServiceClient {
       this.logger.debug('Marking all notifications as read via NATS', request);
       const result = await firstValueFrom(
         this.notificationClient
-          .send('notification.mark_all_read', request)
+          .send<NatsResponse<{ success: boolean; message: string }>, { staffId: string; tenantId: string; timestamp?: string }>('notification.mark_all_read', request)
           .pipe(timeout(5000))
       );
       return result;
