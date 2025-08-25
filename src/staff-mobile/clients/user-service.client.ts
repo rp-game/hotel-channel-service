@@ -2,6 +2,52 @@ import { Injectable, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 
+// Response Types
+interface NatsResponse<T = any> {
+  data?: T;
+  status?: string;
+  message?: string;
+  error?: string;
+}
+
+interface StaffData {
+  id: string;
+  tenantId: string;
+  hotelId?: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: string;
+  status: string;
+  avatar?: string;
+}
+
+interface PermissionData {
+  permissions: string[];
+  roles: string[];
+}
+
+interface ActivityLogData {
+  activities: any[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+interface PerformanceData {
+  performanceData: {
+    tasksCompleted: number;
+    averageRating: number;
+    productivity: number;
+    punctuality: number;
+  };
+}
+
+interface ScheduleData {
+  schedules: any[];
+  total: number;
+}
+
 @Injectable()
 export class UserServiceClient {
   constructor(
@@ -10,9 +56,9 @@ export class UserServiceClient {
 
   // ==================== STAFF MANAGEMENT ====================
 
-  async getStaffById(staffId: string, tenantId: string, hotelId: string): Promise<any> {
+  async getStaffById(staffId: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send('users.staff.findOne', {
+      this.client.send<NatsResponse<StaffData>, { id: string; tenantId: string; hotelId: string }>('users.staff.findOne', {
         id: staffId,
         tenantId,
         hotelId,
@@ -20,9 +66,9 @@ export class UserServiceClient {
     );
   }
 
-  async getStaffProfile(staffId: string, tenantId: string, hotelId: string): Promise<any> {
+  async getStaffProfile(staffId: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send('users.staff.get', {
+      this.client.send<NatsResponse<StaffData>, { staffId: string; tenantId: string; hotelId: string }>('users.staff.get', {
         staffId,
         tenantId,
         hotelId,
@@ -30,9 +76,9 @@ export class UserServiceClient {
     );
   }
 
-  async updateStaffStatus(staffId: string, status: string, tenantId: string, hotelId: string): Promise<any> {
+  async updateStaffStatus(staffId: string, status: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send('users.staff.updateStatus', {
+      this.client.send<NatsResponse<{ success: boolean; message: string }>, { staffId: string; status: string; tenantId: string; hotelId: string }>('users.staff.updateStatus', {
         staffId,
         status,
         tenantId,
@@ -41,9 +87,9 @@ export class UserServiceClient {
     );
   }
 
-  async getStaffByRole(role: string, tenantId: string, hotelId: string): Promise<any> {
+  async getStaffByRole(role: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send('users.staff.findByRole', {
+      this.client.send<NatsResponse<StaffData[]>, { role: string; tenantId: string; hotelId: string }>('users.staff.findByRole', {
         role,
         tenantId,
         hotelId,
@@ -53,9 +99,9 @@ export class UserServiceClient {
 
   // ==================== STAFF PERMISSIONS ====================
 
-  async getStaffPermissions(staffId: string, tenantId: string, hotelId: string): Promise<any> {
+  async getStaffPermissions(staffId: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send('users.staff.permissions', {
+      this.client.send<NatsResponse<PermissionData>, { staffId: string; tenantId: string; hotelId: string }>('users.staff.permissions', {
         staffId,
         tenantId,
         hotelId,
@@ -63,9 +109,9 @@ export class UserServiceClient {
     );
   }
 
-  async checkStaffPermission(staffId: string, permission: string, tenantId: string, hotelId: string): Promise<any> {
+  async checkStaffPermission(staffId: string, permission: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send('users.staff.checkPermission', {
+      this.client.send<NatsResponse<{ hasPermission: boolean }>, { staffId: string; permission: string; tenantId: string; hotelId: string }>('users.staff.checkPermission', {
         staffId,
         permission,
         tenantId,
@@ -82,9 +128,9 @@ export class UserServiceClient {
     details: any, 
     tenantId: string, 
     hotelId: string
-  ): Promise<any> {
+  ) {
     return firstValueFrom(
-      this.client.send('users.staff.logActivity', {
+      this.client.send<NatsResponse<{ success: boolean; activityId: string }>, { staffId: string; action: string; details: any; tenantId: string; hotelId: string; timestamp: Date }>('users.staff.logActivity', {
         staffId,
         action,
         details,
@@ -100,9 +146,9 @@ export class UserServiceClient {
     tenantId: string, 
     hotelId: string, 
     filters: any
-  ): Promise<any> {
+  ) {
     return firstValueFrom(
-      this.client.send('users.staff.activityLog', {
+      this.client.send<NatsResponse<ActivityLogData>, { staffId: string; tenantId: string; hotelId: string; [key: string]: any }>('users.staff.activityLog', {
         staffId,
         tenantId,
         hotelId,
@@ -118,9 +164,9 @@ export class UserServiceClient {
     tenantId: string, 
     hotelId: string, 
     period: string
-  ): Promise<any> {
+  ) {
     return firstValueFrom(
-      this.client.send('users.staff.performance', {
+      this.client.send<NatsResponse<PerformanceData>, { staffId: string; tenantId: string; hotelId: string; period: string }>('users.staff.performance', {
         staffId,
         tenantId,
         hotelId,
@@ -135,9 +181,9 @@ export class UserServiceClient {
     hotelId: string, 
     startDate?: string,
     endDate?: string
-  ): Promise<any> {
+  ) {
     return firstValueFrom(
-      this.client.send('users.staff.taskStats', {
+      this.client.send<NatsResponse<{ totalTasks: number; completedTasks: number; averageTime: number }>, { staffId: string; tenantId: string; hotelId: string; startDate?: string; endDate?: string }>('users.staff.taskStats', {
         staffId,
         tenantId,
         hotelId,
@@ -154,9 +200,9 @@ export class UserServiceClient {
     tenantId: string;
     currentPassword: string;
     newPassword: string;
-  }): Promise<any> {
+  }) {
     return firstValueFrom(
-      this.client.send('users.staff.changePassword', request)
+      this.client.send<NatsResponse<{ success: boolean; message: string }>, { staffId: string; tenantId: string; currentPassword: string; newPassword: string }>('users.staff.changePassword', request)
     );
   }
 
@@ -169,9 +215,9 @@ export class UserServiceClient {
       mimetype: string;
       size: number;
     };
-  }): Promise<any> {
+  }) {
     return firstValueFrom(
-      this.client.send('users.staff.uploadAvatar', request)
+      this.client.send<NatsResponse<{ avatarUrl: string; message: string }>, { staffId: string; tenantId: string; file: { buffer: Buffer; originalname: string; mimetype: string; size: number } }>('users.staff.uploadAvatar', request)
     );
   }
 
@@ -181,9 +227,9 @@ export class UserServiceClient {
     hotelId: string;
     startDate: string;
     endDate: string;
-  }): Promise<any> {
+  }) {
     return firstValueFrom(
-      this.client.send('users.staff.getSchedule', request)
+      this.client.send<NatsResponse<ScheduleData>, { staffId: string; tenantId: string; hotelId: string; startDate: string; endDate: string }>('users.staff.getSchedule', request)
     );
   }
 
@@ -197,9 +243,9 @@ export class UserServiceClient {
     contactEmail: string;
     userAgent: string;
     appVersion: string;
-  }): Promise<any> {
+  }) {
     return firstValueFrom(
-      this.client.send('users.staff.submitFeedback', request)
+      this.client.send<NatsResponse<{ success: boolean; feedbackId: string; message: string }>, { staffId: string; tenantId: string; type: string; subject: string; description: string; priority: string; contactEmail: string; userAgent: string; appVersion: string }>('users.staff.submitFeedback', request)
     );
   }
 }

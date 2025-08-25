@@ -4,6 +4,84 @@ import { firstValueFrom } from 'rxjs';
 import { fromZonedTime } from 'date-fns-tz';
 import { BOOKING_SERVICE, CRM_SERVICE, SERVICES } from '../config/services';
 
+// NATS Response Types
+export interface NatsResponse<T = any> {
+  data?: T;
+  status?: string;
+  message?: string;
+  error?: string;
+}
+
+// Specific response types for different services
+export interface AmenityRequest {
+  id: string;
+  tenantId: string;
+  hotelId: string;
+  requestCategory: string;
+  requestDescription: string;
+  status: string;
+  assignedTo?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Service {
+  id: string;
+  tenantId: string;
+  hotelId: string;
+  serviceName: string;
+  serviceType?: string;
+  price?: number;
+  basePrice?: number;
+  category?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ServiceWithMappedFields extends Service {
+  basePrice?: number;
+  category?: string;
+  price?: number;
+  serviceType?: string;
+}
+
+export interface ServiceBooking {
+  id: string;
+  tenantId: string;
+  hotelId: string;
+  serviceId: string;
+  customerId: string;
+  serviceDate: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Hotel {
+  id: string;
+  tenantId: string;
+  name: string;
+  timezone?: string;
+}
+
+export interface Tenant {
+  id: string;
+  name: string;
+  defaultTimezone?: string;
+}
+
+export interface CustomerPreference {
+  id: string;
+  customerId: string;
+  tenantId: string;
+  hotelId: string;
+  preferenceType: string;
+  preferenceValue: string;
+  preferenceDescription?: string;
+  priority?: number;
+}
+
 @Injectable()
 export class GuestServicesService {
   private readonly logger = new Logger(GuestServicesService.name);
@@ -19,7 +97,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Fetching amenity requests with query: ${JSON.stringify(query)}`);
       return await firstValueFrom(
-        this.bookingClient.send('amenity_requests.find_all', query)
+        this.bookingClient.send<NatsResponse<AmenityRequest[]>, any>('amenity_requests.find_all', query)
       );
     } catch (error) {
       this.logger.error(`Failed to get amenity requests: ${error.message}`, error.stack);
@@ -31,7 +109,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Fetching amenity request ${id} for tenant ${tenantId}`);
       return await firstValueFrom(
-        this.bookingClient.send('amenity_requests.find_one', { id, tenantId, hotelId })
+        this.bookingClient.send<NatsResponse<AmenityRequest>, { id: string; tenantId: string; hotelId: string }>('amenity_requests.find_one', { id, tenantId, hotelId })
       );
     } catch (error) {
       this.logger.error(`Failed to get amenity request ${id}: ${error.message}`, error.stack);
@@ -43,7 +121,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Creating amenity request for tenant ${createDto.tenantId}`);
       return await firstValueFrom(
-        this.bookingClient.send('amenity_requests.create', createDto)
+        this.bookingClient.send<NatsResponse<AmenityRequest>, any>('amenity_requests.create', createDto)
       );
     } catch (error) {
       this.logger.error(`Failed to create amenity request: ${error.message}`, error.stack);
@@ -55,7 +133,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Updating amenity request ${id} for tenant ${tenantId}`);
       return await firstValueFrom(
-        this.bookingClient.send('amenity_requests.update', { id, tenantId, hotelId, updateDto })
+        this.bookingClient.send<NatsResponse<AmenityRequest>, { id: string; tenantId: string; hotelId: string; updateDto: any }>('amenity_requests.update', { id, tenantId, hotelId, updateDto })
       );
     } catch (error) {
       this.logger.error(`Failed to update amenity request ${id}: ${error.message}`, error.stack);
@@ -67,7 +145,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Deleting amenity request ${id} for tenant ${tenantId}`);
       return await firstValueFrom(
-        this.bookingClient.send('amenity_requests.delete', { id, tenantId, hotelId })
+        this.bookingClient.send<NatsResponse<{ success: boolean; message: string }>, { id: string; tenantId: string; hotelId: string }>('amenity_requests.delete', { id, tenantId, hotelId })
       );
     } catch (error) {
       this.logger.error(`Failed to delete amenity request ${id}: ${error.message}`, error.stack);
@@ -79,7 +157,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Getting amenity request stats for tenant ${tenantId}, hotel ${hotelId}`);
       return await firstValueFrom(
-        this.bookingClient.send('amenity_requests.get_stats', { tenantId, hotelId })
+        this.bookingClient.send<NatsResponse<object>, { tenantId: string; hotelId: string }>('amenity_requests.get_stats', { tenantId, hotelId })
       );
     } catch (error) {
       this.logger.error(`Failed to get amenity request stats: ${error.message}`, error.stack);
@@ -91,7 +169,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Assigning amenity request ${id} to ${assignDto.assignedTo}`);
       return await firstValueFrom(
-        this.bookingClient.send('amenity_requests.assign', { id, tenantId, hotelId, assignDto })
+        this.bookingClient.send<NatsResponse<AmenityRequest>, { id: string; tenantId: string; hotelId: string; assignDto: any }>('amenity_requests.assign', { id, tenantId, hotelId, assignDto })
       );
     } catch (error) {
       this.logger.error(`Failed to assign amenity request ${id}: ${error.message}`, error.stack);
@@ -103,7 +181,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Starting amenity request ${id}`);
       return await firstValueFrom(
-        this.bookingClient.send('amenity_requests.start', { id, tenantId, hotelId })
+        this.bookingClient.send<NatsResponse<AmenityRequest>, { id: string; tenantId: string; hotelId: string }>('amenity_requests.start', { id, tenantId, hotelId })
       );
     } catch (error) {
       this.logger.error(`Failed to start amenity request ${id}: ${error.message}`, error.stack);
@@ -115,7 +193,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Completing amenity request ${id}`);
       return await firstValueFrom(
-        this.bookingClient.send('amenity_requests.complete', { id, tenantId, hotelId, completeDto })
+        this.bookingClient.send<NatsResponse<AmenityRequest>, { id: string; tenantId: string; hotelId: string; completeDto: any }>('amenity_requests.complete', { id, tenantId, hotelId, completeDto })
       );
     } catch (error) {
       this.logger.error(`Failed to complete amenity request ${id}: ${error.message}`, error.stack);
@@ -127,7 +205,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Cancelling amenity request ${id}`);
       return await firstValueFrom(
-        this.bookingClient.send('amenity_requests.cancel', { id, tenantId, hotelId, cancelDto })
+        this.bookingClient.send<NatsResponse<AmenityRequest>, { id: string; tenantId: string; hotelId: string; cancelDto: any }>('amenity_requests.cancel', { id, tenantId, hotelId, cancelDto })
       );
     } catch (error) {
       this.logger.error(`Failed to cancel amenity request ${id}: ${error.message}`, error.stack);
@@ -140,7 +218,7 @@ export class GuestServicesService {
     try {
       this.logger.log('Getting special request categories');
       return await firstValueFrom(
-        this.bookingClient.send('amenity_requests.special_categories', {})
+        this.bookingClient.send<NatsResponse<any[]>, object>('amenity_requests.special_categories', {})
       );
     } catch (error) {
       this.logger.error(`Failed to get special request categories: ${error.message}`, error.stack);
@@ -152,7 +230,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Assessing feasibility for amenity request ${id}`);
       return await firstValueFrom(
-        this.bookingClient.send('amenity_requests.assess_feasibility', { 
+        this.bookingClient.send<NatsResponse<object>, { id: string; tenantId: string; hotelId: string; [key: string]: any }>('amenity_requests.assess_feasibility', { 
           id, 
           tenantId, 
           hotelId, 
@@ -169,7 +247,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Performing quality check for amenity request ${id}`);
       return await firstValueFrom(
-        this.bookingClient.send('amenity_requests.quality_check', { 
+        this.bookingClient.send<NatsResponse<object>, { id: string; tenantId: string; hotelId: string; [key: string]: any }>('amenity_requests.quality_check', { 
           id, 
           tenantId, 
           hotelId, 
@@ -186,7 +264,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Requesting guest approval for amenity request ${id}`);
       return await firstValueFrom(
-        this.bookingClient.send('amenity_requests.request_guest_approval', { 
+        this.bookingClient.send<NatsResponse<object>, { id: string; tenantId: string; hotelId: string; [key: string]: any }>('amenity_requests.request_guest_approval', { 
           id, 
           tenantId, 
           hotelId, 
@@ -203,7 +281,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Coordinating departments for amenity request ${id}`);
       return await firstValueFrom(
-        this.bookingClient.send('amenity_requests.coordinate_departments', { 
+        this.bookingClient.send<NatsResponse<object>, { id: string; tenantId: string; hotelId: string; [key: string]: any }>('amenity_requests.coordinate_departments', { 
           id, 
           tenantId, 
           hotelId, 
@@ -222,23 +300,23 @@ export class GuestServicesService {
       
       // First, get the amenity request details
       const request = await firstValueFrom(
-        this.bookingClient.send('amenity_requests.find_one', { id, tenantId, hotelId })
+        this.bookingClient.send<NatsResponse<AmenityRequest>, { id: string; tenantId: string; hotelId: string }>('amenity_requests.find_one', { id, tenantId, hotelId })
       );
 
       // Get customer preferences from CRM service
       const customerPrefs = customerId ? await firstValueFrom(
-        this.crmClient.send('customer_preferences.find_by_customer', { 
+        this.crmClient.send<NatsResponse<CustomerPreference[]>, { customerId: string; tenantId: string; hotelId: string }>('customer_preferences.find_by_customer', { 
           customerId, 
           tenantId, 
           hotelId 
         })
-      ) : [];
+      ) : null;
 
       // Combine request details with preferences
       return {
         request,
         preferences: customerPrefs,
-        suggestions: this.generatePreferencesSuggestions(request, customerPrefs)
+        suggestions: this.generatePreferencesSuggestions(request, customerPrefs?.data || [])
       };
     } catch (error) {
       this.logger.error(`Failed to get preferences suggestions for request ${id}: ${error.message}`, error.stack);
@@ -287,7 +365,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Fetching services with query: ${JSON.stringify(query)}`);
       return await firstValueFrom(
-        this.bookingClient.send('services.find_all', query)
+        this.bookingClient.send<NatsResponse<Service[]>, any>('services.find_all', query)
       );
     } catch (error) {
       this.logger.error(`Failed to get services: ${error.message}`, error.stack);
@@ -299,7 +377,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Fetching service ${id} for tenant ${tenantId}`);
       return await firstValueFrom(
-        this.bookingClient.send('services.find_one', { id, tenantId, hotelId })
+        this.bookingClient.send<NatsResponse<Service>, { id: string; tenantId: string; hotelId: string }>('services.find_one', { id, tenantId, hotelId })
       );
     } catch (error) {
       this.logger.error(`Failed to get service ${id}: ${error.message}`, error.stack);
@@ -311,7 +389,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Creating service for tenant ${createDto.tenantId}`);
       return await firstValueFrom(
-        this.bookingClient.send('services.create', createDto)
+        this.bookingClient.send<NatsResponse<Service>, any>('services.create', createDto)
       );
     } catch (error) {
       this.logger.error(`Failed to create service: ${error.message}`, error.stack);
@@ -323,7 +401,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Updating service ${id} for tenant ${tenantId}`);
       return await firstValueFrom(
-        this.bookingClient.send('services.update', { id, tenantId, hotelId, updateData })
+        this.bookingClient.send<NatsResponse<Service>, { id: string; tenantId: string; hotelId: string; updateData: any }>('services.update', { id, tenantId, hotelId, updateData })
       );
     } catch (error) {
       this.logger.error(`Failed to update service ${id}: ${error.message}`, error.stack);
@@ -335,7 +413,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Deleting service ${id} for tenant ${tenantId}`);
       return await firstValueFrom(
-        this.bookingClient.send('services.remove', { id, tenantId, hotelId })
+        this.bookingClient.send<NatsResponse<{ success: boolean; message: string }>, { id: string; tenantId: string; hotelId: string }>('services.remove', { id, tenantId, hotelId })
       );
     } catch (error) {
       this.logger.error(`Failed to delete service ${id}: ${error.message}`, error.stack);
@@ -347,7 +425,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Getting service stats for tenant ${tenantId}, hotel ${hotelId}`);
       return await firstValueFrom(
-        this.bookingClient.send('services.stats', { tenantId, hotelId })
+        this.bookingClient.send<NatsResponse<object>, { tenantId: string; hotelId: string }>('services.stats', { tenantId, hotelId })
       );
     } catch (error) {
       this.logger.error(`Failed to get service stats: ${error.message}`, error.stack);
@@ -359,7 +437,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Checking availability for service ${serviceId} on ${date} at ${time}`);
       return await firstValueFrom(
-        this.bookingClient.send('services.check_availability', { serviceId, tenantId, hotelId, date, time, duration })
+        this.bookingClient.send<NatsResponse<object>, { serviceId: string; tenantId: string; hotelId: string; date: string; time: string; duration: number }>('services.check_availability', { serviceId, tenantId, hotelId, date, time, duration })
       );
     } catch (error) {
       this.logger.error(`Failed to check service availability: ${error.message}`, error.stack);
@@ -372,7 +450,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Fetching service bookings with query: ${JSON.stringify(query)}`);
       return await firstValueFrom(
-        this.crmClient.send('guest_services.bookings.find_all', query)
+        this.crmClient.send<NatsResponse<ServiceBooking[]>, any>('guest_services.bookings.find_all', query)
       );
     } catch (error) {
       this.logger.error(`Failed to get service bookings: ${error.message}`, error.stack);
@@ -384,7 +462,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Fetching service booking ${id} for tenant ${tenantId}`);
       return await firstValueFrom(
-        this.crmClient.send('guest_services.bookings.find_one', { id, tenantId, hotelId })
+        this.crmClient.send<NatsResponse<ServiceBooking>, { id: string; tenantId: string; hotelId: string }>('guest_services.bookings.find_one', { id, tenantId, hotelId })
       );
     } catch (error) {
       this.logger.error(`Failed to get service booking ${id}: ${error.message}`, error.stack);
@@ -433,7 +511,7 @@ export class GuestServicesService {
       }
 
       return await firstValueFrom(
-        this.crmClient.send('guest_services.bookings.create', mappedDto)
+        this.crmClient.send<NatsResponse<ServiceBooking>, any>('guest_services.bookings.create', mappedDto)
       );
     } catch (error) {
       this.logger.error(`Failed to create service booking: ${error.message}`, error.stack);
@@ -445,7 +523,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Updating service booking ${id} for tenant ${tenantId}`);
       return await firstValueFrom(
-        this.crmClient.send('guest_services.bookings.update', { id, tenantId, hotelId, updateData })
+        this.crmClient.send<NatsResponse<ServiceBooking>, { id: string; tenantId: string; hotelId: string; updateData: any }>('guest_services.bookings.update', { id, tenantId, hotelId, updateData })
       );
     } catch (error) {
       this.logger.error(`Failed to update service booking ${id}: ${error.message}`, error.stack);
@@ -457,7 +535,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Updating service booking ${id} status to ${status}`);
       return await firstValueFrom(
-        this.crmClient.send('guest_services.bookings.update_status', { id, tenantId, hotelId, status })
+        this.crmClient.send<NatsResponse<ServiceBooking>, { id: string; tenantId: string; hotelId: string; status: string }>('guest_services.bookings.update_status', { id, tenantId, hotelId, status })
       );
     } catch (error) {
       this.logger.error(`Failed to update service booking status ${id}: ${error.message}`, error.stack);
@@ -469,7 +547,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Cancelling service booking ${id}`);
       return await firstValueFrom(
-        this.crmClient.send('guest_services.bookings.cancel', { id, tenantId, hotelId, reason })
+        this.crmClient.send<NatsResponse<ServiceBooking>, { id: string; tenantId: string; hotelId: string; reason?: string }>('guest_services.bookings.cancel', { id, tenantId, hotelId, reason })
       );
     } catch (error) {
       this.logger.error(`Failed to cancel service booking ${id}: ${error.message}`, error.stack);
@@ -481,7 +559,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Deleting service booking ${id} for tenant ${tenantId}`);
       return await firstValueFrom(
-        this.crmClient.send('guest_services.bookings.cancel', { id, tenantId, hotelId })
+        this.crmClient.send<NatsResponse<ServiceBooking>, { id: string; tenantId: string; hotelId: string }>('guest_services.bookings.cancel', { id, tenantId, hotelId })
       );
     } catch (error) {
       this.logger.error(`Failed to delete service booking ${id}: ${error.message}`, error.stack);
@@ -493,7 +571,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Getting service booking stats for tenant ${tenantId}, hotel ${hotelId}`);
       return await firstValueFrom(
-        this.crmClient.send('guest_services.bookings.stats', { tenantId, hotelId, startDate, endDate })
+        this.crmClient.send<NatsResponse<object>, { tenantId: string; hotelId: string; startDate?: string; endDate?: string }>('guest_services.bookings.stats', { tenantId, hotelId, startDate, endDate })
       );
     } catch (error) {
       this.logger.error(`Failed to get service booking stats: ${error.message}`, error.stack);
@@ -508,22 +586,22 @@ export class GuestServicesService {
       
       // Query user service to get hotel information
       const hotel = await firstValueFrom(
-        this.userClient.send('hotels.find_one', { tenantId, hotelId })
+        this.userClient.send<NatsResponse<Hotel>, { tenantId: string; hotelId: string }>('hotels.find_one', { tenantId, hotelId })
       );
       
-      if (hotel && hotel.timezone) {
-        this.logger.debug(`Retrieved hotel timezone: ${hotel.timezone}`);
-        return hotel.timezone;
+      if (hotel?.data && hotel.data.timezone) {
+        this.logger.debug(`Retrieved hotel timezone: ${hotel.data.timezone}`);
+        return hotel.data.timezone;
       }
       
       // If hotel doesn't have timezone, try to get from tenant settings
       const tenant = await firstValueFrom(
-        this.userClient.send('tenants.find_one', { id: tenantId })
+        this.userClient.send<NatsResponse<Tenant>, { id: string }>('tenants.find_one', { id: tenantId })
       );
       
-      if (tenant && tenant.defaultTimezone) {
-        this.logger.debug(`Using tenant default timezone: ${tenant.defaultTimezone}`);
-        return tenant.defaultTimezone;
+      if (tenant?.data && tenant.data.defaultTimezone) {
+        this.logger.debug(`Using tenant default timezone: ${tenant.data.defaultTimezone}`);
+        return tenant.data.defaultTimezone;
       }
       
       // Fallback to Asia/Ho_Chi_Minh for Vietnam hotels
@@ -585,19 +663,21 @@ export class GuestServicesService {
       }
 
       const result = await firstValueFrom(
-        this.crmClient.send('guest_services.services.create', mappedDto)
+        this.crmClient.send<NatsResponse<Service>, any>('guest_services.services.create', mappedDto)
       );
       
       // Map backend fields to frontend expectations
-      if (result && result.price !== undefined) {
-        result.basePrice = result.price;
-        delete result.price;
+      if (result?.data && result.data.price !== undefined) {
+        const serviceData = result.data as ServiceWithMappedFields;
+        serviceData.basePrice = serviceData.price;
+        delete serviceData.price;
       }
       
       // Map serviceType back to category for frontend
-      if (result && result.serviceType !== undefined) {
-        result.category = result.serviceType;
-        delete result.serviceType;
+      if (result?.data && result.data.serviceType !== undefined) {
+        const serviceData = result.data as ServiceWithMappedFields;
+        serviceData.category = serviceData.serviceType;
+        delete serviceData.serviceType;
       }
       
       return result;
@@ -611,19 +691,20 @@ export class GuestServicesService {
     try {
       this.logger.log(`Getting guest services for tenant ${tenantId}, hotel ${hotelId}`);
       const result = await firstValueFrom(
-        this.crmClient.send('guest_services.services.find_all', { tenantId, hotelId })
+        this.crmClient.send<NatsResponse<Service[]>, { tenantId: string; hotelId?: string }>('guest_services.services.find_all', { tenantId, hotelId })
       );
       
       // Map backend fields to frontend expectations for array of services
-      if (Array.isArray(result)) {
-        result.forEach(service => {
-          if (service.price !== undefined) {
-            service.basePrice = service.price;
-            delete service.price;
+      if (Array.isArray(result?.data)) {
+        result.data.forEach((service: Service) => {
+          const mappedService = service as ServiceWithMappedFields;
+          if (mappedService.price !== undefined) {
+            mappedService.basePrice = mappedService.price;
+            delete mappedService.price;
           }
-          if (service.serviceType !== undefined) {
-            service.category = service.serviceType;
-            delete service.serviceType;
+          if (mappedService.serviceType !== undefined) {
+            mappedService.category = mappedService.serviceType;
+            delete mappedService.serviceType;
           }
         });
       }
@@ -639,17 +720,19 @@ export class GuestServicesService {
     try {
       this.logger.log(`Getting guest service ${serviceId} for tenant ${tenantId}`);
       const result = await firstValueFrom(
-        this.crmClient.send('guest_services.services.find_one', { tenantId, serviceId })
+        this.crmClient.send<NatsResponse<Service>, { tenantId: string; serviceId: string }>('guest_services.services.find_one', { tenantId, serviceId })
       );
       
       // Map backend fields to frontend expectations
-      if (result && result.price !== undefined) {
-        result.basePrice = result.price;
-        delete result.price;
+      if (result?.data && result.data.price !== undefined) {
+        const serviceData = result.data as ServiceWithMappedFields;
+        serviceData.basePrice = serviceData.price;
+        delete serviceData.price;
       }
-      if (result && result.serviceType !== undefined) {
-        result.category = result.serviceType;
-        delete result.serviceType;
+      if (result?.data && result.data.serviceType !== undefined) {
+        const serviceData = result.data as ServiceWithMappedFields;
+        serviceData.category = serviceData.serviceType;
+        delete serviceData.serviceType;
       }
       
       return result;
@@ -675,17 +758,19 @@ export class GuestServicesService {
       }
       
       const result = await firstValueFrom(
-        this.crmClient.send('guest_services.services.update', { tenantId, serviceId, updateDto: mappedDto })
+        this.crmClient.send<NatsResponse<Service>, { tenantId: string; serviceId: string; updateDto: any }>('guest_services.services.update', { tenantId, serviceId, updateDto: mappedDto })
       );
       
       // Map backend fields to frontend expectations
-      if (result && result.price !== undefined) {
-        result.basePrice = result.price;
-        delete result.price;
+      if (result?.data && result.data.price !== undefined) {
+        const serviceData = result.data as ServiceWithMappedFields;
+        serviceData.basePrice = serviceData.price;
+        delete serviceData.price;
       }
-      if (result && result.serviceType !== undefined) {
-        result.category = result.serviceType;
-        delete result.serviceType;
+      if (result?.data && result.data.serviceType !== undefined) {
+        const serviceData = result.data as ServiceWithMappedFields;
+        serviceData.category = serviceData.serviceType;
+        delete serviceData.serviceType;
       }
       
       return result;
@@ -699,7 +784,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Deleting guest service ${serviceId} for tenant ${tenantId}`);
       return await firstValueFrom(
-        this.crmClient.send('guest_services.services.delete', { tenantId, serviceId })
+        this.crmClient.send<NatsResponse<{ success: boolean; message: string }>, { tenantId: string; serviceId: string }>('guest_services.services.delete', { tenantId, serviceId })
       );
     } catch (error) {
       this.logger.error(`Failed to delete guest service ${serviceId}: ${error.message}`, error.stack);
@@ -715,7 +800,7 @@ export class GuestServicesService {
       // Get service stats from CRM service  
       this.logger.log(`[DEBUG] Sending NATS message: guest_services.services.stats with data:`, { tenantId, hotelId });
       const result = await firstValueFrom(
-        this.crmClient.send('guest_services.services.stats', { tenantId, hotelId })
+        this.crmClient.send<NatsResponse<object>, { tenantId: string; hotelId?: string }>('guest_services.services.stats', { tenantId, hotelId })
       );
       this.logger.log(`[DEBUG] NATS response received:`, result);
       

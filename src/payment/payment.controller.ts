@@ -139,7 +139,7 @@ export class PaymentController {
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.paymentService.updateInvoiceStatus(id, status, { ...query, tenantId, hotelId });
+    return this.paymentService.updateInvoiceStatus(id, status as 'draft' | 'sent' | 'paid' | 'overdue' | 'cancelled', { ...query, tenantId, hotelId });
   }
 
   // Transaction endpoints
@@ -189,7 +189,7 @@ export class PaymentController {
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.paymentService.refundTransaction(id, refundData, { ...query, tenantId, hotelId });
+    return this.paymentService.refundTransaction(id, { ...refundData, amount: parseFloat(refundData.amount) }, { ...query, tenantId, hotelId });
   }
 
   // Payment statistics
@@ -300,7 +300,7 @@ export class PaymentController {
     @Req() req: any
   ) {
     const { tenantId } = this.getTenantAndHotelId(req, testData);
-    return this.paymentService.testPaymentGateway(id, { ...testData, tenantId });
+    return this.paymentService.testPaymentGateway(id, { ...testData, amount: parseFloat(testData.amount), tenantId });
   }
 
   // Payment Settings

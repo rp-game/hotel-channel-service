@@ -1,6 +1,14 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { Observable } from 'rxjs';
+
+// Response Types
+export interface NatsResponse<T = any> {
+  data?: T;
+  status?: string;
+  message?: string;
+  error?: string;
+}
 import {
   OnboardingApplicationDto,
   CreateOnboardingApplicationDto,
@@ -19,41 +27,41 @@ export class PlatformOnboardingService {
   ) {}
 
   // Onboarding Application Management
-  findAllApplications(): Observable<OnboardingApplicationDto[]> {
-    return this.natsClient.send('onboarding.applications.findAll', {});
+  findAllApplications(): Observable<NatsResponse<OnboardingApplicationDto[]>> {
+    return this.natsClient.send<NatsResponse<OnboardingApplicationDto[]>, {}>('onboarding.applications.findAll', {});
   }
 
-  findApplicationById(id: string): Observable<OnboardingApplicationDto> {
-    return this.natsClient.send('onboarding.applications.findById', { id });
+  findApplicationById(id: string): Observable<NatsResponse<OnboardingApplicationDto>> {
+    return this.natsClient.send<NatsResponse<OnboardingApplicationDto>, { id: string }>('onboarding.applications.findById', { id });
   }
 
-  createApplication(createDto: CreateOnboardingApplicationDto): Observable<OnboardingApplicationDto> {
-    return this.natsClient.send('onboarding.applications.create', createDto);
+  createApplication(createDto: CreateOnboardingApplicationDto): Observable<NatsResponse<OnboardingApplicationDto>> {
+    return this.natsClient.send<NatsResponse<OnboardingApplicationDto>, CreateOnboardingApplicationDto>('onboarding.applications.create', createDto);
   }
 
-  updateApplicationStatus(id: string, updateDto: UpdateOnboardingStatusDto): Observable<OnboardingApplicationDto> {
-    return this.natsClient.send('onboarding.applications.updateStatus', { id, ...updateDto });
+  updateApplicationStatus(id: string, updateDto: UpdateOnboardingStatusDto): Observable<NatsResponse<OnboardingApplicationDto>> {
+    return this.natsClient.send<NatsResponse<OnboardingApplicationDto>, { id: string } & UpdateOnboardingStatusDto>('onboarding.applications.updateStatus', { id, ...updateDto });
   }
 
-  approveApplication(id: string): Observable<OnboardingApplicationDto> {
-    return this.natsClient.send('onboarding.applications.approve', { id });
+  approveApplication(id: string): Observable<NatsResponse<OnboardingApplicationDto>> {
+    return this.natsClient.send<NatsResponse<OnboardingApplicationDto>, { id: string }>('onboarding.applications.approve', { id });
   }
 
-  rejectApplication(id: string, reason: string): Observable<OnboardingApplicationDto> {
-    return this.natsClient.send('onboarding.applications.reject', { id, reason });
+  rejectApplication(id: string, reason: string): Observable<NatsResponse<OnboardingApplicationDto>> {
+    return this.natsClient.send<NatsResponse<OnboardingApplicationDto>, { id: string; reason: string }>('onboarding.applications.reject', { id, reason });
   }
 
-  assignReviewer(id: string, assignDto: AssignReviewerDto): Observable<OnboardingApplicationDto> {
-    return this.natsClient.send('onboarding.applications.assignReviewer', { id, ...assignDto });
+  assignReviewer(id: string, assignDto: AssignReviewerDto): Observable<NatsResponse<OnboardingApplicationDto>> {
+    return this.natsClient.send<NatsResponse<OnboardingApplicationDto>, { id: string } & AssignReviewerDto>('onboarding.applications.assignReviewer', { id, ...assignDto });
   }
 
   // Document Management
-  findDocumentsByApplication(applicationId: string): Observable<OnboardingDocumentDto[]> {
-    return this.natsClient.send('onboarding.documents.findByApplication', { applicationId });
+  findDocumentsByApplication(applicationId: string): Observable<NatsResponse<OnboardingDocumentDto[]>> {
+    return this.natsClient.send<NatsResponse<OnboardingDocumentDto[]>, { applicationId: string }>('onboarding.documents.findByApplication', { applicationId });
   }
 
-  uploadDocument(applicationId: string, documentType: string, file: any): Observable<OnboardingDocumentDto> {
-    return this.natsClient.send('onboarding.documents.upload', {
+  uploadDocument(applicationId: string, documentType: string, file: any): Observable<NatsResponse<OnboardingDocumentDto>> {
+    return this.natsClient.send<NatsResponse<OnboardingDocumentDto>, { applicationId: string; documentType: string; fileName: string; fileBuffer: Buffer; mimeType: string }>('onboarding.documents.upload', {
       applicationId,
       documentType,
       fileName: file.originalname,
@@ -62,29 +70,29 @@ export class PlatformOnboardingService {
     });
   }
 
-  verifyDocument(documentId: string): Observable<OnboardingDocumentDto> {
-    return this.natsClient.send('onboarding.documents.verify', { id: documentId });
+  verifyDocument(documentId: string): Observable<NatsResponse<OnboardingDocumentDto>> {
+    return this.natsClient.send<NatsResponse<OnboardingDocumentDto>, { id: string }>('onboarding.documents.verify', { id: documentId });
   }
 
-  rejectDocument(documentId: string, reason: string): Observable<OnboardingDocumentDto> {
-    return this.natsClient.send('onboarding.documents.reject', { id: documentId, reason });
+  rejectDocument(documentId: string, reason: string): Observable<NatsResponse<OnboardingDocumentDto>> {
+    return this.natsClient.send<NatsResponse<OnboardingDocumentDto>, { id: string; reason: string }>('onboarding.documents.reject', { id: documentId, reason });
   }
 
-  updateDocumentStatus(documentId: string, updateDto: UpdateDocumentStatusDto): Observable<OnboardingDocumentDto> {
-    return this.natsClient.send('onboarding.documents.updateStatus', { id: documentId, ...updateDto });
+  updateDocumentStatus(documentId: string, updateDto: UpdateDocumentStatusDto): Observable<NatsResponse<OnboardingDocumentDto>> {
+    return this.natsClient.send<NatsResponse<OnboardingDocumentDto>, { id: string } & UpdateDocumentStatusDto>('onboarding.documents.updateStatus', { id: documentId, ...updateDto });
   }
 
-  deleteDocument(documentId: string): Observable<void> {
-    return this.natsClient.send('onboarding.documents.delete', { id: documentId });
+  deleteDocument(documentId: string): Observable<NatsResponse<{ success: boolean; message: string }>> {
+    return this.natsClient.send<NatsResponse<{ success: boolean; message: string }>, { id: string }>('onboarding.documents.delete', { id: documentId });
   }
 
   // Statistics and Timeline
-  getOnboardingStats(): Observable<OnboardingStatsDto> {
-    return this.natsClient.send('onboarding.stats.get', {});
+  getOnboardingStats(): Observable<NatsResponse<OnboardingStatsDto>> {
+    return this.natsClient.send<NatsResponse<OnboardingStatsDto>, {}>('onboarding.stats.get', {});
   }
 
-  getApplicationTimeline(applicationId: string): Observable<OnboardingTimelineDto[]> {
-    return this.natsClient.send('onboarding.timeline.findByApplication', { applicationId });
+  getApplicationTimeline(applicationId: string): Observable<NatsResponse<OnboardingTimelineDto[]>> {
+    return this.natsClient.send<NatsResponse<OnboardingTimelineDto[]>, { applicationId: string }>('onboarding.timeline.findByApplication', { applicationId });
   }
 
   // Utility methods for progress calculation

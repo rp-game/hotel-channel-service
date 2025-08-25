@@ -254,7 +254,7 @@ export class GuestServicesController {
     return {
       success: true,
       data: result,
-      total: result.length,
+      total: result?.data?.length || 0,
       page: 1,
       limit: 100,
       totalPages: 1
@@ -366,7 +366,7 @@ export class GuestServicesController {
     return {
       success: true,
       data: result,
-      total: result.length,
+      total: result?.data?.length || 0,
       page: 1,
       limit: 100,
       totalPages: 1
