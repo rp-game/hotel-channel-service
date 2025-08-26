@@ -214,7 +214,13 @@ export class FinancialController {
       taxAmount: invoiceData.taxAmount,
       discountAmount: invoiceData.discountAmount,
       dueDate: invoiceData.dueDate,
-      items: invoiceData.items,
+      items: invoiceData.items?.map(item => ({
+        id: crypto.randomUUID(),
+        description: item.description,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        totalPrice: item.totalPrice
+      })),
       notes: invoiceData.notes,
       updatedBy: invoiceData.updatedBy,
       ...(invoiceData.status && { status: invoiceData.status as 'draft' | 'pending' | 'paid' | 'cancelled' | 'overdue' })
