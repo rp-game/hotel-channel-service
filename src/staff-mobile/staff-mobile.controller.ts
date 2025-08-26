@@ -40,9 +40,9 @@ import { StaffMobileService } from './staff-mobile.service';
 // DTOs
 import { ZaloAuthDto, LinkZaloAccountDto, SelectHotelDto, MobileAuthResponse, StaffHotelInfo } from './dto/mobile-auth.dto';
 import { MobileTaskDto, QuickCompleteTaskDto, MobileTaskUpdateDto, MobileTaskListResponse } from './dto/mobile-task.dto';
-import { MobileCheckoutDto, QRCheckoutDto, CheckoutInfoDto, MobileCheckoutResponse } from './dto/mobile-checkout.dto';
-import { RegisterDeviceDto, SendNotificationDto, MarkNotificationReadDto, NotificationListResponse, DeviceRegistrationResponse } from './dto/mobile-notification.dto';
-import { MobileDashboardDto, QuickActionExecuteDto, QuickActionResponse } from './dto/mobile-dashboard.dto';
+import { MobileCheckoutDto, QRCheckoutDto, CheckoutInfoDto, MobileCheckoutResponse, CompleteCheckoutDto } from './dto/mobile-checkout.dto';
+import { RegisterDeviceDto, SendNotificationDto, MarkNotificationReadDto, NotificationListResponse, DeviceRegistrationResponse, NotificationSettingsDto } from './dto/mobile-notification.dto';
+import { MobileDashboardDto, QuickActionExecuteDto, QuickActionResponse, ClockInOutDto, QuickActionParametersDto } from './dto/mobile-dashboard.dto';
 import { StaffProfileDto, PublicUserDto, PublicUserListResponse, UpdateProfileDto } from './dto/mobile-user.dto';
 
 // Extended DTOs for new endpoints
@@ -79,7 +79,7 @@ export class StaffMobileController {
   @ApiResponse({ status: 401, description: 'Zalo authentication failed' })
   @Resource(CasbinResource.AUTH)
   @Action(CasbinAction.LOGIN)
-  async authenticateWithZalo(@Body() zaloAuthDto: ZaloAuthDto) {
+  async authenticateWithZalo(@Body() zaloAuthDto: ZaloAuthDto): Promise<MobileAuthResponse> {
     const response = await this.staffMobileService.authenticateWithZalo(zaloAuthDto);
     return handleNatsResponse(response, 'Zalo authentication failed', HttpStatus.UNAUTHORIZED);
   }
@@ -91,7 +91,7 @@ export class StaffMobileController {
   @ApiResponse({ status: 400, description: 'Invalid linking code or staff not found' })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.UPDATE)
-  async linkZaloAccount(@Body() linkZaloAccountDto: LinkZaloAccountDto) {
+  async linkZaloAccount(@Body() linkZaloAccountDto: LinkZaloAccountDto): Promise<{ message: string }> {
     const response = await this.staffMobileService.linkZaloAccount(linkZaloAccountDto);
     return handleNatsResponse(response, 'Failed to link Zalo account', HttpStatus.BAD_REQUEST);
   }
@@ -686,7 +686,7 @@ export class StaffMobileController {
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
-    @Body() checkoutData: any
+    @Body() checkoutData: CompleteCheckoutDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
     const response = await this.staffMobileService.completeCheckout(roomNumber, staffId, tenantId, hotelId, checkoutData);
@@ -840,7 +840,7 @@ export class StaffMobileController {
   async updateNotificationSettings(
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
-    @Body() settings: any
+    @Body() settings: NotificationSettingsDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
     const response = await this.staffMobileService.updateNotificationSettings(staffId, tenantId, settings);
@@ -918,7 +918,7 @@ export class StaffMobileController {
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
-    @Body() clockData?: any
+    @Body() clockData?: ClockInOutDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
     const response = await this.staffMobileService.clockIn(staffId, tenantId, hotelId, clockData);
@@ -935,7 +935,7 @@ export class StaffMobileController {
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
-    @Body() clockData?: any
+    @Body() clockData?: ClockInOutDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
     const response = await this.staffMobileService.clockOut(staffId, tenantId, hotelId, clockData);
@@ -954,7 +954,7 @@ export class StaffMobileController {
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
-    @Body() body: any
+    @Body() body: QuickActionParametersDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
     const actionDto: QuickActionExecuteDto = {

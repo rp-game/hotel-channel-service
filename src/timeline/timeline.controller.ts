@@ -6,6 +6,7 @@ import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.
 import { Resource } from '../casbin/decorators/resource.decorator';
 import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource, CasbinAction } from '../casbin/interfaces/casbin.constants';
+import { GetWeeklyTimelineQueryDto } from './dto/timeline-query.dto';
 
 @ApiTags('Room Timeline')
 @ApiBearerAuth()
@@ -31,7 +32,7 @@ export class TimelineController {
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getWeeklyTimeline(
-    @Query() query: any,
+    @Query() query: GetWeeklyTimelineQueryDto,
     @Req() req: any,
   ) {
     const { hotelId } = this.getTenantAndHotelId(req, query);
@@ -39,7 +40,7 @@ export class TimelineController {
     let startDate = query.startDate;
     let endDate = query.endDate;
     const timezone = query.timezone || 'UTC';
-    const weekOffset = query.weekOffset ? parseInt(query.weekOffset) : 0;
+    const weekOffset = query.weekOffset || 0;
 
     // If no dates provided, calculate current week or offset week
     if (!startDate || !endDate) {

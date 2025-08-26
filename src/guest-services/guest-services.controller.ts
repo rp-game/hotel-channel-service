@@ -16,6 +16,11 @@ import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { GuestServicesService } from './guest-services.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { TenantGuard } from '../auth/guards/tenant.guard';
+import {
+  GetAmenityRequestsQueryDto,
+  GetServicesQueryDto,
+  GetServiceBookingsQueryDto
+} from './dto/guest-services-query.dto';
 
 @Controller('guest-services')
 @UseGuards(JwtAuthGuard, TenantGuard)
@@ -26,7 +31,7 @@ export class GuestServicesController {
 
   // Amenity Requests endpoints
   @Get('amenity-requests')
-  async getAmenityRequests(@Query() query: any) {
+  async getAmenityRequests(@Query() query: GetAmenityRequestsQueryDto) {
     this.logger.log(`Getting amenity requests with filters: ${JSON.stringify(query)}`);
     const response = await this.guestServicesService.getAmenityRequests(query);
     return handleNatsResponse(response, 'Failed to get amenity requests', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -200,7 +205,7 @@ export class GuestServicesController {
 
   // Booking Service endpoints (prefixed with booking-)
   @Get('booking-services')
-  async getServices(@Query() query: any) {
+  async getServices(@Query() query: GetServicesQueryDto) {
     this.logger.log(`Getting services with filters: ${JSON.stringify(query)}`);
     const response = await this.guestServicesService.getServices(query);
     return handleNatsResponse(response, 'Failed to get services', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -273,7 +278,7 @@ export class GuestServicesController {
 
   // Service Booking endpoints
   @Get('bookings')
-  async getServiceBookings(@Query() query: any) {
+  async getServiceBookings(@Query() query: GetServiceBookingsQueryDto) {
     this.logger.log(`Getting service bookings with filters: ${JSON.stringify(query)}`);
     const response = await this.guestServicesService.getServiceBookings(query);
     const result = handleNatsResponse(response, 'Failed to get service bookings', HttpStatus.INTERNAL_SERVER_ERROR);

@@ -3,6 +3,11 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagg
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { PlatformBillingService } from './platform-billing.service';
+import {
+  GetInvoicesQueryDto,
+  GetPaymentsQueryDto,
+  GetRevenueStatsQueryDto
+} from './dto/platform-billing-query.dto';
 
 @ApiTags('Platform Billing')
 @ApiBearerAuth()
@@ -28,7 +33,7 @@ export class PlatformBillingController {
   @Get('invoices')
   @ApiOperation({ summary: 'Get platform invoices with filtering' })
   @ApiResponse({ status: 200, description: 'Invoices retrieved successfully' })
-  async getInvoices(@Query() query: any) {
+  async getInvoices(@Query() query: GetInvoicesQueryDto) {
     return this.platformBillingService.getInvoices(query);
   }
 
@@ -49,7 +54,7 @@ export class PlatformBillingController {
   @Get('payments')
   @ApiOperation({ summary: 'Get platform payments with filtering' })
   @ApiResponse({ status: 200, description: 'Payments retrieved successfully' })
-  async getPayments(@Query() query: any) {
+  async getPayments(@Query() query: GetPaymentsQueryDto) {
     return this.platformBillingService.getPayments(query);
   }
 
@@ -63,7 +68,7 @@ export class PlatformBillingController {
   @Get('revenue-stats')
   @ApiOperation({ summary: 'Get platform revenue statistics' })
   @ApiResponse({ status: 200, description: 'Revenue statistics retrieved successfully' })
-  async getRevenueStats(@Query() query: any) {
+  async getRevenueStats(@Query() query: GetRevenueStatsQueryDto) {
     return this.platformBillingService.getRevenueStats(query);
   }
 }

@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsOptional, IsEnum } from 'class-validator';
+import { IsOptional, IsEnum, IsString } from 'class-validator';
 
 export enum ShiftStatus {
   NOT_STARTED = 'not_started',
@@ -183,4 +183,57 @@ export class QuickActionResponse {
     actionUrl: string;
     icon: string;
   };
+}
+
+export class ClockInOutDto {
+  @ApiProperty({ description: 'GPS location for verification', required: false })
+  @IsOptional()
+  location?: {
+    latitude: number;
+    longitude: number;
+    accuracy: number;
+    timestamp: string;
+  };
+
+  @ApiProperty({ description: 'Additional notes', required: false })
+  @IsOptional()
+  notes?: string;
+
+  @ApiProperty({ description: 'Clock in/out timestamp' })
+  timestamp: string;
+
+  @ApiProperty({ description: 'Device information', required: false })
+  @IsOptional()
+  deviceInfo?: {
+    deviceId: string;
+    platform: string;
+    appVersion: string;
+  };
+}
+
+export class QuickActionParametersDto {
+  @ApiProperty({ description: 'Room number for room-specific actions', required: false })
+  @IsOptional()
+  roomNumber?: string;
+
+  @ApiProperty({ description: 'Guest ID for guest-related actions', required: false })
+  @IsOptional()
+  guestId?: string;
+
+  @ApiProperty({ description: 'Task ID for task-related actions', required: false })
+  @IsOptional()
+  taskId?: string;
+
+  @ApiProperty({ description: 'Action notes', required: false })
+  @IsOptional()
+  notes?: string;
+
+  @ApiProperty({ description: 'Priority level for actions', required: false })
+  @IsOptional()
+  @IsEnum(['LOW', 'MEDIUM', 'HIGH', 'URGENT'])
+  priority?: string;
+
+  @ApiProperty({ description: 'Due date for scheduled actions', required: false })
+  @IsOptional()
+  dueDate?: string;
 }

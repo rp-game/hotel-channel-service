@@ -3,6 +3,11 @@ import { ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/
 import { PricingService } from './pricing.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard as CasbinGuard } from '../casbin/guards/casbin-authorization.guard';
+import {
+  GetPricingRulesQueryDto,
+  GetRateCalendarQueryDto,
+  GetPricingAnalyticsQueryDto
+} from './dto/pricing-query.dto';
 
 @ApiTags('pricing')
 @Controller('pricing')
@@ -23,10 +28,10 @@ export class PricingController {
   @ApiQuery({ name: 'limit', required: false, description: 'Items per page' })
   @ApiResponse({ status: 200, description: 'Returns room rates based on the provided criteria' })
   async getRates(
-    @Query() query: any,
+    @Query() query: GetRateCalendarQueryDto,
   ) {
     const tenantId = query.tenantId;
-    return this.pricingService.getRates(tenantId, query);
+    return this.pricingService.getRates(tenantId!, query);
   }
 
   @Post('rates/calculate')
@@ -118,10 +123,10 @@ export class PricingController {
   @ApiResponse({ status: 200, description: 'Returns rates for the specified room type' })
   async getRatesByRoomType(
     @Param('roomTypeId') roomTypeId: string,
-    @Query() query: any,
+    @Query() query: GetPricingRulesQueryDto,
   ) {
     const tenantId = query.tenantId;
-    return this.pricingService.getRatesByRoomType(tenantId, roomTypeId, query);
+    return this.pricingService.getRatesByRoomType(tenantId!, roomTypeId, query);
   }
 
   @Post('rates/bulk')
@@ -157,10 +162,10 @@ export class PricingController {
   @ApiQuery({ name: 'limit', required: false, description: 'Items per page' })
   @ApiResponse({ status: 200, description: 'Returns a list of available promotions' })
   async getPromotions(
-    @Query() query: any,
+    @Query() query: GetPricingAnalyticsQueryDto,
   ) {
     const tenantId = query.tenantId;
-    return this.pricingService.getPromotions(tenantId, query);
+    return this.pricingService.getPromotions(tenantId!, query);
   }
 
   @Get('promotions/:id')

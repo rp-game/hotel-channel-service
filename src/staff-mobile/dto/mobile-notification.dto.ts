@@ -182,6 +182,66 @@ export class NotificationListResponse {
   limit: number;
 }
 
+export class NotificationSettingsDto {
+  @ApiProperty({ description: 'Enable push notifications' })
+  @IsBoolean()
+  pushEnabled: boolean;
+
+  @ApiProperty({ description: 'Enable email notifications' })
+  @IsBoolean()
+  emailEnabled: boolean;
+
+  @ApiProperty({ description: 'Enable SMS notifications' })
+  @IsBoolean()
+  smsEnabled: boolean;
+
+  @ApiProperty({ description: 'Task assignment notifications' })
+  @IsBoolean()
+  taskAssignments: boolean;
+
+  @ApiProperty({ description: 'Urgent request notifications' })
+  @IsBoolean()
+  urgentRequests: boolean;
+
+  @ApiProperty({ description: 'Schedule change notifications' })
+  @IsBoolean()
+  scheduleChanges: boolean;
+
+  @ApiProperty({ description: 'System alert notifications' })
+  @IsBoolean()
+  systemAlerts: boolean;
+
+  @ApiProperty({ description: 'Team message notifications' })
+  @IsBoolean()
+  teamMessages: boolean;
+
+  @ApiProperty({ description: 'Checkout reminder notifications' })
+  @IsBoolean()
+  checkoutReminders: boolean;
+
+  @ApiProperty({ description: 'Maintenance alert notifications' })
+  @IsBoolean()
+  maintenanceAlerts: boolean;
+
+  @ApiProperty({ description: 'Notification sound enabled' })
+  @IsBoolean()
+  soundEnabled: boolean;
+
+  @ApiProperty({ description: 'Notification vibration enabled' })
+  @IsBoolean()
+  vibrationEnabled: boolean;
+
+  @ApiProperty({ description: 'Quiet hours start time (24h format)', required: false })
+  @IsOptional()
+  @IsString()
+  quietHoursStart?: string;
+
+  @ApiProperty({ description: 'Quiet hours end time (24h format)', required: false })
+  @IsOptional()
+  @IsString()
+  quietHoursEnd?: string;
+}
+
 export class DeviceRegistrationResponse {
   @ApiProperty({ description: 'Device registration status' })
   success: boolean;

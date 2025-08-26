@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsUUID, IsString, IsNumber, IsDateString, IsEnum, Min, Max } from 'class-validator';
+import { IsOptional, IsUUID, IsString, IsNumber, IsDateString, IsEnum, IsBoolean, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export enum BookingStatus {
@@ -218,4 +218,81 @@ export class CancelBookingQueryDto {
   @IsOptional()
   @IsUUID()
   cancelledBy?: string;
+}
+
+export class SendBookingConfirmationQueryDto {
+  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+
+  @ApiPropertyOptional({ description: 'Email template to use' })
+  @IsOptional()
+  @IsString()
+  template?: string;
+
+  @ApiPropertyOptional({ description: 'Language for email' })
+  @IsOptional()
+  @IsEnum(['en', 'vi', 'fr', 'de'])
+  language?: string;
+}
+
+export class GetAvailabilityQueryDto {
+  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+
+  @ApiPropertyOptional({ description: 'Check-in date' })
+  @IsOptional()
+  @IsDateString()
+  checkIn?: string;
+
+  @ApiPropertyOptional({ description: 'Check-out date' })
+  @IsOptional()
+  @IsDateString()
+  checkOut?: string;
+
+  @ApiPropertyOptional({ description: 'Room type filter' })
+  @IsOptional()
+  @IsString()
+  roomType?: string;
+
+  @ApiPropertyOptional({ description: 'Number of guests' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  guests?: number;
+}
+
+export class UpdateBookingStatusQueryDto {
+  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+
+  @ApiPropertyOptional({ description: 'Notification preferences' })
+  @IsOptional()
+  @IsBoolean()
+  sendNotification?: boolean;
+
+  @ApiPropertyOptional({ description: 'Reason for status change' })
+  @IsOptional()
+  @IsString()
+  reason?: string;
 }
