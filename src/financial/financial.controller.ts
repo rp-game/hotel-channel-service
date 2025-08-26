@@ -104,7 +104,7 @@ export class FinancialController {
     const mappedInvoiceData = {
       tenantId,
       hotelId,
-      customerId: invoiceData.customerId,
+      customerId: (invoiceData as CreateInvoiceDto & { customerId?: string }).customerId,
       bookingId: invoiceData.bookingId,
       invoiceNumber: invoiceData.invoiceNumber,
       amount: invoiceData.totalAmount, // Map totalAmount to amount
@@ -130,7 +130,7 @@ export class FinancialController {
       discounts: invoiceData.discountAmount ? [{
         id: crypto.randomUUID(),
         name: 'Discount',
-        type: 'FIXED' as const,
+        type: 'fixed' as const,
         value: invoiceData.discountAmount,
         amount: invoiceData.discountAmount
       }] : []
@@ -206,7 +206,17 @@ export class FinancialController {
     
     // Map status to proper enum type if provided
     const mappedUpdateData = {
-      ...invoiceData,
+      tenantId: invoiceData.tenantId,
+      invoiceNumber: invoiceData.invoiceNumber,
+      customerName: invoiceData.customerName,
+      customerEmail: invoiceData.customerEmail,
+      totalAmount: invoiceData.totalAmount,
+      taxAmount: invoiceData.taxAmount,
+      discountAmount: invoiceData.discountAmount,
+      dueDate: invoiceData.dueDate,
+      items: invoiceData.items,
+      notes: invoiceData.notes,
+      updatedBy: invoiceData.updatedBy,
       ...(invoiceData.status && { status: invoiceData.status as 'draft' | 'pending' | 'paid' | 'cancelled' | 'overdue' })
     };
     
@@ -382,7 +392,12 @@ export class FinancialController {
     
     // Map DTO fields to service format
     const mappedUpdateData = {
-      ...serviceData,
+      tenantId: serviceData.tenantId,
+      description: serviceData.description,
+      isActive: serviceData.isActive,
+      features: serviceData.features,
+      advanceBookingHours: serviceData.advanceBookingHours,
+      updatedBy: serviceData.updatedBy,
       ...(serviceData.serviceName && { name: serviceData.serviceName }), // Map serviceName to name if provided
       ...(serviceData.basePrice !== undefined && { price: serviceData.basePrice }), // Map basePrice to price if provided
       ...(serviceData.category && { category: categoryMapping[serviceData.category] as 'ROOM_SERVICE' | 'SPA_WELLNESS' | 'TRANSPORTATION' | 'FOOD_BEVERAGE' | 'LAUNDRY_CLEANING' | 'BUSINESS_SERVICES' | 'ENTERTAINMENT' | 'CONCIERGE' | 'PET_SERVICES' | 'OTHER' }), // Map category to enum
@@ -428,6 +443,7 @@ export class FinancialController {
       bookingId: bookingData.bookingId,
       quantity: bookingData.participantCount, // Map participantCount to quantity
       unitPrice: bookingData.totalPrice || 0, // Map totalPrice to unitPrice
+      totalPrice: bookingData.totalPrice || 0, // Required field
       requestedDate: bookingData.serviceDate, // Map serviceDate to requestedDate
       serviceTime: bookingData.serviceTime,
       specialRequests: bookingData.specialRequests,
@@ -489,7 +505,10 @@ export class FinancialController {
     
     // Map DTO fields to service format
     const mappedUpdateData = {
-      ...bookingData,
+      tenantId: bookingData.tenantId,
+      serviceTime: bookingData.serviceTime,
+      specialRequests: bookingData.specialRequests,
+      updatedBy: bookingData.updatedBy,
       ...(bookingData.participantCount !== undefined && { quantity: bookingData.participantCount }), // Map participantCount to quantity if provided
       ...(bookingData.totalPrice !== undefined && { unitPrice: bookingData.totalPrice }), // Map totalPrice to unitPrice if provided
       ...(bookingData.serviceDate && { requestedDate: bookingData.serviceDate }), // Map serviceDate to requestedDate if provided
