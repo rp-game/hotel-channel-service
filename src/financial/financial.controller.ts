@@ -51,6 +51,24 @@ import {
   DeleteInvoiceQueryDto,
   MarkInvoiceAsPaidQueryDto
 } from './dto/financial-query.dto';
+import {
+  CreateInvoiceResponseDto,
+  InvoiceListResponseDto,
+  FinancialStatsResponseDto,
+  InvoiceResponseDto,
+  UpdateInvoiceResponseDto,
+  DeleteInvoiceResponseDto,
+  PayInvoiceResponseDto,
+  CreateServiceResponseDto,
+  ServiceListResponseDto,
+  ServiceCategoriesResponseDto,
+  ServiceStatsResponseDto,
+  ServiceDashboardResponseDto,
+  AdditionalServiceResponseDto,
+  CreateServiceBookingResponseDto,
+  ServiceBookingListResponseDto,
+  ServiceBookingResponseDto
+} from './dto/financial-response.dto';
 
 @ApiTags('Financial')
 @ApiBearerAuth()
@@ -68,7 +86,7 @@ export class FinancialController {
   // Invoice endpoints
   @Post('invoices')
   @ApiOperation({ summary: 'Create a new invoice' })
-  @ApiResponse({ status: 201, description: 'Invoice created successfully' })
+  @ApiResponse({ status: 201, description: 'Invoice created successfully', type: CreateInvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.CREATE)
   createInvoice(@Body() invoiceData: any, @Req() req: any) {
@@ -86,7 +104,7 @@ export class FinancialController {
   @ApiQuery({ name: 'dateTo', required: false, description: 'Filter to date (YYYY-MM-DD)' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page' })
-  @ApiResponse({ status: 200, description: 'List of invoices' })
+  @ApiResponse({ status: 200, description: 'List of invoices', type: InvoiceListResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.READ)
   getInvoices(@Query() query: GetInvoicesQueryDto, @Req() req: any) {
@@ -100,7 +118,7 @@ export class FinancialController {
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
   @ApiQuery({ name: 'dateFrom', required: false, description: 'From date (YYYY-MM-DD)' })
   @ApiQuery({ name: 'dateTo', required: false, description: 'To date (YYYY-MM-DD)' })
-  @ApiResponse({ status: 200, description: 'Financial statistics' })
+  @ApiResponse({ status: 200, description: 'Financial statistics', type: FinancialStatsResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.READ)
   getFinancialStats(@Query() query: GetFinancialStatsQueryDto, @Req() req: any) {
@@ -113,7 +131,7 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Invoice ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'Invoice details' })
+  @ApiResponse({ status: 200, description: 'Invoice details', type: InvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.READ)
   getInvoice(
@@ -130,7 +148,7 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Invoice ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'Invoice updated successfully' })
+  @ApiResponse({ status: 200, description: 'Invoice updated successfully', type: UpdateInvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.UPDATE)
   updateInvoice(
@@ -149,7 +167,7 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Invoice ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 204, description: 'Invoice deleted successfully' })
+  @ApiResponse({ status: 204, description: 'Invoice deleted successfully', type: DeleteInvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.DELETE)
   deleteInvoice(
@@ -166,7 +184,7 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Invoice ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'Invoice marked as paid' })
+  @ApiResponse({ status: 200, description: 'Invoice marked as paid', type: PayInvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.UPDATE)
   markInvoiceAsPaid(
@@ -182,7 +200,7 @@ export class FinancialController {
   // Additional services endpoints
   @Post('additional-services')
   @ApiOperation({ summary: 'Create a new additional service' })
-  @ApiResponse({ status: 201, description: 'Service created successfully' })
+  @ApiResponse({ status: 201, description: 'Service created successfully', type: CreateServiceResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.CREATE)
   createAdditionalService(@Body() serviceData: any, @Req() req: any) {
@@ -198,7 +216,7 @@ export class FinancialController {
   @ApiQuery({ name: 'isActive', required: false, type: Boolean, description: 'Filter by active status' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page' })
-  @ApiResponse({ status: 200, description: 'List of additional services' })
+  @ApiResponse({ status: 200, description: 'List of additional services', type: ServiceListResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
   getAdditionalServices(@Query() query: BaseFinancialQueryDto, @Req() req: any) {
@@ -210,7 +228,7 @@ export class FinancialController {
   @ApiOperation({ summary: 'Get all service categories' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'List of service categories' })
+  @ApiResponse({ status: 200, description: 'List of service categories', type: ServiceCategoriesResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
   getServiceCategories(@Query() query: BaseFinancialQueryDto, @Req() req: any) {
@@ -222,7 +240,7 @@ export class FinancialController {
   @ApiOperation({ summary: 'Get additional services statistics' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'Additional services statistics' })
+  @ApiResponse({ status: 200, description: 'Additional services statistics', type: ServiceStatsResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
   getAdditionalServicesStats(@Query() query: GetAdditionalServicesStatsQueryDto, @Req() req: any) {
@@ -234,7 +252,7 @@ export class FinancialController {
   @ApiOperation({ summary: 'Get additional services dashboard data' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'Additional services dashboard data' })
+  @ApiResponse({ status: 200, description: 'Additional services dashboard data', type: ServiceDashboardResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
   getAdditionalServicesDashboard(@Query() query: GetAdditionalServicesDashboardQueryDto, @Req() req: any) {
@@ -247,7 +265,7 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Service ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'Service details' })
+  @ApiResponse({ status: 200, description: 'Service details', type: AdditionalServiceResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
   getAdditionalService(
@@ -264,7 +282,7 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Service ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'Service updated successfully' })
+  @ApiResponse({ status: 200, description: 'Service updated successfully', type: AdditionalServiceResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.UPDATE)
   updateAdditionalService(
@@ -283,7 +301,7 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Service ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 204, description: 'Service deleted successfully' })
+  @ApiResponse({ status: 204, description: 'Service deleted successfully', type: DeleteInvoiceResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.DELETE)
   deleteAdditionalService(
@@ -298,7 +316,7 @@ export class FinancialController {
   // Service booking endpoints
   @Post('service-bookings')
   @ApiOperation({ summary: 'Create a new service booking' })
-  @ApiResponse({ status: 201, description: 'Service booking created successfully' })
+  @ApiResponse({ status: 201, description: 'Service booking created successfully', type: CreateServiceBookingResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.CREATE)
   createServiceBooking(@Body() bookingData: any, @Req() req: any) {
@@ -315,7 +333,7 @@ export class FinancialController {
   @ApiQuery({ name: 'status', required: false, description: 'Filter by booking status' })
   @ApiQuery({ name: 'serviceDateFrom', required: false, description: 'Filter from service date (YYYY-MM-DD)' })
   @ApiQuery({ name: 'serviceDateTo', required: false, description: 'Filter to service date (YYYY-MM-DD)' })
-  @ApiResponse({ status: 200, description: 'List of service bookings' })
+  @ApiResponse({ status: 200, description: 'List of service bookings', type: ServiceBookingListResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
   getServiceBookings(@Query() query: GetServiceBookingsQueryDto, @Req() req: any) {
@@ -328,7 +346,7 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Booking ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'Service booking details' })
+  @ApiResponse({ status: 200, description: 'Service booking details', type: ServiceBookingResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
   getServiceBooking(
@@ -345,7 +363,7 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Booking ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'Service booking updated successfully' })
+  @ApiResponse({ status: 200, description: 'Service booking updated successfully', type: ServiceBookingResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.UPDATE)
   updateServiceBooking(
@@ -364,7 +382,7 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Booking ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 204, description: 'Service booking deleted successfully' })
+  @ApiResponse({ status: 204, description: 'Service booking deleted successfully', type: DeleteInvoiceResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.DELETE)
   deleteServiceBooking(

@@ -8,6 +8,21 @@ import {
   GetRateCalendarQueryDto,
   GetPricingAnalyticsQueryDto
 } from './dto/pricing-query.dto';
+import {
+  GetRatesResponseDto,
+  CalculatedRateResponseDto,
+  UpdateRateResponseDto,
+  SyncRatesResponseDto,
+  RateDetailsResponseDto,
+  CreateRateResponseDto,
+  BulkRatesResponseDto,
+  GetPromotionsResponseDto,
+  PromotionDetailsResponseDto,
+  CreatePromotionResponseDto,
+  UpdatePromotionResponseDto,
+  DeletePromotionResponseDto,
+  ValidatePromotionResponseDto
+} from './dto/pricing-response.dto';
 
 @ApiTags('pricing')
 @Controller('pricing')
@@ -26,7 +41,7 @@ export class PricingController {
   @ApiQuery({ name: 'channel', required: false, description: 'Distribution channel' })
   @ApiQuery({ name: 'page', required: false, description: 'Page number' })
   @ApiQuery({ name: 'limit', required: false, description: 'Items per page' })
-  @ApiResponse({ status: 200, description: 'Returns room rates based on the provided criteria' })
+  @ApiResponse({ status: 200, description: 'Returns room rates based on the provided criteria', type: GetRatesResponseDto })
   async getRates(
     @Query() query: GetRateCalendarQueryDto,
   ) {
@@ -36,7 +51,7 @@ export class PricingController {
 
   @Post('rates/calculate')
   @ApiOperation({ summary: 'Calculate real-time rates based on input parameters' })
-  @ApiResponse({ status: 200, description: 'Returns calculated rates' })
+  @ApiResponse({ status: 200, description: 'Returns calculated rates', type: CalculatedRateResponseDto })
   async calculateRate(
     @Body() calculateRateDto: any,
   ) {
@@ -47,7 +62,7 @@ export class PricingController {
   @Put('rates/update')
   @ApiOperation({ summary: 'Update room rates' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
-  @ApiResponse({ status: 200, description: 'Returns updated rates' })
+  @ApiResponse({ status: 200, description: 'Returns updated rates', type: UpdateRateResponseDto })
   async updateRate(
     @Param('tenantId') tenantId: string,
     @Body() updateRateDto: any,
@@ -58,7 +73,7 @@ export class PricingController {
   @Post('rates/sync')
   @ApiOperation({ summary: 'Synchronize rates with OTA channels' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
-  @ApiResponse({ status: 200, description: 'Returns sync status' })
+  @ApiResponse({ status: 200, description: 'Returns sync status', type: SyncRatesResponseDto })
   async syncRates(
     @Param('tenantId') tenantId: string,
     @Body() syncRatesDto: any,
@@ -69,7 +84,7 @@ export class PricingController {
   @Get('rates/:id')
   @ApiOperation({ summary: 'Get specific rate by ID' })
   @ApiParam({ name: 'id', description: 'Rate ID' })
-  @ApiResponse({ status: 200, description: 'Returns the specific rate details' })
+  @ApiResponse({ status: 200, description: 'Returns the specific rate details', type: RateDetailsResponseDto })
   @ApiResponse({ status: 404, description: 'Rate not found' })
   async getRateById(
     @Param('id') id: string,
@@ -80,7 +95,7 @@ export class PricingController {
 
   @Post('rates')
   @ApiOperation({ summary: 'Create a new rate' })
-  @ApiResponse({ status: 201, description: 'Rate created successfully' })
+  @ApiResponse({ status: 201, description: 'Rate created successfully', type: CreateRateResponseDto })
   async createRate(
     @Body() createRateDto: any,
   ) {
@@ -91,7 +106,7 @@ export class PricingController {
   @Put('rates/:id')
   @ApiOperation({ summary: 'Update specific rate by ID' })
   @ApiParam({ name: 'id', description: 'Rate ID' })
-  @ApiResponse({ status: 200, description: 'Rate updated successfully' })
+  @ApiResponse({ status: 200, description: 'Rate updated successfully', type: UpdateRateResponseDto })
   @ApiResponse({ status: 404, description: 'Rate not found' })
   async updateRateById(
     @Param('id') id: string,
@@ -104,7 +119,7 @@ export class PricingController {
   @Delete('rates/:id')
   @ApiOperation({ summary: 'Delete specific rate by ID' })
   @ApiParam({ name: 'id', description: 'Rate ID' })
-  @ApiResponse({ status: 200, description: 'Rate deleted successfully' })
+  @ApiResponse({ status: 200, description: 'Rate deleted successfully', type: DeletePromotionResponseDto })
   @ApiResponse({ status: 404, description: 'Rate not found' })
   async deleteRate(
     @Param('id') id: string,
@@ -120,7 +135,7 @@ export class PricingController {
   @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
   @ApiQuery({ name: 'checkIn', required: false, description: 'Check-in date (YYYY-MM-DD)' })
   @ApiQuery({ name: 'checkOut', required: false, description: 'Check-out date (YYYY-MM-DD)' })
-  @ApiResponse({ status: 200, description: 'Returns rates for the specified room type' })
+  @ApiResponse({ status: 200, description: 'Returns rates for the specified room type', type: GetRatesResponseDto })
   async getRatesByRoomType(
     @Param('roomTypeId') roomTypeId: string,
     @Query() query: GetPricingRulesQueryDto,
@@ -131,7 +146,7 @@ export class PricingController {
 
   @Post('rates/bulk')
   @ApiOperation({ summary: 'Create multiple rates in bulk' })
-  @ApiResponse({ status: 201, description: 'Bulk rates created successfully' })
+  @ApiResponse({ status: 201, description: 'Bulk rates created successfully', type: BulkRatesResponseDto })
   async createBulkRates(
     @Body() bulkCreateDto: any,
   ) {
@@ -141,7 +156,7 @@ export class PricingController {
 
   @Put('rates/bulk')
   @ApiOperation({ summary: 'Update multiple rates in bulk' })
-  @ApiResponse({ status: 200, description: 'Bulk rates updated successfully' })
+  @ApiResponse({ status: 200, description: 'Bulk rates updated successfully', type: BulkRatesResponseDto })
   async updateBulkRates(
     @Body() bulkUpdateDto: any,
   ) {
@@ -160,7 +175,7 @@ export class PricingController {
   @ApiQuery({ name: 'status', required: false, description: 'Promotion status' })
   @ApiQuery({ name: 'page', required: false, description: 'Page number' })
   @ApiQuery({ name: 'limit', required: false, description: 'Items per page' })
-  @ApiResponse({ status: 200, description: 'Returns a list of available promotions' })
+  @ApiResponse({ status: 200, description: 'Returns a list of available promotions', type: GetPromotionsResponseDto })
   async getPromotions(
     @Query() query: GetPricingAnalyticsQueryDto,
   ) {
@@ -172,7 +187,7 @@ export class PricingController {
   @ApiOperation({ summary: 'Get promotion by ID' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
   @ApiParam({ name: 'id', description: 'Promotion ID' })
-  @ApiResponse({ status: 200, description: 'Returns the promotion details' })
+  @ApiResponse({ status: 200, description: 'Returns the promotion details', type: PromotionDetailsResponseDto })
   @ApiResponse({ status: 404, description: 'Promotion not found' })
   async getPromotionById(
     @Param('tenantId') tenantId: string,
@@ -183,7 +198,7 @@ export class PricingController {
 
   @Post('promotions')
   @ApiOperation({ summary: 'Create a new promotion' })
-  @ApiResponse({ status: 201, description: 'Promotion created successfully' })
+  @ApiResponse({ status: 201, description: 'Promotion created successfully', type: CreatePromotionResponseDto })
   async createPromotion(
     @Body() createPromotionDto: any,
   ) {
@@ -194,7 +209,7 @@ export class PricingController {
   @Put('promotions/:id')
   @ApiOperation({ summary: 'Update a promotion' })
   @ApiParam({ name: 'id', description: 'Promotion ID' })
-  @ApiResponse({ status: 200, description: 'Promotion updated successfully' })
+  @ApiResponse({ status: 200, description: 'Promotion updated successfully', type: UpdatePromotionResponseDto })
   @ApiResponse({ status: 404, description: 'Promotion not found' })
   async updatePromotion(
     @Param('id') id: string,
@@ -207,7 +222,7 @@ export class PricingController {
   @Delete('promotions/:id')
   @ApiOperation({ summary: 'Delete (deactivate) a promotion' })
   @ApiParam({ name: 'id', description: 'Promotion ID' })
-  @ApiResponse({ status: 200, description: 'Promotion deactivated successfully' })
+  @ApiResponse({ status: 200, description: 'Promotion deactivated successfully', type: DeletePromotionResponseDto })
   @ApiResponse({ status: 404, description: 'Promotion not found' })
   async deletePromotion(
     @Param('id') id: string,
@@ -218,7 +233,7 @@ export class PricingController {
 
   @Post('promotions/validate')
   @ApiOperation({ summary: 'Validate a promotion code' })
-  @ApiResponse({ status: 200, description: 'Returns validation result and applicable discount' })
+  @ApiResponse({ status: 200, description: 'Returns validation result and applicable discount', type: ValidatePromotionResponseDto })
   async validatePromotion(
     @Body() validatePromotionDto: any,
   ) {
