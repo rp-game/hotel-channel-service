@@ -31,7 +31,7 @@ export class PlatformBillingService {
   async getTenantBilling(tenantId: string) {
     try {
       const response = await firstValueFrom(
-        this.httpService.get(`${this.financialServiceUrl}/platform-billing/dashboard/tenant/${tenantId}`)
+        this.userClient.send('billing.tenant.get', { tenantId }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -43,7 +43,7 @@ export class PlatformBillingService {
   async getInvoices(query: any) {
     try {
       const response = await firstValueFrom(
-        this.httpService.get(`${this.financialServiceUrl}/platform-billing/invoices`, { params: query })
+        this.userClient.send('billing.invoices.list', query).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -55,7 +55,7 @@ export class PlatformBillingService {
   async getInvoiceById(id: string) {
     try {
       const response = await firstValueFrom(
-        this.httpService.get(`${this.financialServiceUrl}/platform-billing/invoices/${id}`)
+        this.userClient.send('billing.invoices.findOne', { id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -67,7 +67,7 @@ export class PlatformBillingService {
   async createInvoice(createInvoiceDto: any) {
     try {
       const response = await firstValueFrom(
-        this.httpService.post(`${this.financialServiceUrl}/platform-billing/invoices`, createInvoiceDto)
+        this.userClient.send('billing.invoices.create', createInvoiceDto).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -79,7 +79,7 @@ export class PlatformBillingService {
   async getPayments(query: any) {
     try {
       const response = await firstValueFrom(
-        this.httpService.get(`${this.financialServiceUrl}/platform-billing/payments`, { params: query })
+        this.userClient.send('billing.payments.list', query).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -91,7 +91,7 @@ export class PlatformBillingService {
   async createPayment(createPaymentDto: any) {
     try {
       const response = await firstValueFrom(
-        this.httpService.post(`${this.financialServiceUrl}/platform-billing/payments`, createPaymentDto)
+        this.userClient.send('billing.payments.create', createPaymentDto).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -103,7 +103,7 @@ export class PlatformBillingService {
   async getRevenueStats(query: any) {
     try {
       const response = await firstValueFrom(
-        this.httpService.get(`${this.financialServiceUrl}/platform-billing/revenue-stats`, { params: query })
+        this.userClient.send('billing.revenue.stats', query).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {

@@ -37,6 +37,19 @@ interface UpdateSubscriptionDto {
   status?: string;
 }
 
+interface PlanTemplateDto {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  currency: string;
+  billingPeriod: string;
+  features: string[];
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 interface SubscriptionQueryDto {
   tenantId?: string;
   status?: string;
@@ -121,7 +134,7 @@ export class PlatformSubscriptionsService {
   async changeSubscriptionPlan(id: string, changePlanDto: any) {
     try {
       const response = await firstValueFrom(
-        this.httpService.post(`${this.userServiceUrl}/platform/subscriptions/${id}/change-plan`, changePlanDto)
+        this.userClient.send<NatsResponse<SubscriptionDto>, any>('platform.subscriptions.change-plan', { id, ...changePlanDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -134,7 +147,7 @@ export class PlatformSubscriptionsService {
     try {
       const params = status ? { status } : {};
       const response = await firstValueFrom(
-        this.httpService.get(`${this.userServiceUrl}/platform/subscriptions/plan-templates`, { params })
+        this.userClient.send<NatsResponse<PlanTemplateDto[]>, any>('platform.plan-templates.list', params).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -146,7 +159,7 @@ export class PlatformSubscriptionsService {
   async getPlanTemplateById(id: string) {
     try {
       const response = await firstValueFrom(
-        this.httpService.get(`${this.userServiceUrl}/platform/subscriptions/plan-templates/${id}`)
+        this.userClient.send<NatsResponse<PlanTemplateDto>, any>('platform.plan-templates.findOne', { id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -158,7 +171,7 @@ export class PlatformSubscriptionsService {
   async createPlanTemplate(createPlanTemplateDto: any) {
     try {
       const response = await firstValueFrom(
-        this.httpService.post(`${this.userServiceUrl}/platform/subscriptions/plan-templates`, createPlanTemplateDto)
+        this.userClient.send<NatsResponse<PlanTemplateDto>, any>('platform.plan-templates.create', createPlanTemplateDto).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -170,7 +183,7 @@ export class PlatformSubscriptionsService {
   async updatePlanTemplate(id: string, updatePlanTemplateDto: any) {
     try {
       const response = await firstValueFrom(
-        this.httpService.put(`${this.userServiceUrl}/platform/subscriptions/plan-templates/${id}`, updatePlanTemplateDto)
+        this.userClient.send<NatsResponse<PlanTemplateDto>, any>('platform.plan-templates.update', { id, ...updatePlanTemplateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -182,7 +195,7 @@ export class PlatformSubscriptionsService {
   async archivePlanTemplate(id: string) {
     try {
       const response = await firstValueFrom(
-        this.httpService.delete(`${this.userServiceUrl}/platform/subscriptions/plan-templates/${id}`)
+        this.userClient.send<NatsResponse<any>, any>('platform.plan-templates.archive', { id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -194,7 +207,7 @@ export class PlatformSubscriptionsService {
   async getSubscriptionAnalytics() {
     try {
       const response = await firstValueFrom(
-        this.httpService.get(`${this.userServiceUrl}/platform/subscriptions/analytics/overview`)
+        this.userClient.send<NatsResponse<any>, any>('platform.subscriptions.analytics.overview', {}).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -206,7 +219,7 @@ export class PlatformSubscriptionsService {
   async getRevenueAnalytics(query: any) {
     try {
       const response = await firstValueFrom(
-        this.httpService.get(`${this.userServiceUrl}/platform/subscriptions/analytics/revenue`, { params: query })
+        this.userClient.send<NatsResponse<any>, any>('platform.subscriptions.analytics.revenue', query).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -218,7 +231,7 @@ export class PlatformSubscriptionsService {
   async getTenantSubscription(tenantId: string) {
     try {
       const response = await firstValueFrom(
-        this.httpService.get(`${this.userServiceUrl}/platform/subscriptions/tenant/${tenantId}`)
+        this.userClient.send<NatsResponse<SubscriptionDto>, any>('platform.subscriptions.tenant.get', { tenantId }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {

@@ -75,10 +75,7 @@ export class PricingService {
     
     try {
       return await firstValueFrom(
-        this.pricingClient.send<NatsResponse<RateResponse[]>, RateQueryDto>('pricing.rates.get', {
-          tenantId,
-          ...query
-        }).pipe(
+        this.pricingClient.send<NatsResponse<RateResponse[]>, RateQueryDto>('pricing.rates.get', query).pipe(
           timeout(10000),
           catchError(this.handleNatsError.bind(this))
         )
@@ -95,7 +92,6 @@ export class PricingService {
   async calculateRate(tenantId: string, calculateRateDto: any) {
     this.logger.log(`Calculating rates for tenant ${tenantId}`);
     
-    const url = `${this.pricingServiceUrl}/rates/calculate`;
     
     try {
       const response = await firstValueFrom(
@@ -114,7 +110,6 @@ export class PricingService {
   async updateRate(tenantId: string, updateRateDto: any) {
     this.logger.log(`Updating rates for tenant ${tenantId}`);
     
-    const url = `${this.pricingServiceUrl}/rates/update`;
     
     try {
       const response = await firstValueFrom(
@@ -133,7 +128,6 @@ export class PricingService {
   async syncRates(tenantId: string, syncRatesDto: any) {
     this.logger.log(`Syncing rates for tenant ${tenantId}`);
     
-    const url = `${this.pricingServiceUrl}/rates/sync`;
     
     try {
       const response = await firstValueFrom(
@@ -154,22 +148,20 @@ export class PricingService {
     
     const { hotelId, roomTypeId, checkIn, checkOut, promoCode, status, page, limit } = query;
     
-    const params = new URLSearchParams();
-    params.append('tenantId', tenantId);
-    params.append('hotelId', hotelId);
-    
-    if (roomTypeId) params.append('roomTypeId', roomTypeId);
-    if (checkIn) params.append('checkIn', checkIn);
-    if (checkOut) params.append('checkOut', checkOut);
-    if (promoCode) params.append('promoCode', promoCode);
-    if (status) params.append('status', status);
-    if (page) params.append('page', page);
-    if (limit) params.append('limit', limit);
-    
-    const url = `${this.pricingServiceUrl}/promotions?${params.toString()}`;
+    const queryData = {
+      tenantId,
+      hotelId,
+      roomTypeId,
+      checkIn,
+      checkOut,
+      promoCode,
+      status,
+      page,
+      limit
+    };
     
     try {
-      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.rates.get', params).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
+      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.promotions.get', queryData).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
       return response.data;
     } catch (error) {
       this.logger.error(`Error getting promotions: ${error.message}`, error.stack);
@@ -183,10 +175,8 @@ export class PricingService {
   async getPromotionById(tenantId: string, id: string) {
     this.logger.log(`Getting promotion ${id} for tenant ${tenantId}`);
     
-    const url = `${this.pricingServiceUrl}/promotions/${id}?tenantId=${tenantId}`;
-    
     try {
-      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.rates.get', params).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
+      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.promotions.findOne', { id, tenantId }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
       return response.data;
     } catch (error) {
       this.logger.error(`Error getting promotion: ${error.message}`, error.stack);
@@ -200,11 +190,9 @@ export class PricingService {
   async createPromotion(tenantId: string, createPromotionDto: any) {
     this.logger.log(`Creating promotion for tenant ${tenantId}`);
     
-    const url = `${this.pricingServiceUrl}/promotions`;
-    
     try {
       const response = await firstValueFrom(
-        this.httpService.post(url, { tenantId, ...createPromotionDto }),
+        this.pricingClient.send<any, any>('pricing.promotions.create', { tenantId, ...createPromotionDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -219,11 +207,9 @@ export class PricingService {
   async updatePromotion(tenantId: string, id: string, updatePromotionDto: any) {
     this.logger.log(`Updating promotion ${id} for tenant ${tenantId}`);
     
-    const url = `${this.pricingServiceUrl}/promotions/${id}`;
-    
     try {
       const response = await firstValueFrom(
-        this.httpService.put(url, { tenantId, ...updatePromotionDto }),
+        this.pricingClient.send<any, any>('pricing.promotions.update', { id, tenantId, ...updatePromotionDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -238,10 +224,8 @@ export class PricingService {
   async deletePromotion(tenantId: string, id: string) {
     this.logger.log(`Deleting promotion ${id} for tenant ${tenantId}`);
     
-    const url = `${this.pricingServiceUrl}/promotions/${id}?tenantId=${tenantId}`;
-    
     try {
-      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.rates.delete', { tenantId, id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
+      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.promotions.delete', { tenantId, id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
       return response.data;
     } catch (error) {
       this.logger.error(`Error deleting promotion: ${error.message}`, error.stack);
@@ -255,11 +239,9 @@ export class PricingService {
   async validatePromotion(tenantId: string, validatePromotionDto: any) {
     this.logger.log(`Validating promotion for tenant ${tenantId}`);
     
-    const url = `${this.pricingServiceUrl}/promotions/validate`;
-    
     try {
       const response = await firstValueFrom(
-        this.httpService.post(url, { tenantId, ...validatePromotionDto }),
+        this.pricingClient.send<any, any>('pricing.promotions.validate', { tenantId, ...validatePromotionDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -274,10 +256,8 @@ export class PricingService {
   async getRateById(tenantId: string, id: string) {
     this.logger.log(`Getting rate ${id} for tenant ${tenantId}`);
     
-    const url = `${this.pricingServiceUrl}/rates/${id}?tenantId=${tenantId}`;
-    
     try {
-      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.rates.get', params).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
+      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.rates.findOne', { id, tenantId }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
       return response.data;
     } catch (error) {
       this.logger.error(`Error getting rate: ${error.message}`, error.stack);
@@ -291,11 +271,9 @@ export class PricingService {
   async createRate(tenantId: string, createRateDto: any) {
     this.logger.log(`Creating rate for tenant ${tenantId}`);
     
-    const url = `${this.pricingServiceUrl}/rates`;
-    
     try {
       const response = await firstValueFrom(
-        this.httpService.post(url, { tenantId, ...createRateDto }),
+        this.pricingClient.send<any, any>('pricing.rates.create', { tenantId, ...createRateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -309,8 +287,6 @@ export class PricingService {
    */
   async updateRateById(tenantId: string, id: string, updateRateDto: any) {
     this.logger.log(`Updating rate ${id} for tenant ${tenantId}`);
-    
-    const url = `${this.pricingServiceUrl}/rates/${id}`;
     
     try {
       const response = await firstValueFrom(
@@ -329,8 +305,6 @@ export class PricingService {
   async deleteRate(tenantId: string, id: string) {
     this.logger.log(`Deleting rate ${id} for tenant ${tenantId}`);
     
-    const url = `${this.pricingServiceUrl}/rates/${id}?tenantId=${tenantId}`;
-    
     try {
       const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.rates.delete', { tenantId, id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
       return response.data;
@@ -348,18 +322,16 @@ export class PricingService {
     
     const { hotelId, checkIn, checkOut } = query;
     
-    const params = new URLSearchParams();
-    params.append('tenantId', tenantId);
-    params.append('hotelId', hotelId);
-    params.append('roomTypeId', roomTypeId);
-    
-    if (checkIn) params.append('checkIn', checkIn);
-    if (checkOut) params.append('checkOut', checkOut);
-    
-    const url = `${this.pricingServiceUrl}/rates/room-type/${roomTypeId}?${params.toString()}`;
+    const queryData = {
+      tenantId,
+      hotelId,
+      roomTypeId,
+      checkIn,
+      checkOut
+    };
     
     try {
-      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.rates.get', params).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
+      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.rates.get', queryData).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
       return response.data;
     } catch (error) {
       this.logger.error(`Error getting rates by room type: ${error.message}`, error.stack);
@@ -373,11 +345,9 @@ export class PricingService {
   async createBulkRates(tenantId: string, bulkCreateDto: any) {
     this.logger.log(`Creating bulk rates for tenant ${tenantId}`);
     
-    const url = `${this.pricingServiceUrl}/rates/bulk`;
-    
     try {
       const response = await firstValueFrom(
-        this.httpService.post(url, { tenantId, ...bulkCreateDto }),
+        this.pricingClient.send<any, any>('pricing.rates.bulk.create', { tenantId, ...bulkCreateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -392,11 +362,9 @@ export class PricingService {
   async updateBulkRates(tenantId: string, bulkUpdateDto: any) {
     this.logger.log(`Updating bulk rates for tenant ${tenantId}`);
     
-    const url = `${this.pricingServiceUrl}/rates/bulk`;
-    
     try {
       const response = await firstValueFrom(
-        this.httpService.put(url, { tenantId, ...bulkUpdateDto }),
+        this.pricingClient.send<any, any>('pricing.rates.bulk.update', { tenantId, ...bulkUpdateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {

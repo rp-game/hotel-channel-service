@@ -437,10 +437,20 @@ export class RoomMoveController {
     try {
       this.logger.log(`Calculating move pricing for booking ${request.bookingId}`);
 
-      return await this.roomMoveService.calculateMovePricing({
-        ...request,
-        tenantId
-      });
+      // First get the booking details to get missing required fields
+      const bookingDetails = await this.roomMoveService.getBookingDetails(request.bookingId, tenantId);
+      
+      const pricingRequest = {
+        currentRoomId: bookingDetails.roomId,
+        targetRoomId: request.targetRoomId,
+        nights: bookingDetails.nights,
+        checkInDate: bookingDetails.checkInDate,
+        checkOutDate: bookingDetails.checkOutDate,
+        tenantId,
+        hotelId: bookingDetails.hotelId
+      };
+
+      return await this.roomMoveService.calculateMovePricing(pricingRequest);
 
     } catch (error) {
       this.logger.error(`Failed to calculate pricing: ${error.message}`, error.stack);

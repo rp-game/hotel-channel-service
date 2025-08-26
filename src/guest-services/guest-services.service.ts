@@ -8,10 +8,8 @@ import { BOOKING_SERVICE, CRM_SERVICE, SERVICES } from '../config/services';
 import {
   CreateAmenityRequestDto as ExternalCreateAmenityRequestDto,
   UpdateAmenityRequestDto as ExternalUpdateAmenityRequestDto,
-  CreateServiceBookingDto as ExternalCreateServiceBookingDto,
-  CreateBookingServiceDto,
-  CreateGuestServiceDto
 } from './dto/guest-services-request.dto';
+import { GetAmenityRequestsQueryDto, GetServicesQueryDto } from './dto/guest-services-query.dto';
 
 // NATS Response Types from booking service
 export interface NatsResponse<T> {
@@ -113,20 +111,6 @@ interface FindServiceBookingsDto {
   sortOrder?: 'ASC' | 'DESC';
 }
 
-interface UpdateAmenityRequestDto {
-  amenityType?: string;
-  description?: string;
-  requestCategory?: string;
-  requestDescription?: string;
-  priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
-  specialInstructions?: string;
-  estimatedCost?: number;
-  estimatedDuration?: number;
-  status?: string;
-  assignedTo?: string;
-  requestedTime?: string;
-}
-
 interface CreateServiceDto {
   tenantId?: string;
   hotelId?: string;
@@ -189,7 +173,7 @@ interface UpdateServiceBookingDto {
 }
 
 // Response interfaces matching booking service
-interface AmenityRequestResponse {
+export interface AmenityRequestResponse {
   id: string;
   tenantId: string;
   hotelId: string;
@@ -203,7 +187,7 @@ interface AmenityRequestResponse {
   updatedAt: Date;
 }
 
-interface PaginatedAmenityResponse {
+export interface PaginatedAmenityResponse {
   data: AmenityRequestResponse[];
   pagination: {
     page: number;
@@ -213,7 +197,7 @@ interface PaginatedAmenityResponse {
   };
 }
 
-interface ServiceResponse {
+export interface ServiceResponse {
   id: string;
   tenantId: string;
   hotelId: string;
@@ -228,7 +212,7 @@ interface ServiceResponse {
   updatedAt: Date;
 }
 
-interface ServiceBookingResponse {
+export interface ServiceBookingResponse {
   id: string;
   tenantId: string;
   hotelId: string;
@@ -332,9 +316,18 @@ export class GuestServicesService {
   // Amenity Requests methods - delegate to booking service
   getAmenityRequests(query: GetAmenityRequestsQueryDto): Observable<NatsResponse<PaginatedAmenityResponse>> {
     this.logger.log(`Fetching amenity requests with query: ${JSON.stringify(query)}`);
-    return this.bookingClient.send<NatsResponse<PaginatedAmenityResponse>, GetAmenityRequestsQueryDto>(
+    // Map controller DTO to internal DTO
+    const mappedQuery: FindAmenityRequestsDto = {
+      tenantId: query.tenantId,
+      hotelId: query.hotelId,
+      status: query.status,
+      category: query.amenityType,
+      page: query.page,
+      limit: query.limit,
+    };
+    return this.bookingClient.send<NatsResponse<PaginatedAmenityResponse>, FindAmenityRequestsDto>(
       'amenity_requests.find_all',
-      query,
+      mappedQuery,
     );
   }
 
@@ -619,10 +612,11 @@ export class GuestServicesService {
     }> = [];
 
     if (request?.data) {
-      const category = request.data.requestCategory || (request.data as AmenityRequestResponse & { amenityType?: string }).amenityType || 'GENERAL';
-      const relevantPrefs = preferences.filter((pref) =>
-        this.isPreferenceRelevant(pref.preferenceType, category),
-      );
+      const category =
+        request.data.requestCategory ||
+        (request.data as AmenityRequestResponse & { amenityType?: string }).amenityType ||
+        'GENERAL';
+      const relevantPrefs = preferences.filter((pref) => this.isPreferenceRelevant(pref.preferenceType, category));
 
       for (const pref of relevantPrefs) {
         suggestions.push({
@@ -652,11 +646,20 @@ export class GuestServicesService {
   }
 
   // Service Booking methods - delegate to booking service
-  async getServices(query: FindServicesDto) {
+  async getServices(query: GetServicesQueryDto) {
     try {
       this.logger.log(`Fetching services with query: ${JSON.stringify(query)}`);
+      // Map controller DTO to internal DTO
+      const mappedQuery: FindServicesDto = {
+        tenantId: query.tenantId,
+        hotelId: query.hotelId,
+        category: query.category,
+        isActive: query.available,
+        page: query.page,
+        limit: query.limit,
+      };
       return await firstValueFrom(
-        this.bookingClient.send<NatsResponse<ServiceResponse[]>, GetServicesQueryDto>('services.find_all', query),
+        this.bookingClient.send<NatsResponse<ServiceResponse[]>, FindServicesDto>('services.find_all', mappedQuery),
       );
     } catch (error) {
       this.logger.error(`Failed to get services: ${(error as Error).message}`, (error as Error).stack);
@@ -1049,7 +1052,12 @@ export class GuestServicesService {
       // Map backend fields to frontend expectations for array of services
       if (Array.isArray(result?.data)) {
         result.data.forEach((service: ServiceResponse) => {
-          const mappedService = service as ServiceResponse & { basePrice?: number; category?: string; price?: number; serviceType?: string; };
+          const mappedService = service as ServiceResponse & {
+            basePrice?: number;
+            category?: string;
+            price?: number;
+            serviceType?: string;
+          };
           if (mappedService.price !== undefined) {
             mappedService.basePrice = mappedService.price;
             delete mappedService.price;
@@ -1080,12 +1088,12 @@ export class GuestServicesService {
 
       // Map backend fields to frontend expectations
       if (result?.data && result.data.price !== undefined) {
-        const serviceData = result.data as ServiceResponse & { basePrice?: number; category?: string; };
+        const serviceData = result.data as ServiceResponse & { basePrice?: number; category?: string };
         serviceData.basePrice = serviceData.price;
         delete serviceData.price;
       }
       if (result?.data && result.data.serviceType !== undefined) {
-        const serviceData = result.data as ServiceResponse & { basePrice?: number; category?: string; };
+        const serviceData = result.data as ServiceResponse & { basePrice?: number; category?: string };
         serviceData.category = serviceData.serviceType;
         delete serviceData.serviceType;
       }
@@ -1126,12 +1134,12 @@ export class GuestServicesService {
 
       // Map backend fields to frontend expectations
       if (result?.data && result.data.price !== undefined) {
-        const serviceData = result.data as ServiceResponse & { basePrice?: number; category?: string; };
+        const serviceData = result.data as ServiceResponse & { basePrice?: number; category?: string };
         serviceData.basePrice = serviceData.price;
         delete serviceData.price;
       }
       if (result?.data && result.data.serviceType !== undefined) {
-        const serviceData = result.data as ServiceResponse & { basePrice?: number; category?: string; };
+        const serviceData = result.data as ServiceResponse & { basePrice?: number; category?: string };
         serviceData.category = serviceData.serviceType;
         delete serviceData.serviceType;
       }

@@ -89,6 +89,14 @@ interface RoomMovePricingResponse {
   currency: string;
 }
 
+interface BookingDetails {
+  roomId: string;
+  nights: number;
+  checkInDate: string;
+  checkOutDate: string;
+  hotelId: string;
+}
+
 @Injectable()
 export class RoomMoveService {
   private readonly logger = new Logger(RoomMoveService.name);
@@ -444,16 +452,13 @@ export class RoomMoveService {
       this.logger.log(`Completing mobile room move ${id} by staff ${staffId}`);
       
       const response = await firstValueFrom(
-        this.bookingClient.send<any, any>('room-move.execute', { moveRequestId: id, type: 'mobile-complete',
-          {
-            staffId,
-            tenantId,
-            ...completionData
-          },
-          {
-            headers: { 'tenant-id': tenantId }
-          }
-        )
+        this.bookingClient.send<any, any>('room-move.execute', {
+          moveRequestId: id,
+          type: 'mobile-complete',
+          staffId,
+          tenantId,
+          ...completionData
+        })
       );
       
       return response.data;
@@ -495,28 +500,62 @@ export class RoomMoveService {
     }
   }
 
+  async getBookingDetails(bookingId: string, tenantId: string): Promise<BookingDetails> {
+    try {
+      this.logger.log(`Getting booking details for ${bookingId}`);
+      
+      const response = await firstValueFrom(
+        this.bookingClient.send<NatsResponse<any>, { bookingId: string; tenantId: string }>('booking.findOne', {
+          bookingId,
+          tenantId
+        }).pipe(
+          timeout(10000),
+          catchError(error => {
+            this.logger.error(`NATS request failed: ${error.message}`, error.stack);
+            return throwError(() => error);
+          })
+        )
+      );
+
+      const booking = response.data;
+      
+      // Calculate nights between check-in and check-out
+      const checkIn = new Date(booking.checkInDate);
+      const checkOut = new Date(booking.checkOutDate);
+      const nights = Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24));
+
+      return {
+        roomId: booking.roomId,
+        nights,
+        checkInDate: booking.checkInDate,
+        checkOutDate: booking.checkOutDate,
+        hotelId: booking.hotelId
+      };
+    } catch (error) {
+      this.logger.error(`Failed to get booking details: ${error.message}`);
+      throw this.handleServiceError(error);
+    }
+  }
+
   // Analytics and reporting methods
 
   async getRoomMoveAnalytics(tenantId: string, params: any) {
     try {
       this.logger.log(`Fetching room move analytics`);
       
-      const queryParams = new URLSearchParams();
-      Object.keys(params).forEach(key => {
-        if (params[key] !== undefined && params[key] !== null) {
-          if (params[key] instanceof Date) {
-            queryParams.append(key, params[key].toISOString());
-          } else {
-            queryParams.append(key, params[key].toString());
-          }
-        }
-      });
+      const analyticsRequest = {
+        tenantId,
+        ...params
+      };
       
-      const url = `${this.bookingServiceUrl}/room-moves/analytics?${queryParams.toString()}`;
       const response = await firstValueFrom(
-        this.httpService.get(url, {
-          headers: { 'tenant-id': tenantId }
-        })
+        this.bookingClient.send<any, any>('room-move.analytics.get', analyticsRequest).pipe(
+          timeout(10000),
+          catchError(error => {
+            this.logger.error(`NATS request failed: ${error.message}`, error.stack);
+            return throwError(() => error);
+          })
+        )
       );
       
       return response.data;
@@ -530,23 +569,19 @@ export class RoomMoveService {
     try {
       this.logger.log(`Exporting room moves data`);
       
-      const queryParams = new URLSearchParams();
-      Object.keys(params).forEach(key => {
-        if (params[key] !== undefined && params[key] !== null) {
-          if (params[key] instanceof Date) {
-            queryParams.append(key, params[key].toISOString());
-          } else {
-            queryParams.append(key, params[key].toString());
-          }
-        }
-      });
+      const exportRequest = {
+        tenantId,
+        ...params
+      };
       
-      const url = `${this.bookingServiceUrl}/room-moves/export?${queryParams.toString()}`;
       const response = await firstValueFrom(
-        this.httpService.get(url, {
-          headers: { 'tenant-id': tenantId },
-          responseType: 'stream'
-        })
+        this.bookingClient.send<any, any>('room-move.export', exportRequest).pipe(
+          timeout(10000),
+          catchError(error => {
+            this.logger.error(`NATS request failed: ${error.message}`, error.stack);
+            return throwError(() => error);
+          })
+        )
       );
       
       return response.data;
