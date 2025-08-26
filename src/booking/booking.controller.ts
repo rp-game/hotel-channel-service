@@ -48,6 +48,9 @@ import {
   GuestSearchResponseDto
 } from './dto/booking-response.dto';
 
+// Import all response DTOs for proper ApiResponse types
+import * as BookingResponseTypes from './dto/booking-response.dto';
+
 @ApiTags('bookings')
 @UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
 @Controller('bookings')
@@ -108,7 +111,7 @@ export class BookingController {
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
   @ApiQuery({ name: 'startDate', required: false, description: 'Start date for stats' })
   @ApiQuery({ name: 'endDate', required: false, description: 'End date for stats' })
-  @ApiResponse({ status: 200, description: 'Returns booking statistics' })
+  @ApiResponse({ status: 200, description: 'Returns booking statistics', type: BookingStatsResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getBookingStats(
@@ -340,7 +343,7 @@ export class BookingController {
   @ApiParam({ name: 'id', description: 'Booking ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
-  @ApiResponse({ status: 200, description: 'Returns room assignment history for the booking' })
+  @ApiResponse({ status: 200, description: 'Returns room assignment history for the booking', type: BookingResponseTypes.RoomAssignmentHistoryResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getRoomAssignmentHistory(
@@ -457,7 +460,7 @@ export class BookingController {
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
   @ApiQuery({ name: 'limit', required: false, description: 'Number of activities to return (default: 10)' })
-  @ApiResponse({ status: 200, description: 'Returns recent booking activities' })
+  @ApiResponse({ status: 200, description: 'Returns recent booking activities', type: BookingResponseTypes.RecentActivitiesResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getRecentActivities(

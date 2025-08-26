@@ -7,6 +7,18 @@ import { NATS_SERVICE } from '../config/services';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Permissions } from '../casbin/decorators/permissions.decorator';
+import {
+  RoomTimelineResponseDto,
+  RoomStatusUpdateResponseDto,
+  OptimizedRoomAssignmentResponseDto,
+  MaintenanceResponseDto,
+  RoomAssignmentResponseDto,
+  AutoAssignmentResponseDto,
+  RoomUnassignmentResponseDto,
+  UpdateCleaningConfigurationResponseDto,
+  RoomSettingsResponseDto,
+  UpdateRoomSettingsResponseDto
+} from './dto/rooms-response.dto';
 
 // DTOs for room timeline
 class RoomTimelineQueryDto {
@@ -119,7 +131,7 @@ export class RoomsController implements OnModuleInit {
   @ApiQuery({ name: 'hotelId', required: true })
   @ApiQuery({ name: 'roomIds', required: false, type: [String] })
   @ApiQuery({ name: 'floors', required: false, type: [Number] })
-  @ApiResponse({ status: 200, description: 'Room timeline data retrieved successfully.' })
+  @ApiResponse({ status: 200, description: 'Room timeline data retrieved successfully.', type: RoomTimelineResponseDto })
   async getRoomTimeline(
     @Query('date') date: string,
     @Query('viewType') viewType: 'day' | 'week' | 'month',
@@ -155,7 +167,7 @@ export class RoomsController implements OnModuleInit {
   @ApiOperation({ summary: 'Update room status' })
   @ApiParam({ name: 'roomId', description: 'Room ID' })
   @ApiBody({ type: UpdateRoomStatusDto })
-  @ApiResponse({ status: 200, description: 'Room status updated successfully.' })
+  @ApiResponse({ status: 200, description: 'Room status updated successfully.', type: RoomStatusUpdateResponseDto })
   async updateRoomStatus(
     @Param('roomId', ParseUUIDPipe) roomId: string,
     @Body() updateDto: UpdateRoomStatusDto,
@@ -290,7 +302,7 @@ export class RoomsController implements OnModuleInit {
   @Permissions('rooms.cleaning.update_config')
   @ApiOperation({ summary: 'Update hotel cleaning time configuration' })
   @ApiBody({ type: CleaningTimeConfigDto })
-  @ApiResponse({ status: 200, description: 'Cleaning configuration updated successfully.' })
+  @ApiResponse({ status: 200, description: 'Cleaning configuration updated successfully.', type: UpdateCleaningConfigurationResponseDto })
   async updateCleaningConfig(@Body() configDto: CleaningTimeConfigDto) {
     return this.sendRequest('rooms.cleaning.config.update', configDto);
   }
@@ -541,7 +553,7 @@ export class RoomsController implements OnModuleInit {
   @Permissions('rooms.settings.read')
   @ApiOperation({ summary: 'Get room management settings for a hotel' })
   @ApiParam({ name: 'hotelId', description: 'Hotel ID' })
-  @ApiResponse({ status: 200, description: 'Room settings retrieved successfully.' })
+  @ApiResponse({ status: 200, description: 'Room settings retrieved successfully.', type: RoomSettingsResponseDto })
   async getRoomSettings(@Param('hotelId', ParseUUIDPipe) hotelId: string) {
     return this.sendRequest('rooms.settings.get', { hotelId });
   }
@@ -592,7 +604,7 @@ export class RoomsController implements OnModuleInit {
       required: ['hotelId']
     }
   })
-  @ApiResponse({ status: 200, description: 'Room settings updated successfully.' })
+  @ApiResponse({ status: 200, description: 'Room settings updated successfully.', type: UpdateRoomSettingsResponseDto })
   async updateRoomSettings(@Body() settingsData: any) {
     return this.sendRequest('rooms.settings.update', settingsData);
   }
