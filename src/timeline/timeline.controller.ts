@@ -7,6 +7,9 @@ import { Resource } from '../casbin/decorators/resource.decorator';
 import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource, CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { GetWeeklyTimelineQueryDto } from './dto/timeline-query.dto';
+import {
+  WeeklyTimelineResponseDto
+} from './dto/timeline-response.dto';
 
 @ApiTags('Room Timeline')
 @ApiBearerAuth()
@@ -28,7 +31,7 @@ export class TimelineController {
   @ApiQuery({ name: 'endDate', required: false, description: 'Week end date (YYYY-MM-DD), defaults to current week' })
   @ApiQuery({ name: 'weekOffset', required: false, type: Number, description: 'Week offset from current week (e.g., -1 for last week, 1 for next week)' })
   @ApiQuery({ name: 'timezone', required: false, description: 'Hotel timezone', example: 'UTC' })
-  @ApiResponse({ status: 200, description: 'Weekly timeline data with room blocks and current time indicator' })
+  @ApiResponse({ status: 200, description: 'Weekly timeline data with room blocks and current time indicator', type: WeeklyTimelineResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getWeeklyTimeline(
