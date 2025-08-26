@@ -44,6 +44,23 @@ import {
   GetChainPaymentGatewaysQueryDto,
   GetPaymentSettingsQueryDto
 } from './dto/payment-query.dto';
+import {
+  CreatePaymentInvoiceResponseDto,
+  CreateManualInvoiceResponseDto,
+  PaymentInvoiceListResponseDto,
+  PaymentInvoiceDetailsResponseDto,
+  SendInvoiceResponseDto,
+  UpdateInvoiceStatusResponseDto,
+  PaymentTransactionListResponseDto,
+  RetryTransactionResponseDto,
+  ProcessRefundResponseDto,
+  PaymentStatsResponseDto,
+  PaymentGatewayListResponseDto,
+  UpdateGatewayResponseDto,
+  TestGatewayResponseDto,
+  PaymentSettingsResponseDto,
+  UpdateSettingsResponseDto
+} from './dto/payment-response.dto';
 
 @ApiTags('Payment')
 @ApiBearerAuth()
@@ -61,7 +78,7 @@ export class PaymentController {
   // Invoice endpoints
   @Post('invoices')
   @ApiOperation({ summary: 'Create a new invoice' })
-  @ApiResponse({ status: 201, description: 'Invoice created successfully' })
+  @ApiResponse({ status: 201, description: 'Invoice created successfully', type: CreatePaymentInvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.CREATE)
   async createInvoice(@Body() invoiceData: any, @Req() req: any) {
@@ -72,7 +89,7 @@ export class PaymentController {
 
   @Post('invoices/manual')
   @ApiOperation({ summary: 'Create a manual invoice for additional services' })
-  @ApiResponse({ status: 201, description: 'Manual invoice created successfully' })
+  @ApiResponse({ status: 201, description: 'Manual invoice created successfully', type: CreateManualInvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.CREATE)
   async createManualInvoice(@Body() invoiceData: any, @Req() req: any) {
@@ -91,7 +108,7 @@ export class PaymentController {
   @ApiQuery({ name: 'dateTo', required: false, description: 'Filter to date (YYYY-MM-DD)' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page' })
-  @ApiResponse({ status: 200, description: 'List of invoices' })
+  @ApiResponse({ status: 200, description: 'List of invoices', type: PaymentInvoiceListResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.READ)
   async getInvoices(@Query() query: GetInvoicesQueryDto, @Req() req: any) {
@@ -103,7 +120,7 @@ export class PaymentController {
   @Get('invoices/:id')
   @ApiOperation({ summary: 'Get an invoice by ID' })
   @ApiParam({ name: 'id', description: 'Invoice ID' })
-  @ApiResponse({ status: 200, description: 'Invoice details' })
+  @ApiResponse({ status: 200, description: 'Invoice details', type: PaymentInvoiceDetailsResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.READ)
   async getInvoice(
@@ -119,7 +136,7 @@ export class PaymentController {
   @Post('invoices/:id/send')
   @ApiOperation({ summary: 'Send invoice via email' })
   @ApiParam({ name: 'id', description: 'Invoice ID' })
-  @ApiResponse({ status: 200, description: 'Invoice sent successfully' })
+  @ApiResponse({ status: 200, description: 'Invoice sent successfully', type: SendInvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.UPDATE)
   async sendInvoice(
@@ -151,7 +168,7 @@ export class PaymentController {
   @Put('invoices/:id/status')
   @ApiOperation({ summary: 'Update invoice status' })
   @ApiParam({ name: 'id', description: 'Invoice ID' })
-  @ApiResponse({ status: 200, description: 'Invoice status updated' })
+  @ApiResponse({ status: 200, description: 'Invoice status updated', type: UpdateInvoiceStatusResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.UPDATE)
   async updateInvoiceStatus(
@@ -176,7 +193,7 @@ export class PaymentController {
   @ApiQuery({ name: 'dateTo', required: false })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
-  @ApiResponse({ status: 200, description: 'List of transactions' })
+  @ApiResponse({ status: 200, description: 'List of transactions', type: PaymentTransactionListResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
   async getTransactions(@Query() query: GetTransactionsQueryDto, @Req() req: any) {
@@ -188,7 +205,7 @@ export class PaymentController {
   @Post('transactions/:id/retry')
   @ApiOperation({ summary: 'Retry failed payment transaction' })
   @ApiParam({ name: 'id', description: 'Transaction ID' })
-  @ApiResponse({ status: 200, description: 'Transaction retry initiated' })
+  @ApiResponse({ status: 200, description: 'Transaction retry initiated', type: RetryTransactionResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.UPDATE)
   async retryTransaction(
@@ -204,7 +221,7 @@ export class PaymentController {
   @Post('transactions/:id/refund')
   @ApiOperation({ summary: 'Process payment refund' })
   @ApiParam({ name: 'id', description: 'Transaction ID' })
-  @ApiResponse({ status: 200, description: 'Refund processed' })
+  @ApiResponse({ status: 200, description: 'Refund processed', type: ProcessRefundResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.UPDATE)
   async refundTransaction(
@@ -225,7 +242,7 @@ export class PaymentController {
   @ApiQuery({ name: 'hotelId', required: false })
   @ApiQuery({ name: 'dateFrom', required: false })
   @ApiQuery({ name: 'dateTo', required: false })
-  @ApiResponse({ status: 200, description: 'Payment statistics' })
+  @ApiResponse({ status: 200, description: 'Payment statistics', type: PaymentStatsResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
   async getPaymentStats(@Query() query: GetPaymentStatsQueryDto, @Req() req: any) {
@@ -239,7 +256,7 @@ export class PaymentController {
   @ApiOperation({ summary: 'Get payment gateways' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'List of payment gateways' })
+  @ApiResponse({ status: 200, description: 'List of payment gateways', type: PaymentGatewayListResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
   getPaymentGateways(@Query() query: GetPaymentGatewaysQueryDto, @Req() req: any) {
@@ -251,7 +268,7 @@ export class PaymentController {
   @ApiOperation({ summary: 'Get hotel-level payment gateways' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'List of hotel-level payment gateways' })
+  @ApiResponse({ status: 200, description: 'List of hotel-level payment gateways', type: PaymentGatewayListResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
   async getHotelPaymentGateways(@Query() query: GetHotelPaymentGatewaysQueryDto, @Req() req: any) {
@@ -264,7 +281,7 @@ export class PaymentController {
   @ApiOperation({ summary: 'Get chain-level payment gateways' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'chainId', required: false, description: 'Chain ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'List of chain-level payment gateways' })
+  @ApiResponse({ status: 200, description: 'List of chain-level payment gateways', type: PaymentGatewayListResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
   getChainPaymentGateways(@Query() query: GetChainPaymentGatewaysQueryDto, @Req() req: any) {
@@ -277,7 +294,7 @@ export class PaymentController {
   @ApiOperation({ summary: 'Update hotel-level payment gateway configuration' })
   @ApiParam({ name: 'hotelId', description: 'Hotel ID' })
   @ApiParam({ name: 'gatewayId', description: 'Gateway ID' })
-  @ApiResponse({ status: 200, description: 'Hotel gateway updated successfully' })
+  @ApiResponse({ status: 200, description: 'Hotel gateway updated successfully', type: UpdateGatewayResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.UPDATE)
   async updateHotelPaymentGateway(
@@ -298,7 +315,7 @@ export class PaymentController {
   @ApiOperation({ summary: 'Update chain-level payment gateway configuration' })
   @ApiParam({ name: 'chainId', description: 'Chain ID' })
   @ApiParam({ name: 'gatewayId', description: 'Gateway ID' })
-  @ApiResponse({ status: 200, description: 'Chain gateway updated successfully' })
+  @ApiResponse({ status: 200, description: 'Chain gateway updated successfully', type: UpdateGatewayResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.UPDATE)
   async updateChainPaymentGateway(
@@ -320,7 +337,7 @@ export class PaymentController {
   @Post('gateways/:id/test')
   @ApiOperation({ summary: 'Test payment gateway' })
   @ApiParam({ name: 'id', description: 'Gateway ID' })
-  @ApiResponse({ status: 200, description: 'Gateway test result' })
+  @ApiResponse({ status: 200, description: 'Gateway test result', type: TestGatewayResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
   async testPaymentGateway(
@@ -337,7 +354,7 @@ export class PaymentController {
   @Get('settings')
   @ApiOperation({ summary: 'Get payment settings' })
   @ApiQuery({ name: 'tenantId', required: false })
-  @ApiResponse({ status: 200, description: 'Payment settings' })
+  @ApiResponse({ status: 200, description: 'Payment settings', type: PaymentSettingsResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
   async getPaymentSettings(@Query() query: GetPaymentSettingsQueryDto, @Req() req: any) {
@@ -348,7 +365,7 @@ export class PaymentController {
 
   @Put('settings')
   @ApiOperation({ summary: 'Update payment settings' })
-  @ApiResponse({ status: 200, description: 'Settings updated successfully' })
+  @ApiResponse({ status: 200, description: 'Settings updated successfully', type: UpdateSettingsResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.UPDATE)
   async updatePaymentSettings(@Body() settingsData: any, @Req() req: any) {
@@ -376,7 +393,7 @@ export class GatewaysController {
   @ApiOperation({ summary: 'Get payment gateways' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'List of payment gateways' })
+  @ApiResponse({ status: 200, description: 'List of payment gateways', type: PaymentGatewayListResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
   async getPaymentGateways(@Query() query: GetPaymentGatewaysQueryDto, @Req() req: any) {
@@ -389,7 +406,7 @@ export class GatewaysController {
   @ApiOperation({ summary: 'Get hotel-level payment gateways' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'List of hotel-level payment gateways' })
+  @ApiResponse({ status: 200, description: 'List of hotel-level payment gateways', type: PaymentGatewayListResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
   async getHotelPaymentGateways(@Query() query: GetHotelPaymentGatewaysQueryDto, @Req() req: any) {
@@ -402,7 +419,7 @@ export class GatewaysController {
   @ApiOperation({ summary: 'Get chain-level payment gateways' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'chainId', required: false, description: 'Chain ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'List of chain-level payment gateways' })
+  @ApiResponse({ status: 200, description: 'List of chain-level payment gateways', type: PaymentGatewayListResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
   async getChainPaymentGateways(@Query() query: GetChainPaymentGatewaysQueryDto, @Req() req: any) {

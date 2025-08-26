@@ -96,6 +96,9 @@ import {
   MetricsQueryResultDto,
 } from './dto/housekeeping-response.dto';
 
+// Import all response DTOs for proper ApiResponse types  
+import * as HousekeepingResponseTypes from './dto/housekeeping-response.dto';
+
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Resource } from '../casbin/decorators/resource.decorator';
