@@ -1,0 +1,223 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsUUID, IsString, IsNumber, IsOptional, IsEnum, IsBoolean, IsObject, IsArray, IsDateString, Min } from 'class-validator';
+
+export class CreateInvoiceDto {
+  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+
+  @ApiPropertyOptional({ description: 'Booking ID' })
+  @IsOptional()
+  @IsUUID()
+  bookingId?: string;
+
+  @ApiPropertyOptional({ description: 'Customer ID' })
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
+
+  @ApiProperty({ description: 'Invoice number' })
+  @IsString()
+  invoiceNumber: string;
+
+  @ApiProperty({ description: 'Invoice amount' })
+  @IsNumber()
+  @Min(0)
+  amount: number;
+
+  @ApiProperty({ description: 'Currency code' })
+  @IsString()
+  currency: string;
+
+  @ApiProperty({ description: 'Invoice status', enum: ['draft', 'sent', 'paid', 'overdue', 'cancelled'] })
+  @IsEnum(['draft', 'sent', 'paid', 'overdue', 'cancelled'])
+  status: 'draft' | 'sent' | 'paid' | 'overdue' | 'cancelled';
+
+  @ApiProperty({ description: 'Due date' })
+  @IsDateString()
+  dueDate: string;
+
+  @ApiPropertyOptional({ description: 'Paid date' })
+  @IsOptional()
+  @IsDateString()
+  paidAt?: string;
+
+  @ApiProperty({ description: 'Invoice items' })
+  @IsArray()
+  items: {
+    description: string;
+    quantity: number;
+    unitPrice: number;
+    amount: number;
+  }[];
+}
+
+export class CreateManualInvoiceDto {
+  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+
+  @ApiPropertyOptional({ description: 'Customer ID' })
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
+
+  @ApiProperty({ description: 'Invoice number' })
+  @IsString()
+  invoiceNumber: string;
+
+  @ApiProperty({ description: 'Invoice amount' })
+  @IsNumber()
+  @Min(0)
+  amount: number;
+
+  @ApiProperty({ description: 'Currency code' })
+  @IsString()
+  currency: string;
+
+  @ApiProperty({ description: 'Invoice status', enum: ['draft', 'sent', 'paid', 'overdue', 'cancelled'] })
+  @IsEnum(['draft', 'sent', 'paid', 'overdue', 'cancelled'])
+  status: 'draft' | 'sent' | 'paid' | 'overdue' | 'cancelled';
+
+  @ApiProperty({ description: 'Due date' })
+  @IsDateString()
+  dueDate: string;
+
+  @ApiPropertyOptional({ description: 'Paid date' })
+  @IsOptional()
+  @IsDateString()
+  paidAt?: string;
+
+  @ApiProperty({ description: 'Invoice items' })
+  @IsArray()
+  items: {
+    description: string;
+    quantity: number;
+    unitPrice: number;
+    amount: number;
+  }[];
+}
+
+export class UpdateGatewayDto {
+  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+
+  @ApiProperty({ description: 'Gateway name' })
+  @IsString()
+  name: string;
+
+  @ApiProperty({ description: 'Gateway type', enum: ['stripe', 'paypal', 'square', 'braintree'] })
+  @IsEnum(['stripe', 'paypal', 'square', 'braintree'])
+  type: string;
+
+  @ApiProperty({ description: 'Gateway configuration' })
+  @IsObject()
+  configuration: {
+    apiKey?: string;
+    secretKey?: string;
+    publicKey?: string;
+    merchantId?: string;
+    environment?: 'sandbox' | 'production';
+    webhookUrl?: string;
+    [key: string]: any;
+  };
+
+  @ApiPropertyOptional({ description: 'Gateway status' })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  @ApiPropertyOptional({ description: 'Gateway priority order' })
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  priority?: number;
+
+  @ApiPropertyOptional({ description: 'Supported currencies' })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  supportedCurrencies?: string[];
+
+  @ApiPropertyOptional({ description: 'Fee configuration' })
+  @IsOptional()
+  @IsObject()
+  feeConfiguration?: {
+    fixedFee?: number;
+    percentageFee?: number;
+    minimumFee?: number;
+    maximumFee?: number;
+  };
+}
+
+export class PaymentSettingsDto {
+  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+
+  @ApiProperty({ description: 'Default currency' })
+  @IsString()
+  defaultCurrency: string;
+
+  @ApiPropertyOptional({ description: 'Auto payment processing enabled' })
+  @IsOptional()
+  @IsBoolean()
+  autoProcessPayments?: boolean;
+
+  @ApiPropertyOptional({ description: 'Payment retry settings' })
+  @IsOptional()
+  @IsObject()
+  retrySettings?: {
+    maxRetries: number;
+    retryIntervalHours: number;
+    exponentialBackoff: boolean;
+  };
+
+  @ApiPropertyOptional({ description: 'Notification settings' })
+  @IsOptional()
+  @IsObject()
+  notificationSettings?: {
+    sendPaymentConfirmation: boolean;
+    sendPaymentFailure: boolean;
+    sendInvoiceReminders: boolean;
+    reminderDaysBefore: number[];
+  };
+
+  @ApiPropertyOptional({ description: 'Payment terms in days' })
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  paymentTermsDays?: number;
+
+  @ApiPropertyOptional({ description: 'Late payment fee percentage' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  latePaymentFeePercentage?: number;
+
+  @ApiPropertyOptional({ description: 'Minimum payment amount' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  minimumPaymentAmount?: number;
+}

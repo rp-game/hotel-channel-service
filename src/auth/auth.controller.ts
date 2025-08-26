@@ -1,6 +1,6 @@
-import { Body, Controller, Post, HttpCode, HttpStatus, Get, Query, Delete, UseGuards, Req, HttpException } from '@nestjs/common';
+import { Body, Controller, Post, HttpCode, HttpStatus, Get, Query, Delete, UseGuards, Req, Param, HttpException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
-import { AuthService } from './auth.service';
+import { AuthService, LoginResponse, RefreshTokenResponse, ValidationResponse, PolicyResponse, UserRoleResponse, UserPoliciesResponse } from './auth.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Public } from './decorators/public.decorator';
@@ -8,8 +8,9 @@ import { Resource } from '../casbin/decorators/resource.decorator';
 import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource } from '../casbin/interfaces/casbin.constants';
 import { CasbinAction } from '../casbin/interfaces/casbin.constants';
-import { AuthUserDto } from './dto/auth-user.dto';
-import { handleNatsResponseAsync } from '../common/utils/nats-response.util';
+import { AuthUserDto, PolicyDto, UserRoleDto, LoginResponseDto, RefreshTokenResponseDto, PolicyResponseDto, UserRoleResponseDto, RefreshTokenRequestDto } from './dto/auth-user.dto';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
+import { firstValueFrom } from 'rxjs';
 
 @ApiTags('auth')
 @ApiBearerAuth('JWT-auth')
@@ -25,24 +26,16 @@ export class AuthController {
   @ApiOperation({ summary: 'Authenticate a user and get access token' })
   @ApiResponse({ 
     status: HttpStatus.OK, 
-    description: 'User authenticated successfully'
+    description: 'User authenticated successfully',
+    type: LoginResponseDto
   })
   @ApiResponse({ 
     status: HttpStatus.UNAUTHORIZED, 
     description: 'Invalid credentials' 
   })
-  async login(@Body() authUserDto: AuthUserDto) {
-    const response = await this.authService.login(authUserDto);
-    
-    // Handle legacy HTTP-based auth service response
-    if (response.statusCode && response.statusCode !== 200) {
-      throw new HttpException(
-        response.error || 'Authentication failed',
-        response.statusCode
-      );
-    }
-    
-    return response.data || response;
+  async login(@Body() authUserDto: AuthUserDto): Promise<LoginResponse> {
+    const response = await firstValueFrom(this.authService.login(authUserDto));
+    return handleNatsResponse(response, 'Login failed', HttpStatus.UNAUTHORIZED);
   }
 
   @Resource('auth')
@@ -52,24 +45,17 @@ export class AuthController {
   @ApiOperation({ summary: 'Refresh access token using refresh token' })
   @ApiResponse({ 
     status: HttpStatus.OK, 
-    description: 'Token refreshed successfully'
+    description: 'Token refreshed successfully',
+    type: RefreshTokenResponseDto
   })
   @ApiResponse({ 
     status: HttpStatus.UNAUTHORIZED, 
     description: 'Invalid or expired refresh token' 
   })
-  async refreshToken(@Body() { refreshToken }: { refreshToken: string }) {
-    const response = await this.authService.refreshToken(refreshToken);
-    
-    // Handle legacy HTTP-based auth service response
-    if (response.statusCode && response.statusCode !== 200) {
-      throw new HttpException(
-        response.error || 'Token refresh failed',
-        response.statusCode
-      );
-    }
-    
-    return response.data || response;
+  async refreshToken(@Body() refreshTokenRequest: RefreshTokenRequestDto): Promise<RefreshTokenResponse> {
+    const { refreshToken } = refreshTokenRequest;
+    const response = await firstValueFrom(this.authService.refreshToken(refreshToken));
+    return handleNatsResponse(response, 'Token refresh failed', HttpStatus.UNAUTHORIZED);
   }
 
   @Get('validate-permission')
@@ -91,17 +77,8 @@ export class AuthController {
     @Query('action') action: string,
     @Query('tenantId') tenantId?: string,
   ) {
-    const response = await this.authService.validatePermission(userId, resource, action, tenantId);
-    
-    // Handle legacy HTTP-based auth service response
-    if (response.statusCode && response.statusCode !== 200) {
-      throw new HttpException(
-        response.error || 'Permission validation failed',
-        response.statusCode
-      );
-    }
-    
-    return response.data || response;
+    const response = await firstValueFrom(this.authService.validatePermission(userId, resource, action, tenantId));
+    return handleNatsResponse(response, 'Permission validation failed', HttpStatus.FORBIDDEN);
   }
 
   @Post('policy')
@@ -111,20 +88,12 @@ export class AuthController {
   @Action(CasbinAction.CREATE)
   @ApiResponse({ 
     status: HttpStatus.CREATED, 
-    description: 'Policy added successfully'
+    description: 'Policy added successfully',
+    type: PolicyResponseDto
   })
-  async addPolicy(@Body() policyDto: any) {
-    const response = await this.authService.addPolicy(policyDto);
-    
-    // Handle legacy HTTP-based auth service response
-    if (response.statusCode && response.statusCode !== 201) {
-      throw new HttpException(
-        response.error || 'Failed to add policy',
-        response.statusCode
-      );
-    }
-    
-    return response.data || response;
+  async addPolicy(@Body() policyDto: PolicyDto): Promise<PolicyResponse> {
+    const response = await firstValueFrom(this.authService.addPolicy(policyDto));
+    return handleNatsResponse(response, 'Failed to add policy', HttpStatus.BAD_REQUEST);
   }
 
   @Delete('policy')
@@ -134,20 +103,12 @@ export class AuthController {
   @Action(CasbinAction.DELETE)
   @ApiResponse({ 
     status: HttpStatus.OK, 
-    description: 'Policy removed successfully'
+    description: 'Policy removed successfully',
+    type: PolicyResponseDto
   })
-  async removePolicy(@Body() policyDto: any) {
-    const response = await this.authService.removePolicy(policyDto);
-    
-    // Handle legacy HTTP-based auth service response
-    if (response.statusCode && response.statusCode !== 200) {
-      throw new HttpException(
-        response.error || 'Failed to remove policy',
-        response.statusCode
-      );
-    }
-    
-    return response.data || response;
+  async removePolicy(@Body() policyDto: PolicyDto): Promise<PolicyResponse> {
+    const response = await firstValueFrom(this.authService.removePolicy(policyDto));
+    return handleNatsResponse(response, 'Failed to remove policy', HttpStatus.BAD_REQUEST);
   }
 
   @Post('role')
@@ -157,20 +118,12 @@ export class AuthController {
   @Action(CasbinAction.ASSIGN)
   @ApiResponse({ 
     status: HttpStatus.CREATED, 
-    description: 'Role added successfully'
+    description: 'Role added successfully',
+    type: UserRoleResponseDto
   })
-  async addRoleForUser(@Body() userRoleDto: any) {
-    const response = await this.authService.addRoleForUser(userRoleDto);
-    
-    // Handle legacy HTTP-based auth service response
-    if (response.statusCode && response.statusCode !== 201) {
-      throw new HttpException(
-        response.error || 'Failed to add role for user',
-        response.statusCode
-      );
-    }
-    
-    return response.data || response;
+  async addRoleForUser(@Body() userRoleDto: UserRoleDto): Promise<UserRoleResponse> {
+    const response = await firstValueFrom(this.authService.addRoleForUser(userRoleDto));
+    return handleNatsResponse(response, 'Failed to add role for user', HttpStatus.BAD_REQUEST);
   }
 
   @Delete('role')
@@ -180,20 +133,12 @@ export class AuthController {
   @Action(CasbinAction.UNASSIGN)
   @ApiResponse({ 
     status: HttpStatus.OK, 
-    description: 'Role removed successfully'
+    description: 'Role removed successfully',
+    type: UserRoleResponseDto
   })
-  async removeRoleForUser(@Body() userRoleDto: any) {
-    const response = await this.authService.removeRoleForUser(userRoleDto);
-    
-    // Handle legacy HTTP-based auth service response
-    if (response.statusCode && response.statusCode !== 200) {
-      throw new HttpException(
-        response.error || 'Failed to remove role for user',
-        response.statusCode
-      );
-    }
-    
-    return response.data || response;
+  async removeRoleForUser(@Body() userRoleDto: UserRoleDto): Promise<UserRoleResponse> {
+    const response = await firstValueFrom(this.authService.removeRoleForUser(userRoleDto));
+    return handleNatsResponse(response, 'Failed to remove role for user', HttpStatus.BAD_REQUEST);
   }
 
   @Get('user-policies')
@@ -216,16 +161,7 @@ export class AuthController {
     
     console.log(`Auth Controller: Getting policies for user ${userId} with roles:`, userRoles);
     
-    const response = await this.authService.getUserPolicies(userId, userRoles, format);
-    
-    // Handle legacy HTTP-based auth service response
-    if (response.statusCode && response.statusCode !== 200) {
-      throw new HttpException(
-        response.error || 'Failed to get user policies',
-        response.statusCode
-      );
-    }
-    
-    return response.data || response;
+    const response = await firstValueFrom(this.authService.getUserPolicies(userId, userRoles, format));
+    return handleNatsResponse(response, 'Failed to get user policies', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 }

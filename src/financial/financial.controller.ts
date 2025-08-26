@@ -69,6 +69,14 @@ import {
   ServiceBookingListResponseDto,
   ServiceBookingResponseDto
 } from './dto/financial-response.dto';
+import {
+  CreateInvoiceDto,
+  UpdateInvoiceDto,
+  CreateServiceDto,
+  UpdateServiceDto,
+  CreateServiceBookingDto,
+  UpdateServiceBookingDto
+} from './dto/financial-request.dto';
 
 @ApiTags('Financial')
 @ApiBearerAuth()
@@ -89,7 +97,7 @@ export class FinancialController {
   @ApiResponse({ status: 201, description: 'Invoice created successfully', type: CreateInvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.CREATE)
-  createInvoice(@Body() invoiceData: any, @Req() req: any) {
+  createInvoice(@Body() invoiceData: CreateInvoiceDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, invoiceData);
     return this.financialService.createInvoice({ ...invoiceData, tenantId, hotelId });
   }
@@ -153,7 +161,7 @@ export class FinancialController {
   @Action(CasbinAction.UPDATE)
   updateInvoice(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() invoiceData: any,
+    @Body() invoiceData: UpdateInvoiceDto,
     @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {
@@ -203,7 +211,7 @@ export class FinancialController {
   @ApiResponse({ status: 201, description: 'Service created successfully', type: CreateServiceResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.CREATE)
-  createAdditionalService(@Body() serviceData: any, @Req() req: any) {
+  createAdditionalService(@Body() serviceData: CreateServiceDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, serviceData);
     return this.financialService.createAdditionalService({ ...serviceData, tenantId, hotelId });
   }
@@ -287,7 +295,7 @@ export class FinancialController {
   @Action(CasbinAction.UPDATE)
   updateAdditionalService(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() serviceData: any,
+    @Body() serviceData: UpdateServiceDto,
     @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {
@@ -319,7 +327,7 @@ export class FinancialController {
   @ApiResponse({ status: 201, description: 'Service booking created successfully', type: CreateServiceBookingResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.CREATE)
-  createServiceBooking(@Body() bookingData: any, @Req() req: any) {
+  createServiceBooking(@Body() bookingData: CreateServiceBookingDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, bookingData);
     return this.financialService.createServiceBooking({ ...bookingData, tenantId, hotelId });
   }
@@ -368,7 +376,7 @@ export class FinancialController {
   @Action(CasbinAction.UPDATE)
   updateServiceBooking(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() bookingData: any,
+    @Body() bookingData: UpdateServiceBookingDto,
     @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {

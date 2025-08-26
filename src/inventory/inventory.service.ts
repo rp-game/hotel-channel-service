@@ -1,274 +1,406 @@
 import { Injectable, Logger, Inject } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
-import { catchError, firstValueFrom } from 'rxjs';
-import { AxiosError } from 'axios';
-import { ConfigService } from '@nestjs/config';
-import { SERVICES } from '../config/services';
 import { ClientProxy } from '@nestjs/microservices';
+import { Observable } from 'rxjs';
+import { NATS_SERVICE } from '../config/services';
+
+// NATS Response Interface
+export interface NatsResponse<T = any> {
+  success: boolean;
+  data?: T;
+  error?: {
+    vi: string;
+    en: string;
+  };
+}
+
+// Room Data Interfaces
+export interface Room {
+  id: string;
+  tenantId: string;
+  hotelId: string;
+  roomNumber: string;
+  roomTypeId: string;
+  floor: number;
+  status: 'available' | 'occupied' | 'maintenance' | 'out_of_order' | 'cleaning';
+  amenities: string[];
+  features: Record<string, any>;
+  maxOccupancy: number;
+  baseRate: number;
+  currentRate?: number;
+  lastCleaned?: string;
+  lastInspected?: string;
+  notes?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RoomType {
+  id: string;
+  tenantId: string;
+  hotelId: string;
+  name: string;
+  description: string;
+  maxOccupancy: number;
+  baseRate: number;
+  amenities: string[];
+  features: Record<string, any>;
+  roomCount: number;
+  availableCount: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RoomAvailability {
+  roomId: string;
+  roomNumber: string;
+  roomTypeId: string;
+  date: string;
+  status: 'available' | 'occupied' | 'maintenance' | 'blocked';
+  checkInTime?: string;
+  checkOutTime?: string;
+  guestName?: string;
+  rate: number;
+}
+
+export interface BookingRequest {
+  tenantId?: string;
+  hotelId?: string;
+  roomId: string;
+  guestId: string;
+  checkInDate: string;
+  checkOutDate: string;
+  guestCount: number;
+  rate: number;
+  notes?: string;
+  bookedBy?: string;
+}
+
+// Request Interfaces
+export interface FindRoomsRequest {
+  tenantId?: string;
+  hotelId?: string;
+  status?: string;
+  roomTypeId?: string;
+  floor?: number;
+  page?: number;
+  limit?: number;
+}
+
+export interface GetRoomRequest {
+  id: string;
+  tenantId?: string;
+}
+
+export interface CreateRoomRequest {
+  tenantId?: string;
+  hotelId?: string;
+  roomNumber: string;
+  roomTypeId: string;
+  floor: number;
+  status?: 'available' | 'occupied' | 'maintenance' | 'out_of_order' | 'cleaning';
+  amenities?: string[];
+  features?: Record<string, any>;
+  maxOccupancy: number;
+  baseRate: number;
+  notes?: string;
+  createdBy?: string;
+}
+
+export interface UpdateRoomRequest {
+  tenantId?: string;
+  roomNumber?: string;
+  roomTypeId?: string;
+  floor?: number;
+  status?: 'available' | 'occupied' | 'maintenance' | 'out_of_order' | 'cleaning';
+  amenities?: string[];
+  features?: Record<string, any>;
+  maxOccupancy?: number;
+  baseRate?: number;
+  notes?: string;
+  updatedBy?: string;
+}
+
+export interface FindAvailableRoomsRequest {
+  tenantId?: string;
+  hotelId?: string;
+  checkInDate: string;
+  checkOutDate: string;
+  guestCount: number;
+  roomTypeId?: string;
+  priceRange?: {
+    min?: number;
+    max?: number;
+  };
+  amenities?: string[];
+}
+
+export interface CheckAvailabilityRequest {
+  tenantId?: string;
+  hotelId?: string;
+  roomId: string;
+  checkInDate: string;
+  checkOutDate: string;
+}
+
+export interface GetRoomStatusRequest {
+  tenantId?: string;
+  hotelId?: string;
+  date: string;
+  roomIds?: string[];
+}
+
+export interface FindRoomTypesRequest {
+  tenantId?: string;
+  hotelId?: string;
+  isActive?: boolean;
+  page?: number;
+  limit?: number;
+}
+
+export interface CreateRoomTypeRequest {
+  tenantId?: string;
+  hotelId?: string;
+  name: string;
+  description: string;
+  maxOccupancy: number;
+  baseRate: number;
+  amenities?: string[];
+  features?: Record<string, any>;
+  createdBy?: string;
+}
+
+export interface UpdateRoomTypeRequest {
+  tenantId?: string;
+  name?: string;
+  description?: string;
+  maxOccupancy?: number;
+  baseRate?: number;
+  amenities?: string[];
+  features?: Record<string, any>;
+  updatedBy?: string;
+}
+
+export interface GetAlternativeRoomsRequest {
+  tenantId?: string;
+  hotelId?: string;
+  originalRoomId: string;
+  checkInDate: string;
+  checkOutDate: string;
+  guestCount: number;
+  priceRange?: {
+    min?: number;
+    max?: number;
+  };
+}
+
+export interface CancelBookingRequest {
+  tenantId?: string;
+  bookingId: string;
+  reason?: string;
+  cancelledBy?: string;
+}
 
 @Injectable()
 export class InventoryService {
   private readonly logger = new Logger(InventoryService.name);
-  private readonly inventoryServiceUrl: string;
 
-  constructor(
-    private readonly httpService: HttpService,
-    private readonly configService: ConfigService,
-    @Inject('INVENTORY_SERVICE') private readonly inventoryClient: ClientProxy,
-  ) {
-    this.inventoryServiceUrl = this.configService.get('INVENTORY_SERVICE_URL') || SERVICES.INVENTORY.BASE_URL;
+  constructor(@Inject(NATS_SERVICE) private readonly natsClient: ClientProxy) {}
+
+  // Room Management
+  getAllRooms(params: FindRoomsRequest): Observable<NatsResponse<{
+    rooms: Room[];
+    total: number;
+    page: number;
+    limit: number;
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        rooms: Room[];
+        total: number;
+        page: number;
+        limit: number;
+      }>,
+      FindRoomsRequest
+    >('inventory.rooms.findAll', params);
   }
 
-  // Room Management APIs
-  async getAllRooms(params: any) {
-    const { tenantId, hotelId, status } = params;
-    try {
-      return await firstValueFrom(
-        this.inventoryClient.send('inventory.rooms.findAll', {
-          tenantId,
-          hotelId,
-          status
-        })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to get all rooms via NATS: ${error.message}`);
-      throw error;
-    }
+  getRoom(id: string, params: GetRoomRequest): Observable<NatsResponse<Room>> {
+    return this.natsClient.send<NatsResponse<Room>, GetRoomRequest>(
+      'inventory.rooms.findOne',
+      { ...params, id }
+    );
   }
 
-  async getRoom(id: string, params: any) {
-    const { tenantId } = params;
-    try {
-      return await firstValueFrom(
-        this.inventoryClient.send('inventory.rooms.findOne', {
-          id,
-          tenantId
-        })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to get room ${id} via NATS: ${error.message}`);
-      throw error;
-    }
+  createRoom(roomData: CreateRoomRequest): Observable<NatsResponse<Room>> {
+    return this.natsClient.send<NatsResponse<Room>, CreateRoomRequest>(
+      'inventory.rooms.create',
+      roomData
+    );
   }
 
-  async createRoom(roomData: any) {
-    try {
-      return await firstValueFrom(
-        this.inventoryClient.send('inventory.rooms.create', roomData)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to create room via NATS: ${error.message}`);
-      throw error;
-    }
+  updateRoom(
+    id: string,
+    roomData: UpdateRoomRequest
+  ): Observable<NatsResponse<Room>> {
+    return this.natsClient.send<
+      NatsResponse<Room>,
+      { id: string; updateData: UpdateRoomRequest }
+    >('inventory.rooms.update', { id, updateData: roomData });
   }
 
-  async updateRoom(id: string, roomData: any, params: any) {
-    const { tenantId } = params;
-    try {
-      return await firstValueFrom(
-        this.inventoryClient.send('inventory.rooms.update', {
-          id,
-          tenantId,
-          data: roomData
-        })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to update room ${id} via NATS: ${error.message}`);
-      throw error;
-    }
+  deleteRoom(id: string, params: { tenantId?: string }): Observable<NatsResponse<{ success: boolean; message: string }>> {
+    return this.natsClient.send<
+      NatsResponse<{ success: boolean; message: string }>,
+      { id: string; tenantId?: string }
+    >('inventory.rooms.delete', { id, ...params });
   }
 
-  async deleteRoom(id: string, params: any) {
-    const { tenantId } = params;
-    try {
-      return await firstValueFrom(
-        this.inventoryClient.send('inventory.rooms.delete', {
-          id,
-          tenantId
-        })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to delete room ${id} via NATS: ${error.message}`);
-      throw error;
-    }
+  // Room Availability
+  findAvailableRooms(params: FindAvailableRoomsRequest): Observable<NatsResponse<{
+    rooms: Room[];
+    availability: RoomAvailability[];
+    total: number;
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        rooms: Room[];
+        availability: RoomAvailability[];
+        total: number;
+      }>,
+      FindAvailableRoomsRequest
+    >('inventory.rooms.available', params);
   }
 
-  // Room Availability APIs
-  async findAvailableRooms(params: any) {
-    const { date, startTime, endTime, roomTypeId, hotelId, tenantId, page, limit } = params;
-    try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .get(`${this.inventoryServiceUrl}${SERVICES.INVENTORY.ENDPOINTS.ROOM_AVAILABILITY}/available`, {
-            params: { date, startTime, endTime, roomTypeId, hotelId, tenantId, page, limit },
-          })
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error finding available rooms: ${error.message}`);
-              throw error;
-            }),
-          ),
-      );
-      return data;
-    } catch (error) {
-      this.logger.error(`Failed to find available rooms: ${error.message}`);
-      throw error;
-    }
+  checkRoomAvailability(params: CheckAvailabilityRequest): Observable<NatsResponse<{
+    available: boolean;
+    conflicts: any[];
+    suggestedRates: number[];
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        available: boolean;
+        conflicts: any[];
+        suggestedRates: number[];
+      }>,
+      CheckAvailabilityRequest
+    >('inventory.availability.check', params);
   }
 
-  async checkRoomAvailability(params: any) {
-    const { roomId, date, startTime, endTime, hotelId, tenantId } = params;
-    try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .get(`${this.inventoryServiceUrl}${SERVICES.INVENTORY.ENDPOINTS.ROOM_AVAILABILITY}/check-availability`, {
-            params: { roomId, date, startTime, endTime, hotelId, tenantId },
-          })
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error checking room availability: ${error.message}`);
-              throw error;
-            }),
-          ),
-      );
-      return data;
-    } catch (error) {
-      this.logger.error(`Failed to check room availability: ${error.message}`);
-      throw error;
-    }
+  getRoomStatusByDate(params: GetRoomStatusRequest): Observable<NatsResponse<{
+    roomStatuses: RoomAvailability[];
+    summary: {
+      available: number;
+      occupied: number;
+      maintenance: number;
+      outOfOrder: number;
+    };
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        roomStatuses: RoomAvailability[];
+        summary: {
+          available: number;
+          occupied: number;
+          maintenance: number;
+          outOfOrder: number;
+        };
+      }>,
+      GetRoomStatusRequest
+    >('inventory.rooms.status', params);
   }
 
-  async bookRoom(bookingData: any) {
-    try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .post(`${this.inventoryServiceUrl}${SERVICES.INVENTORY.ENDPOINTS.ROOM_AVAILABILITY}/book`, bookingData)
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error booking room: ${error.message}`);
-              throw error;
-            }),
-          ),
-      );
-      return data;
-    } catch (error) {
-      this.logger.error(`Failed to book room: ${error.message}`);
-      throw error;
-    }
+  // Room Booking
+  bookRoom(bookingData: BookingRequest): Observable<NatsResponse<{
+    booking: any;
+    room: Room;
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        booking: any;
+        room: Room;
+      }>,
+      BookingRequest
+    >('inventory.rooms.book', bookingData);
   }
 
-  async cancelBooking(cancelData: any) {
-    try {
-      const { data } = await firstValueFrom(
-        this.httpService
-          .post(`${this.inventoryServiceUrl}${SERVICES.INVENTORY.ENDPOINTS.ROOM_AVAILABILITY}/cancel`, cancelData)
-          .pipe(
-            catchError((error: AxiosError) => {
-              this.logger.error(`Error canceling booking: ${error.message}`);
-              throw error;
-            }),
-          ),
-      );
-      return data;
-    } catch (error) {
-      this.logger.error(`Failed to cancel booking: ${error.message}`);
-      throw error;
-    }
+  cancelBooking(cancelData: CancelBookingRequest): Observable<NatsResponse<{
+    booking: any;
+    refundAmount: number;
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        booking: any;
+        refundAmount: number;
+      }>,
+      CancelBookingRequest
+    >('inventory.booking.cancel', cancelData);
   }
 
-  async getRoomStatusByDate(params: any) {
-    const { date, roomTypeId, hotelId, tenantId, page, limit } = params;
-    try {
-      const result = await firstValueFrom(
-        this.inventoryClient.send('rooms.status.get', {
-          date,
-          roomTypeId,
-          hotelId,
-          tenantId,
-          page,
-          limit,
-        })
-      );
-      return result;
-    } catch (error) {
-      this.logger.error(`Failed to get room status via NATS: ${error.message}`);
-      throw error;
-    }
+  // Room Types Management
+  getRoomTypes(params: FindRoomTypesRequest): Observable<NatsResponse<{
+    roomTypes: RoomType[];
+    total: number;
+    page: number;
+    limit: number;
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        roomTypes: RoomType[];
+        total: number;
+        page: number;
+        limit: number;
+      }>,
+      FindRoomTypesRequest
+    >('inventory.roomTypes.findAll', params);
   }
 
-  // Room Types Management APIs
-  async getRoomTypes(params: any) {
-    const { tenantId, hotelId } = params;
-    try {
-      const result = await firstValueFrom(
-        this.inventoryClient.send('room-types.findAll', {
-          tenantId,
-          hotelId,
-        })
-      );
-      return result;
-    } catch (error) {
-      this.logger.error(`Failed to get room types: ${error.message}`);
-      throw error;
-    }
+  createRoomType(roomTypeData: CreateRoomTypeRequest): Observable<NatsResponse<RoomType>> {
+    return this.natsClient.send<NatsResponse<RoomType>, CreateRoomTypeRequest>(
+      'inventory.roomTypes.create',
+      roomTypeData
+    );
   }
 
-  async createRoomType(roomTypeData: any) {
-    try {
-      const result = await firstValueFrom(
-        this.inventoryClient.send('room-types.create', roomTypeData)
-      );
-      return result;
-    } catch (error) {
-      this.logger.error(`Failed to create room type: ${error.message}`);
-      throw error;
-    }
+  updateRoomType(
+    id: string,
+    roomTypeData: UpdateRoomTypeRequest
+  ): Observable<NatsResponse<RoomType>> {
+    return this.natsClient.send<
+      NatsResponse<RoomType>,
+      { id: string; updateData: UpdateRoomTypeRequest }
+    >('inventory.roomTypes.update', { id, updateData: roomTypeData });
   }
 
-  async updateRoomType(id: string, roomTypeData: any) {
-    try {
-      const result = await firstValueFrom(
-        this.inventoryClient.send('room-types.update', {
-          id,
-          ...roomTypeData,
-        })
-      );
-      return result;
-    } catch (error) {
-      this.logger.error(`Failed to update room type: ${error.message}`);
-      throw error;
-    }
+  deleteRoomType(id: string, params: { tenantId?: string }): Observable<NatsResponse<{ success: boolean; message: string }>> {
+    return this.natsClient.send<
+      NatsResponse<{ success: boolean; message: string }>,
+      { id: string; tenantId?: string }
+    >('inventory.roomTypes.delete', { id, ...params });
   }
 
-  async deleteRoomType(id: string, params: any) {
-    try {
-      const result = await firstValueFrom(
-        this.inventoryClient.send('room-types.delete', {
-          id,
-          ...params,
-        })
-      );
-      return result;
-    } catch (error) {
-      this.logger.error(`Failed to delete room type: ${error.message}`);
-      throw error;
-    }
-  }
-
-  async getAlternativeRooms(params: any) {
-    const { tenantId, hotelId, conflictId } = params;
-    try {
-      const result = await firstValueFrom(
-        this.inventoryClient.send('rooms.alternatives.get', {
-          tenantId,
-          hotelId,
-          conflictId,
-        })
-      );
-      return result;
-    } catch (error) {
-      this.logger.error(`Failed to get alternative rooms: ${error.message}`);
-      throw error;
-    }
+  // Alternative Rooms
+  getAlternativeRooms(params: GetAlternativeRoomsRequest): Observable<NatsResponse<{
+    alternativeRooms: Room[];
+    recommendations: {
+      roomId: string;
+      score: number;
+      reasons: string[];
+      priceDifference: number;
+    }[];
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        alternativeRooms: Room[];
+        recommendations: {
+          roomId: string;
+          score: number;
+          reasons: string[];
+          priceDifference: number;
+        }[];
+      }>,
+      GetAlternativeRoomsRequest
+    >('inventory.rooms.alternatives', params);
   }
 }

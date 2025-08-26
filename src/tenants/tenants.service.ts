@@ -15,15 +15,11 @@ export class TenantsService {
     status?: string;
     type?: string;
   }) {
-    return firstValueFrom(
-      this.userClient.send('tenants.findAll', { filters }),
-    );
+    return firstValueFrom(this.userClient.send('tenants.findAll', { filters }));
   }
 
   async getTenantById(id: string) {
-    return firstValueFrom(
-      this.userClient.send('tenants.findById', { id }),
-    );
+    return firstValueFrom(this.userClient.send('tenants.findById', { id }));
   }
 
   async createTenant(createTenantDto: any) {
@@ -39,9 +35,7 @@ export class TenantsService {
   }
 
   async deleteTenant(id: string) {
-    return firstValueFrom(
-      this.userClient.send('tenants.delete', { id }),
-    );
+    return firstValueFrom(this.userClient.send('tenants.delete', { id }));
   }
 
   async updateTenantSettings(id: string, settings: any) {
@@ -51,8 +45,6 @@ export class TenantsService {
   }
 
   async getTenantSettings(id: string) {
-    return firstValueFrom(
-      this.userClient.send('tenants.getSettings', { id }),
-    );
+    return firstValueFrom(this.userClient.send('tenants.getSettings', { id }));
   }
 }
