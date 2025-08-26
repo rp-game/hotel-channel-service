@@ -13,10 +13,10 @@ import {
   HttpStatus,
   HttpCode
 } from '@nestjs/common';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
+import { firstValueFrom } from 'rxjs';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiConsumes, ApiBody } from '@nestjs/swagger';
-import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
 import { PlatformOnboardingService } from './platform-onboarding.service';
 import {
   OnboardingApplicationDto,
@@ -42,13 +42,13 @@ export class PlatformOnboardingController {
   @Get('tenants')
   @ApiOperation({ summary: 'Get all onboarding applications' })
   @ApiResponse({ status: 200, description: 'List of onboarding applications', type: [OnboardingApplicationDto] })
-  findAllApplications(): Observable<OnboardingApplicationDto[]> {
-    return this.onboardingService.findAllApplications().pipe(
-      map(response => (response?.data || []).map(app => ({
-        ...app,
-        progressPercentage: this.onboardingService.calculateProgress(app)
-      })))
-    );
+  async findAllApplications(): Promise<OnboardingApplicationDto[]> {
+    const response = await firstValueFrom(this.onboardingService.findAllApplications());
+    const data = handleNatsResponse(response, 'Failed to get onboarding applications', HttpStatus.INTERNAL_SERVER_ERROR);
+    return (data || []).map(app => ({
+      ...app,
+      progressPercentage: this.onboardingService.calculateProgress(app)
+    }));
   }
 
   @Get('tenants/:id')
@@ -56,30 +56,22 @@ export class PlatformOnboardingController {
   @ApiParam({ name: 'id', description: 'Application ID' })
   @ApiResponse({ status: 200, description: 'Onboarding application found', type: OnboardingApplicationDto })
   @ApiResponse({ status: 404, description: 'Application not found' })
-  findApplicationById(@Param('id', ParseUUIDPipe) id: string): Observable<OnboardingApplicationDto> {
-    return this.onboardingService.findApplicationById(id).pipe(
-      map(response => {
-        const app = response?.data;
-        if (!app) throw new Error('Application not found');
-        return {
-          ...app,
-          progressPercentage: this.onboardingService.calculateProgress(app)
-        };
-      })
-    );
+  async findApplicationById(@Param('id', ParseUUIDPipe) id: string): Promise<OnboardingApplicationDto> {
+    const response = await firstValueFrom(this.onboardingService.findApplicationById(id));
+    const app = handleNatsResponse(response, 'Application not found', HttpStatus.NOT_FOUND);
+    return {
+      ...app,
+      progressPercentage: this.onboardingService.calculateProgress(app)
+    };
   }
 
   @Post('tenants')
   @ApiOperation({ summary: 'Create new onboarding application' })
   @ApiResponse({ status: 201, description: 'Application created successfully', type: OnboardingApplicationDto })
   @ApiResponse({ status: 400, description: 'Bad request' })
-  createApplication(@Body() createDto: CreateOnboardingApplicationDto): Observable<OnboardingApplicationDto> {
-    return this.onboardingService.createApplication(createDto).pipe(
-      map(response => {
-        if (!response?.data) throw new Error('Failed to create application');
-        return response.data;
-      })
-    );
+  async createApplication(@Body() createDto: CreateOnboardingApplicationDto): Promise<OnboardingApplicationDto> {
+    const response = await firstValueFrom(this.onboardingService.createApplication(createDto));
+    return handleNatsResponse(response, 'Failed to create application', HttpStatus.BAD_REQUEST);
   }
 
   @Post('tenants/:id/approve')
@@ -88,13 +80,9 @@ export class PlatformOnboardingController {
   @ApiResponse({ status: 200, description: 'Application approved successfully', type: OnboardingApplicationDto })
   @ApiResponse({ status: 404, description: 'Application not found' })
   @HttpCode(HttpStatus.OK)
-  approveApplication(@Param('id', ParseUUIDPipe) id: string): Observable<OnboardingApplicationDto> {
-    return this.onboardingService.approveApplication(id).pipe(
-      map(response => {
-        if (!response?.data) throw new Error('Failed to approve application');
-        return response.data;
-      })
-    );
+  async approveApplication(@Param('id', ParseUUIDPipe) id: string): Promise<OnboardingApplicationDto> {
+    const response = await firstValueFrom(this.onboardingService.approveApplication(id));
+    return handleNatsResponse(response, 'Failed to approve application', HttpStatus.BAD_REQUEST);
   }
 
   @Post('tenants/:id/reject')
@@ -112,16 +100,12 @@ export class PlatformOnboardingController {
   @ApiResponse({ status: 200, description: 'Application rejected successfully', type: OnboardingApplicationDto })
   @ApiResponse({ status: 404, description: 'Application not found' })
   @HttpCode(HttpStatus.OK)
-  rejectApplication(
+  async rejectApplication(
     @Param('id', ParseUUIDPipe) id: string,
     @Body('reason') reason: string
-  ): Observable<OnboardingApplicationDto> {
-    return this.onboardingService.rejectApplication(id, reason).pipe(
-      map(response => {
-        if (!response?.data) throw new Error('Failed to reject application');
-        return response.data;
-      })
-    );
+  ): Promise<OnboardingApplicationDto> {
+    const response = await firstValueFrom(this.onboardingService.rejectApplication(id, reason));
+    return handleNatsResponse(response, 'Failed to reject application', HttpStatus.BAD_REQUEST);
   }
 
   @Put('tenants/:id/assign-reviewer')
@@ -129,16 +113,12 @@ export class PlatformOnboardingController {
   @ApiParam({ name: 'id', description: 'Application ID' })
   @ApiResponse({ status: 200, description: 'Reviewer assigned successfully', type: OnboardingApplicationDto })
   @ApiResponse({ status: 404, description: 'Application not found' })
-  assignReviewer(
+  async assignReviewer(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() assignDto: AssignReviewerDto
-  ): Observable<OnboardingApplicationDto> {
-    return this.onboardingService.assignReviewer(id, assignDto).pipe(
-      map(response => {
-        if (!response?.data) throw new Error('Failed to assign reviewer');
-        return response.data;
-      })
-    );
+  ): Promise<OnboardingApplicationDto> {
+    const response = await firstValueFrom(this.onboardingService.assignReviewer(id, assignDto));
+    return handleNatsResponse(response, 'Failed to assign reviewer', HttpStatus.BAD_REQUEST);
   }
 
   @Put('tenants/:id/status')
@@ -146,16 +126,12 @@ export class PlatformOnboardingController {
   @ApiParam({ name: 'id', description: 'Application ID' })
   @ApiResponse({ status: 200, description: 'Status updated successfully', type: OnboardingApplicationDto })
   @ApiResponse({ status: 404, description: 'Application not found' })
-  updateApplicationStatus(
+  async updateApplicationStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateDto: UpdateOnboardingStatusDto
-  ): Observable<OnboardingApplicationDto> {
-    return this.onboardingService.updateApplicationStatus(id, updateDto).pipe(
-      map(response => {
-        if (!response?.data) throw new Error('Failed to update application status');
-        return response.data;
-      })
-    );
+  ): Promise<OnboardingApplicationDto> {
+    const response = await firstValueFrom(this.onboardingService.updateApplicationStatus(id, updateDto));
+    return handleNatsResponse(response, 'Failed to update application status', HttpStatus.BAD_REQUEST);
   }
 
   // Document Management Endpoints
@@ -164,10 +140,9 @@ export class PlatformOnboardingController {
   @ApiOperation({ summary: 'Get documents for onboarding application' })
   @ApiParam({ name: 'id', description: 'Application ID' })
   @ApiResponse({ status: 200, description: 'List of documents', type: [OnboardingDocumentDto] })
-  findDocumentsByApplication(@Param('id', ParseUUIDPipe) applicationId: string): Observable<OnboardingDocumentDto[]> {
-    return this.onboardingService.findDocumentsByApplication(applicationId).pipe(
-      map(response => response?.data || [])
-    );
+  async findDocumentsByApplication(@Param('id', ParseUUIDPipe) applicationId: string): Promise<OnboardingDocumentDto[]> {
+    const response = await firstValueFrom(this.onboardingService.findDocumentsByApplication(applicationId));
+    return handleNatsResponse(response, 'Failed to get documents', HttpStatus.INTERNAL_SERVER_ERROR) || [];
   }
 
   @Post('documents/upload')
@@ -186,17 +161,13 @@ export class PlatformOnboardingController {
   })
   @ApiResponse({ status: 201, description: 'Document uploaded successfully', type: OnboardingDocumentDto })
   @UseInterceptors(FileInterceptor('file'))
-  uploadDocument(
+  async uploadDocument(
     @Body('applicationId') applicationId: string,
     @Body('documentType') documentType: string,
     @UploadedFile() file: any
-  ): Observable<OnboardingDocumentDto> {
-    return this.onboardingService.uploadDocument(applicationId, documentType, file).pipe(
-      map(response => {
-        if (!response?.data) throw new Error('Failed to upload document');
-        return response.data;
-      })
-    );
+  ): Promise<OnboardingDocumentDto> {
+    const response = await firstValueFrom(this.onboardingService.uploadDocument(applicationId, documentType, file));
+    return handleNatsResponse(response, 'Failed to upload document', HttpStatus.BAD_REQUEST);
   }
 
   @Post('documents/:id/verify')
@@ -205,13 +176,9 @@ export class PlatformOnboardingController {
   @ApiResponse({ status: 200, description: 'Document verified successfully', type: OnboardingDocumentDto })
   @ApiResponse({ status: 404, description: 'Document not found' })
   @HttpCode(HttpStatus.OK)
-  verifyDocument(@Param('id', ParseUUIDPipe) documentId: string): Observable<OnboardingDocumentDto> {
-    return this.onboardingService.verifyDocument(documentId).pipe(
-      map(response => {
-        if (!response?.data) throw new Error('Failed to verify document');
-        return response.data;
-      })
-    );
+  async verifyDocument(@Param('id', ParseUUIDPipe) documentId: string): Promise<OnboardingDocumentDto> {
+    const response = await firstValueFrom(this.onboardingService.verifyDocument(documentId));
+    return handleNatsResponse(response, 'Failed to verify document', HttpStatus.BAD_REQUEST);
   }
 
   @Post('documents/:id/reject')
@@ -229,16 +196,12 @@ export class PlatformOnboardingController {
   @ApiResponse({ status: 200, description: 'Document rejected successfully', type: OnboardingDocumentDto })
   @ApiResponse({ status: 404, description: 'Document not found' })
   @HttpCode(HttpStatus.OK)
-  rejectDocument(
+  async rejectDocument(
     @Param('id', ParseUUIDPipe) documentId: string,
     @Body('reason') reason: string
-  ): Observable<OnboardingDocumentDto> {
-    return this.onboardingService.rejectDocument(documentId, reason).pipe(
-      map(response => {
-        if (!response?.data) throw new Error('Failed to reject document');
-        return response.data;
-      })
-    );
+  ): Promise<OnboardingDocumentDto> {
+    const response = await firstValueFrom(this.onboardingService.rejectDocument(documentId, reason));
+    return handleNatsResponse(response, 'Failed to reject document', HttpStatus.BAD_REQUEST);
   }
 
   @Put('documents/:id/status')
@@ -246,16 +209,12 @@ export class PlatformOnboardingController {
   @ApiParam({ name: 'id', description: 'Document ID' })
   @ApiResponse({ status: 200, description: 'Document status updated successfully', type: OnboardingDocumentDto })
   @ApiResponse({ status: 404, description: 'Document not found' })
-  updateDocumentStatus(
+  async updateDocumentStatus(
     @Param('id', ParseUUIDPipe) documentId: string,
     @Body() updateDto: UpdateDocumentStatusDto
-  ): Observable<OnboardingDocumentDto> {
-    return this.onboardingService.updateDocumentStatus(documentId, updateDto).pipe(
-      map(response => {
-        if (!response?.data) throw new Error('Failed to update document status');
-        return response.data;
-      })
-    );
+  ): Promise<OnboardingDocumentDto> {
+    const response = await firstValueFrom(this.onboardingService.updateDocumentStatus(documentId, updateDto));
+    return handleNatsResponse(response, 'Failed to update document status', HttpStatus.BAD_REQUEST);
   }
 
   @Delete('documents/:id')
@@ -264,10 +223,9 @@ export class PlatformOnboardingController {
   @ApiResponse({ status: 204, description: 'Document deleted successfully' })
   @ApiResponse({ status: 404, description: 'Document not found' })
   @HttpCode(HttpStatus.NO_CONTENT)
-  deleteDocument(@Param('id', ParseUUIDPipe) documentId: string): Observable<any> {
-    return this.onboardingService.deleteDocument(documentId).pipe(
-      map(response => response?.data)
-    );
+  async deleteDocument(@Param('id', ParseUUIDPipe) documentId: string): Promise<any> {
+    const response = await firstValueFrom(this.onboardingService.deleteDocument(documentId));
+    return handleNatsResponse(response, 'Failed to delete document', HttpStatus.BAD_REQUEST);
   }
 
   // Statistics and Timeline Endpoints
@@ -275,22 +233,17 @@ export class PlatformOnboardingController {
   @Get('stats')
   @ApiOperation({ summary: 'Get onboarding statistics' })
   @ApiResponse({ status: 200, description: 'Onboarding statistics', type: OnboardingStatsDto })
-  getOnboardingStats(): Observable<OnboardingStatsDto> {
-    return this.onboardingService.getOnboardingStats().pipe(
-      map(response => {
-        if (!response?.data) throw new Error('Failed to get onboarding stats');
-        return response.data;
-      })
-    );
+  async getOnboardingStats(): Promise<OnboardingStatsDto> {
+    const response = await firstValueFrom(this.onboardingService.getOnboardingStats());
+    return handleNatsResponse(response, 'Failed to get onboarding stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('timeline/:tenantId')
   @ApiOperation({ summary: 'Get onboarding timeline for application' })
   @ApiParam({ name: 'tenantId', description: 'Application ID' })
   @ApiResponse({ status: 200, description: 'Application timeline', type: [OnboardingTimelineDto] })
-  getApplicationTimeline(@Param('tenantId', ParseUUIDPipe) applicationId: string): Observable<OnboardingTimelineDto[]> {
-    return this.onboardingService.getApplicationTimeline(applicationId).pipe(
-      map(response => response?.data || [])
-    );
+  async getApplicationTimeline(@Param('tenantId', ParseUUIDPipe) applicationId: string): Promise<OnboardingTimelineDto[]> {
+    const response = await firstValueFrom(this.onboardingService.getApplicationTimeline(applicationId));
+    return handleNatsResponse(response, 'Failed to get application timeline', HttpStatus.INTERNAL_SERVER_ERROR) || [];
   }
 }

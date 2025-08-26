@@ -1,0 +1,221 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional, IsUUID, IsString, IsNumber, IsDateString, IsEnum, Min, Max } from 'class-validator';
+import { Type } from 'class-transformer';
+
+export enum BookingStatus {
+  PENDING = 'pending',
+  CONFIRMED = 'confirmed',
+  CHECKED_IN = 'checkedIn',
+  CHECKED_OUT = 'checkedOut',
+  CANCELLED = 'cancelled',
+  COMPLETED = 'completed',
+}
+
+export class FindBookingsQueryDto {
+  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+
+  @ApiPropertyOptional({ 
+    description: 'Booking status filter',
+    enum: BookingStatus 
+  })
+  @IsOptional()
+  @IsEnum(BookingStatus)
+  status?: BookingStatus;
+
+  @ApiPropertyOptional({ 
+    description: 'Page number for pagination',
+    minimum: 1,
+    default: 1 
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  page?: number;
+
+  @ApiPropertyOptional({ 
+    description: 'Items per page',
+    minimum: 1,
+    maximum: 100,
+    default: 10 
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+
+  @ApiPropertyOptional({ description: 'Search by guest name' })
+  @IsOptional()
+  @IsString()
+  guestName?: string;
+
+  @ApiPropertyOptional({ description: 'Search by booking reference' })
+  @IsOptional()
+  @IsString()
+  bookingReference?: string;
+}
+
+export class PendingCheckinsQueryDto {
+  @ApiProperty({ description: 'Hotel ID' })
+  @IsUUID()
+  hotelId: string;
+
+  @ApiPropertyOptional({ 
+    description: 'Check-in date (YYYY-MM-DD), defaults to today',
+    example: '2025-08-26' 
+  })
+  @IsOptional()
+  @IsDateString()
+  date?: string;
+
+  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+}
+
+export class BookingConflictsQueryDto {
+  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+
+  @ApiPropertyOptional({ 
+    description: 'Conflict status filter',
+    enum: ['active', 'resolved', 'ignored'] 
+  })
+  @IsOptional()
+  @IsEnum(['active', 'resolved', 'ignored'])
+  status?: string;
+}
+
+export class CalendarDataQueryDto {
+  @ApiProperty({ 
+    description: 'Start date (YYYY-MM-DD)',
+    example: '2025-08-01' 
+  })
+  @IsDateString()
+  startDate: string;
+
+  @ApiProperty({ 
+    description: 'End date (YYYY-MM-DD)',
+    example: '2025-08-31' 
+  })
+  @IsDateString()
+  endDate: string;
+
+  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by specific room ID' })
+  @IsOptional()
+  @IsUUID()
+  roomId?: string;
+}
+
+export class BookingByIdQueryDto {
+  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+}
+
+export class RoomAssignmentHistoryQueryDto {
+  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+}
+
+export class RecentActivitiesQueryDto {
+  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+
+  @ApiPropertyOptional({ 
+    description: 'Number of activities to return',
+    minimum: 1,
+    maximum: 100,
+    default: 10 
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+}
+
+export class SearchGuestsQueryDto {
+  @ApiProperty({ description: 'Tenant ID' })
+  @IsUUID()
+  tenantId: string;
+
+  @ApiProperty({ description: 'Hotel ID' })
+  @IsUUID()
+  hotelId: string;
+
+  @ApiProperty({ description: 'Phone number to search' })
+  @IsString()
+  phone: string;
+}
+
+export class CancelBookingQueryDto {
+  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+
+  @ApiPropertyOptional({ description: 'Cancellation reason' })
+  @IsOptional()
+  @IsString()
+  reason?: string;
+
+  @ApiPropertyOptional({ description: 'User ID who cancelled the booking' })
+  @IsOptional()
+  @IsUUID()
+  cancelledBy?: string;
+}

@@ -10,7 +10,9 @@ import {
   UseGuards,
   Logger,
   Req,
+  HttpStatus,
 } from '@nestjs/common';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { GuestServicesService } from './guest-services.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { TenantGuard } from '../auth/guards/tenant.guard';
@@ -26,7 +28,8 @@ export class GuestServicesController {
   @Get('amenity-requests')
   async getAmenityRequests(@Query() query: any) {
     this.logger.log(`Getting amenity requests with filters: ${JSON.stringify(query)}`);
-    return this.guestServicesService.getAmenityRequests(query);
+    const response = await this.guestServicesService.getAmenityRequests(query);
+    return handleNatsResponse(response, 'Failed to get amenity requests', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('amenity-requests/stats')
@@ -35,7 +38,8 @@ export class GuestServicesController {
     @Query('hotelId') hotelId: string,
   ) {
     this.logger.log(`Getting amenity request stats for tenant: ${tenantId}, hotel: ${hotelId}`);
-    return this.guestServicesService.getAmenityRequestStats(tenantId, hotelId);
+    const response = await this.guestServicesService.getAmenityRequestStats(tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to get amenity request stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('amenity-requests/:id')
@@ -45,13 +49,15 @@ export class GuestServicesController {
     @Query('hotelId') hotelId: string,
   ) {
     this.logger.log(`Getting amenity request ${id} for tenant: ${tenantId}`);
-    return this.guestServicesService.getAmenityRequestById(id, tenantId, hotelId);
+    const response = await this.guestServicesService.getAmenityRequestById(id, tenantId, hotelId);
+    return handleNatsResponse(response, 'Amenity request not found', HttpStatus.NOT_FOUND);
   }
 
   @Post('amenity-requests')
   async createAmenityRequest(@Body() createDto: any) {
     this.logger.log(`Creating amenity request for tenant: ${createDto.tenantId}`);
-    return this.guestServicesService.createAmenityRequest(createDto);
+    const response = await this.guestServicesService.createAmenityRequest(createDto);
+    return handleNatsResponse(response, 'Failed to create amenity request', HttpStatus.BAD_REQUEST);
   }
 
   @Patch('amenity-requests/:id')
@@ -62,7 +68,8 @@ export class GuestServicesController {
     @Body() updateDto: any,
   ) {
     this.logger.log(`Updating amenity request ${id} for tenant: ${tenantId}`);
-    return this.guestServicesService.updateAmenityRequest(id, tenantId, hotelId, updateDto);
+    const response = await this.guestServicesService.updateAmenityRequest(id, tenantId, hotelId, updateDto);
+    return handleNatsResponse(response, 'Failed to update amenity request', HttpStatus.BAD_REQUEST);
   }
 
   @Delete('amenity-requests/:id')
@@ -72,7 +79,8 @@ export class GuestServicesController {
     @Query('hotelId') hotelId: string,
   ) {
     this.logger.log(`Deleting amenity request ${id} for tenant: ${tenantId}`);
-    return this.guestServicesService.deleteAmenityRequest(id, tenantId, hotelId);
+    const response = await this.guestServicesService.deleteAmenityRequest(id, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to delete amenity request', HttpStatus.BAD_REQUEST);
   }
 
   @Post('amenity-requests/:id/assign')
@@ -83,7 +91,8 @@ export class GuestServicesController {
     @Body() assignDto: any,
   ) {
     this.logger.log(`Assigning amenity request ${id} to: ${assignDto.assignedTo}`);
-    return this.guestServicesService.assignAmenityRequest(id, tenantId, hotelId, assignDto);
+    const response = await this.guestServicesService.assignAmenityRequest(id, tenantId, hotelId, assignDto);
+    return handleNatsResponse(response, 'Failed to assign amenity request', HttpStatus.BAD_REQUEST);
   }
 
   @Post('amenity-requests/:id/start')
@@ -93,7 +102,8 @@ export class GuestServicesController {
     @Query('hotelId') hotelId: string,
   ) {
     this.logger.log(`Starting amenity request ${id}`);
-    return this.guestServicesService.startAmenityRequest(id, tenantId, hotelId);
+    const response = await this.guestServicesService.startAmenityRequest(id, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to start amenity request', HttpStatus.BAD_REQUEST);
   }
 
   @Post('amenity-requests/:id/complete')
@@ -104,7 +114,8 @@ export class GuestServicesController {
     @Body() completeDto: any,
   ) {
     this.logger.log(`Completing amenity request ${id}`);
-    return this.guestServicesService.completeAmenityRequest(id, tenantId, hotelId, completeDto);
+    const response = await this.guestServicesService.completeAmenityRequest(id, tenantId, hotelId, completeDto);
+    return handleNatsResponse(response, 'Failed to complete amenity request', HttpStatus.BAD_REQUEST);
   }
 
   @Post('amenity-requests/:id/cancel')
@@ -115,14 +126,16 @@ export class GuestServicesController {
     @Body() cancelDto: any,
   ) {
     this.logger.log(`Cancelling amenity request ${id}`);
-    return this.guestServicesService.cancelAmenityRequest(id, tenantId, hotelId, cancelDto);
+    const response = await this.guestServicesService.cancelAmenityRequest(id, tenantId, hotelId, cancelDto);
+    return handleNatsResponse(response, 'Failed to cancel amenity request', HttpStatus.BAD_REQUEST);
   }
 
   // TH4.2 Special Request Processing APIs
   @Get('special-request-categories')
   async getSpecialRequestCategories(@Query('tenantId') tenantId: string) {
     this.logger.log(`Getting special request categories for tenant: ${tenantId}`);
-    return this.guestServicesService.getSpecialRequestCategories();
+    const response = await this.guestServicesService.getSpecialRequestCategories();
+    return handleNatsResponse(response, 'Failed to get special request categories', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post('amenity-requests/:id/feasibility-assessment')
@@ -133,7 +146,8 @@ export class GuestServicesController {
     @Body() assessmentDto: any,
   ) {
     this.logger.log(`Assessing feasibility for amenity request ${id}`);
-    return this.guestServicesService.assessRequestFeasibility(id, tenantId, hotelId, assessmentDto);
+    const response = await this.guestServicesService.assessRequestFeasibility(id, tenantId, hotelId, assessmentDto);
+    return handleNatsResponse(response, 'Failed to assess request feasibility', HttpStatus.BAD_REQUEST);
   }
 
   @Post('amenity-requests/:id/quality-check')
@@ -144,7 +158,8 @@ export class GuestServicesController {
     @Body() qualityCheckDto: any,
   ) {
     this.logger.log(`Performing quality check for amenity request ${id}`);
-    return this.guestServicesService.performQualityCheck(id, tenantId, hotelId, qualityCheckDto);
+    const response = await this.guestServicesService.performQualityCheck(id, tenantId, hotelId, qualityCheckDto);
+    return handleNatsResponse(response, 'Failed to perform quality check', HttpStatus.BAD_REQUEST);
   }
 
   @Post('amenity-requests/:id/guest-approval')
@@ -155,7 +170,8 @@ export class GuestServicesController {
     @Body() approvalDto: any,
   ) {
     this.logger.log(`Requesting guest approval for amenity request ${id}`);
-    return this.guestServicesService.requestGuestApproval(id, tenantId, hotelId, approvalDto);
+    const response = await this.guestServicesService.requestGuestApproval(id, tenantId, hotelId, approvalDto);
+    return handleNatsResponse(response, 'Failed to request guest approval', HttpStatus.BAD_REQUEST);
   }
 
   @Post('amenity-requests/:id/coordinate-departments')
@@ -166,7 +182,8 @@ export class GuestServicesController {
     @Body() coordinationDto: any,
   ) {
     this.logger.log(`Coordinating departments for amenity request ${id}`);
-    return this.guestServicesService.coordinateDepartments(id, tenantId, hotelId, coordinationDto);
+    const response = await this.guestServicesService.coordinateDepartments(id, tenantId, hotelId, coordinationDto);
+    return handleNatsResponse(response, 'Failed to coordinate departments', HttpStatus.BAD_REQUEST);
   }
 
   @Get('amenity-requests/:id/preferences-suggestions')
@@ -177,14 +194,16 @@ export class GuestServicesController {
     @Query('customerId') customerId?: string,
   ) {
     this.logger.log(`Getting preferences suggestions for amenity request ${id}`);
-    return this.guestServicesService.getPreferencesSuggestions(id, tenantId, hotelId, customerId);
+    const response = await this.guestServicesService.getPreferencesSuggestions(id, tenantId, hotelId, customerId);
+    return handleNatsResponse(response, 'Failed to get preferences suggestions', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   // Booking Service endpoints (prefixed with booking-)
   @Get('booking-services')
   async getServices(@Query() query: any) {
     this.logger.log(`Getting services with filters: ${JSON.stringify(query)}`);
-    return this.guestServicesService.getServices(query);
+    const response = await this.guestServicesService.getServices(query);
+    return handleNatsResponse(response, 'Failed to get services', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('booking-services/stats')
@@ -193,7 +212,8 @@ export class GuestServicesController {
     @Query('hotelId') hotelId: string,
   ) {
     this.logger.log(`Getting service stats for tenant: ${tenantId}, hotel: ${hotelId}`);
-    return this.guestServicesService.getServiceStats(tenantId, hotelId);
+    const response = await this.guestServicesService.getServiceStats(tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to get service stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('booking-services/:id')
@@ -203,13 +223,15 @@ export class GuestServicesController {
     @Query('hotelId') hotelId: string,
   ) {
     this.logger.log(`Getting service ${id} for tenant: ${tenantId}`);
-    return this.guestServicesService.getServiceById(id, tenantId, hotelId);
+    const response = await this.guestServicesService.getServiceById(id, tenantId, hotelId);
+    return handleNatsResponse(response, 'Service not found', HttpStatus.NOT_FOUND);
   }
 
   @Post('booking-services')
   async createBookingService(@Body() createDto: any) {
     this.logger.log(`Creating service for tenant: ${createDto.tenantId}`);
-    return this.guestServicesService.createService(createDto);
+    const response = await this.guestServicesService.createService(createDto);
+    return handleNatsResponse(response, 'Failed to create service', HttpStatus.BAD_REQUEST);
   }
 
   @Patch('booking-services/:id')
@@ -220,7 +242,8 @@ export class GuestServicesController {
     @Body() updateData: any,
   ) {
     this.logger.log(`Updating service ${id} for tenant: ${tenantId}`);
-    return this.guestServicesService.updateService(id, tenantId, hotelId, updateData);
+    const response = await this.guestServicesService.updateService(id, tenantId, hotelId, updateData);
+    return handleNatsResponse(response, 'Failed to update service', HttpStatus.BAD_REQUEST);
   }
 
   @Delete('booking-services/:id')
@@ -230,7 +253,8 @@ export class GuestServicesController {
     @Query('hotelId') hotelId: string,
   ) {
     this.logger.log(`Deleting service ${id} for tenant: ${tenantId}`);
-    return this.guestServicesService.deleteService(id, tenantId, hotelId);
+    const response = await this.guestServicesService.deleteService(id, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to delete service', HttpStatus.BAD_REQUEST);
   }
 
   @Get('booking-services/:id/availability')
@@ -243,18 +267,20 @@ export class GuestServicesController {
     @Query('duration') duration: number,
   ) {
     this.logger.log(`Checking availability for service ${id} on ${date} at ${time}`);
-    return this.guestServicesService.checkServiceAvailability(id, tenantId, hotelId, date, time, Number(duration));
+    const response = await this.guestServicesService.checkServiceAvailability(id, tenantId, hotelId, date, time, Number(duration));
+    return handleNatsResponse(response, 'Failed to check service availability', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   // Service Booking endpoints
   @Get('bookings')
   async getServiceBookings(@Query() query: any) {
     this.logger.log(`Getting service bookings with filters: ${JSON.stringify(query)}`);
-    const result = await this.guestServicesService.getServiceBookings(query);
+    const response = await this.guestServicesService.getServiceBookings(query);
+    const result = handleNatsResponse(response, 'Failed to get service bookings', HttpStatus.INTERNAL_SERVER_ERROR);
     return {
       success: true,
       data: result,
-      total: result?.data?.length || 0,
+      total: result?.length || 0,
       page: 1,
       limit: 100,
       totalPages: 1
@@ -269,7 +295,8 @@ export class GuestServicesController {
     @Query('endDate') endDate?: string,
   ) {
     this.logger.log(`Getting service booking stats for tenant: ${tenantId}, hotel: ${hotelId}`);
-    return this.guestServicesService.getServiceBookingStats(tenantId, hotelId, startDate, endDate);
+    const response = await this.guestServicesService.getServiceBookingStats(tenantId, hotelId, startDate, endDate);
+    return handleNatsResponse(response, 'Failed to get service booking stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('bookings/:id')
@@ -279,13 +306,15 @@ export class GuestServicesController {
     @Query('hotelId') hotelId: string,
   ) {
     this.logger.log(`Getting service booking ${id} for tenant: ${tenantId}`);
-    return this.guestServicesService.getServiceBookingById(id, tenantId, hotelId);
+    const response = await this.guestServicesService.getServiceBookingById(id, tenantId, hotelId);
+    return handleNatsResponse(response, 'Service booking not found', HttpStatus.NOT_FOUND);
   }
 
   @Post('bookings')
   async createServiceBooking(@Body() createDto: any) {
     this.logger.log(`Creating service booking for tenant: ${createDto.tenantId}`);
-    const result = await this.guestServicesService.createServiceBooking(createDto);
+    const response = await this.guestServicesService.createServiceBooking(createDto);
+    const result = handleNatsResponse(response, 'Failed to create service booking', HttpStatus.BAD_REQUEST);
     return {
       success: true,
       data: result
@@ -300,7 +329,8 @@ export class GuestServicesController {
     @Body() updateData: any,
   ) {
     this.logger.log(`Updating service booking ${id} for tenant: ${tenantId}`);
-    return this.guestServicesService.updateServiceBooking(id, tenantId, hotelId, updateData);
+    const response = await this.guestServicesService.updateServiceBooking(id, tenantId, hotelId, updateData);
+    return handleNatsResponse(response, 'Failed to update service booking', HttpStatus.BAD_REQUEST);
   }
 
   @Patch('bookings/:id/status')
@@ -311,7 +341,8 @@ export class GuestServicesController {
     @Body() body: { status: string },
   ) {
     this.logger.log(`Updating service booking ${id} status to ${body.status}`);
-    const result = await this.guestServicesService.updateServiceBookingStatus(id, tenantId, hotelId, body.status);
+    const response = await this.guestServicesService.updateServiceBookingStatus(id, tenantId, hotelId, body.status);
+    const result = handleNatsResponse(response, 'Failed to update service booking status', HttpStatus.BAD_REQUEST);
     return {
       success: true,
       data: result
@@ -326,7 +357,8 @@ export class GuestServicesController {
     @Body() body: { reason?: string },
   ) {
     this.logger.log(`Cancelling service booking ${id}`);
-    const result = await this.guestServicesService.cancelServiceBooking(id, tenantId, hotelId, body.reason);
+    const response = await this.guestServicesService.cancelServiceBooking(id, tenantId, hotelId, body.reason);
+    const result = handleNatsResponse(response, 'Failed to cancel service booking', HttpStatus.BAD_REQUEST);
     return {
       success: true,
       data: result
@@ -340,7 +372,8 @@ export class GuestServicesController {
     @Query('hotelId') hotelId: string,
   ) {
     this.logger.log(`Deleting service booking ${id} for tenant: ${tenantId}`);
-    return this.guestServicesService.deleteServiceBooking(id, tenantId, hotelId);
+    const response = await this.guestServicesService.deleteServiceBooking(id, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to delete service booking', HttpStatus.BAD_REQUEST);
   }
 
   // Guest Services Management endpoints - delegate to CRM service
@@ -348,7 +381,8 @@ export class GuestServicesController {
   async createGuestService(@Req() req: any, @Body() createDto: any) {
     const tenantId = req.user?.tenantId;
     this.logger.log(`Creating guest service for tenant: ${tenantId}`);
-    const result = await this.guestServicesService.createGuestService(tenantId, createDto);
+    const response = await this.guestServicesService.createGuestService(tenantId, createDto);
+    const result = handleNatsResponse(response, 'Failed to create guest service', HttpStatus.BAD_REQUEST);
     return {
       success: true,
       data: result
@@ -362,11 +396,12 @@ export class GuestServicesController {
   ) {
     const tenantId = req.user?.tenantId;
     this.logger.log(`Getting guest services for tenant: ${tenantId}, hotel: ${hotelId}`);
-    const result = await this.guestServicesService.getAllGuestServices(tenantId, hotelId);
+    const response = await this.guestServicesService.getAllGuestServices(tenantId, hotelId);
+    const result = handleNatsResponse(response, 'Failed to get guest services', HttpStatus.INTERNAL_SERVER_ERROR);
     return {
       success: true,
       data: result,
-      total: result?.data?.length || 0,
+      total: result?.length || 0,
       page: 1,
       limit: 100,
       totalPages: 1
@@ -380,7 +415,8 @@ export class GuestServicesController {
   ) {
     const tenantId = req.user?.tenantId;
     this.logger.log(`Getting guest service stats for tenant: ${tenantId}, hotel: ${hotelId}`);
-    const result = await this.guestServicesService.getGuestServiceStats(tenantId, hotelId);
+    const response = await this.guestServicesService.getGuestServiceStats(tenantId, hotelId);
+    const result = handleNatsResponse(response, 'Failed to get guest service stats', HttpStatus.INTERNAL_SERVER_ERROR);
     return {
       success: true,
       data: result
@@ -399,7 +435,8 @@ export class GuestServicesController {
       throw new Error('Route conflict: stats should not be handled by services/:id');
     }
     this.logger.log(`Getting guest service by ID: ${serviceId} for tenant: ${tenantId}`);
-    const result = await this.guestServicesService.getGuestServiceById(tenantId, serviceId);
+    const response = await this.guestServicesService.getGuestServiceById(tenantId, serviceId);
+    const result = handleNatsResponse(response, 'Guest service not found', HttpStatus.NOT_FOUND);
     return {
       success: true,
       data: result
@@ -414,7 +451,8 @@ export class GuestServicesController {
   ) {
     const tenantId = req.user?.tenantId;
     this.logger.log(`Updating guest service ${serviceId} for tenant: ${tenantId}`);
-    const result = await this.guestServicesService.updateGuestService(tenantId, serviceId, updateDto);
+    const response = await this.guestServicesService.updateGuestService(tenantId, serviceId, updateDto);
+    const result = handleNatsResponse(response, 'Failed to update guest service', HttpStatus.BAD_REQUEST);
     return {
       success: true,
       data: result
@@ -428,7 +466,8 @@ export class GuestServicesController {
   ) {
     const tenantId = req.user?.tenantId;
     this.logger.log(`Deleting guest service ${serviceId} for tenant: ${tenantId}`);
-    await this.guestServicesService.deleteGuestService(tenantId, serviceId);
+    const response = await this.guestServicesService.deleteGuestService(tenantId, serviceId);
+    handleNatsResponse(response, 'Failed to delete guest service', HttpStatus.BAD_REQUEST);
     return {
       success: true,
       message: 'Guest service deleted successfully'
