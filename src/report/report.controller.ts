@@ -20,6 +20,16 @@ import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.
 import { Resource } from '../casbin/decorators/resource.decorator';
 import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource, CasbinAction } from '../casbin/interfaces/casbin.constants';
+import {
+  GetRevenueReportQueryDto,
+  GetOccupancyReportQueryDto,
+  GetGuestAnalyticsReportQueryDto,
+  GetFinancialReportQueryDto,
+  GetPerformanceReportQueryDto,
+  GetCustomReportQueryDto,
+  GetDashboardDataQueryDto,
+  GetComparativeReportQueryDto
+} from './dto/report-query.dto';
 
 @ApiTags('Reports')
 @ApiBearerAuth()
@@ -44,7 +54,7 @@ export class ReportController {
   @ApiResponse({ status: 200, description: 'Revenue report data' })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
-  async getRevenueReport(@Query() query: any, @Req() req: any) {
+  async getRevenueReport(@Query() query: GetRevenueReportQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     return this.reportService.getRevenueReport({ ...query, tenantId, hotelId });
   }
@@ -59,7 +69,7 @@ export class ReportController {
   @ApiResponse({ status: 200, description: 'Occupancy report data' })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
-  async getOccupancyReport(@Query() query: any, @Req() req: any) {
+  async getOccupancyReport(@Query() query: GetOccupancyReportQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     return this.reportService.getOccupancyReport({ ...query, tenantId, hotelId });
   }
@@ -74,7 +84,7 @@ export class ReportController {
   @ApiResponse({ status: 200, description: 'Guest analytics data' })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
-  async getGuestAnalyticsReport(@Query() query: any, @Req() req: any) {
+  async getGuestAnalyticsReport(@Query() query: GetGuestAnalyticsReportQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     return this.reportService.getGuestAnalyticsReport({ ...query, tenantId, hotelId });
   }
@@ -89,7 +99,7 @@ export class ReportController {
   @ApiResponse({ status: 200, description: 'Financial report data' })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
-  async getFinancialReport(@Query() query: any, @Req() req: any) {
+  async getFinancialReport(@Query() query: GetFinancialReportQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     return this.reportService.getFinancialReport({ ...query, tenantId, hotelId });
   }
@@ -104,7 +114,7 @@ export class ReportController {
   @ApiResponse({ status: 200, description: 'Performance metrics data' })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
-  async getPerformanceReport(@Query() query: any, @Req() req: any) {
+  async getPerformanceReport(@Query() query: GetPerformanceReportQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     return this.reportService.getPerformanceReport({ ...query, tenantId, hotelId });
   }
@@ -121,7 +131,7 @@ export class ReportController {
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
   async exportReport(
-    @Query() query: any, 
+    @Query() query: GetCustomReportQueryDto, 
     @Req() req: any,
     @Res() res: Response
   ) {
@@ -133,7 +143,7 @@ export class ReportController {
     const filename = `${reportType}_report.${format === 'excel' ? 'xlsx' : format}`;
     
     res.set({
-      'Content-Type': this.getContentType(format),
+      'Content-Type': this.getContentType(format || 'PDF'),
       'Content-Disposition': `attachment; filename="${filename}"`,
     });
     
@@ -148,7 +158,7 @@ export class ReportController {
   @ApiResponse({ status: 200, description: 'Dashboard summary data' })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
-  async getDashboardData(@Query() query: any, @Req() req: any) {
+  async getDashboardData(@Query() query: GetDashboardDataQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     return this.reportService.getDashboardData({ ...query, tenantId, hotelId });
   }
@@ -165,7 +175,7 @@ export class ReportController {
   @ApiResponse({ status: 200, description: 'Comparative analysis data' })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
-  async getComparativeReport(@Query() query: any, @Req() req: any) {
+  async getComparativeReport(@Query() query: GetComparativeReportQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     return this.reportService.getComparativeReport({ ...query, tenantId, hotelId });
   }

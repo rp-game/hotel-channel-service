@@ -3,6 +3,10 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagg
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { PlatformSubscriptionsService } from './platform-subscriptions.service';
+import {
+  GetSubscriptionsQueryDto,
+  GetRevenueAnalyticsQueryDto
+} from './dto/platform-subscriptions-query.dto';
 
 @ApiTags('Platform Subscriptions')
 @ApiBearerAuth()
@@ -14,7 +18,7 @@ export class PlatformSubscriptionsController {
   @Get()
   @ApiOperation({ summary: 'Get all subscriptions with filtering' })
   @ApiResponse({ status: 200, description: 'Subscriptions retrieved successfully' })
-  async getSubscriptions(@Query() query: any) {
+  async getSubscriptions(@Query() query: GetSubscriptionsQueryDto) {
     return this.subscriptionsService.getSubscriptions(query);
   }
 
@@ -98,7 +102,7 @@ export class PlatformSubscriptionsController {
   @Get('analytics/revenue')
   @ApiOperation({ summary: 'Get subscription revenue analytics' })
   @ApiResponse({ status: 200, description: 'Revenue analytics retrieved successfully' })
-  async getRevenueAnalytics(@Query() query: any) {
+  async getRevenueAnalytics(@Query() query: GetRevenueAnalyticsQueryDto) {
     return this.subscriptionsService.getRevenueAnalytics(query);
   }
 

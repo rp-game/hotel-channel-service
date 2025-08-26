@@ -1,0 +1,93 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional, IsString, IsEnum, IsUUID, IsBoolean, IsNumber, IsDateString } from 'class-validator';
+import { Type } from 'class-transformer';
+
+export class BasePricingQueryDto {
+  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+}
+
+export class GetPricingRulesQueryDto extends BasePricingQueryDto {
+  @ApiPropertyOptional({ description: 'Filter by rule type' })
+  @IsOptional()
+  @IsEnum(['BASE_RATE', 'SEASONAL', 'DYNAMIC', 'PROMOTIONAL'])
+  ruleType?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by active status' })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  @ApiPropertyOptional({ description: 'Filter by room type' })
+  @IsOptional()
+  @IsString()
+  roomType?: string;
+
+  @ApiPropertyOptional({ description: 'Page number for pagination', minimum: 1, default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  page?: number;
+
+  @ApiPropertyOptional({ description: 'Items per page', minimum: 1, maximum: 100, default: 10 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  limit?: number;
+}
+
+export class GetRateCalendarQueryDto extends BasePricingQueryDto {
+  @ApiPropertyOptional({ description: 'Start date for rate calendar' })
+  @IsOptional()
+  @IsDateString()
+  startDate?: string;
+
+  @ApiPropertyOptional({ description: 'End date for rate calendar' })
+  @IsOptional()
+  @IsDateString()
+  endDate?: string;
+
+  @ApiPropertyOptional({ description: 'Room type filter' })
+  @IsOptional()
+  @IsString()
+  roomType?: string;
+
+  @ApiPropertyOptional({ description: 'Include promotional rates' })
+  @IsOptional()
+  @IsBoolean()
+  includePromotions?: boolean;
+}
+
+export class GetPricingAnalyticsQueryDto extends BasePricingQueryDto {
+  @ApiPropertyOptional({ description: 'Start date for analytics period' })
+  @IsOptional()
+  @IsDateString()
+  startDate?: string;
+
+  @ApiPropertyOptional({ description: 'End date for analytics period' })
+  @IsOptional()
+  @IsDateString()
+  endDate?: string;
+
+  @ApiPropertyOptional({ description: 'Analytics metric', enum: ['ADR', 'REVPAR', 'OCCUPANCY', 'PRICING_EFFICIENCY'] })
+  @IsOptional()
+  @IsEnum(['ADR', 'REVPAR', 'OCCUPANCY', 'PRICING_EFFICIENCY'])
+  metric?: string;
+
+  @ApiPropertyOptional({ description: 'Group by period', enum: ['daily', 'weekly', 'monthly'] })
+  @IsOptional()
+  @IsEnum(['daily', 'weekly', 'monthly'])
+  groupBy?: string;
+
+  @ApiPropertyOptional({ description: 'Include competitive analysis' })
+  @IsOptional()
+  @IsBoolean()
+  includeCompetitive?: boolean;
+}

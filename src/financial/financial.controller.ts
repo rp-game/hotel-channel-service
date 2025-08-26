@@ -27,6 +27,30 @@ import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.
 import { Resource } from '../casbin/decorators/resource.decorator';
 import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource, CasbinAction } from '../casbin/interfaces/casbin.constants';
+import {
+  BaseFinancialQueryDto,
+  GetInvoicesQueryDto,
+  GetFinancialStatsQueryDto,
+  GetRevenueBreakdownQueryDto,
+  GetExpenseReportQueryDto,
+  GetProfitLossQueryDto,
+  GetCashFlowQueryDto,
+  GetAdditionalServicesQueryDto,
+  GetServiceCategoriesQueryDto,
+  GetAdditionalServicesStatsQueryDto,
+  GetAdditionalServicesDashboardQueryDto,
+  GetServiceRevenueQueryDto,
+  GetServicePerformanceQueryDto,
+  GetServiceTrendsQueryDto,
+  GetServiceBookingsQueryDto,
+  GetServiceBookingDetailsQueryDto,
+  GetServiceBookingHistoryQueryDto,
+  CancelServiceBookingQueryDto,
+  GetInvoiceQueryDto,
+  UpdateInvoiceQueryDto,
+  DeleteInvoiceQueryDto,
+  MarkInvoiceAsPaidQueryDto
+} from './dto/financial-query.dto';
 
 @ApiTags('Financial')
 @ApiBearerAuth()
@@ -65,7 +89,7 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'List of invoices' })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.READ)
-  getInvoices(@Query() query: any, @Req() req: any) {
+  getInvoices(@Query() query: GetInvoicesQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     return this.financialService.getInvoices({ ...query, tenantId, hotelId });
   }
@@ -79,7 +103,7 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'Financial statistics' })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.READ)
-  getFinancialStats(@Query() query: any, @Req() req: any) {
+  getFinancialStats(@Query() query: GetFinancialStatsQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     return this.financialService.getFinancialStats({ ...query, tenantId, hotelId });
   }
@@ -94,7 +118,7 @@ export class FinancialController {
   @Action(CasbinAction.READ)
   getInvoice(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query() query: any,
+    @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
@@ -112,7 +136,7 @@ export class FinancialController {
   updateInvoice(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() invoiceData: any,
-    @Query() query: any,
+    @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, { ...query, ...invoiceData });
@@ -130,7 +154,7 @@ export class FinancialController {
   @Action(CasbinAction.DELETE)
   deleteInvoice(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query() query: any,
+    @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
@@ -148,7 +172,7 @@ export class FinancialController {
   markInvoiceAsPaid(
     @Param('id', ParseUUIDPipe) id: string,
     @Body('paidAmount') paidAmount: number,
-    @Query() query: any,
+    @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
@@ -177,7 +201,7 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'List of additional services' })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
-  getAdditionalServices(@Query() query: any, @Req() req: any) {
+  getAdditionalServices(@Query() query: BaseFinancialQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     return this.financialService.getAdditionalServices({ ...query, tenantId, hotelId });
   }
@@ -189,9 +213,9 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'List of service categories' })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
-  getServiceCategories(@Query() query: any, @Req() req: any) {
+  getServiceCategories(@Query() query: BaseFinancialQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.financialService.getServiceCategories({ ...query, tenantId, hotelId });
+    return this.financialService.getServiceCategories({ tenantId });
   }
 
   @Get('additional-services/stats')
@@ -201,7 +225,7 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'Additional services statistics' })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
-  getAdditionalServicesStats(@Query() query: any, @Req() req: any) {
+  getAdditionalServicesStats(@Query() query: GetAdditionalServicesStatsQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     return this.financialService.getAdditionalServicesStats({ tenantId, hotelId });
   }
@@ -213,7 +237,7 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'Additional services dashboard data' })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
-  getAdditionalServicesDashboard(@Query() query: any, @Req() req: any) {
+  getAdditionalServicesDashboard(@Query() query: GetAdditionalServicesDashboardQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     return this.financialService.getAdditionalServicesDashboard({ tenantId, hotelId });
   }
@@ -228,7 +252,7 @@ export class FinancialController {
   @Action(CasbinAction.READ)
   getAdditionalService(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query() query: any,
+    @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
@@ -246,7 +270,7 @@ export class FinancialController {
   updateAdditionalService(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() serviceData: any,
-    @Query() query: any,
+    @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, { ...query, ...serviceData });
@@ -264,7 +288,7 @@ export class FinancialController {
   @Action(CasbinAction.DELETE)
   deleteAdditionalService(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query() query: any,
+    @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
@@ -294,7 +318,7 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'List of service bookings' })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
-  getServiceBookings(@Query() query: any, @Req() req: any) {
+  getServiceBookings(@Query() query: GetServiceBookingsQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     return this.financialService.getServiceBookings({ ...query, tenantId, hotelId });
   }
@@ -309,7 +333,7 @@ export class FinancialController {
   @Action(CasbinAction.READ)
   getServiceBooking(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query() query: any,
+    @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
@@ -327,7 +351,7 @@ export class FinancialController {
   updateServiceBooking(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() bookingData: any,
-    @Query() query: any,
+    @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, { ...query, ...bookingData });
@@ -345,7 +369,7 @@ export class FinancialController {
   @Action(CasbinAction.DELETE)
   deleteServiceBooking(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query() query: any,
+    @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);

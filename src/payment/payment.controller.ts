@@ -29,6 +29,21 @@ import { Resource } from '../casbin/decorators/resource.decorator';
 import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource, CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { Public } from '../auth/decorators/public.decorator';
+import {
+  GetInvoicesQueryDto,
+  GetInvoiceQueryDto,
+  SendInvoiceQueryDto,
+  DownloadInvoicePdfQueryDto,
+  GetInvoiceItemsQueryDto,
+  GetTransactionsQueryDto,
+  GetTransactionQueryDto,
+  DownloadTransactionReceiptQueryDto,
+  GetPaymentStatsQueryDto,
+  GetPaymentGatewaysQueryDto,
+  GetHotelPaymentGatewaysQueryDto,
+  GetChainPaymentGatewaysQueryDto,
+  GetPaymentSettingsQueryDto
+} from './dto/payment-query.dto';
 
 @ApiTags('Payment')
 @ApiBearerAuth()
@@ -79,7 +94,7 @@ export class PaymentController {
   @ApiResponse({ status: 200, description: 'List of invoices' })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.READ)
-  async getInvoices(@Query() query: any, @Req() req: any) {
+  async getInvoices(@Query() query: GetInvoicesQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.paymentService.getInvoices({ ...query, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to get invoices', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -93,7 +108,7 @@ export class PaymentController {
   @Action(CasbinAction.READ)
   async getInvoice(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query() query: any,
+    @Query() query: GetInvoiceQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
@@ -109,7 +124,7 @@ export class PaymentController {
   @Action(CasbinAction.UPDATE)
   async sendInvoice(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query() query: any,
+    @Query() query: SendInvoiceQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
@@ -125,7 +140,7 @@ export class PaymentController {
   @Action(CasbinAction.READ)
   async downloadInvoicePdf(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query() query: any,
+    @Query() query: DownloadInvoicePdfQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
@@ -142,7 +157,7 @@ export class PaymentController {
   async updateInvoiceStatus(
     @Param('id', ParseUUIDPipe) id: string,
     @Body('status') status: string,
-    @Query() query: any,
+    @Query() query: GetInvoiceQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
@@ -164,7 +179,7 @@ export class PaymentController {
   @ApiResponse({ status: 200, description: 'List of transactions' })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  async getTransactions(@Query() query: any, @Req() req: any) {
+  async getTransactions(@Query() query: GetTransactionsQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.paymentService.getTransactions({ ...query, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to get transactions', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -178,7 +193,7 @@ export class PaymentController {
   @Action(CasbinAction.UPDATE)
   async retryTransaction(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query() query: any,
+    @Query() query: GetTransactionQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
@@ -195,7 +210,7 @@ export class PaymentController {
   async refundTransaction(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() refundData: { amount: string; reason: string },
-    @Query() query: any,
+    @Query() query: GetTransactionQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
@@ -213,7 +228,7 @@ export class PaymentController {
   @ApiResponse({ status: 200, description: 'Payment statistics' })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  async getPaymentStats(@Query() query: any, @Req() req: any) {
+  async getPaymentStats(@Query() query: GetPaymentStatsQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.paymentService.getPaymentStats({ ...query, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to get payment stats', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -227,7 +242,7 @@ export class PaymentController {
   @ApiResponse({ status: 200, description: 'List of payment gateways' })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  getPaymentGateways(@Query() query: any, @Req() req: any) {
+  getPaymentGateways(@Query() query: GetPaymentGatewaysQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     return this.paymentService.getPaymentGateways({ tenantId, hotelId });
   }
@@ -239,7 +254,7 @@ export class PaymentController {
   @ApiResponse({ status: 200, description: 'List of hotel-level payment gateways' })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  async getHotelPaymentGateways(@Query() query: any, @Req() req: any) {
+  async getHotelPaymentGateways(@Query() query: GetHotelPaymentGatewaysQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.paymentService.getHotelPaymentGateways({ tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to get hotel payment gateways', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -252,7 +267,7 @@ export class PaymentController {
   @ApiResponse({ status: 200, description: 'List of chain-level payment gateways' })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  getChainPaymentGateways(@Query() query: any, @Req() req: any) {
+  getChainPaymentGateways(@Query() query: GetChainPaymentGatewaysQueryDto, @Req() req: any) {
     const { tenantId } = this.getTenantAndHotelId(req, query);
     const chainId = query.chainId || req.user?.chainId;
     return this.paymentService.getChainPaymentGateways({ tenantId, chainId });
@@ -325,7 +340,7 @@ export class PaymentController {
   @ApiResponse({ status: 200, description: 'Payment settings' })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  async getPaymentSettings(@Query() query: any, @Req() req: any) {
+  async getPaymentSettings(@Query() query: GetPaymentSettingsQueryDto, @Req() req: any) {
     const { tenantId } = this.getTenantAndHotelId(req, query);
     const response = await this.paymentService.getPaymentSettings({ tenantId });
     return handleNatsResponse(response, 'Failed to get payment settings', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -364,7 +379,7 @@ export class GatewaysController {
   @ApiResponse({ status: 200, description: 'List of payment gateways' })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  async getPaymentGateways(@Query() query: any, @Req() req: any) {
+  async getPaymentGateways(@Query() query: GetPaymentGatewaysQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.paymentService.getPaymentGateways({ tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to get payment gateways', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -377,7 +392,7 @@ export class GatewaysController {
   @ApiResponse({ status: 200, description: 'List of hotel-level payment gateways' })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  async getHotelPaymentGateways(@Query() query: any, @Req() req: any) {
+  async getHotelPaymentGateways(@Query() query: GetHotelPaymentGatewaysQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.paymentService.getHotelPaymentGateways({ tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to get hotel payment gateways', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -390,7 +405,7 @@ export class GatewaysController {
   @ApiResponse({ status: 200, description: 'List of chain-level payment gateways' })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  async getChainPaymentGateways(@Query() query: any, @Req() req: any) {
+  async getChainPaymentGateways(@Query() query: GetChainPaymentGatewaysQueryDto, @Req() req: any) {
     const { tenantId } = this.getTenantAndHotelId(req, query);
     const chainId = query.chainId || req.user?.chainId;
     const response = await this.paymentService.getChainPaymentGateways({ tenantId, chainId });

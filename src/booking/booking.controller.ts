@@ -18,7 +18,10 @@ import {
   RoomAssignmentHistoryQueryDto,
   RecentActivitiesQueryDto,
   SearchGuestsQueryDto,
-  CancelBookingQueryDto
+  CancelBookingQueryDto,
+  SendBookingConfirmationQueryDto,
+  GetAvailabilityQueryDto,
+  UpdateBookingStatusQueryDto
 } from './dto/booking-query.dto';
 import {
   CreateBookingDto,
@@ -109,7 +112,7 @@ export class BookingController {
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getBookingStats(
-    @Query() query: any,
+    @Query() query: GetBookingStatsQueryDto,
     @Req() req: any,
   ) {
     // Auto-inject tenantId from token if not provided
@@ -342,7 +345,7 @@ export class BookingController {
   @Action(CasbinAction.READ)
   async getRoomAssignmentHistory(
     @Param('id') id: string,
-    @Query() query: any,
+    @Query() query: RoomAssignmentHistoryQueryDto,
     @Req() req: any,
   ) {
     // Auto-inject tenantId from token if not provided
@@ -458,13 +461,13 @@ export class BookingController {
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getRecentActivities(
-    @Query() query: any,
+    @Query() query: RecentActivitiesQueryDto,
     @Req() req: any,
   ) {
     // Auto-inject tenant info from token if not provided
     const tenantId = query.tenantId || req.user?.tenantId;
     const hotelId = query.hotelId || req.user?.hotelId;
-    const limit = query.limit ? parseInt(query.limit, 10) : 10;
+    const limit = query.limit ? parseInt(query.limit.toString(), 10) : 10;
 
     const response = await this.bookingService.getRecentActivities(tenantId, hotelId, limit);
     return handleNatsResponse(response, 'Failed to get recent activities', HttpStatus.INTERNAL_SERVER_ERROR);

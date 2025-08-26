@@ -7,6 +7,95 @@ import { CreateCleaningTaskDto } from './dtos/create-cleaning-task.dto';
 import { UpdateCleaningTaskDto } from './dtos/update-cleaning-task.dto';
 import { CreateStaffDto } from './dtos/create-staff.dto';
 import { UpdateStaffDto } from './dtos/update-staff.dto';
+
+// Import new Query DTOs
+import {
+  ListAmenitiesQueryDto,
+  GetAmenityQueryDto,
+  ListCleaningTasksQueryDto,
+  GetCleaningTaskStatsQueryDto,
+  GetCleaningTaskQueryDto,
+  ListStaffQueryDto,
+  GetStaffQueryDto,
+  GetAutomationStatusQueryDto,
+  GetAutomationSettingsQueryDto,
+  GetAutomationStatisticsQueryDto,
+  GetHousekeepingTasksQueryDto,
+  GetPerformanceMetricsQueryDto,
+  GetAllQualityStandardsQueryDto,
+  GetQualityStandardsStatisticsQueryDto,
+  GetQualityStandardByIdQueryDto,
+  GetActiveQualityStandardByRoomTypeQueryDto,
+  GetTaskTimerStatsQueryDto,
+  GetTaskTimersQueryDto,
+  GetTimerReportQueryDto,
+  GetNotificationsQueryDto,
+  GetUnreadNotificationCountQueryDto,
+  GetNotificationStatsQueryDto,
+  MarkAllNotificationsAsReadQueryDto,
+  DeleteNotificationQueryDto,
+  GetAnalyticsDashboardSummaryQueryDto,
+  GetAnalyticsKPIsQueryDto,
+  GeneratePerformanceReportQueryDto,
+  GetAnalyticsTrendsQueryDto,
+  GetAnalyticsComparisonQueryDto,
+} from './dto/housekeeping-query.dto';
+
+// Import new Request DTOs
+import {
+  CheckoutAutomationDto,
+  CheckinAutomationDto,
+  TriggerAutoAssignmentDto,
+  TriggerAutoTaskCreationDto,
+  UpdateAutomationSettingsDto,
+  ToggleAutomationDto,
+  ToggleAutomationRuleDto,
+  UploadTaskPhotosDto,
+  UpdateTaskPhotoDto,
+  AutoScheduleTasksDto,
+  CreateQualityStandardDto,
+  UpdateQualityStandardDto,
+  StopTaskTimerDto,
+  ReviewTimerDto,
+  CreateNotificationDto,
+  SendNotificationFromTemplateDto,
+  SendBulkNotificationsDto,
+  CalculateMetricDto,
+  QueryMetricsDto,
+} from './dto/housekeeping-request.dto';
+
+// Import new Response DTOs
+import {
+  HousekeepingOperationResponseDto,
+  AmenitiesListResponseDto,
+  AmenityResponseDto,
+  CleaningTasksListResponseDto,
+  CleaningTaskResponseDto,
+  CleaningTaskStatsDto,
+  HousekeepingStaffListResponseDto,
+  HousekeepingStaffResponseDto,
+  AutomationStatusDto,
+  AutomationSettingsDto,
+  AutomationStatisticsDto,
+  PerformanceMetricsDto,
+  QualityStandardsListResponseDto,
+  QualityStandardResponseDto,
+  QualityStandardsStatisticsDto,
+  TaskTimerStatsDto,
+  TaskTimersListResponseDto,
+  TimerReportDto,
+  NotificationsListResponseDto,
+  UnreadNotificationCountDto,
+  NotificationStatsDto,
+  AnalyticsDashboardSummaryDto,
+  AnalyticsKPIsDto,
+  PerformanceReportDto,
+  AnalyticsTrendsDto,
+  AnalyticsComparisonDto,
+  CalculatedMetricDto,
+  MetricsQueryResultDto,
+} from './dto/housekeeping-response.dto';
+
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Resource } from '../casbin/decorators/resource.decorator';
@@ -34,10 +123,10 @@ export class HousekeepingController {
   // --- Amenities Endpoints ---
   @Post('amenities')
   @ApiOperation({ summary: 'Create a new amenity definition' })
-  @ApiResponse({ status: 201, description: 'Amenity definition created' })
+  @ApiResponse({ status: 201, description: 'Amenity definition created', type: AmenityResponseDto })
   @Resource(CasbinResource.AMENITY_DEFINITION)
   @Action(CasbinAction.CREATE)
-  async createAmenity(@Body() createAmenityDto: CreateAmenityDto, @Req() req: any) {
+  async createAmenity(@Body() createAmenityDto: CreateAmenityDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, createAmenityDto);
     const response = await this.housekeepingService.createAmenity({ ...createAmenityDto, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to create amenity', HttpStatus.BAD_REQUEST);
@@ -45,35 +134,29 @@ export class HousekeepingController {
 
   @Get('amenities')
   @ApiOperation({ summary: 'Get all amenity definitions for a hotel' })
-  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
-  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiQuery({ name: 'category', required: false, description: 'Filter by amenity category' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
-  @ApiResponse({ status: 200, description: 'List of amenity definitions' })
+  @ApiResponse({ status: 200, description: 'List of amenity definitions', type: AmenitiesListResponseDto })
   @Resource(CasbinResource.AMENITY_DEFINITION)
   @Action(CasbinAction.READ)
   async findAllAmenities(
-    @Query('category') category: string, 
-    @Query() query: any, 
-    @Req() req: any,
-    @Query('page') page?: number,
-    @Query('limit') limit?: number
-    ) {
+    @Query() query: ListAmenitiesQueryDto, 
+    @Req() req: any
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.findAllAmenities(tenantId, hotelId, category, { page, limit });
+    const response = await this.housekeepingService.findAllAmenities(tenantId, hotelId, query.category, { page: query.page, limit: query.limit });
     return handleNatsResponse(response, 'Failed to get amenities', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('amenities/:id')
   @ApiOperation({ summary: 'Get an amenity definition by ID' })
   @ApiParam({ name: 'id', description: 'Amenity Definition ID' })
-  @ApiQuery({ name: 'tenantId', required: false })
-  @ApiQuery({ name: 'hotelId', required: false })
-  @ApiResponse({ status: 200, description: 'Amenity definition details' })
+  @ApiResponse({ status: 200, description: 'Amenity definition details', type: AmenityResponseDto })
   @Resource(CasbinResource.AMENITY_DEFINITION)
   @Action(CasbinAction.READ)
-  async findOneAmenity(@Param('id') id: string, @Query() query: any, @Req() req: any) {
+  async findOneAmenity(
+    @Param('id') id: string, 
+    @Query() query: GetAmenityQueryDto, 
+    @Req() req: any
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.findOneAmenity(id, tenantId, hotelId);
     return handleNatsResponse(response, 'Amenity not found', HttpStatus.NOT_FOUND);
@@ -82,12 +165,15 @@ export class HousekeepingController {
   @Patch('amenities/:id')
   @ApiOperation({ summary: 'Update an amenity definition' })
   @ApiParam({ name: 'id', description: 'Amenity Definition ID' })
-  @ApiQuery({ name: 'tenantId', required: false })
-  @ApiQuery({ name: 'hotelId', required: false })
-  @ApiResponse({ status: 200, description: 'Amenity definition updated' })
+  @ApiResponse({ status: 200, description: 'Amenity definition updated', type: AmenityResponseDto })
   @Resource(CasbinResource.AMENITY_DEFINITION)
   @Action(CasbinAction.UPDATE)
-  async updateAmenity(@Param('id') id: string, @Body() updateAmenityDto: UpdateAmenityDto, @Query() query: any, @Req() req: any) {
+  async updateAmenity(
+    @Param('id') id: string, 
+    @Body() updateAmenityDto: UpdateAmenityDto, 
+    @Query() query: GetAmenityQueryDto, 
+    @Req() req: any
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.updateAmenity(id, updateAmenityDto, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to update amenity', HttpStatus.BAD_REQUEST);
@@ -96,12 +182,14 @@ export class HousekeepingController {
   @Delete('amenities/:id')
   @ApiOperation({ summary: 'Delete an amenity definition' })
   @ApiParam({ name: 'id', description: 'Amenity Definition ID' })
-  @ApiQuery({ name: 'tenantId', required: false })
-  @ApiQuery({ name: 'hotelId', required: false })
   @ApiResponse({ status: 204, description: 'Amenity definition deleted' })
   @Resource(CasbinResource.AMENITY_DEFINITION)
   @Action(CasbinAction.DELETE)
-  async removeAmenity(@Param('id') id: string, @Query() query: any, @Req() req: any) {
+  async removeAmenity(
+    @Param('id') id: string, 
+    @Query() query: GetAmenityQueryDto, 
+    @Req() req: any
+  ): Promise<void> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.removeAmenity(id, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to delete amenity', HttpStatus.BAD_REQUEST);
@@ -110,10 +198,10 @@ export class HousekeepingController {
   // --- Cleaning Tasks Endpoints ---
   @Post('cleaning-tasks')
   @ApiOperation({ summary: 'Create a new cleaning task' })
-  @ApiResponse({ status: 201, description: 'Cleaning task created' })
+  @ApiResponse({ status: 201, description: 'Cleaning task created', type: CleaningTaskResponseDto })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.CREATE)
-  async createCleaningTask(@Body() createCleaningTaskDto: CreateCleaningTaskDto, @Req() req: any) {
+  async createCleaningTask(@Body() createCleaningTaskDto: CreateCleaningTaskDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, createCleaningTaskDto);
     const response = await this.housekeepingService.createCleaningTask({ ...createCleaningTaskDto, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to create cleaning task', HttpStatus.BAD_REQUEST);
@@ -121,38 +209,28 @@ export class HousekeepingController {
 
   @Get('cleaning-tasks')
   @ApiOperation({ summary: 'Get all cleaning tasks for a hotel' })
-  @ApiQuery({ name: 'tenantId', required: false })
-  @ApiQuery({ name: 'hotelId', required: false })
-  @ApiQuery({ name: 'roomId', required: false })
-  @ApiQuery({ name: 'assignedToId', required: false })
-  @ApiQuery({ name: 'status', required: false, enum: CleaningTaskStatus })
-  @ApiQuery({ name: 'taskType', required: false, enum: CleaningTaskType })
-  @ApiQuery({ name: 'priority', required: false, enum: Priority })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
-  @ApiResponse({ status: 200, description: 'List of cleaning tasks' })
+  @ApiResponse({ status: 200, description: 'List of cleaning tasks', type: CleaningTasksListResponseDto })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ) // Or LIST if you have a separate LIST action
   async findAllCleaningTasks(
-    @Query() query: any, 
-    @Req() req: any,
-    @Query('page') page?: number,
-    @Query('limit') limit?: number
-    ) {
+    @Query() query: ListCleaningTasksQueryDto, 
+    @Req() req: any
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const { roomId, assignedToId, status, taskType, priority } = query;
+    const { roomId, assignedTo: assignedToId, status, type: taskType, priority, page, limit } = query;
     const response = await this.housekeepingService.findAllCleaningTasks(tenantId, hotelId, { roomId, assignedToId, status, taskType, priority, page, limit });
     return handleNatsResponse(response, 'Failed to get cleaning tasks', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('cleaning-tasks/stats')
   @ApiOperation({ summary: 'Get cleaning task statistics' })
-  @ApiQuery({ name: 'tenantId', required: false })
-  @ApiQuery({ name: 'hotelId', required: false })
-  @ApiResponse({ status: 200, description: 'Task statistics' })
+  @ApiResponse({ status: 200, description: 'Task statistics', type: CleaningTaskStatsDto })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ)
-  async getCleaningTaskStats(@Query() query: any, @Req() req: any) {
+  async getCleaningTaskStats(
+    @Query() query: GetCleaningTaskStatsQueryDto, 
+    @Req() req: any
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getCleaningTaskStats(tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to get cleaning task stats', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -161,12 +239,14 @@ export class HousekeepingController {
   @Get('cleaning-tasks/:id')
   @ApiOperation({ summary: 'Get a cleaning task by ID' })
   @ApiParam({ name: 'id', description: 'Cleaning Task ID' })
-  @ApiQuery({ name: 'tenantId', required: false })
-  @ApiQuery({ name: 'hotelId', required: false })
-  @ApiResponse({ status: 200, description: 'Cleaning task details' })
+  @ApiResponse({ status: 200, description: 'Cleaning task details', type: CleaningTaskResponseDto })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ)
-  async findOneCleaningTask(@Param('id') id: string, @Query() query: any, @Req() req: any) {
+  async findOneCleaningTask(
+    @Param('id') id: string, 
+    @Query() query: GetCleaningTaskQueryDto, 
+    @Req() req: any
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.findOneCleaningTask(id, tenantId, hotelId);
     return handleNatsResponse(response, 'Cleaning task not found', HttpStatus.NOT_FOUND);
@@ -175,27 +255,34 @@ export class HousekeepingController {
   @Patch('cleaning-tasks/:id')
   @ApiOperation({ summary: 'Update a cleaning task' })
   @ApiParam({ name: 'id', description: 'Cleaning Task ID' })
-  @ApiQuery({ name: 'tenantId', required: false })
-  @ApiQuery({ name: 'hotelId', required: false })
-  @ApiResponse({ status: 200, description: 'Cleaning task updated' })
+  @ApiResponse({ status: 200, description: 'Cleaning task updated', type: CleaningTaskResponseDto })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.UPDATE)
-  async updateCleaningTask(@Param('id') id: string, @Body() updateCleaningTaskDto: UpdateCleaningTaskDto, @Query() query: any, @Req() req: any) {
+  async updateCleaningTask(
+    @Param('id') id: string, 
+    @Body() updateCleaningTaskDto: UpdateCleaningTaskDto, 
+    @Query() query: GetCleaningTaskQueryDto, 
+    @Req() req: any
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.housekeepingService.updateCleaningTask(id, updateCleaningTaskDto, tenantId, hotelId);
+    const response = await this.housekeepingService.updateCleaningTask(id, updateCleaningTaskDto, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to update cleaning task', HttpStatus.BAD_REQUEST);
   }
 
   @Delete('cleaning-tasks/:id')
   @ApiOperation({ summary: 'Delete a cleaning task' })
   @ApiParam({ name: 'id', description: 'Cleaning Task ID' })
-  @ApiQuery({ name: 'tenantId', required: false })
-  @ApiQuery({ name: 'hotelId', required: false })
   @ApiResponse({ status: 204, description: 'Cleaning task deleted' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.DELETE)
-  async removeCleaningTask(@Param('id') id: string, @Query() query: any, @Req() req: any) {
+  async removeCleaningTask(
+    @Param('id') id: string, 
+    @Query() query: GetCleaningTaskQueryDto, 
+    @Req() req: any
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.housekeepingService.removeCleaningTask(id, tenantId, hotelId);
+    const response = await this.housekeepingService.removeCleaningTask(id, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to delete cleaning task', HttpStatus.BAD_REQUEST);
   }
 
   // --- Staff Endpoints ---
@@ -204,7 +291,7 @@ export class HousekeepingController {
   @ApiResponse({ status: 201, description: 'Staff member created' })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.CREATE)
-  async createStaff(@Body() createStaffDto: CreateStaffDto, @Req() req: any) {
+  async createStaff(@Body() createStaffDto: CreateStaffDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, createStaffDto);
     const response = await this.housekeepingService.createStaffViaUserService({ ...createStaffDto, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to create staff member', HttpStatus.BAD_REQUEST);
@@ -221,11 +308,9 @@ export class HousekeepingController {
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.READ) // Or LIST
   async findAllStaff(
-    @Query() query: any, 
-    @Req() req: any,
-    @Query('page') page?: number,
-    @Query('limit') limit?: number
-    ) {
+    @Query() query: ListStaffQueryDto, 
+    @Req() req: any
+    ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     // Extract roles from JWT token for filtering
     const userRoles = req.user?.roles;
@@ -241,7 +326,7 @@ export class HousekeepingController {
   @ApiResponse({ status: 200, description: 'Staff member details' })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.READ)
-  async findOneStaff(@Param('id') id: string, @Query() query: any, @Req() req: any) {
+  async findOneStaff(@Param('id') id: string, @Query() query: GetStaffQueryDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.findOneStaff(id, tenantId, hotelId);
     return handleNatsResponse(response, 'Staff member not found', HttpStatus.NOT_FOUND);
@@ -255,7 +340,7 @@ export class HousekeepingController {
   @ApiResponse({ status: 200, description: 'Staff member updated' })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.UPDATE)
-  async updateStaff(@Param('id') id: string, @Body() updateStaffDto: UpdateStaffDto, @Query() query: any, @Req() req: any) {
+  async updateStaff(@Param('id') id: string, @Body() updateStaffDto: UpdateStaffDto, @Query() query: GetStaffQueryDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.updateStaff(id, updateStaffDto, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to update staff member', HttpStatus.BAD_REQUEST);
@@ -269,7 +354,7 @@ export class HousekeepingController {
   @ApiResponse({ status: 204, description: 'Staff member deleted' })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.DELETE)
-  async removeStaff(@Param('id') id: string, @Query() query: any, @Req() req: any) {
+  async removeStaff(@Param('id') id: string, @Query() query: GetStaffQueryDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.removeStaff(id, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to delete staff member', HttpStatus.BAD_REQUEST);
@@ -353,7 +438,7 @@ export class HousekeepingController {
   @ApiResponse({ status: 200, description: 'Automation status retrieved' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ)
-  async getAutomationStatus(@Query() query: any, @Req() req: any) {
+  async getAutomationStatus(@Query() query: GetAutomationStatusQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getAutomationStatus(tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to get automation status', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -366,7 +451,7 @@ export class HousekeepingController {
   @ApiResponse({ status: 200, description: 'Automation settings retrieved' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ)
-  async getAutomationSettings(@Query() query: any, @Req() req: any) {
+  async getAutomationSettings(@Query() query: GetAutomationSettingsQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getAutomationSettings(tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to get automation settings', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -399,9 +484,9 @@ export class HousekeepingController {
   @ApiResponse({ status: 200, description: 'Automation rule toggled' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.UPDATE)
-  async toggleAutomationRule(@Body() data: any, @Req() req: any) {
+  async toggleAutomationRule(@Body() data: ToggleAutomationRuleDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
-    const response = await this.housekeepingService.toggleAutomationRule(tenantId, hotelId, data.ruleKey, data.enabled);
+    const response = await this.housekeepingService.toggleAutomationRule(tenantId, hotelId, data.ruleId, data.enabled);
     return handleNatsResponse(response, 'Failed to toggle automation rule', HttpStatus.BAD_REQUEST);
   }
 
@@ -414,7 +499,7 @@ export class HousekeepingController {
   @ApiResponse({ status: 200, description: 'Automation statistics retrieved' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ)
-  async getAutomationStatistics(@Query() query: any, @Req() req: any) {
+  async getAutomationStatistics(@Query() query: GetAutomationStatisticsQueryDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getAutomationStatistics(tenantId, hotelId, query.startDate, query.endDate);
     return handleNatsResponse(response, 'Failed to get automation statistics', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -445,9 +530,9 @@ export class HousekeepingController {
   @ApiResponse({ status: 200, description: 'Detailed housekeeping tasks' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ)
-  async getHousekeepingTasks(@Query() query: any, @Req() req: any) {
+  async getHousekeepingTasks(@Query() query: GetHousekeepingTasksQueryDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getHousekeepingTasks(hotelId, query.date);
+    const response = await this.housekeepingService.getHousekeepingTasks(hotelId, query.date || '');
     return handleNatsResponse(response, 'Failed to get housekeeping tasks', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -459,9 +544,9 @@ export class HousekeepingController {
   @Action(CasbinAction.UPDATE)
   async updateTaskStatus(
     @Param('taskId') taskId: string,
-    @Body() updateData: { status: string; notes?: string },
+    @Body() updateData: { status: string; notes?: string; tenantId?: string; hotelId?: string },
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const response = await this.housekeepingService.updateTaskStatus(taskId, updateData.status, updateData.notes);
     return handleNatsResponse(response, 'Failed to update task status', HttpStatus.BAD_REQUEST);
   }
@@ -474,9 +559,9 @@ export class HousekeepingController {
   @Action(CasbinAction.UPDATE)
   async assignTask(
     @Param('taskId') taskId: string,
-    @Body() assignData: { staffId: string },
+    @Body() assignData: { staffId: string; tenantId?: string; hotelId?: string },
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const response = await this.housekeepingService.assignTask(taskId, assignData.staffId);
     return handleNatsResponse(response, 'Failed to assign task', HttpStatus.BAD_REQUEST);
   }
@@ -489,9 +574,9 @@ export class HousekeepingController {
   @Action(CasbinAction.UPDATE)
   async uploadTaskPhotos(
     @Param('taskId') taskId: string,
-    @Body() photoData: { photos: any[] },
+    @Body() photoData: UploadTaskPhotosDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, photoData);
     const response = await this.housekeepingService.uploadTaskPhotos(taskId, photoData.photos, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to upload task photos', HttpStatus.BAD_REQUEST);
@@ -507,7 +592,7 @@ export class HousekeepingController {
     @Param('taskId') taskId: string,
     @Req() req: any,
     @Query('category') category?: string
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, {});
     const response = await this.housekeepingService.getTaskPhotos(taskId, tenantId, hotelId, category);
     return handleNatsResponse(response, 'Failed to get task photos', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -524,7 +609,7 @@ export class HousekeepingController {
     @Param('taskId') taskId: string,
     @Param('photoId') photoId: string,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, {});
     const response = await this.housekeepingService.getPhotoById(photoId, tenantId, hotelId);
     return handleNatsResponse(response, 'Photo not found', HttpStatus.NOT_FOUND);
@@ -540,9 +625,9 @@ export class HousekeepingController {
   async updatePhoto(
     @Param('taskId') taskId: string,
     @Param('photoId') photoId: string,
-    @Body() updateData: { description?: string; metadata?: any },
+    @Body() updateData: UpdateTaskPhotoDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, updateData);
     const response = await this.housekeepingService.updatePhoto(photoId, updateData, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to update photo', HttpStatus.BAD_REQUEST);
@@ -558,9 +643,9 @@ export class HousekeepingController {
   async reviewPhoto(
     @Param('taskId') taskId: string,
     @Param('photoId') photoId: string,
-    @Body() reviewData: { reviewedBy: string; reviewComments?: string },
+    @Body() reviewData: { reviewedBy: string; reviewComments?: string; tenantId?: string; hotelId?: string },
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, reviewData);
     const response = await this.housekeepingService.reviewPhoto(photoId, reviewData, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to review photo', HttpStatus.BAD_REQUEST);
@@ -577,7 +662,7 @@ export class HousekeepingController {
     @Param('taskId') taskId: string,
     @Param('photoId') photoId: string,
     @Req() req: any
-  ) {
+  ): Promise<{ message: string }> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, {});
     const response = await this.housekeepingService.deletePhoto(photoId, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to delete photo', HttpStatus.BAD_REQUEST);
@@ -590,9 +675,9 @@ export class HousekeepingController {
   @ApiResponse({ status: 200, description: 'Performance metrics' })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.READ)
-  async getPerformanceMetrics(@Query() query: any, @Req() req: any) {
+  async getPerformanceMetrics(@Query() query: GetPerformanceMetricsQueryDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getPerformanceMetrics(hotelId, query.date);
+    const response = await this.housekeepingService.getPerformanceMetrics(hotelId, query.startDate || '');
     return handleNatsResponse(response, 'Failed to get performance metrics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -601,7 +686,7 @@ export class HousekeepingController {
   @ApiResponse({ status: 200, description: 'Tasks auto-scheduled' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.CREATE)
-  async autoScheduleTasks(@Body() data: { hotelId: string; date: string }, @Req() req: any) {
+  async autoScheduleTasks(@Body() data: AutoScheduleTasksDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
     const response = await this.housekeepingService.autoScheduleTasks(hotelId, data.date);
     return handleNatsResponse(response, 'Failed to auto-schedule tasks', HttpStatus.BAD_REQUEST);
@@ -615,7 +700,7 @@ export class HousekeepingController {
   @ApiResponse({ status: 409, description: 'Active standard already exists for room type' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.CREATE)
-  async createQualityStandard(@Body() createData: any, @Req() req: any) {
+  async createQualityStandard(@Body() createData: CreateQualityStandardDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, createData);
     const response = await this.housekeepingService.createQualityStandard(createData, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to create quality standard', HttpStatus.BAD_REQUEST);
@@ -631,7 +716,7 @@ export class HousekeepingController {
   @ApiQuery({ name: 'effectiveDate', required: false, type: Date, description: 'Filter by effective date (ISO format)' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ)
-  async getAllQualityStandards(@Query() query: any, @Req() req: any) {
+  async getAllQualityStandards(@Query() query: GetAllQualityStandardsQueryDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getAllQualityStandards(tenantId, hotelId, query);
     return handleNatsResponse(response, 'Failed to get quality standards', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -646,7 +731,7 @@ export class HousekeepingController {
   @ApiQuery({ name: 'endDate', required: false, type: Date, description: 'End date for statistics (ISO format)' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ)
-  async getQualityStandardsStatistics(@Query() query: any, @Req() req: any) {
+  async getQualityStandardsStatistics(@Query() query: GetQualityStandardsStatisticsQueryDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getQualityStandardsStatistics(tenantId, hotelId, query);
     return handleNatsResponse(response, 'Failed to get quality standards statistics', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -663,9 +748,9 @@ export class HousekeepingController {
   @Action(CasbinAction.READ)
   async getActiveQualityStandardByRoomType(
     @Param('roomType') roomType: string,
-    @Query() query: any,
+    @Query() query: GetActiveQualityStandardByRoomTypeQueryDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getActiveQualityStandardByRoomType(roomType, tenantId, hotelId);
     return handleNatsResponse(response, 'No active quality standard found for room type', HttpStatus.NOT_FOUND);
@@ -682,9 +767,9 @@ export class HousekeepingController {
   @Action(CasbinAction.READ)
   async getQualityStandardById(
     @Param('id') id: string,
-    @Query() query: any,
+    @Query() query: GetQualityStandardByIdQueryDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getQualityStandardById(id, tenantId, hotelId);
     return handleNatsResponse(response, 'Quality standard not found', HttpStatus.NOT_FOUND);
@@ -700,9 +785,9 @@ export class HousekeepingController {
   @Action(CasbinAction.UPDATE)
   async updateQualityStandard(
     @Param('id') id: string,
-    @Body() updateData: any,
+    @Body() updateData: UpdateQualityStandardDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, updateData);
     const response = await this.housekeepingService.updateQualityStandard(id, updateData, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to update quality standard', HttpStatus.BAD_REQUEST);
@@ -717,9 +802,9 @@ export class HousekeepingController {
   @Action(CasbinAction.UPDATE)
   async deactivateQualityStandard(
     @Param('id') id: string,
-    @Query() query: any,
+    @Query() query: GetQualityStandardByIdQueryDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.deactivateQualityStandard(id, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to deactivate quality standard', HttpStatus.BAD_REQUEST);
@@ -734,9 +819,9 @@ export class HousekeepingController {
   @Action(CasbinAction.DELETE)
   async deleteQualityStandard(
     @Param('id') id: string,
-    @Query() query: any,
+    @Query() query: GetQualityStandardByIdQueryDto,
     @Req() req: any
-  ) {
+  ): Promise<{ message: string }> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.deleteQualityStandard(id, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to delete quality standard', HttpStatus.BAD_REQUEST);
@@ -753,9 +838,9 @@ export class HousekeepingController {
   @Action(CasbinAction.UPDATE)
   async startTaskTimer(
     @Param('taskId') taskId: string,
-    @Body() startData: { staffId: string; notes?: string },
+    @Body() startData: { staffId: string; notes?: string; tenantId?: string; hotelId?: string },
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, startData);
     const response = await this.housekeepingService.startTaskTimer(taskId, startData, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to start task timer', HttpStatus.BAD_REQUEST);
@@ -771,9 +856,9 @@ export class HousekeepingController {
   @Action(CasbinAction.UPDATE)
   async pauseTaskTimer(
     @Param('taskId') taskId: string,
-    @Body() pauseData: { staffId: string; reason?: string; notes?: string },
+    @Body() pauseData: { staffId: string; reason?: string; notes?: string; tenantId?: string; hotelId?: string },
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, pauseData);
     const response = await this.housekeepingService.pauseTaskTimer(taskId, pauseData, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to pause task timer', HttpStatus.BAD_REQUEST);
@@ -789,9 +874,9 @@ export class HousekeepingController {
   @Action(CasbinAction.UPDATE)
   async resumeTaskTimer(
     @Param('taskId') taskId: string,
-    @Body() resumeData: { staffId: string; notes?: string },
+    @Body() resumeData: { staffId: string; notes?: string; tenantId?: string; hotelId?: string },
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, resumeData);
     const response = await this.housekeepingService.resumeTaskTimer(taskId, resumeData, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to resume task timer', HttpStatus.BAD_REQUEST);
@@ -807,9 +892,9 @@ export class HousekeepingController {
   @Action(CasbinAction.UPDATE)
   async stopTaskTimer(
     @Param('taskId') taskId: string,
-    @Body() stopData: { staffId: string; notes?: string; completionData?: any },
+    @Body() stopData: StopTaskTimerDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, stopData);
     const response = await this.housekeepingService.stopTaskTimer(taskId, stopData, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to stop task timer', HttpStatus.BAD_REQUEST);
@@ -827,11 +912,11 @@ export class HousekeepingController {
   @Action(CasbinAction.READ)
   async getTaskTimerStats(
     @Param('taskId') taskId: string,
-    @Query() query: any,
+    @Query() query: GetTaskTimerStatsQueryDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getTaskTimerStats(taskId, query.staffId, tenantId, hotelId);
+    const response = await this.housekeepingService.getTaskTimerStats(taskId, query.staffId || '', tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to get task timer statistics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -849,9 +934,9 @@ export class HousekeepingController {
   @Action(CasbinAction.READ)
   async getTaskTimers(
     @Param('taskId') taskId: string,
-    @Query() query: any,
+    @Query() query: GetTaskTimersQueryDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getTaskTimers(taskId, tenantId, hotelId, query);
     return handleNatsResponse(response, 'Failed to get task timers', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -866,9 +951,9 @@ export class HousekeepingController {
   @Action(CasbinAction.UPDATE)
   async reviewTimer(
     @Param('timerId') timerId: string,
-    @Body() reviewData: { reviewedBy: string; reviewNotes: string; reviewData?: any },
+    @Body() reviewData: ReviewTimerDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, reviewData);
     const response = await this.housekeepingService.reviewTimer(timerId, reviewData, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to review timer', HttpStatus.BAD_REQUEST);
@@ -886,9 +971,9 @@ export class HousekeepingController {
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ)
   async getTimerReport(
-    @Query() query: any,
+    @Query() query: GetTimerReportQueryDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getTimerReport(tenantId, hotelId, query);
     return handleNatsResponse(response, 'Failed to generate timer report', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -902,9 +987,9 @@ export class HousekeepingController {
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.CREATE)
   async createNotification(
-    @Body() createData: any,
+    @Body() createData: CreateNotificationDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, createData);
     const response = await this.housekeepingService.createNotification(createData, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to create notification', HttpStatus.BAD_REQUEST);
@@ -918,9 +1003,9 @@ export class HousekeepingController {
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.CREATE)
   async sendNotificationFromTemplate(
-    @Body() sendData: any,
+    @Body() sendData: SendNotificationFromTemplateDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, sendData);
     const response = await this.housekeepingService.sendNotificationFromTemplate(sendData, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to send notification from template', HttpStatus.BAD_REQUEST);
@@ -933,9 +1018,9 @@ export class HousekeepingController {
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.CREATE)
   async sendBulkNotifications(
-    @Body() bulkData: any,
+    @Body() bulkData: SendBulkNotificationsDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, bulkData);
     const response = await this.housekeepingService.sendBulkNotifications(bulkData, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to send bulk notifications', HttpStatus.BAD_REQUEST);
@@ -956,9 +1041,9 @@ export class HousekeepingController {
   @Action(CasbinAction.READ)
   async getNotifications(
     @Param('recipientId') recipientId: string,
-    @Query() query: any,
+    @Query() query: GetNotificationsQueryDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getNotifications(recipientId, tenantId, hotelId, query);
     return handleNatsResponse(response, 'Failed to get notifications', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -974,9 +1059,9 @@ export class HousekeepingController {
   @Action(CasbinAction.READ)
   async getUnreadNotificationCount(
     @Param('recipientId') recipientId: string,
-    @Query() query: any,
+    @Query() query: GetUnreadNotificationCountQueryDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getUnreadNotificationCount(recipientId, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to get unread notification count', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -994,9 +1079,9 @@ export class HousekeepingController {
   @Action(CasbinAction.READ)
   async getNotificationStats(
     @Param('recipientId') recipientId: string,
-    @Query() query: any,
+    @Query() query: GetNotificationStatsQueryDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getNotificationStats(recipientId, tenantId, hotelId, query);
     return handleNatsResponse(response, 'Failed to get notification statistics', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -1011,9 +1096,9 @@ export class HousekeepingController {
   @Action(CasbinAction.UPDATE)
   async markNotificationAsRead(
     @Param('id') id: string,
-    @Body() readData: { isRead: boolean },
+    @Body() readData: { isRead: boolean; tenantId?: string; hotelId?: string },
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, readData);
     const response = await this.housekeepingService.markNotificationAsRead(id, readData, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to mark notification as read', HttpStatus.BAD_REQUEST);
@@ -1027,9 +1112,9 @@ export class HousekeepingController {
   @Action(CasbinAction.UPDATE)
   async markAllNotificationsAsRead(
     @Param('recipientId') recipientId: string,
-    @Query() query: any,
+    @Query() query: MarkAllNotificationsAsReadQueryDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.markAllNotificationsAsRead(recipientId, tenantId, hotelId, query);
     return handleNatsResponse(response, 'Failed to mark all notifications as read', HttpStatus.BAD_REQUEST);
@@ -1044,9 +1129,9 @@ export class HousekeepingController {
   @Action(CasbinAction.DELETE)
   async deleteNotification(
     @Param('id') id: string,
-    @Query() query: any,
+    @Query() query: DeleteNotificationQueryDto,
     @Req() req: any
-  ) {
+  ): Promise<{ message: string }> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.deleteNotification(id, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to delete notification', HttpStatus.BAD_REQUEST);
@@ -1060,9 +1145,9 @@ export class HousekeepingController {
   @Resource(CasbinResource.HOUSEKEEPING_MANAGER)
   @Action(CasbinAction.CREATE)
   async calculateMetric(
-    @Body() calculateData: any,
+    @Body() calculateData: CalculateMetricDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, calculateData);
     const response = await this.housekeepingService.calculateMetric(calculateData, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to calculate metric', HttpStatus.BAD_REQUEST);
@@ -1074,9 +1159,9 @@ export class HousekeepingController {
   @Resource(CasbinResource.HOUSEKEEPING_MANAGER)
   @Action(CasbinAction.READ)
   async queryMetrics(
-    @Body() queryData: any,
+    @Body() queryData: QueryMetricsDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, queryData);
     const response = await this.housekeepingService.queryMetrics(queryData, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to query metrics', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -1092,9 +1177,9 @@ export class HousekeepingController {
   @Resource(CasbinResource.HOUSEKEEPING_MANAGER)
   @Action(CasbinAction.READ)
   async getAnalyticsDashboardSummary(
-    @Query() query: any,
+    @Query() query: GetAnalyticsDashboardSummaryQueryDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getAnalyticsDashboardSummary(tenantId, hotelId, query);
     return handleNatsResponse(response, 'Failed to get analytics dashboard summary', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -1111,9 +1196,9 @@ export class HousekeepingController {
   @Resource(CasbinResource.HOUSEKEEPING_MANAGER)
   @Action(CasbinAction.READ)
   async getAnalyticsKPIs(
-    @Query() query: any,
+    @Query() query: GetAnalyticsKPIsQueryDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getAnalyticsKPIs(tenantId, hotelId, query);
     return handleNatsResponse(response, 'Failed to get analytics KPIs', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -1132,9 +1217,9 @@ export class HousekeepingController {
   @Resource(CasbinResource.HOUSEKEEPING_MANAGER)
   @Action(CasbinAction.READ)
   async generatePerformanceReport(
-    @Query() query: any,
+    @Query() query: GeneratePerformanceReportQueryDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.generatePerformanceReport(tenantId, hotelId, query);
     return handleNatsResponse(response, 'Failed to generate performance report', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -1155,9 +1240,9 @@ export class HousekeepingController {
   @Action(CasbinAction.READ)
   async getAnalyticsTrends(
     @Param('metricType') metricType: string,
-    @Query() query: any,
+    @Query() query: GetAnalyticsTrendsQueryDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getAnalyticsTrends(metricType, tenantId, hotelId, query);
     return handleNatsResponse(response, 'Failed to get analytics trends', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -1176,9 +1261,9 @@ export class HousekeepingController {
   @Resource(CasbinResource.HOUSEKEEPING_MANAGER)
   @Action(CasbinAction.READ)
   async getAnalyticsComparison(
-    @Query() query: any,
+    @Query() query: GetAnalyticsComparisonQueryDto,
     @Req() req: any
-  ) {
+  ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getAnalyticsComparison(tenantId, hotelId, query);
     return handleNatsResponse(response, 'Failed to get analytics comparison', HttpStatus.INTERNAL_SERVER_ERROR);

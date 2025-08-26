@@ -18,6 +18,11 @@ import { Resource } from '../casbin/decorators/resource.decorator';
 import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource, CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { PaymentService } from '../payment/payment.service';
+import {
+  GetPaymentGatewaysQueryDto,
+  GetHotelPaymentGatewaysQueryDto,
+  GetChainPaymentGatewaysQueryDto
+} from './dto/gateways-query.dto';
 
 @ApiTags('Payment Gateways')
 @ApiBearerAuth()
@@ -39,7 +44,7 @@ export class GatewaysController {
   @ApiResponse({ status: 200, description: 'List of payment gateways' })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  getPaymentGateways(@Query() query: any, @Req() req: any) {
+  getPaymentGateways(@Query() query: GetPaymentGatewaysQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     return this.paymentService.getPaymentGateways({ tenantId, hotelId });
   }
@@ -51,7 +56,7 @@ export class GatewaysController {
   @ApiResponse({ status: 200, description: 'List of hotel-level payment gateways' })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  getHotelPaymentGateways(@Query() query: any, @Req() req: any) {
+  getHotelPaymentGateways(@Query() query: GetHotelPaymentGatewaysQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     return this.paymentService.getHotelPaymentGateways({ tenantId, hotelId });
   }
@@ -63,7 +68,7 @@ export class GatewaysController {
   @ApiResponse({ status: 200, description: 'List of chain-level payment gateways' })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  getChainPaymentGateways(@Query() query: any, @Req() req: any) {
+  getChainPaymentGateways(@Query() query: GetChainPaymentGatewaysQueryDto, @Req() req: any) {
     const { tenantId } = this.getTenantAndHotelId(req, query);
     const chainId = query.chainId || req.user?.chainId;
     return this.paymentService.getChainPaymentGateways({ tenantId, chainId });

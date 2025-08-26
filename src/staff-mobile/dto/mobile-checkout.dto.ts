@@ -176,6 +176,32 @@ export class CheckoutInfoDto {
   isOverdue: boolean;
 }
 
+export class CompleteCheckoutDto {
+  @ApiProperty({ description: 'Final checkout notes', required: false })
+  @IsOptional()
+  @IsString()
+  notes?: string;
+
+  @ApiProperty({ description: 'Final damage assessment', required: false })
+  @IsOptional()
+  @IsArray()
+  damages?: DamageReportDto[];
+
+  @ApiProperty({ description: 'Any additional charges', required: false })
+  @IsOptional()
+  @IsNumber()
+  additionalCharges?: number;
+
+  @ApiProperty({ description: 'Staff verification signature', required: false })
+  @IsOptional()
+  @IsString()
+  staffSignature?: string;
+
+  @ApiProperty({ description: 'Completion timestamp' })
+  @IsDateString()
+  completedAt: string;
+}
+
 export class MobileCheckoutResponse {
   @ApiProperty({ description: 'Checkout operation status' })
   success: boolean;
