@@ -1,6 +1,6 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
-import { firstValueFrom, Observable } from 'rxjs';
+import { Observable } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
 import { AuthUserDto, PolicyDto, UserRoleDto } from './dto/auth-user.dto';
 
@@ -83,24 +83,18 @@ export interface UserPoliciesResponse {
 
 @Injectable()
 export class AuthService {
-  constructor(
-    @Inject(NATS_SERVICE) private readonly natsClient: ClientProxy,
-  ) {}
+  constructor(@Inject(NATS_SERVICE) private readonly natsClient: ClientProxy) {}
 
   // Login with proper NATS pattern
   login(authUserDto: AuthUserDto): Observable<NatsResponse<LoginResponse>> {
-    return this.natsClient.send<NatsResponse<LoginResponse>, AuthUserDto>(
-      'auth.login',
-      authUserDto,
-    );
+    return this.natsClient.send<NatsResponse<LoginResponse>, AuthUserDto>('auth.login', authUserDto);
   }
 
   // Refresh token with proper NATS pattern
   refreshToken(refreshToken: string): Observable<NatsResponse<RefreshTokenResponse>> {
-    return this.natsClient.send<
-      NatsResponse<RefreshTokenResponse>,
-      { refreshToken: string }
-    >('auth.refresh', { refreshToken });
+    return this.natsClient.send<NatsResponse<RefreshTokenResponse>, { refreshToken: string }>('auth.refresh', {
+      refreshToken,
+    });
   }
 
   // Validate permission with proper NATS pattern
@@ -131,34 +125,22 @@ export class AuthService {
 
   // Add policy with proper NATS pattern
   addPolicy(policyDto: PolicyDto): Observable<NatsResponse<PolicyResponse>> {
-    return this.natsClient.send<NatsResponse<PolicyResponse>, PolicyDto>(
-      'auth.policy.add',
-      policyDto,
-    );
+    return this.natsClient.send<NatsResponse<PolicyResponse>, PolicyDto>('auth.policy.add', policyDto);
   }
 
   // Remove policy with proper NATS pattern
   removePolicy(policyDto: PolicyDto): Observable<NatsResponse<PolicyResponse>> {
-    return this.natsClient.send<NatsResponse<PolicyResponse>, PolicyDto>(
-      'auth.policy.remove',
-      policyDto,
-    );
+    return this.natsClient.send<NatsResponse<PolicyResponse>, PolicyDto>('auth.policy.remove', policyDto);
   }
 
   // Add role for user with proper NATS pattern
   addRoleForUser(userRoleDto: UserRoleDto): Observable<NatsResponse<UserRoleResponse>> {
-    return this.natsClient.send<NatsResponse<UserRoleResponse>, UserRoleDto>(
-      'auth.role.add',
-      userRoleDto,
-    );
+    return this.natsClient.send<NatsResponse<UserRoleResponse>, UserRoleDto>('auth.role.add', userRoleDto);
   }
 
   // Remove role for user with proper NATS pattern
   removeRoleForUser(userRoleDto: UserRoleDto): Observable<NatsResponse<UserRoleResponse>> {
-    return this.natsClient.send<NatsResponse<UserRoleResponse>, UserRoleDto>(
-      'auth.role.remove',
-      userRoleDto,
-    );
+    return this.natsClient.send<NatsResponse<UserRoleResponse>, UserRoleDto>('auth.role.remove', userRoleDto);
   }
 
   // Get user policies with proper NATS pattern
@@ -183,42 +165,34 @@ export class AuthService {
 
   // Get roles for user
   getUserRoles(userId: string): Observable<NatsResponse<{ roles: string[] }>> {
-    return this.natsClient.send<
-      NatsResponse<{ roles: string[] }>,
-      { userId: string }
-    >('auth.roles.get', { userId });
+    return this.natsClient.send<NatsResponse<{ roles: string[] }>, { userId: string }>('auth.roles.get', { userId });
   }
 
   // Get all policies
   getAllPolicies(tenantId?: string): Observable<NatsResponse<{ policies: PolicyDto[] }>> {
-    return this.natsClient.send<
-      NatsResponse<{ policies: PolicyDto[] }>,
-      { tenantId?: string }
-    >('auth.policies.getAll', { tenantId });
+    return this.natsClient.send<NatsResponse<{ policies: PolicyDto[] }>, { tenantId?: string }>(
+      'auth.policies.getAll',
+      { tenantId },
+    );
   }
 
   // Get all roles
   getAllRoles(tenantId?: string): Observable<NatsResponse<{ roles: string[] }>> {
-    return this.natsClient.send<
-      NatsResponse<{ roles: string[] }>,
-      { tenantId?: string }
-    >('auth.roles.getAll', { tenantId });
+    return this.natsClient.send<NatsResponse<{ roles: string[] }>, { tenantId?: string }>('auth.roles.getAll', {
+      tenantId,
+    });
   }
 
   // Verify token
   verifyToken(token: string): Observable<NatsResponse<ValidationResponse>> {
-    return this.natsClient.send<
-      NatsResponse<ValidationResponse>,
-      { token: string }
-    >('auth.token.verify', { token });
+    return this.natsClient.send<NatsResponse<ValidationResponse>, { token: string }>('auth.token.verify', { token });
   }
 
   // Logout user
   logout(token: string): Observable<NatsResponse<{ success: boolean; message: string }>> {
-    return this.natsClient.send<
-      NatsResponse<{ success: boolean; message: string }>,
-      { token: string }
-    >('auth.logout', { token });
+    return this.natsClient.send<NatsResponse<{ success: boolean; message: string }>, { token: string }>('auth.logout', {
+      token,
+    });
   }
 
   // Change password
@@ -243,9 +217,9 @@ export class AuthService {
 
   // Reset password
   resetPassword(email: string): Observable<NatsResponse<{ success: boolean; message: string }>> {
-    return this.natsClient.send<
-      NatsResponse<{ success: boolean; message: string }>,
-      { email: string }
-    >('auth.password.reset', { email });
+    return this.natsClient.send<NatsResponse<{ success: boolean; message: string }>, { email: string }>(
+      'auth.password.reset',
+      { email },
+    );
   }
 }

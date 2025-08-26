@@ -4,6 +4,10 @@ import { TenantsService } from './tenants.service';
 import { Public } from '../auth/decorators/public.decorator';
 import { Resource } from '../auth/decorators/resource.decorator';
 import { Action } from '../auth/decorators/action.decorator';
+import {
+  CreateTenantDto,
+  UpdateTenantDto
+} from '../tenants/dto/tenants-request.dto';
 
 @ApiTags('tenants')
 @ApiBearerAuth('JWT-auth')
@@ -36,7 +40,7 @@ export class TenantsController {
   @Action('create')
   @ApiOperation({ summary: 'Create a new tenant' })
   @ApiResponse({ status: 201, description: 'Tenant created successfully' })
-  async create(@Body() createTenantDto: any) {
+  async create(@Body() createTenantDto: CreateTenantDto) {
     return this.tenantsService.create(createTenantDto);
   }
 
@@ -47,7 +51,7 @@ export class TenantsController {
   @ApiParam({ name: 'id', description: 'Tenant ID' })
   @ApiResponse({ status: 200, description: 'Tenant updated successfully' })
   @ApiResponse({ status: 404, description: 'Tenant not found' })
-  async update(@Param('id') id: string, @Body() updateTenantDto: any) {
+  async update(@Param('id') id: string, @Body() updateTenantDto: UpdateTenantDto) {
     return this.tenantsService.update(id, updateTenantDto);
   }
 
@@ -58,7 +62,7 @@ export class TenantsController {
   @ApiParam({ name: 'id', description: 'Tenant ID' })
   @ApiResponse({ status: 200, description: 'Tenant updated successfully' })
   @ApiResponse({ status: 404, description: 'Tenant not found' })
-  async updateFull(@Param('id') id: string, @Body() updateTenantDto: any) {
+  async updateFull(@Param('id') id: string, @Body() updateTenantDto: UpdateTenantDto) {
     return this.tenantsService.update(id, updateTenantDto);
   }
 

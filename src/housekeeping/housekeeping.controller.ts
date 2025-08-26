@@ -372,7 +372,7 @@ export class HousekeepingController {
   @Action(CasbinAction.CREATE)
   async handleCheckoutAutomation(
     @Param('roomId') roomId: string,
-    @Body() checkoutData: { checkoutTime: string; config?: any },
+    @Body() checkoutData: CheckoutAutomationDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, checkoutData);
@@ -388,7 +388,7 @@ export class HousekeepingController {
   @Action(CasbinAction.CREATE)
   async handleCheckinAutomation(
     @Param('roomId') roomId: string,
-    @Body() checkinData: { checkinTime: string; config?: any },
+    @Body() checkinData: CheckinAutomationDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, checkinData);
@@ -417,7 +417,7 @@ export class HousekeepingController {
   @ApiResponse({ status: 200, description: 'Auto-assignment triggered' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.UPDATE)
-  async triggerAutoAssignment(@Body() data: any, @Req() req: any) {
+  async triggerAutoAssignment(@Body() data: TriggerAutoAssignmentDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
     const response = await this.housekeepingService.triggerAutoAssignment(tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to trigger auto-assignment', HttpStatus.BAD_REQUEST);
@@ -428,7 +428,7 @@ export class HousekeepingController {
   @ApiResponse({ status: 200, description: 'Auto-task creation triggered' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.CREATE)
-  async triggerAutoTaskCreation(@Body() data: any, @Req() req: any) {
+  async triggerAutoTaskCreation(@Body() data: TriggerAutoTaskCreationDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
     const response = await this.housekeepingService.triggerAutoTaskCreation(tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to trigger auto-task creation', HttpStatus.BAD_REQUEST);
@@ -465,7 +465,7 @@ export class HousekeepingController {
   @ApiResponse({ status: 200, description: 'Automation settings updated' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.UPDATE)
-  async updateAutomationSettings(@Body() data: any, @Req() req: any) {
+  async updateAutomationSettings(@Body() data: UpdateAutomationSettingsDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
     const response = await this.housekeepingService.updateAutomationSettings(tenantId, hotelId, data.settings);
     return handleNatsResponse(response, 'Failed to update automation settings', HttpStatus.BAD_REQUEST);
@@ -476,7 +476,7 @@ export class HousekeepingController {
   @ApiResponse({ status: 200, description: 'Automation toggled' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.UPDATE)
-  async toggleAutomation(@Body() data: any, @Req() req: any) {
+  async toggleAutomation(@Body() data: ToggleAutomationDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
     const response = await this.housekeepingService.toggleAutomation(tenantId, hotelId, data.enabled);
     return handleNatsResponse(response, 'Failed to toggle automation', HttpStatus.BAD_REQUEST);

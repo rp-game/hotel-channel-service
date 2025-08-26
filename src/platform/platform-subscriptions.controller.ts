@@ -7,6 +7,13 @@ import {
   GetSubscriptionsQueryDto,
   GetRevenueAnalyticsQueryDto
 } from './dto/platform-subscriptions-query.dto';
+import {
+  CreateSubscriptionDto,
+  UpdateSubscriptionDto,
+  ChangeSubscriptionPlanDto,
+  CreatePlanTemplateDto,
+  UpdatePlanTemplateDto
+} from './dto/platform-subscriptions-request.dto';
 
 @ApiTags('Platform Subscriptions')
 @ApiBearerAuth()
@@ -32,14 +39,14 @@ export class PlatformSubscriptionsController {
   @Post()
   @ApiOperation({ summary: 'Create a new subscription' })
   @ApiResponse({ status: 201, description: 'Subscription created successfully' })
-  async createSubscription(@Body() createSubscriptionDto: any) {
+  async createSubscription(@Body() createSubscriptionDto: CreateSubscriptionDto) {
     return this.subscriptionsService.createSubscription(createSubscriptionDto);
   }
 
   @Put(':id')
   @ApiOperation({ summary: 'Update subscription' })
   @ApiResponse({ status: 200, description: 'Subscription updated successfully' })
-  async updateSubscription(@Param('id') id: string, @Body() updateSubscriptionDto: any) {
+  async updateSubscription(@Param('id') id: string, @Body() updateSubscriptionDto: UpdateSubscriptionDto) {
     return this.subscriptionsService.updateSubscription(id, updateSubscriptionDto);
   }
 
@@ -53,7 +60,7 @@ export class PlatformSubscriptionsController {
   @Post(':id/change-plan')
   @ApiOperation({ summary: 'Change subscription plan' })
   @ApiResponse({ status: 200, description: 'Plan changed successfully' })
-  async changeSubscriptionPlan(@Param('id') id: string, @Body() changePlanDto: any) {
+  async changeSubscriptionPlan(@Param('id') id: string, @Body() changePlanDto: ChangeSubscriptionPlanDto) {
     return this.subscriptionsService.changeSubscriptionPlan(id, changePlanDto);
   }
 
@@ -74,14 +81,14 @@ export class PlatformSubscriptionsController {
   @Post('plan-templates')
   @ApiOperation({ summary: 'Create a new plan template' })
   @ApiResponse({ status: 201, description: 'Plan template created successfully' })
-  async createPlanTemplate(@Body() createPlanTemplateDto: any) {
+  async createPlanTemplate(@Body() createPlanTemplateDto: CreatePlanTemplateDto) {
     return this.subscriptionsService.createPlanTemplate(createPlanTemplateDto);
   }
 
   @Put('plan-templates/:id')
   @ApiOperation({ summary: 'Update plan template' })
   @ApiResponse({ status: 200, description: 'Plan template updated successfully' })
-  async updatePlanTemplate(@Param('id') id: string, @Body() updatePlanTemplateDto: any) {
+  async updatePlanTemplate(@Param('id') id: string, @Body() updatePlanTemplateDto: UpdatePlanTemplateDto) {
     return this.subscriptionsService.updatePlanTemplate(id, updatePlanTemplateDto);
   }
 

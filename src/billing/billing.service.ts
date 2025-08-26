@@ -94,36 +94,31 @@ export class BillingService {
   ) {}
 
   // Subscription Management
-  createSubscription(
-    data: Omit<Subscription, 'id'> & { planId: string },
-  ): Observable<NatsResponse<Subscription>> {
-    return this.userServiceClient.send<
-      NatsResponse<Subscription>,
-      Omit<Subscription, 'id'> & { planId: string }
-    >('billing.subscription.create', data);
+  createSubscription(data: Omit<Subscription, 'id'> & { planId: string }): Observable<NatsResponse<Subscription>> {
+    return this.userServiceClient.send<NatsResponse<Subscription>, Omit<Subscription, 'id'> & { planId: string }>(
+      'billing.subscription.create',
+      data,
+    );
   }
 
-  getSubscription(data: {
-    tenantId?: string;
-    subscriptionId?: string;
-  }): Observable<NatsResponse<Subscription>> {
-    return this.userServiceClient.send<
-      NatsResponse<Subscription>,
-      { tenantId?: string; subscriptionId?: string }
-    >('billing.subscription.get', data);
+  getSubscription(data: { tenantId?: string; subscriptionId?: string }): Observable<NatsResponse<Subscription>> {
+    return this.userServiceClient.send<NatsResponse<Subscription>, { tenantId?: string; subscriptionId?: string }>(
+      'billing.subscription.get',
+      data,
+    );
   }
 
   updateSubscription(
     subscriptionId: string,
     updateData: Partial<Subscription>,
   ): Observable<NatsResponse<Subscription>> {
-    return this.userServiceClient.send<
-      NatsResponse<Subscription>,
-      { subscriptionId: string } & Partial<Subscription>
-    >('billing.subscription.update', {
-      subscriptionId,
-      ...updateData,
-    });
+    return this.userServiceClient.send<NatsResponse<Subscription>, { subscriptionId: string } & Partial<Subscription>>(
+      'billing.subscription.update',
+      {
+        subscriptionId,
+        ...updateData,
+      },
+    );
   }
 
   changePlan(
@@ -157,15 +152,13 @@ export class BillingService {
     });
   }
 
-  reactivateSubscription(
-    subscriptionId: string,
-  ): Observable<NatsResponse<Subscription>> {
-    return this.userServiceClient.send<
-      NatsResponse<Subscription>,
-      { subscriptionId: string }
-    >('billing.subscription.reactivate', {
-      subscriptionId,
-    });
+  reactivateSubscription(subscriptionId: string): Observable<NatsResponse<Subscription>> {
+    return this.userServiceClient.send<NatsResponse<Subscription>, { subscriptionId: string }>(
+      'billing.subscription.reactivate',
+      {
+        subscriptionId,
+      },
+    );
   }
 
   listSubscriptions(filters?: {
@@ -200,13 +193,8 @@ export class BillingService {
   }
 
   // Usage Tracking
-  trackUsage(
-    data: Omit<UsageRecord, 'id'>,
-  ): Observable<NatsResponse<UsageRecord>> {
-    return this.userServiceClient.send<
-      NatsResponse<UsageRecord>,
-      Omit<UsageRecord, 'id'>
-    >('billing.usage.track', data);
+  trackUsage(data: Omit<UsageRecord, 'id'>): Observable<NatsResponse<UsageRecord>> {
+    return this.userServiceClient.send<NatsResponse<UsageRecord>, Omit<UsageRecord, 'id'>>('billing.usage.track', data);
   }
 
   getUsage(
@@ -263,9 +251,7 @@ export class BillingService {
     tenantId: string,
     metric: string,
     currentUsage: number,
-  ): Observable<
-    NatsResponse<{ enforced: boolean; action: string; message: string }>
-  > {
+  ): Observable<NatsResponse<{ enforced: boolean; action: string; message: string }>> {
     return this.userServiceClient.send<
       NatsResponse<{ enforced: boolean; action: string; message: string }>,
       { tenantId: string; metric: string; currentUsage: number }
@@ -277,24 +263,20 @@ export class BillingService {
   }
 
   // Payment Methods
-  createPaymentMethod(
-    data: Omit<PaymentMethod, 'id'>,
-  ): Observable<NatsResponse<PaymentMethod>> {
-    return this.userServiceClient.send<
-      NatsResponse<PaymentMethod>,
-      Omit<PaymentMethod, 'id'>
-    >('billing.payment_method.create', data);
+  createPaymentMethod(data: Omit<PaymentMethod, 'id'>): Observable<NatsResponse<PaymentMethod>> {
+    return this.userServiceClient.send<NatsResponse<PaymentMethod>, Omit<PaymentMethod, 'id'>>(
+      'billing.payment_method.create',
+      data,
+    );
   }
 
-  getPaymentMethods(
-    subscriptionId: string,
-  ): Observable<NatsResponse<PaymentMethod[]>> {
-    return this.userServiceClient.send<
-      NatsResponse<PaymentMethod[]>,
-      { subscriptionId: string }
-    >('billing.payment_method.get', {
-      subscriptionId,
-    });
+  getPaymentMethods(subscriptionId: string): Observable<NatsResponse<PaymentMethod[]>> {
+    return this.userServiceClient.send<NatsResponse<PaymentMethod[]>, { subscriptionId: string }>(
+      'billing.payment_method.get',
+      {
+        subscriptionId,
+      },
+    );
   }
 
   setDefaultPaymentMethod(
@@ -310,9 +292,7 @@ export class BillingService {
     });
   }
 
-  deletePaymentMethod(
-    paymentMethodId: string,
-  ): Observable<NatsResponse<{ success: boolean; message: string }>> {
+  deletePaymentMethod(paymentMethodId: string): Observable<NatsResponse<{ success: boolean; message: string }>> {
     return this.userServiceClient.send<
       NatsResponse<{ success: boolean; message: string }>,
       { paymentMethodId: string }
@@ -323,17 +303,11 @@ export class BillingService {
 
   // Invoices
   createInvoice(data: Omit<Invoice, 'id'>): Observable<NatsResponse<Invoice>> {
-    return this.userServiceClient.send<
-      NatsResponse<Invoice>,
-      Omit<Invoice, 'id'>
-    >('billing.invoice.create', data);
+    return this.userServiceClient.send<NatsResponse<Invoice>, Omit<Invoice, 'id'>>('billing.invoice.create', data);
   }
 
   getInvoice(invoiceId: string): Observable<NatsResponse<Invoice>> {
-    return this.userServiceClient.send<
-      NatsResponse<Invoice>,
-      { invoiceId: string }
-    >('billing.invoice.get', {
+    return this.userServiceClient.send<NatsResponse<Invoice>, { invoiceId: string }>('billing.invoice.get', {
       invoiceId,
     });
   }
@@ -379,9 +353,7 @@ export class BillingService {
   payInvoice(
     invoiceId: string,
     paymentData: { paymentMethodId: string; amount?: number },
-  ): Observable<
-    NatsResponse<{ success: boolean; transactionId: string; paidAt: string }>
-  > {
+  ): Observable<NatsResponse<{ success: boolean; transactionId: string; paidAt: string }>> {
     return this.userServiceClient.send<
       NatsResponse<{ success: boolean; transactionId: string; paidAt: string }>,
       { invoiceId: string; paymentMethodId: string; amount?: number }
@@ -405,17 +377,14 @@ export class BillingService {
   }
 
   // Analytics and Reporting
-  getBillingAnalytics(
-    tenantId?: string,
-    period?: string,
-  ): Observable<NatsResponse<BillingStats>> {
-    return this.userServiceClient.send<
-      NatsResponse<BillingStats>,
-      { tenantId?: string; period?: string }
-    >('billing.analytics.get', {
-      tenantId,
-      period,
-    });
+  getBillingAnalytics(tenantId?: string, period?: string): Observable<NatsResponse<BillingStats>> {
+    return this.userServiceClient.send<NatsResponse<BillingStats>, { tenantId?: string; period?: string }>(
+      'billing.analytics.get',
+      {
+        tenantId,
+        period,
+      },
+    );
   }
 
   getRevenueReport(

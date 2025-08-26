@@ -18,6 +18,10 @@ import {
   CreatePlatformPaymentResponseDto,
   PlatformRevenueStatsResponseDto
 } from './dto/platform-billing-response.dto';
+import {
+  CreatePlatformInvoiceDto,
+  CreatePlatformPaymentDto
+} from './dto/platform-billing-request.dto';
 
 @ApiTags('Platform Billing')
 @ApiBearerAuth()
@@ -57,7 +61,7 @@ export class PlatformBillingController {
   @Post('invoices')
   @ApiOperation({ summary: 'Create a new platform invoice' })
   @ApiResponse({ status: 201, description: 'Invoice created successfully', type: CreatePlatformInvoiceResponseDto })
-  async createInvoice(@Body() createInvoiceDto: any) {
+  async createInvoice(@Body() createInvoiceDto: CreatePlatformInvoiceDto) {
     return this.platformBillingService.createInvoice(createInvoiceDto);
   }
 
@@ -71,7 +75,7 @@ export class PlatformBillingController {
   @Post('payments')
   @ApiOperation({ summary: 'Create a new platform payment' })
   @ApiResponse({ status: 201, description: 'Payment created successfully', type: CreatePlatformPaymentResponseDto })
-  async createPayment(@Body() createPaymentDto: any) {
+  async createPayment(@Body() createPaymentDto: CreatePlatformPaymentDto) {
     return this.platformBillingService.createPayment(createPaymentDto);
   }
 

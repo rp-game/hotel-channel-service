@@ -1,25 +1,25 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
-import { ConfigService } from '@nestjs/config';
-import { firstValueFrom } from 'rxjs';
+import { Injectable, Logger, Inject } from '@nestjs/common';
+import { ClientProxy } from '@nestjs/microservices';
+import { firstValueFrom, timeout, catchError, throwError } from 'rxjs';
 
 @Injectable()
 export class PlatformBillingService {
   private readonly logger = new Logger(PlatformBillingService.name);
-  private readonly financialServiceUrl: string;
 
   constructor(
-    private readonly httpService: HttpService,
-    private readonly configService: ConfigService,
-  ) {
-    this.financialServiceUrl = this.configService.get<string>('FINANCIAL_SERVICE_URL') || 'http://financial-service:3006';
+    @Inject('USER_SERVICE') private readonly userClient: ClientProxy,
+  ) {}
+
+  private handleNatsError(error: any) {
+    this.logger.error(`NATS request failed: ${error.message}`, error.stack);
+    return throwError(() => error);
   }
 
   async getDashboardOverview(tenantId?: string) {
     try {
       const params = tenantId ? { tenantId } : {};
       const response = await firstValueFrom(
-        this.httpService.get(`${this.financialServiceUrl}/platform-billing/dashboard/overview`, { params })
+        this.userClient.send('billing.invoice.list', params).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
