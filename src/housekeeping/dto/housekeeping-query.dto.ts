@@ -42,12 +42,18 @@ export class GetAmenityQueryDto extends BaseHousekeepingQueryDto {}
 
 // Cleaning Tasks Query DTOs
 export class ListCleaningTasksQueryDto extends BaseHousekeepingQueryDto {
-  @ApiPropertyOptional({ description: 'Filter by task status', enum: ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] })
+  @ApiPropertyOptional({
+    description: 'Filter by task status',
+    enum: ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'],
+  })
   @IsOptional()
   @IsEnum(['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'])
   status?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by task type', enum: ['CLEANING', 'MAINTENANCE', 'INSPECTION', 'DEEP_CLEAN'] })
+  @ApiPropertyOptional({
+    description: 'Filter by task type',
+    enum: ['CLEANING', 'MAINTENANCE', 'INSPECTION', 'DEEP_CLEAN'],
+  })
   @IsOptional()
   @IsEnum(['CLEANING', 'MAINTENANCE', 'INSPECTION', 'DEEP_CLEAN'])
   type?: string;
@@ -369,6 +375,11 @@ export class GetAnalyticsKPIsQueryDto extends BaseHousekeepingQueryDto {
   @IsOptional()
   @IsDateString()
   endDate?: string;
+
+  @ApiPropertyOptional({ description: 'Dashboard period', enum: ['TODAY', 'WEEK', 'MONTH', 'YEAR'] })
+  @IsOptional()
+  @IsEnum(['TODAY', 'WEEK', 'MONTH', 'YEAR'])
+  period?: string;
 }
 
 export class GeneratePerformanceReportQueryDto extends BaseHousekeepingQueryDto {
@@ -396,6 +407,21 @@ export class GeneratePerformanceReportQueryDto extends BaseHousekeepingQueryDto 
   @IsOptional()
   @IsEnum(['JSON', 'PDF', 'EXCEL'])
   format?: string;
+
+  @ApiPropertyOptional({ description: 'Include staff breakdown' })
+  @IsOptional()
+  @IsBoolean()
+  includeStaffBreakdown?: boolean;
+
+  @ApiPropertyOptional({ description: 'Include room type analysis' })
+  @IsOptional()
+  @IsBoolean()
+  includeRoomTypeAnalysis?: boolean;
+
+  @ApiPropertyOptional({ description: 'Include efficiency metrics' })
+  @IsOptional()
+  @IsBoolean()
+  includeEfficiencyMetrics?: boolean;
 }
 
 export class GetAnalyticsTrendsQueryDto extends BaseHousekeepingQueryDto {
@@ -413,6 +439,19 @@ export class GetAnalyticsTrendsQueryDto extends BaseHousekeepingQueryDto {
   @IsOptional()
   @IsEnum(['HOUR', 'DAY', 'WEEK', 'MONTH'])
   granularity?: string;
+
+  @ApiPropertyOptional({ description: 'Dashboard period', enum: ['TODAY', 'WEEK', 'MONTH', 'YEAR'] })
+  @IsOptional()
+  @IsEnum(['TODAY', 'WEEK', 'MONTH', 'YEAR'])
+  period?: string;
+
+  @IsOptional()
+  @IsString()
+  staffId?: string;
+
+  @IsOptional()
+  @IsString()
+  roomType?: string;
 }
 
 export class GetAnalyticsComparisonQueryDto extends BaseHousekeepingQueryDto {

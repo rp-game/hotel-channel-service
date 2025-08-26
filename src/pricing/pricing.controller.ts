@@ -57,8 +57,19 @@ export class PricingController {
   async getRates(
     @Query() query: GetRateCalendarQueryDto,
   ) {
-    const tenantId = query.tenantId;
-    return this.pricingService.getRates(tenantId!, query);
+    const mappedQuery = {
+      tenantId: query.tenantId!,
+      hotelId: query.hotelId!,
+      roomTypeId: query.roomType,
+      checkIn: query.startDate,
+      checkOut: query.endDate,
+      guests: 1,
+      channel: 'web',
+      page: 1,
+      limit: 50
+    };
+    
+    return this.pricingService.getRates(query.tenantId!, mappedQuery);
   }
 
   @Post('rates/calculate')

@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Put, Delete, Body, Query, Param, UseGuards, Req, HttpStatus } from '@nestjs/common';
-import { InventoryService } from './inventory.service';
+import { InventoryService, UpdateRoomRequest, FindAvailableRoomsRequest, CheckAvailabilityRequest, BookingRequest, GetRoomStatusRequest, CreateRoomTypeRequest, GetAlternativeRoomsRequest } from './inventory.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Public } from '../auth/decorators/public.decorator';
 import { ApiTags, ApiOperation, ApiQuery, ApiBody, ApiResponse } from '@nestjs/swagger';
@@ -68,6 +68,7 @@ export class InventoryController {
     @Req() req?: any,
   ) {
     const params = {
+      id,
       tenantId: tenantId || req.user?.tenantId,
     };
     
@@ -91,7 +92,14 @@ export class InventoryController {
       roomData.hotelId = req.user.hotelId;
     }
     
-    return this.inventoryService.createRoom(roomData);
+    const createRoomRequest = {
+      ...roomData,
+      maxOccupancy: roomData.maxOccupancy || 1,
+      baseRate: (roomData as CreateRoomDto & { baseRate?: number }).baseRate || 0,
+      createdBy: req.user?.userId
+    };
+    
+    return this.inventoryService.createRoom(createRoomRequest);
   }
 
   @Put('rooms/:id')
@@ -105,11 +113,13 @@ export class InventoryController {
     @Query('tenantId') tenantId?: string,
     @Req() req?: any,
   ) {
-    const params = {
+    const updateRoomRequest: UpdateRoomRequest = {
+      ...roomData,
       tenantId: tenantId || req.user?.tenantId,
+      status: roomData.status?.toLowerCase() as 'available' | 'occupied' | 'maintenance' | 'out_of_order' | 'cleaning'
     };
     
-    return this.inventoryService.updateRoom(id, roomData, params);
+    return this.inventoryService.updateRoom(id, updateRoomRequest);
   }
 
   @Delete('rooms/:id')
@@ -139,11 +149,18 @@ export class InventoryController {
     @Req() req: any,
   ) {
     // Nếu tenantId không được cung cấp trong query, sử dụng từ token
-    if (!query.tenantId && req.user?.tenantId) {
-      query.tenantId = req.user.tenantId;
-    }
+    const tenantId = query.tenantId || req.user?.tenantId;
     
-    return this.inventoryService.findAvailableRooms(query);
+    const findRequest: FindAvailableRoomsRequest = {
+      tenantId,
+      hotelId: query.hotelId,
+      checkInDate: query.date.toISOString().split('T')[0] + ' ' + query.startTime,
+      checkOutDate: query.date.toISOString().split('T')[0] + ' ' + query.endTime,
+      guestCount: 1, // Default guest count
+      roomTypeId: query.roomTypeId
+    };
+    
+    return this.inventoryService.findAvailableRooms(findRequest);
   }
 
   @Get('rooms/check-availability')
@@ -156,11 +173,17 @@ export class InventoryController {
     @Req() req: any,
   ) {
     // Nếu tenantId không được cung cấp trong query, sử dụng từ token
-    if (!query.tenantId && req.user?.tenantId) {
-      query.tenantId = req.user.tenantId;
-    }
+    const tenantId = query.tenantId || req.user?.tenantId;
     
-    return this.inventoryService.checkRoomAvailability(query);
+    const checkRequest: CheckAvailabilityRequest = {
+      tenantId,
+      hotelId: query.hotelId,
+      roomId: query.roomId,
+      checkInDate: query.date.toISOString().split('T')[0] + ' ' + query.startTime,
+      checkOutDate: query.date.toISOString().split('T')[0] + ' ' + query.endTime
+    };
+    
+    return this.inventoryService.checkRoomAvailability(checkRequest);
   }
 
   @Post('rooms/book')
@@ -174,11 +197,21 @@ export class InventoryController {
     @Req() req: any,
   ) {
     // Nếu tenantId không được cung cấp trong body, sử dụng từ token
-    if (!bookingData.tenantId && req.user?.tenantId) {
-      bookingData.tenantId = req.user.tenantId;
-    }
+    const tenantId = bookingData.tenantId || req.user?.tenantId;
     
-    return this.inventoryService.bookRoom(bookingData);
+    const bookingRequest: BookingRequest = {
+      tenantId,
+      hotelId: bookingData.hotelId,
+      roomId: bookingData.roomId,
+      guestId: bookingData.bookingId, // Using bookingId as guestId for now
+      checkInDate: bookingData.date.toISOString().split('T')[0] + ' ' + bookingData.startTime,
+      checkOutDate: bookingData.date.toISOString().split('T')[0] + ' ' + bookingData.endTime,
+      guestCount: 1, // Default guest count
+      rate: 0, // Default rate
+      bookedBy: req.user?.userId
+    };
+    
+    return this.inventoryService.bookRoom(bookingRequest);
   }
 
   @Post('rooms/cancel')
@@ -209,11 +242,15 @@ export class InventoryController {
     @Req() req: any,
   ) {
     // Nếu tenantId không được cung cấp trong query, sử dụng từ token
-    if (!query.tenantId && req.user?.tenantId) {
-      query.tenantId = req.user.tenantId;
-    }
+    const tenantId = query.tenantId || req.user?.tenantId;
     
-    return this.inventoryService.getRoomStatusByDate(query);
+    const statusRequest: GetRoomStatusRequest = {
+      tenantId,
+      hotelId: query.hotelId,
+      date: query.date.toISOString().split('T')[0] // Convert Date to string format
+    };
+    
+    return this.inventoryService.getRoomStatusByDate(statusRequest);
   }
 
   // Room Types Management Endpoints
@@ -246,14 +283,17 @@ export class InventoryController {
     @Body() roomTypeData: CreateRoomTypeDto,
     @Req() req: any,
   ) {
-    if (!roomTypeData.tenantId && req.user?.tenantId) {
-      roomTypeData.tenantId = req.user.tenantId;
-    }
-    if (!roomTypeData.hotelId && req.user?.hotelId) {
-      roomTypeData.hotelId = req.user.hotelId;
-    }
+    const tenantId = roomTypeData.tenantId || req.user?.tenantId;
+    const hotelId = roomTypeData.hotelId || req.user?.hotelId;
     
-    return this.inventoryService.createRoomType(roomTypeData);
+    const roomTypeRequest: CreateRoomTypeRequest = {
+      ...roomTypeData,
+      tenantId,
+      hotelId,
+      description: roomTypeData.description || '' // Provide default empty string if not provided
+    };
+    
+    return this.inventoryService.createRoomType(roomTypeRequest);
   }
 
   @Put('room-types/:id')
@@ -307,12 +347,19 @@ export class InventoryController {
     @Query('tenantId') tenantId?: string,
     @Query('hotelId') hotelId?: string,
     @Query('conflictId') conflictId?: string,
+    @Query('originalRoomId') originalRoomId?: string,
+    @Query('checkInDate') checkInDate?: string,
+    @Query('checkOutDate') checkOutDate?: string,
+    @Query('guestCount') guestCount?: number,
     @Req() req?: any,
   ) {
-    const params = {
+    const params: GetAlternativeRoomsRequest = {
       tenantId: tenantId || req.user?.tenantId,
       hotelId: hotelId || req.user?.hotelId,
-      conflictId,
+      originalRoomId: originalRoomId || conflictId || '', // Use conflictId as fallback
+      checkInDate: checkInDate || new Date().toISOString().split('T')[0],
+      checkOutDate: checkOutDate || new Date(Date.now() + 24*60*60*1000).toISOString().split('T')[0], // Tomorrow
+      guestCount: guestCount || 1
     };
     
     return this.inventoryService.getAlternativeRooms(params);
