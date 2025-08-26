@@ -1,24 +1,67 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { HttpService } from '@nestjs/axios';
-import { ConfigService } from '@nestjs/config';
-import { firstValueFrom } from 'rxjs';
+import { Injectable, Logger, Inject } from '@nestjs/common';
+import { ClientProxy } from '@nestjs/microservices';
+import { firstValueFrom, timeout, catchError, throwError } from 'rxjs';
+
+// NATS Response type
+interface NatsResponse<T = any> {
+  success: boolean;
+  data?: T;
+  error?: {
+    vi: string;
+    en: string;
+  };
+}
+
+// Billing/Subscription DTOs matching user service billing handlers
+interface SubscriptionDto {
+  id: string;
+  tenantId: string;
+  planId: string;
+  status: 'ACTIVE' | 'INACTIVE' | 'CANCELLED' | 'PENDING';
+  currentPeriodStart: Date;
+  currentPeriodEnd: Date;
+  amount: number;
+  currency: string;
+}
+
+interface CreateSubscriptionDto {
+  tenantId: string;
+  planId: string;
+  paymentMethodId?: string;
+  trialPeriodDays?: number;
+}
+
+interface UpdateSubscriptionDto {
+  planId?: string;
+  paymentMethodId?: string;
+  status?: string;
+}
+
+interface SubscriptionQueryDto {
+  tenantId?: string;
+  status?: string;
+  planId?: string;
+  page?: number;
+  limit?: number;
+}
 
 @Injectable()
 export class PlatformSubscriptionsService {
   private readonly logger = new Logger(PlatformSubscriptionsService.name);
-  private readonly userServiceUrl: string;
 
   constructor(
-    private readonly httpService: HttpService,
-    private readonly configService: ConfigService,
-  ) {
-    this.userServiceUrl = this.configService.get<string>('USER_SERVICE_URL') || 'http://user-service:3001';
+    @Inject('USER_SERVICE') private readonly userClient: ClientProxy,
+  ) {}
+
+  private handleNatsError(error: any) {
+    this.logger.error(`NATS request failed: ${error.message}`, error.stack);
+    return throwError(() => error);
   }
 
-  async getSubscriptions(query: any) {
+  async getSubscriptions(query: SubscriptionQueryDto) {
     try {
       const response = await firstValueFrom(
-        this.httpService.get(`${this.userServiceUrl}/platform/subscriptions`, { params: query })
+        this.userClient.send<NatsResponse<SubscriptionDto[]>, SubscriptionQueryDto>('billing.subscription.list', query).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -30,7 +73,7 @@ export class PlatformSubscriptionsService {
   async getSubscriptionById(id: string) {
     try {
       const response = await firstValueFrom(
-        this.httpService.get(`${this.userServiceUrl}/platform/subscriptions/${id}`)
+        this.userClient.send<any, any>('billing.subscription.get', { id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -42,7 +85,7 @@ export class PlatformSubscriptionsService {
   async createSubscription(createSubscriptionDto: any) {
     try {
       const response = await firstValueFrom(
-        this.httpService.post(`${this.userServiceUrl}/platform/subscriptions`, createSubscriptionDto)
+        this.userClient.send<any, any>('billing.subscription.create', createSubscriptionDto).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -54,7 +97,7 @@ export class PlatformSubscriptionsService {
   async updateSubscription(id: string, updateSubscriptionDto: any) {
     try {
       const response = await firstValueFrom(
-        this.httpService.put(`${this.userServiceUrl}/platform/subscriptions/${id}`, updateSubscriptionDto)
+        this.userClient.send<any, any>('billing.subscription.update', { id, ...updateSubscriptionDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -66,7 +109,7 @@ export class PlatformSubscriptionsService {
   async cancelSubscription(id: string) {
     try {
       const response = await firstValueFrom(
-        this.httpService.delete(`${this.userServiceUrl}/platform/subscriptions/${id}`)
+        this.userClient.send<any, any>('billing.subscription.cancel', { id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {

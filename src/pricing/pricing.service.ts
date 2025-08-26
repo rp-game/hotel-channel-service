@@ -1,45 +1,88 @@
-import { HttpService } from '@nestjs/axios';
-import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { firstValueFrom } from 'rxjs';
+import { Injectable, Logger, Inject } from '@nestjs/common';
+import { ClientProxy } from '@nestjs/microservices';
+import { firstValueFrom, timeout, catchError, throwError } from 'rxjs';
+
+// NATS Response type
+interface NatsResponse<T = any> {
+  success: boolean;
+  data?: T;
+  error?: {
+    vi: string;
+    en: string;
+  };
+}
+
+// Pricing DTOs matching pricing service handlers
+interface RateQueryDto {
+  tenantId: string;
+  hotelId: string;
+  roomTypeId?: string;
+  checkIn?: string;
+  checkOut?: string;
+  guests?: number;
+  channel?: string;
+  page?: number;
+  limit?: number;
+}
+
+interface RateResponse {
+  id: string;
+  hotelId: string;
+  roomTypeId: string;
+  baseRate: number;
+  currency: string;
+  validFrom: Date;
+  validTo: Date;
+  restrictions?: any;
+}
+
+interface CalculateRateDto {
+  hotelId: string;
+  roomTypeId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  channel?: string;
+  modifiers?: any[];
+}
+
+interface CalculatedRateResponse {
+  baseRate: number;
+  totalRate: number;
+  breakdown: any;
+  currency: string;
+  taxes: any;
+}
 
 @Injectable()
 export class PricingService {
   private readonly logger = new Logger(PricingService.name);
-  private readonly pricingServiceUrl: string;
 
   constructor(
-    private readonly httpService: HttpService,
-    private readonly configService: ConfigService,
-  ) {
-    this.pricingServiceUrl = this.configService.get<string>('PRICING_SERVICE_URL') || 'http://pricing-service:3000';
+    @Inject('PRICING_SERVICE') private readonly pricingClient: ClientProxy,
+  ) {}
+
+  private handleNatsError(error: any) {
+    this.logger.error(`NATS request failed: ${error.message}`, error.stack);
+    return throwError(() => error);
   }
 
   /**
    * Get room rates based on criteria
    */
-  async getRates(tenantId: string, query: any) {
-    this.logger.log(`Getting rates for tenant ${tenantId} with query: ${JSON.stringify(query)}`);
-    
-    const { hotelId, roomTypeId, checkIn, checkOut, guests, channel, page, limit } = query;
-    
-    const params = new URLSearchParams();
-    params.append('tenantId', tenantId);
-    params.append('hotelId', hotelId);
-    
-    if (roomTypeId) params.append('roomTypeId', roomTypeId);
-    if (checkIn) params.append('checkIn', checkIn);
-    if (checkOut) params.append('checkOut', checkOut);
-    if (guests) params.append('guests', guests);
-    if (channel) params.append('channel', channel);
-    if (page) params.append('page', page);
-    if (limit) params.append('limit', limit);
-    
-    const url = `${this.pricingServiceUrl}/rates?${params.toString()}`;
+  async getRates(tenantId: string, query: RateQueryDto) {
+    this.logger.log(`Getting rates for tenant ${tenantId} via NATS`);
     
     try {
-      const response = await firstValueFrom(this.httpService.get(url));
-      return response.data;
+      return await firstValueFrom(
+        this.pricingClient.send<NatsResponse<RateResponse[]>, RateQueryDto>('pricing.rates.get', {
+          tenantId,
+          ...query
+        }).pipe(
+          timeout(10000),
+          catchError(this.handleNatsError.bind(this))
+        )
+      );
     } catch (error) {
       this.logger.error(`Error getting rates: ${error.message}`, error.stack);
       throw error;
@@ -56,7 +99,7 @@ export class PricingService {
     
     try {
       const response = await firstValueFrom(
-        this.httpService.post(url, { tenantId, ...calculateRateDto }),
+        this.pricingClient.send<any, any>('pricing.rates.calculate', { tenantId, ...calculateRateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))),
       );
       return response.data;
     } catch (error) {
@@ -75,7 +118,7 @@ export class PricingService {
     
     try {
       const response = await firstValueFrom(
-        this.httpService.put(url, { tenantId, ...updateRateDto }),
+        this.pricingClient.send<any, any>('pricing.rates.update', { tenantId, ...updateRateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))),
       );
       return response.data;
     } catch (error) {
@@ -94,7 +137,7 @@ export class PricingService {
     
     try {
       const response = await firstValueFrom(
-        this.httpService.post(url, { tenantId, ...syncRatesDto }),
+        this.pricingClient.send<any, any>('pricing.rates.sync', { tenantId, ...syncRatesDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))),
       );
       return response.data;
     } catch (error) {
@@ -126,7 +169,7 @@ export class PricingService {
     const url = `${this.pricingServiceUrl}/promotions?${params.toString()}`;
     
     try {
-      const response = await firstValueFrom(this.httpService.get(url));
+      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.rates.get', params).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
       return response.data;
     } catch (error) {
       this.logger.error(`Error getting promotions: ${error.message}`, error.stack);
@@ -143,7 +186,7 @@ export class PricingService {
     const url = `${this.pricingServiceUrl}/promotions/${id}?tenantId=${tenantId}`;
     
     try {
-      const response = await firstValueFrom(this.httpService.get(url));
+      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.rates.get', params).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
       return response.data;
     } catch (error) {
       this.logger.error(`Error getting promotion: ${error.message}`, error.stack);
@@ -198,7 +241,7 @@ export class PricingService {
     const url = `${this.pricingServiceUrl}/promotions/${id}?tenantId=${tenantId}`;
     
     try {
-      const response = await firstValueFrom(this.httpService.delete(url));
+      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.rates.delete', { tenantId, id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
       return response.data;
     } catch (error) {
       this.logger.error(`Error deleting promotion: ${error.message}`, error.stack);
@@ -234,7 +277,7 @@ export class PricingService {
     const url = `${this.pricingServiceUrl}/rates/${id}?tenantId=${tenantId}`;
     
     try {
-      const response = await firstValueFrom(this.httpService.get(url));
+      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.rates.get', params).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
       return response.data;
     } catch (error) {
       this.logger.error(`Error getting rate: ${error.message}`, error.stack);
@@ -271,7 +314,7 @@ export class PricingService {
     
     try {
       const response = await firstValueFrom(
-        this.httpService.put(url, { tenantId, ...updateRateDto }),
+        this.pricingClient.send<any, any>('pricing.rates.update', { tenantId, ...updateRateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))),
       );
       return response.data;
     } catch (error) {
@@ -289,7 +332,7 @@ export class PricingService {
     const url = `${this.pricingServiceUrl}/rates/${id}?tenantId=${tenantId}`;
     
     try {
-      const response = await firstValueFrom(this.httpService.delete(url));
+      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.rates.delete', { tenantId, id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
       return response.data;
     } catch (error) {
       this.logger.error(`Error deleting rate: ${error.message}`, error.stack);
@@ -316,7 +359,7 @@ export class PricingService {
     const url = `${this.pricingServiceUrl}/rates/room-type/${roomTypeId}?${params.toString()}`;
     
     try {
-      const response = await firstValueFrom(this.httpService.get(url));
+      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.rates.get', params).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
       return response.data;
     } catch (error) {
       this.logger.error(`Error getting rates by room type: ${error.message}`, error.stack);

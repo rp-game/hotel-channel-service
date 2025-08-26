@@ -2,6 +2,7 @@ import { Injectable, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
+import { CreateUserDto } from './dto/users-request.dto';
 
 // Types from user-service
 export interface NatsResponse<T = any> {
@@ -62,10 +63,10 @@ export class UsersService {
     }
   }
 
-  async create(createUserDto: any) {
+  async create(createUserDto: CreateUserDto) {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ user: any }>, any>(
+        this.natsClient.send<NatsResponse<{ user: any }>, CreateUserDto>(
           'user.create',
           createUserDto,
         ),

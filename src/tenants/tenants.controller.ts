@@ -11,20 +11,11 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { TenantsService } from './tenants.service';
-
-export interface CreateTenantDto {
-  name: string;
-  type: 'HOTEL' | 'HOTEL_CHAIN' | 'INDEPENDENT';
-  contactEmail: string;
-  contactPhone: string;
-  address: string;
-  city: string;
-  country: string;
-  subscriptionPlan: 'BASIC' | 'PREMIUM' | 'ENTERPRISE';
-  status: 'ACTIVE' | 'INACTIVE' | 'PENDING' | 'SUSPENDED';
-}
-
-export interface UpdateTenantDto extends Partial<CreateTenantDto> {}
+import {
+  CreateTenantDto,
+  UpdateTenantDto,
+  UpdateTenantSettingsDto
+} from './dto/tenants-request.dto';
 
 @Controller('tenants')
 @UseGuards(JwtAuthGuard)
@@ -72,7 +63,7 @@ export class TenantsController {
   @Post(':id/settings')
   async updateTenantSettings(
     @Param('id') id: string,
-    @Body() settings: any,
+    @Body() settings: UpdateTenantSettingsDto,
   ) {
     return this.tenantsService.updateTenantSettings(id, settings);
   }

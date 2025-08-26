@@ -11,25 +11,25 @@ export const SERVICES = {
       ROOMS: '/rooms',
       ROOM_AVAILABILITY: '/room-availability',
       ROOM_TYPES: '/room-types',
-    }
+    },
   },
   BOOKING: {
-    NAME: 'BOOKING_SERVICE', 
+    NAME: 'BOOKING_SERVICE',
     BASE_URL: process.env.BOOKING_SERVICE_URL || 'http://sazi-booking-service:3000',
     ENDPOINTS: {
       BOOKINGS: '/bookings',
       CHECK_IN: '/check-in',
       CHECK_OUT: '/check-out',
-    }
+    },
   },
   PAYMENT: {
     NAME: 'PAYMENT_SERVICE',
-    BASE_URL: process.env.PAYMENT_SERVICE_URL || 'http://localhost:3005', 
+    BASE_URL: process.env.PAYMENT_SERVICE_URL || 'http://localhost:3005',
     ENDPOINTS: {
       PAYMENTS: '/payments',
       INVOICES: '/invoices',
       TRANSACTIONS: '/transactions',
-    }
+    },
   },
   USER: {
     NAME: 'USER_SERVICE',
@@ -38,16 +38,16 @@ export const SERVICES = {
       USERS: '/users',
       TENANTS: '/tenants',
       AUTH: '/auth',
-    }
+    },
   },
   AUTH: {
-    NAME: 'AUTH_SERVICE', 
+    NAME: 'AUTH_SERVICE',
     BASE_URL: process.env.AUTH_SERVICE_URL || 'http://localhost:3001',
     ENDPOINTS: {
       LOGIN: '/auth/login',
-      REFRESH: '/auth/refresh', 
+      REFRESH: '/auth/refresh',
       VALIDATE: '/auth/validate-permission',
-    }
+    },
   },
   CRM: {
     NAME: 'CRM_SERVICE',
@@ -56,16 +56,16 @@ export const SERVICES = {
       CUSTOMERS: '/customers',
       INTERACTIONS: '/interactions',
       LOYALTY: '/loyalty',
-    }
+    },
   },
   PRICING: {
     NAME: 'PRICING_SERVICE',
     BASE_URL: process.env.PRICING_SERVICE_URL || 'http://sazi-pricing-service:3000',
     ENDPOINTS: {
       RATES: '/rates',
-      PROMOTIONS: '/promotions', 
+      PROMOTIONS: '/promotions',
       ANALYTICS: '/analytics',
-    }
+    },
   },
   HOUSEKEEPING: {
     NAME: 'HOUSEKEEPING_SERVICE',
@@ -74,7 +74,7 @@ export const SERVICES = {
       TASKS: '/tasks',
       AMENITIES: '/amenities',
       STAFF: '/staff',
-    }
+    },
   },
   REPORT: {
     NAME: 'REPORT_SERVICE',
@@ -82,8 +82,8 @@ export const SERVICES = {
     ENDPOINTS: {
       REPORTS: '/reports',
       ANALYTICS: '/analytics',
-    }
-  }
+    },
+  },
 } as const;
 
 // HTTP Client Configuration

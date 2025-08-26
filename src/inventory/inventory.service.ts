@@ -209,12 +209,14 @@ export class InventoryService {
   constructor(@Inject(NATS_SERVICE) private readonly natsClient: ClientProxy) {}
 
   // Room Management
-  getAllRooms(params: FindRoomsRequest): Observable<NatsResponse<{
-    rooms: Room[];
-    total: number;
-    page: number;
-    limit: number;
-  }>> {
+  getAllRooms(params: FindRoomsRequest): Observable<
+    NatsResponse<{
+      rooms: Room[];
+      total: number;
+      page: number;
+      limit: number;
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         rooms: Room[];
@@ -227,42 +229,38 @@ export class InventoryService {
   }
 
   getRoom(id: string, params: GetRoomRequest): Observable<NatsResponse<Room>> {
-    return this.natsClient.send<NatsResponse<Room>, GetRoomRequest>(
-      'inventory.rooms.findOne',
-      { ...params, id }
-    );
+    return this.natsClient.send<NatsResponse<Room>, GetRoomRequest>('inventory.rooms.findOne', { ...params, id });
   }
 
   createRoom(roomData: CreateRoomRequest): Observable<NatsResponse<Room>> {
-    return this.natsClient.send<NatsResponse<Room>, CreateRoomRequest>(
-      'inventory.rooms.create',
-      roomData
+    return this.natsClient.send<NatsResponse<Room>, CreateRoomRequest>('inventory.rooms.create', roomData);
+  }
+
+  updateRoom(id: string, roomData: UpdateRoomRequest): Observable<NatsResponse<Room>> {
+    return this.natsClient.send<NatsResponse<Room>, { id: string; updateData: UpdateRoomRequest }>(
+      'inventory.rooms.update',
+      { id, updateData: roomData },
     );
   }
 
-  updateRoom(
+  deleteRoom(
     id: string,
-    roomData: UpdateRoomRequest
-  ): Observable<NatsResponse<Room>> {
-    return this.natsClient.send<
-      NatsResponse<Room>,
-      { id: string; updateData: UpdateRoomRequest }
-    >('inventory.rooms.update', { id, updateData: roomData });
-  }
-
-  deleteRoom(id: string, params: { tenantId?: string }): Observable<NatsResponse<{ success: boolean; message: string }>> {
-    return this.natsClient.send<
-      NatsResponse<{ success: boolean; message: string }>,
-      { id: string; tenantId?: string }
-    >('inventory.rooms.delete', { id, ...params });
+    params: { tenantId?: string },
+  ): Observable<NatsResponse<{ success: boolean; message: string }>> {
+    return this.natsClient.send<NatsResponse<{ success: boolean; message: string }>, { id: string; tenantId?: string }>(
+      'inventory.rooms.delete',
+      { id, ...params },
+    );
   }
 
   // Room Availability
-  findAvailableRooms(params: FindAvailableRoomsRequest): Observable<NatsResponse<{
-    rooms: Room[];
-    availability: RoomAvailability[];
-    total: number;
-  }>> {
+  findAvailableRooms(params: FindAvailableRoomsRequest): Observable<
+    NatsResponse<{
+      rooms: Room[];
+      availability: RoomAvailability[];
+      total: number;
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         rooms: Room[];
@@ -273,11 +271,13 @@ export class InventoryService {
     >('inventory.rooms.available', params);
   }
 
-  checkRoomAvailability(params: CheckAvailabilityRequest): Observable<NatsResponse<{
-    available: boolean;
-    conflicts: any[];
-    suggestedRates: number[];
-  }>> {
+  checkRoomAvailability(params: CheckAvailabilityRequest): Observable<
+    NatsResponse<{
+      available: boolean;
+      conflicts: any[];
+      suggestedRates: number[];
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         available: boolean;
@@ -288,15 +288,17 @@ export class InventoryService {
     >('inventory.availability.check', params);
   }
 
-  getRoomStatusByDate(params: GetRoomStatusRequest): Observable<NatsResponse<{
-    roomStatuses: RoomAvailability[];
-    summary: {
-      available: number;
-      occupied: number;
-      maintenance: number;
-      outOfOrder: number;
-    };
-  }>> {
+  getRoomStatusByDate(params: GetRoomStatusRequest): Observable<
+    NatsResponse<{
+      roomStatuses: RoomAvailability[];
+      summary: {
+        available: number;
+        occupied: number;
+        maintenance: number;
+        outOfOrder: number;
+      };
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         roomStatuses: RoomAvailability[];
@@ -312,10 +314,12 @@ export class InventoryService {
   }
 
   // Room Booking
-  bookRoom(bookingData: BookingRequest): Observable<NatsResponse<{
-    booking: any;
-    room: Room;
-  }>> {
+  bookRoom(bookingData: BookingRequest): Observable<
+    NatsResponse<{
+      booking: any;
+      room: Room;
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         booking: any;
@@ -325,10 +329,12 @@ export class InventoryService {
     >('inventory.rooms.book', bookingData);
   }
 
-  cancelBooking(cancelData: CancelBookingRequest): Observable<NatsResponse<{
-    booking: any;
-    refundAmount: number;
-  }>> {
+  cancelBooking(cancelData: CancelBookingRequest): Observable<
+    NatsResponse<{
+      booking: any;
+      refundAmount: number;
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         booking: any;
@@ -339,12 +345,14 @@ export class InventoryService {
   }
 
   // Room Types Management
-  getRoomTypes(params: FindRoomTypesRequest): Observable<NatsResponse<{
-    roomTypes: RoomType[];
-    total: number;
-    page: number;
-    limit: number;
-  }>> {
+  getRoomTypes(params: FindRoomTypesRequest): Observable<
+    NatsResponse<{
+      roomTypes: RoomType[];
+      total: number;
+      page: number;
+      limit: number;
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         roomTypes: RoomType[];
@@ -359,37 +367,39 @@ export class InventoryService {
   createRoomType(roomTypeData: CreateRoomTypeRequest): Observable<NatsResponse<RoomType>> {
     return this.natsClient.send<NatsResponse<RoomType>, CreateRoomTypeRequest>(
       'inventory.roomTypes.create',
-      roomTypeData
+      roomTypeData,
     );
   }
 
-  updateRoomType(
-    id: string,
-    roomTypeData: UpdateRoomTypeRequest
-  ): Observable<NatsResponse<RoomType>> {
-    return this.natsClient.send<
-      NatsResponse<RoomType>,
-      { id: string; updateData: UpdateRoomTypeRequest }
-    >('inventory.roomTypes.update', { id, updateData: roomTypeData });
+  updateRoomType(id: string, roomTypeData: UpdateRoomTypeRequest): Observable<NatsResponse<RoomType>> {
+    return this.natsClient.send<NatsResponse<RoomType>, { id: string; updateData: UpdateRoomTypeRequest }>(
+      'inventory.roomTypes.update',
+      { id, updateData: roomTypeData },
+    );
   }
 
-  deleteRoomType(id: string, params: { tenantId?: string }): Observable<NatsResponse<{ success: boolean; message: string }>> {
-    return this.natsClient.send<
-      NatsResponse<{ success: boolean; message: string }>,
-      { id: string; tenantId?: string }
-    >('inventory.roomTypes.delete', { id, ...params });
+  deleteRoomType(
+    id: string,
+    params: { tenantId?: string },
+  ): Observable<NatsResponse<{ success: boolean; message: string }>> {
+    return this.natsClient.send<NatsResponse<{ success: boolean; message: string }>, { id: string; tenantId?: string }>(
+      'inventory.roomTypes.delete',
+      { id, ...params },
+    );
   }
 
   // Alternative Rooms
-  getAlternativeRooms(params: GetAlternativeRoomsRequest): Observable<NatsResponse<{
-    alternativeRooms: Room[];
-    recommendations: {
-      roomId: string;
-      score: number;
-      reasons: string[];
-      priceDifference: number;
-    }[];
-  }>> {
+  getAlternativeRooms(params: GetAlternativeRoomsRequest): Observable<
+    NatsResponse<{
+      alternativeRooms: Room[];
+      recommendations: {
+        roomId: string;
+        score: number;
+        reasons: string[];
+        priceDifference: number;
+      }[];
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         alternativeRooms: Room[];

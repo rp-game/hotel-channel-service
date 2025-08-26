@@ -8,6 +8,12 @@ import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource } from '../casbin/interfaces/casbin.constants';
 import { CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { HotelChainsService } from './hotel-chains.service';
+import {
+  CreateHotelChainDto,
+  UpdateHotelChainDto,
+  BrandStandardsDto
+} from './dto/hotel-chains-request.dto';
+import { CreateHotelDto } from './dto/hotels.dto';
 
 @ApiTags('hotel-chains')
 @ApiBearerAuth('JWT-auth')
@@ -50,7 +56,7 @@ export class HotelChainsController {
   @Action(CasbinAction.CREATE)
   @ApiOperation({ summary: 'Create a new hotel chain' })
   @ApiResponse({ status: 201, description: 'Hotel chain created successfully' })
-  async create(@Body() createHotelChainDto: any) {
+  async create(@Body() createHotelChainDto: CreateHotelChainDto) {
     const response = await this.hotelChainsService.create(createHotelChainDto);
     return handleNatsResponse(response, 'Failed to create hotel chain', HttpStatus.BAD_REQUEST);
   }
@@ -62,7 +68,7 @@ export class HotelChainsController {
   @ApiParam({ name: 'id', description: 'Hotel Chain ID' })
   @ApiResponse({ status: 200, description: 'Hotel chain updated successfully' })
   @ApiResponse({ status: 404, description: 'Hotel chain not found' })
-  async update(@Param('id') id: string, @Body() updateHotelChainDto: any) {
+  async update(@Param('id') id: string, @Body() updateHotelChainDto: UpdateHotelChainDto) {
     const response = await this.hotelChainsService.update(id, updateHotelChainDto);
     return handleNatsResponse(response, 'Failed to update hotel chain', HttpStatus.BAD_REQUEST);
   }
@@ -74,7 +80,7 @@ export class HotelChainsController {
   @ApiParam({ name: 'id', description: 'Hotel Chain ID' })
   @ApiResponse({ status: 200, description: 'Hotel chain updated successfully' })
   @ApiResponse({ status: 404, description: 'Hotel chain not found' })
-  async updateFull(@Param('id') id: string, @Body() updateHotelChainDto: any) {
+  async updateFull(@Param('id') id: string, @Body() updateHotelChainDto: UpdateHotelChainDto) {
     const response = await this.hotelChainsService.update(id, updateHotelChainDto);
     return handleNatsResponse(response, 'Failed to update hotel chain', HttpStatus.BAD_REQUEST);
   }
@@ -116,7 +122,7 @@ export class HotelChainsController {
   @ApiOperation({ summary: 'Add a hotel to the chain' })
   @ApiParam({ name: 'id', description: 'Hotel Chain ID' })
   @ApiResponse({ status: 201, description: 'Hotel added to chain successfully' })
-  async addHotelToChain(@Param('id') chainId: string, @Body() createHotelDto: any) {
+  async addHotelToChain(@Param('id') chainId: string, @Body() createHotelDto: CreateHotelDto) {
     const response = await this.hotelChainsService.addHotelToChain(chainId, createHotelDto);
     return handleNatsResponse(response, 'Failed to add hotel to chain', HttpStatus.BAD_REQUEST);
   }
@@ -172,7 +178,7 @@ export class HotelChainsController {
   @ApiOperation({ summary: 'Set brand standards for the hotel chain' })
   @ApiParam({ name: 'id', description: 'Hotel Chain ID' })
   @ApiResponse({ status: 200, description: 'Brand standards updated successfully' })
-  async setBrandStandards(@Param('id') chainId: string, @Body() standardsDto: any) {
+  async setBrandStandards(@Param('id') chainId: string, @Body() standardsDto: BrandStandardsDto) {
     const response = await this.hotelChainsService.setBrandStandards(chainId, standardsDto);
     return handleNatsResponse(response, 'Failed to set brand standards', HttpStatus.BAD_REQUEST);
   }

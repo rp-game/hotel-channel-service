@@ -179,18 +179,17 @@ export class BookingService {
 
   // Booking Management
   createBooking(bookingData: CreateBookingRequest): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<NatsResponse<Booking>, CreateBookingRequest>(
-      'booking.create',
-      bookingData,
-    );
+    return this.natsClient.send<NatsResponse<Booking>, CreateBookingRequest>('booking.create', bookingData);
   }
 
-  findBookings(params: FindBookingsRequest): Observable<NatsResponse<{
-    bookings: Booking[];
-    total: number;
-    page: number;
-    limit: number;
-  }>> {
+  findBookings(params: FindBookingsRequest): Observable<
+    NatsResponse<{
+      bookings: Booking[];
+      total: number;
+      page: number;
+      limit: number;
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         bookings: Booking[];
@@ -203,48 +202,35 @@ export class BookingService {
   }
 
   findBookingById(id: string): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<NatsResponse<Booking>, { id: string }>(
-      'booking.find_by_id',
-      { id },
+    return this.natsClient.send<NatsResponse<Booking>, { id: string }>('booking.find_by_id', { id });
+  }
+
+  updateBooking(id: string, updateData: Partial<CreateBookingRequest>): Observable<NatsResponse<Booking>> {
+    return this.natsClient.send<NatsResponse<Booking>, { id: string; updateData: Partial<CreateBookingRequest> }>(
+      'booking.update',
+      { id, updateData },
     );
   }
 
-  updateBooking(
-    id: string,
-    updateData: Partial<CreateBookingRequest>,
-  ): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<
-      NatsResponse<Booking>,
-      { id: string; updateData: Partial<CreateBookingRequest> }
-    >('booking.update', { id, updateData });
-  }
-
   deleteBooking(id: string): Observable<NatsResponse<{ success: boolean; message: string }>> {
-    return this.natsClient.send<
-      NatsResponse<{ success: boolean; message: string }>,
-      { id: string }
-    >('booking.delete', { id });
+    return this.natsClient.send<NatsResponse<{ success: boolean; message: string }>, { id: string }>('booking.delete', {
+      id,
+    });
   }
 
   // Check-in/Check-out
-  checkInBooking(
-    id: string,
-    checkInData: CheckInRequest,
-  ): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<
-      NatsResponse<Booking>,
-      { id: string; checkInData: CheckInRequest }
-    >('booking.check_in', { id, checkInData });
+  checkInBooking(id: string, checkInData: CheckInRequest): Observable<NatsResponse<Booking>> {
+    return this.natsClient.send<NatsResponse<Booking>, { id: string; checkInData: CheckInRequest }>(
+      'booking.check_in',
+      { id, checkInData },
+    );
   }
 
-  checkOutBooking(
-    id: string,
-    checkOutData: CheckOutRequest,
-  ): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<
-      NatsResponse<Booking>,
-      { id: string; checkOutData: CheckOutRequest }
-    >('booking.check_out', { id, checkOutData });
+  checkOutBooking(id: string, checkOutData: CheckOutRequest): Observable<NatsResponse<Booking>> {
+    return this.natsClient.send<NatsResponse<Booking>, { id: string; checkOutData: CheckOutRequest }>(
+      'booking.check_out',
+      { id, checkOutData },
+    );
   }
 
   // Services and Payments
@@ -275,12 +261,14 @@ export class BookingService {
     date?: string;
     page?: number;
     limit?: number;
-  }): Observable<NatsResponse<{
-    bookings: Booking[];
-    total: number;
-    page: number;
-    limit: number;
-  }>> {
+  }): Observable<
+    NatsResponse<{
+      bookings: Booking[];
+      total: number;
+      page: number;
+      limit: number;
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         bookings: Booking[];
@@ -305,12 +293,14 @@ export class BookingService {
     status?: string;
     page?: number;
     limit?: number;
-  }): Observable<NatsResponse<{
-    conflicts: BookingConflict[];
-    total: number;
-    page: number;
-    limit: number;
-  }>> {
+  }): Observable<
+    NatsResponse<{
+      conflicts: BookingConflict[];
+      total: number;
+      page: number;
+      limit: number;
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         conflicts: BookingConflict[];
@@ -345,12 +335,14 @@ export class BookingService {
     checkInDate?: string;
     page?: number;
     limit?: number;
-  }): Observable<NatsResponse<{
-    bookings: Booking[];
-    total: number;
-    page: number;
-    limit: number;
-  }>> {
+  }): Observable<
+    NatsResponse<{
+      bookings: Booking[];
+      total: number;
+      page: number;
+      limit: number;
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         bookings: Booking[];
@@ -381,12 +373,14 @@ export class BookingService {
     tenantId?: string;
     page?: number;
     limit?: number;
-  }): Observable<NatsResponse<{
-    assignments: BookingAssignment[];
-    total: number;
-    page: number;
-    limit: number;
-  }>> {
+  }): Observable<
+    NatsResponse<{
+      assignments: BookingAssignment[];
+      total: number;
+      page: number;
+      limit: number;
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         assignments: BookingAssignment[];
@@ -423,12 +417,14 @@ export class BookingService {
     endDate?: string;
     page?: number;
     limit?: number;
-  }): Observable<NatsResponse<{
-    timeline: BookingTimeline[];
-    total: number;
-    page: number;
-    limit: number;
-  }>> {
+  }): Observable<
+    NatsResponse<{
+      timeline: BookingTimeline[];
+      total: number;
+      page: number;
+      limit: number;
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         timeline: BookingTimeline[];
@@ -454,11 +450,13 @@ export class BookingService {
     startDate?: string;
     endDate?: string;
     roomTypeId?: string;
-  }): Observable<NatsResponse<{
-    calendar: any[];
-    events: any[];
-    occupancy: any;
-  }>> {
+  }): Observable<
+    NatsResponse<{
+      calendar: any[];
+      events: any[];
+      occupancy: any;
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         calendar: any[];
@@ -476,30 +474,26 @@ export class BookingService {
   }
 
   // Booking Move
-  moveBooking(
-    bookingId: string,
-    moveData: BookingMoveRequest,
-  ): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<
-      NatsResponse<Booking>,
-      { bookingId: string; moveData: BookingMoveRequest }
-    >('booking.move', { bookingId, moveData });
+  moveBooking(bookingId: string, moveData: BookingMoveRequest): Observable<NatsResponse<Booking>> {
+    return this.natsClient.send<NatsResponse<Booking>, { bookingId: string; moveData: BookingMoveRequest }>(
+      'booking.move',
+      { bookingId, moveData },
+    );
   }
 
   // Quick Booking
   createQuickBooking(bookingData: CreateBookingRequest): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<NatsResponse<Booking>, CreateBookingRequest>(
-      'booking.quick.create',
-      bookingData,
-    );
+    return this.natsClient.send<NatsResponse<Booking>, CreateBookingRequest>('booking.quick.create', bookingData);
   }
 
   // Smart Search
-  smartBookingSearch(searchData: SmartSearchRequest): Observable<NatsResponse<{
-    bookings: Booking[];
-    suggestions: any[];
-    total: number;
-  }>> {
+  smartBookingSearch(searchData: SmartSearchRequest): Observable<
+    NatsResponse<{
+      bookings: Booking[];
+      suggestions: any[];
+      total: number;
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         bookings: Booking[];
@@ -511,22 +505,16 @@ export class BookingService {
   }
 
   createSmartBooking(bookingData: CreateBookingRequest): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<NatsResponse<Booking>, CreateBookingRequest>(
-      'booking.smart.create',
-      bookingData,
-    );
+    return this.natsClient.send<NatsResponse<Booking>, CreateBookingRequest>('booking.smart.create', bookingData);
   }
 
   // Recent Activities
-  getRecentActivities(params: {
-    tenantId?: string;
-    hotelId?: string;
-    userId?: string;
-    limit?: number;
-  }): Observable<NatsResponse<{
-    activities: BookingTimeline[];
-    total: number;
-  }>> {
+  getRecentActivities(params: { tenantId?: string; hotelId?: string; userId?: string; limit?: number }): Observable<
+    NatsResponse<{
+      activities: BookingTimeline[];
+      total: number;
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         activities: BookingTimeline[];
@@ -542,22 +530,19 @@ export class BookingService {
   }
 
   // Guest Search
-  searchGuests(params: {
-    query: string;
-    tenantId?: string;
-    hotelId?: string;
-    limit?: number;
-  }): Observable<NatsResponse<{
-    guests: {
-      id: string;
-      name: string;
-      email: string;
-      phone: string;
-      totalBookings: number;
-      lastBooking?: string;
-    }[];
-    total: number;
-  }>> {
+  searchGuests(params: { query: string; tenantId?: string; hotelId?: string; limit?: number }): Observable<
+    NatsResponse<{
+      guests: {
+        id: string;
+        name: string;
+        email: string;
+        phone: string;
+        totalBookings: number;
+        lastBooking?: string;
+      }[];
+      total: number;
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         guests: {
@@ -586,14 +571,16 @@ export class BookingService {
     period?: string;
     startDate?: string;
     endDate?: string;
-  }): Observable<NatsResponse<{
-    totalBookings: number;
-    confirmedBookings: number;
-    cancelledBookings: number;
-    occupancyRate: number;
-    averageStay: number;
-    revenue: number;
-  }>> {
+  }): Observable<
+    NatsResponse<{
+      totalBookings: number;
+      confirmedBookings: number;
+      cancelledBookings: number;
+      occupancyRate: number;
+      averageStay: number;
+      revenue: number;
+    }>
+  > {
     return this.natsClient.send<
       NatsResponse<{
         totalBookings: number;
