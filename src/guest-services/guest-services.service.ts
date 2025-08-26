@@ -4,8 +4,19 @@ import { firstValueFrom, Observable } from 'rxjs';
 import { fromZonedTime } from 'date-fns-tz';
 import { BOOKING_SERVICE, CRM_SERVICE, SERVICES } from '../config/services';
 // All DTOs are now defined locally to match NATS handlers
+// Import the external DTOs for type compatibility
+import {
+  CreateAmenityRequestDto as ExternalCreateAmenityRequestDto,
+  UpdateAmenityRequestDto as ExternalUpdateAmenityRequestDto,
+  GetAmenityRequestsQueryDto,
+  GetServicesQueryDto,
+  GetServiceBookingsQueryDto,
+  CreateServiceBookingDto as ExternalCreateServiceBookingDto,
+  CreateBookingServiceDto,
+  CreateGuestServiceDto
+} from './dto/guest-services-request.dto';
 
-// NATS Response Types from booking service  
+// NATS Response Types from booking service
 export interface NatsResponse<T> {
   success: boolean;
   data?: T;
@@ -17,8 +28,8 @@ export interface NatsResponse<T> {
 
 // DTOs matching booking service NATS handlers
 interface FindAmenityRequestsDto {
-  tenantId: string;
-  hotelId: string;
+  tenantId?: string;
+  hotelId?: string;
   status?: string;
   category?: string;
   assignedTo?: string;
@@ -31,14 +42,17 @@ interface FindAmenityRequestsDto {
 interface CreateAmenityRequestDto {
   tenantId: string;
   hotelId: string;
-  bookingId?: string;
-  requestCategory: string;
-  requestDescription: string;
+  roomId: string;
+  guestId: string;
+  amenityType: string;
+  description: string;
   priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  requestedTime?: string;
   specialInstructions?: string;
   estimatedCost?: number;
-  estimatedDuration?: number;
-  requestedBy: string;
+  requestCategory?: string;
+  requestDescription?: string;
+  requestedBy?: string;
 }
 
 // Special request processing DTOs
@@ -46,6 +60,8 @@ interface CompleteAmenityRequestDto {
   actualTime?: number;
   guestRating?: number;
   guestFeedback?: string;
+  actualDuration?: number;
+  completionNotes?: string;
 }
 
 interface CancelAmenityRequestDto {
@@ -53,16 +69,16 @@ interface CancelAmenityRequestDto {
 }
 
 interface AssessFeasibilityDto {
-  feasibilityStatus: string;
+  feasibilityStatus?: string;
   estimatedCost?: number;
   feasibilityNotes?: string;
-  assessedBy: string;
+  assessedBy?: string;
 }
 
 interface QualityCheckDto {
-  qualityCheckStatus: string;
+  qualityCheckStatus?: string;
   qualityNotes?: string;
-  checkedBy: string;
+  checkedBy?: string;
 }
 
 interface GuestApprovalDto {
@@ -70,14 +86,14 @@ interface GuestApprovalDto {
 }
 
 interface CoordinationDto {
-  departments: string[];
+  departments?: string[];
   coordinationNotes?: string;
 }
 
 // Service query DTOs
 interface FindServicesDto {
-  tenantId: string;
-  hotelId: string;
+  tenantId?: string;
+  hotelId?: string;
   category?: string;
   isActive?: boolean;
   page?: number;
@@ -87,7 +103,7 @@ interface FindServicesDto {
 }
 
 interface FindServiceBookingsDto {
-  tenantId: string;
+  tenantId?: string;
   hotelId?: string;
   serviceId?: string;
   status?: string;
@@ -101,6 +117,8 @@ interface FindServiceBookingsDto {
 }
 
 interface UpdateAmenityRequestDto {
+  amenityType?: string;
+  description?: string;
   requestCategory?: string;
   requestDescription?: string;
   priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
@@ -109,20 +127,24 @@ interface UpdateAmenityRequestDto {
   estimatedDuration?: number;
   status?: string;
   assignedTo?: string;
+  requestedTime?: string;
 }
 
 interface CreateServiceDto {
-  tenantId: string;
-  hotelId: string;
-  serviceName: string;
+  tenantId?: string;
+  hotelId?: string;
+  serviceName?: string;
+  name?: string;
   serviceType?: string;
   category?: string;
   description?: string;
   basePrice?: number;
-  isActive: boolean;
+  price?: number;
+  isActive?: boolean;
   availableHours?: string;
   maxDuration?: number;
   requiresReservation?: boolean;
+  operatingHours?: any;
 }
 
 interface UpdateServiceDto {
@@ -142,13 +164,19 @@ interface CreateServiceBookingDto {
   hotelId: string;
   bookingId?: string;
   serviceId: string;
+  customerId?: string;
+  customerEmail?: string;
   guestId?: string;
-  requestedDate: string;
+  requestedDate?: string;
   requestedTime?: string;
+  bookingDate?: string;
+  bookingTime?: string;
+  serviceDate?: string;
   duration?: number;
   specialRequests?: string;
   estimatedCost?: number;
-  bookedBy: string;
+  numberOfGuests?: number | string;
+  bookedBy?: string;
 }
 
 interface UpdateServiceBookingDto {
@@ -196,7 +224,9 @@ interface ServiceResponse {
   serviceType?: string;
   category?: string;
   basePrice?: number;
+  price?: number;
   isActive: boolean;
+  operatingHours?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -242,11 +272,18 @@ export interface Service {
   updatedAt: string;
 }
 
-export interface ServiceWithMappedFields extends Service {
-  basePrice?: number;
-  category?: string;
-  price?: number;
+export interface ServiceWithMappedFields {
+  id: string;
+  tenantId: string;
+  hotelId: string;
+  serviceName: string;
   serviceType?: string;
+  category?: string;
+  basePrice?: number;
+  price?: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface ServiceBooking {
@@ -296,39 +333,52 @@ export class GuestServicesService {
   ) {}
 
   // Amenity Requests methods - delegate to booking service
-  getAmenityRequests(query: FindAmenityRequestsDto): Observable<NatsResponse<PaginatedAmenityResponse>> {
+  getAmenityRequests(query: GetAmenityRequestsQueryDto): Observable<NatsResponse<PaginatedAmenityResponse>> {
     this.logger.log(`Fetching amenity requests with query: ${JSON.stringify(query)}`);
-    return this.bookingClient.send<NatsResponse<PaginatedAmenityResponse>, FindAmenityRequestsDto>(
-      'amenity_requests.find_all', 
-      query
+    return this.bookingClient.send<NatsResponse<PaginatedAmenityResponse>, GetAmenityRequestsQueryDto>(
+      'amenity_requests.find_all',
+      query,
     );
   }
 
-  getAmenityRequestById(id: string, tenantId: string, hotelId: string): Observable<NatsResponse<AmenityRequestResponse>> {
+  getAmenityRequestById(
+    id: string,
+    tenantId: string,
+    hotelId: string,
+  ): Observable<NatsResponse<AmenityRequestResponse>> {
     this.logger.log(`Fetching amenity request ${id} for tenant ${tenantId}`);
-    return this.bookingClient.send<NatsResponse<AmenityRequestResponse>, { id: string; tenantId: string; hotelId: string }>(
-      'amenity_requests.find_one',
-      { id, tenantId, hotelId }
-    );
+    return this.bookingClient.send<
+      NatsResponse<AmenityRequestResponse>,
+      { id: string; tenantId: string; hotelId: string }
+    >('amenity_requests.find_one', { id, tenantId, hotelId });
   }
 
-  createAmenityRequest(createDto: CreateAmenityRequestDto): Observable<NatsResponse<AmenityRequestResponse>> {
+  createAmenityRequest(createDto: ExternalCreateAmenityRequestDto): Observable<NatsResponse<AmenityRequestResponse>> {
     this.logger.log(`Creating amenity request for tenant ${createDto.tenantId}`);
-    return this.bookingClient.send<NatsResponse<AmenityRequestResponse>, CreateAmenityRequestDto>(
-      'amenity_requests.create', 
-      createDto
+    return this.bookingClient.send<NatsResponse<AmenityRequestResponse>, ExternalCreateAmenityRequestDto>(
+      'amenity_requests.create',
+      createDto,
     );
   }
 
-  updateAmenityRequest(id: string, tenantId: string, hotelId: string, updateDto: UpdateAmenityRequestDto): Observable<NatsResponse<AmenityRequestResponse>> {
+  updateAmenityRequest(
+    id: string,
+    tenantId: string,
+    hotelId: string,
+    updateDto: ExternalUpdateAmenityRequestDto,
+  ): Observable<NatsResponse<AmenityRequestResponse>> {
     this.logger.log(`Updating amenity request ${id} for tenant ${tenantId}`);
     return this.bookingClient.send<
       NatsResponse<AmenityRequestResponse>,
-      { id: string; tenantId: string; hotelId: string; updateDto: UpdateAmenityRequestDto }
+      { id: string; tenantId: string; hotelId: string; updateDto: ExternalUpdateAmenityRequestDto }
     >('amenity_requests.update', { id, tenantId, hotelId, updateDto });
   }
 
-  deleteAmenityRequest(id: string, tenantId: string, hotelId: string): Observable<NatsResponse<{ success: boolean; message: string }>> {
+  deleteAmenityRequest(
+    id: string,
+    tenantId: string,
+    hotelId: string,
+  ): Observable<NatsResponse<{ success: boolean; message: string }>> {
     this.logger.log(`Deleting amenity request ${id} for tenant ${tenantId}`);
     return this.bookingClient.send<
       NatsResponse<{ success: boolean; message: string }>,
@@ -340,11 +390,16 @@ export class GuestServicesService {
     this.logger.log(`Getting amenity request stats for tenant ${tenantId}, hotel ${hotelId}`);
     return this.bookingClient.send<NatsResponse<object>, { tenantId: string; hotelId: string }>(
       'amenity_requests.get_stats',
-      { tenantId, hotelId }
+      { tenantId, hotelId },
     );
   }
 
-  assignAmenityRequest(id: string, tenantId: string, hotelId: string, assignDto: { assignedTo: string; assignmentNotes?: string }): Observable<NatsResponse<AmenityRequestResponse>> {
+  assignAmenityRequest(
+    id: string,
+    tenantId: string,
+    hotelId: string,
+    assignDto: { assignedTo: string; assignmentNotes?: string },
+  ): Observable<NatsResponse<AmenityRequestResponse>> {
     this.logger.log(`Assigning amenity request ${id} to ${assignDto.assignedTo}`);
     return this.bookingClient.send<
       NatsResponse<AmenityRequestResponse>,
@@ -356,10 +411,10 @@ export class GuestServicesService {
     try {
       this.logger.log(`Starting amenity request ${id}`);
       return await firstValueFrom(
-        this.bookingClient.send<NatsResponse<AmenityRequestResponse>, { id: string; tenantId: string; hotelId: string }>(
-          'amenity_requests.start',
-          { id, tenantId, hotelId },
-        ),
+        this.bookingClient.send<
+          NatsResponse<AmenityRequestResponse>,
+          { id: string; tenantId: string; hotelId: string }
+        >('amenity_requests.start', { id, tenantId, hotelId }),
       );
     } catch (error) {
       this.logger.error(`Failed to start amenity request ${id}: ${(error as Error).message}`, (error as Error).stack);
@@ -514,10 +569,10 @@ export class GuestServicesService {
 
       // First, get the amenity request details
       const request = await firstValueFrom(
-        this.bookingClient.send<NatsResponse<AmenityRequestResponse>, { id: string; tenantId: string; hotelId: string }>(
-          'amenity_requests.find_one',
-          { id, tenantId, hotelId },
-        ),
+        this.bookingClient.send<
+          NatsResponse<AmenityRequestResponse>,
+          { id: string; tenantId: string; hotelId: string }
+        >('amenity_requests.find_one', { id, tenantId, hotelId }),
       );
 
       // Get customer preferences from CRM service
@@ -549,7 +604,10 @@ export class GuestServicesService {
     }
   }
 
-  private generatePreferencesSuggestions(request: NatsResponse<AmenityRequestResponse>, preferences: CustomerPreference[]): Array<{
+  private generatePreferencesSuggestions(
+    request: NatsResponse<AmenityRequestResponse>,
+    preferences: CustomerPreference[],
+  ): Array<{
     type: string;
     description: string;
     preferenceId: string;
@@ -563,9 +621,10 @@ export class GuestServicesService {
       priority: number;
     }> = [];
 
-    if (request?.data?.requestCategory) {
+    if (request?.data) {
+      const category = request.data.requestCategory || (request.data as AmenityRequestResponse & { amenityType?: string }).amenityType || 'GENERAL';
       const relevantPrefs = preferences.filter((pref) =>
-        this.isPreferenceRelevant(pref.preferenceType, request.data.requestCategory),
+        this.isPreferenceRelevant(pref.preferenceType, category),
       );
 
       for (const pref of relevantPrefs) {
@@ -599,7 +658,9 @@ export class GuestServicesService {
   async getServices(query: FindServicesDto) {
     try {
       this.logger.log(`Fetching services with query: ${JSON.stringify(query)}`);
-      return await firstValueFrom(this.bookingClient.send<NatsResponse<ServiceResponse[]>, FindServicesDto>('services.find_all', query));
+      return await firstValueFrom(
+        this.bookingClient.send<NatsResponse<ServiceResponse[]>, GetServicesQueryDto>('services.find_all', query),
+      );
     } catch (error) {
       this.logger.error(`Failed to get services: ${(error as Error).message}`, (error as Error).stack);
       throw error;
@@ -698,7 +759,10 @@ export class GuestServicesService {
     try {
       this.logger.log(`Fetching service bookings with query: ${JSON.stringify(query)}`);
       return await firstValueFrom(
-        this.crmClient.send<NatsResponse<ServiceBookingResponse[]>, FindServiceBookingsDto>('guest_services.bookings.find_all', query),
+        this.crmClient.send<NatsResponse<ServiceBookingResponse[]>, FindServiceBookingsDto>(
+          'guest_services.bookings.find_all',
+          query,
+        ),
       );
     } catch (error) {
       this.logger.error(`Failed to get service bookings: ${(error as Error).message}`, (error as Error).stack);
@@ -721,12 +785,18 @@ export class GuestServicesService {
     }
   }
 
-  createServiceBooking(createDto: CreateServiceBookingDto): Observable<NatsResponse<ServiceBookingResponse>> {
+  async createServiceBooking(createDto: CreateServiceBookingDto): Promise<NatsResponse<ServiceBookingResponse>> {
     try {
       this.logger.log(`Creating service booking for tenant ${createDto.tenantId}`);
 
       // Transform frontend fields to backend DTO format
-      const mappedDto: CreateServiceBookingDto = { ...createDto };
+      const mappedDto: CreateServiceBookingDto & {
+        bookingDate?: string;
+        bookingTime?: string;
+        customerEmail?: string;
+        serviceDate?: string;
+        numberOfGuests?: number | string;
+      } = { ...createDto };
 
       // Combine bookingDate and bookingTime into serviceDate
       if (createDto.bookingDate && createDto.bookingTime) {
@@ -764,7 +834,10 @@ export class GuestServicesService {
       }
 
       return await firstValueFrom(
-        this.crmClient.send<NatsResponse<ServiceBookingResponse>, CreateServiceBookingDto>('guest_services.bookings.create', mappedDto),
+        this.crmClient.send<NatsResponse<ServiceBookingResponse>, CreateServiceBookingDto>(
+          'guest_services.bookings.create',
+          mappedDto,
+        ),
       );
     } catch (error) {
       this.logger.error(`Failed to create service booking: ${(error as Error).message}`, (error as Error).stack);
@@ -913,7 +986,10 @@ export class GuestServicesService {
       this.logger.log(`Creating guest service for tenant ${tenantId}`);
 
       // Map frontend field names to backend DTO field names
-      const mappedDto: CreateServiceDto = {
+      const mappedDto: CreateServiceDto & {
+        price?: number;
+        operatingHours?: string;
+      } = {
         ...createDto,
         tenantId, // Ensure tenantId is set
       };
@@ -927,7 +1003,7 @@ export class GuestServicesService {
       // Map basePrice to price
       if (createDto.basePrice !== undefined) {
         mappedDto.price = createDto.basePrice;
-        delete mappedDto.basePrice;
+        delete (mappedDto as CreateServiceDto & { basePrice?: number }).basePrice;
       }
 
       // Convert operating hours from object to string if needed
@@ -936,21 +1012,24 @@ export class GuestServicesService {
       }
 
       const result = await firstValueFrom(
-        this.crmClient.send<NatsResponse<ServiceResponse>, CreateServiceDto>('guest_services.services.create', mappedDto),
+        this.crmClient.send<NatsResponse<ServiceResponse>, CreateServiceDto>(
+          'guest_services.services.create',
+          mappedDto,
+        ),
       );
 
       // Map backend fields to frontend expectations
       if (result?.data && result.data.price !== undefined) {
-        const serviceData = result.data as ServiceWithMappedFields;
-        serviceData.basePrice = serviceData.price;
-        delete serviceData.price;
+        const serviceData = result.data;
+        (serviceData as ServiceResponse & { basePrice?: number }).basePrice = serviceData.price;
+        delete (serviceData as ServiceResponse & { price?: number }).price;
       }
 
       // Map serviceType back to category for frontend
       if (result?.data && result.data.serviceType !== undefined) {
-        const serviceData = result.data as ServiceWithMappedFields;
-        serviceData.category = serviceData.serviceType;
-        delete serviceData.serviceType;
+        const serviceData = result.data;
+        (serviceData as ServiceResponse & { category?: string }).category = serviceData.serviceType;
+        delete (serviceData as ServiceResponse & { serviceType?: string }).serviceType;
       }
 
       return result;
@@ -972,7 +1051,7 @@ export class GuestServicesService {
 
       // Map backend fields to frontend expectations for array of services
       if (Array.isArray(result?.data)) {
-        result.data.forEach((service: Service) => {
+        result.data.forEach((service: ServiceResponse) => {
           const mappedService = service as ServiceWithMappedFields;
           if (mappedService.price !== undefined) {
             mappedService.basePrice = mappedService.price;
@@ -1029,21 +1108,23 @@ export class GuestServicesService {
       this.logger.log(`Updating guest service ${serviceId} for tenant ${tenantId}`);
 
       // Map frontend fields to backend expectations for update
-      const mappedDto: UpdateServiceDto = { ...updateDto };
+      const mappedDto: UpdateServiceDto & {
+        price?: number;
+      } = { ...updateDto };
       if (updateDto.category) {
         mappedDto.serviceType = updateDto.category;
         delete mappedDto.category;
       }
       if (updateDto.basePrice !== undefined) {
         mappedDto.price = updateDto.basePrice;
-        delete mappedDto.basePrice;
+        delete (mappedDto as UpdateServiceDto & { basePrice?: number }).basePrice;
       }
 
       const result = await firstValueFrom(
-        this.crmClient.send<NatsResponse<ServiceResponse>, { tenantId: string; serviceId: string; updateDto: UpdateServiceDto }>(
-          'guest_services.services.update',
-          { tenantId, serviceId, updateDto: mappedDto },
-        ),
+        this.crmClient.send<
+          NatsResponse<ServiceResponse>,
+          { tenantId: string; serviceId: string; updateDto: UpdateServiceDto }
+        >('guest_services.services.update', { tenantId, serviceId, updateDto: mappedDto }),
       );
 
       // Map backend fields to frontend expectations
