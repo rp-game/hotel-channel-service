@@ -8,6 +8,14 @@ import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource } from '../casbin/interfaces/casbin.constants';
 import { CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { HotelsService } from './hotels.service';
+import { 
+  CreateHotelDto, 
+  UpdateHotelDto, 
+  HotelSettingsDto, 
+  CreateHotelResponseDto, 
+  UpdateHotelResponseDto, 
+  HotelListResponseDto 
+} from './dto/hotels.dto';
 
 @ApiTags('hotels')
 @ApiBearerAuth('JWT-auth')
@@ -51,8 +59,8 @@ export class HotelsController {
   @Resource(CasbinResource.HOTEL)
   @Action(CasbinAction.CREATE)
   @ApiOperation({ summary: 'Create a new hotel' })
-  @ApiResponse({ status: 201, description: 'Hotel created successfully' })
-  async create(@Body() createHotelDto: any) {
+  @ApiResponse({ status: 201, description: 'Hotel created successfully', type: CreateHotelResponseDto })
+  async create(@Body() createHotelDto: CreateHotelDto) {
     const response = await this.hotelsService.create(createHotelDto);
     return handleNatsResponse(response, 'Failed to create hotel', HttpStatus.BAD_REQUEST);
   }
@@ -64,7 +72,7 @@ export class HotelsController {
   @ApiParam({ name: 'id', description: 'Hotel ID' })
   @ApiResponse({ status: 200, description: 'Hotel updated successfully' })
   @ApiResponse({ status: 404, description: 'Hotel not found' })
-  async update(@Param('id') id: string, @Body() updateHotelDto: any) {
+  async update(@Param('id') id: string, @Body() updateHotelDto: UpdateHotelDto) {
     const response = await this.hotelsService.update(id, updateHotelDto);
     return handleNatsResponse(response, 'Failed to update hotel', HttpStatus.BAD_REQUEST);
   }
@@ -76,7 +84,7 @@ export class HotelsController {
   @ApiParam({ name: 'id', description: 'Hotel ID' })
   @ApiResponse({ status: 200, description: 'Hotel updated successfully' })
   @ApiResponse({ status: 404, description: 'Hotel not found' })
-  async updateFull(@Param('id') id: string, @Body() updateHotelDto: any) {
+  async updateFull(@Param('id') id: string, @Body() updateHotelDto: UpdateHotelDto) {
     const response = await this.hotelsService.update(id, updateHotelDto);
     return handleNatsResponse(response, 'Failed to update hotel', HttpStatus.BAD_REQUEST);
   }
@@ -144,8 +152,8 @@ export class HotelsController {
   @Action(CasbinAction.UPDATE)
   @ApiOperation({ summary: 'Update hotel operational settings' })
   @ApiParam({ name: 'id', description: 'Hotel ID' })
-  @ApiResponse({ status: 200, description: 'Hotel settings updated successfully' })
-  async updateSettings(@Param('id') id: string, @Body() settingsDto: any) {
+  @ApiResponse({ status: 200, description: 'Hotel settings updated successfully', type: UpdateHotelResponseDto })
+  async updateSettings(@Param('id') id: string, @Body() settingsDto: HotelSettingsDto) {
     const response = await this.hotelsService.updateSettings(id, settingsDto);
     return handleNatsResponse(response, 'Failed to update hotel settings', HttpStatus.BAD_REQUEST);
   }

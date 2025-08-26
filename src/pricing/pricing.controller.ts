@@ -23,6 +23,18 @@ import {
   DeletePromotionResponseDto,
   ValidatePromotionResponseDto
 } from './dto/pricing-response.dto';
+import {
+  CalculateRateRequestDto,
+  UpdateRateRequestDto,
+  SyncRatesRequestDto,
+  CreateRateRequestDto,
+  UpdateRateByIdRequestDto,
+  BulkCreateRatesRequestDto,
+  BulkUpdateRatesRequestDto,
+  CreatePromotionRequestDto,
+  UpdatePromotionRequestDto,
+  ValidatePromotionRequestDto
+} from './dto/pricing-request.dto';
 
 @ApiTags('pricing')
 @Controller('pricing')
@@ -53,7 +65,7 @@ export class PricingController {
   @ApiOperation({ summary: 'Calculate real-time rates based on input parameters' })
   @ApiResponse({ status: 200, description: 'Returns calculated rates', type: CalculatedRateResponseDto })
   async calculateRate(
-    @Body() calculateRateDto: any,
+    @Body() calculateRateDto: CalculateRateRequestDto,
   ) {
     const tenantId = calculateRateDto.tenantId;
     return this.pricingService.calculateRate(tenantId, calculateRateDto);
@@ -65,7 +77,7 @@ export class PricingController {
   @ApiResponse({ status: 200, description: 'Returns updated rates', type: UpdateRateResponseDto })
   async updateRate(
     @Param('tenantId') tenantId: string,
-    @Body() updateRateDto: any,
+    @Body() updateRateDto: UpdateRateRequestDto,
   ) {
     return this.pricingService.updateRate(tenantId, updateRateDto);
   }
@@ -76,7 +88,7 @@ export class PricingController {
   @ApiResponse({ status: 200, description: 'Returns sync status', type: SyncRatesResponseDto })
   async syncRates(
     @Param('tenantId') tenantId: string,
-    @Body() syncRatesDto: any,
+    @Body() syncRatesDto: SyncRatesRequestDto,
   ) {
     return this.pricingService.syncRates(tenantId, syncRatesDto);
   }
@@ -97,7 +109,7 @@ export class PricingController {
   @ApiOperation({ summary: 'Create a new rate' })
   @ApiResponse({ status: 201, description: 'Rate created successfully', type: CreateRateResponseDto })
   async createRate(
-    @Body() createRateDto: any,
+    @Body() createRateDto: CreateRateRequestDto,
   ) {
     const tenantId = createRateDto.tenantId;
     return this.pricingService.createRate(tenantId, createRateDto);
@@ -110,7 +122,7 @@ export class PricingController {
   @ApiResponse({ status: 404, description: 'Rate not found' })
   async updateRateById(
     @Param('id') id: string,
-    @Body() updateRateDto: any,
+    @Body() updateRateDto: UpdateRateByIdRequestDto,
   ) {
     const tenantId = updateRateDto.tenantId;
     return this.pricingService.updateRateById(tenantId, id, updateRateDto);
@@ -148,7 +160,7 @@ export class PricingController {
   @ApiOperation({ summary: 'Create multiple rates in bulk' })
   @ApiResponse({ status: 201, description: 'Bulk rates created successfully', type: BulkRatesResponseDto })
   async createBulkRates(
-    @Body() bulkCreateDto: any,
+    @Body() bulkCreateDto: BulkCreateRatesRequestDto,
   ) {
     const tenantId = bulkCreateDto.tenantId;
     return this.pricingService.createBulkRates(tenantId, bulkCreateDto);
@@ -158,7 +170,7 @@ export class PricingController {
   @ApiOperation({ summary: 'Update multiple rates in bulk' })
   @ApiResponse({ status: 200, description: 'Bulk rates updated successfully', type: BulkRatesResponseDto })
   async updateBulkRates(
-    @Body() bulkUpdateDto: any,
+    @Body() bulkUpdateDto: BulkUpdateRatesRequestDto,
   ) {
     const tenantId = bulkUpdateDto.tenantId;
     return this.pricingService.updateBulkRates(tenantId, bulkUpdateDto);
@@ -200,7 +212,7 @@ export class PricingController {
   @ApiOperation({ summary: 'Create a new promotion' })
   @ApiResponse({ status: 201, description: 'Promotion created successfully', type: CreatePromotionResponseDto })
   async createPromotion(
-    @Body() createPromotionDto: any,
+    @Body() createPromotionDto: CreatePromotionRequestDto,
   ) {
     const tenantId = createPromotionDto.tenantId;
     return this.pricingService.createPromotion(tenantId, createPromotionDto);
@@ -213,7 +225,7 @@ export class PricingController {
   @ApiResponse({ status: 404, description: 'Promotion not found' })
   async updatePromotion(
     @Param('id') id: string,
-    @Body() updatePromotionDto: any,
+    @Body() updatePromotionDto: UpdatePromotionRequestDto,
   ) {
     const tenantId = updatePromotionDto.tenantId;
     return this.pricingService.updatePromotion(tenantId, id, updatePromotionDto);
@@ -235,7 +247,7 @@ export class PricingController {
   @ApiOperation({ summary: 'Validate a promotion code' })
   @ApiResponse({ status: 200, description: 'Returns validation result and applicable discount', type: ValidatePromotionResponseDto })
   async validatePromotion(
-    @Body() validatePromotionDto: any,
+    @Body() validatePromotionDto: ValidatePromotionRequestDto,
   ) {
     const tenantId = validatePromotionDto.tenantId;
     return this.pricingService.validatePromotion(tenantId, validatePromotionDto);

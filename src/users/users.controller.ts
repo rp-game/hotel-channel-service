@@ -8,6 +8,17 @@ import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource } from '../casbin/interfaces/casbin.constants';
 import { CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { Public } from '../auth/decorators/public.decorator';
+import { CreateUserDto, UpdateUserDto, CreateStaffDto } from './dto/users-request.dto';
+import {
+  CreateUserResponseDto,
+  UpdateUserResponseDto,
+  GetUserResponseDto,
+  UserListResponseDto,
+  CreateStaffResponseDto,
+  StaffResponseDto,
+  StaffListResponseDto,
+  DeleteUserResponseDto
+} from './dto/users-response.dto';
 
 @ApiTags('users')
 @ApiBearerAuth('JWT-auth')
@@ -63,8 +74,8 @@ export class UsersController {
   @ApiOperation({ summary: 'Create a new user' })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.CREATE)
-  @ApiResponse({ status: 201, description: 'User created successfully' })
-  async create(@Body() createUserDto: any) {
+  @ApiResponse({ status: 201, description: 'User created successfully', type: CreateUserResponseDto })
+  async create(@Body() createUserDto: CreateUserDto) {
     return this.usersService.create(createUserDto);
   }
 
@@ -73,9 +84,9 @@ export class UsersController {
   @ApiParam({ name: 'id', description: 'User ID' })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.UPDATE)
-  @ApiResponse({ status: 200, description: 'User updated successfully' })
+  @ApiResponse({ status: 200, description: 'User updated successfully', type: UpdateUserResponseDto })
   @ApiResponse({ status: 404, description: 'User not found' })
-  async update(@Param('id') id: string, @Body() updateUserDto: any) {
+  async update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
     return this.usersService.update(id, updateUserDto);
   }
 
@@ -84,7 +95,7 @@ export class UsersController {
   @ApiParam({ name: 'id', description: 'User ID' })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.DELETE)
-  @ApiResponse({ status: 200, description: 'User deleted successfully' })
+  @ApiResponse({ status: 200, description: 'User deleted successfully', type: DeleteUserResponseDto })
   @ApiResponse({ status: 404, description: 'User not found' })
   async remove(@Param('id') id: string) {
     return this.usersService.remove(id);
@@ -130,7 +141,7 @@ export class UsersController {
   @ApiParam({ name: 'id', description: 'User ID' })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.UPDATE)
-  @ApiResponse({ status: 200, description: 'Roles assigned successfully' })
+  @ApiResponse({ status: 200, description: 'Roles assigned successfully', type: UpdateUserResponseDto })
   async assignRoles(
     @Param('id') userId: string,
     @Body() body: { roles: string[] }
@@ -144,7 +155,7 @@ export class UsersController {
   @ApiParam({ name: 'id', description: 'User ID' })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.UPDATE)
-  @ApiResponse({ status: 200, description: 'User activated successfully' })
+  @ApiResponse({ status: 200, description: 'User activated successfully', type: UpdateUserResponseDto })
   async activateUser(@Param('id') id: string) {
     return this.usersService.activateUser({ id });
   }
@@ -154,7 +165,7 @@ export class UsersController {
   @ApiParam({ name: 'id', description: 'User ID' })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.UPDATE)
-  @ApiResponse({ status: 200, description: 'User deactivated successfully' })
+  @ApiResponse({ status: 200, description: 'User deactivated successfully', type: UpdateUserResponseDto })
   async deactivateUser(@Param('id') id: string) {
     return this.usersService.deactivateUser({ id });
   }
@@ -164,8 +175,8 @@ export class UsersController {
   @ApiOperation({ summary: 'Create a new staff member' })
   @Resource(CasbinResource.STAFF)
   @Action(CasbinAction.CREATE)
-  @ApiResponse({ status: 201, description: 'Staff member created successfully' })
-  async createStaff(@Body() createStaffDto: any) {
+  @ApiResponse({ status: 201, description: 'Staff member created successfully', type: CreateStaffResponseDto })
+  async createStaff(@Body() createStaffDto: CreateStaffDto) {
     return this.usersService.createStaff(createStaffDto);
   }
 
@@ -184,7 +195,7 @@ export class UsersController {
   @ApiParam({ name: 'id', description: 'Staff ID' })
   @Resource(CasbinResource.STAFF)
   @Action(CasbinAction.UPDATE)
-  @ApiResponse({ status: 200, description: 'Staff status updated successfully' })
+  @ApiResponse({ status: 200, description: 'Staff status updated successfully', type: StaffResponseDto })
   async updateStaffStatus(
     @Param('id') id: string,
     @Body() body: { status: string }
@@ -197,7 +208,7 @@ export class UsersController {
   @ApiParam({ name: 'id', description: 'Staff ID' })
   @Resource(CasbinResource.STAFF)
   @Action(CasbinAction.UPDATE)
-  @ApiResponse({ status: 200, description: 'Staff assigned to hotel successfully' })
+  @ApiResponse({ status: 200, description: 'Staff assigned to hotel successfully', type: StaffResponseDto })
   async assignStaffToHotel(
     @Param('id') id: string,
     @Body() body: { hotelId: string }

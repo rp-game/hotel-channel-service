@@ -14,6 +14,12 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
+import {
+  CreateInvoiceDto,
+  CreateManualInvoiceDto,
+  UpdateGatewayDto,
+  PaymentSettingsDto
+} from './dto/payment-request.dto';
 import { 
   ApiTags, 
   ApiOperation, 
@@ -81,7 +87,7 @@ export class PaymentController {
   @ApiResponse({ status: 201, description: 'Invoice created successfully', type: CreatePaymentInvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.CREATE)
-  async createInvoice(@Body() invoiceData: any, @Req() req: any) {
+  async createInvoice(@Body() invoiceData: CreateInvoiceDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, invoiceData);
     const response = await this.paymentService.createInvoice({ ...invoiceData, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to create invoice', HttpStatus.BAD_REQUEST);
@@ -92,7 +98,7 @@ export class PaymentController {
   @ApiResponse({ status: 201, description: 'Manual invoice created successfully', type: CreateManualInvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.CREATE)
-  async createManualInvoice(@Body() invoiceData: any, @Req() req: any) {
+  async createManualInvoice(@Body() invoiceData: CreateManualInvoiceDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, invoiceData);
     const response = await this.paymentService.createManualInvoice({ ...invoiceData, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to create manual invoice', HttpStatus.BAD_REQUEST);
@@ -300,7 +306,7 @@ export class PaymentController {
   async updateHotelPaymentGateway(
     @Param('hotelId') hotelId: string,
     @Param('gatewayId') gatewayId: string,
-    @Body() gatewayData: any,
+    @Body() gatewayData: UpdateGatewayDto,
     @Req() req: any
   ) {
     const { tenantId } = this.getTenantAndHotelId(req, gatewayData);
@@ -321,7 +327,7 @@ export class PaymentController {
   async updateChainPaymentGateway(
     @Param('chainId') chainId: string,
     @Param('gatewayId') gatewayId: string,
-    @Body() gatewayData: any,
+    @Body() gatewayData: UpdateGatewayDto,
     @Req() req: any
   ) {
     const { tenantId } = this.getTenantAndHotelId(req, gatewayData);
@@ -368,7 +374,7 @@ export class PaymentController {
   @ApiResponse({ status: 200, description: 'Settings updated successfully', type: UpdateSettingsResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.UPDATE)
-  async updatePaymentSettings(@Body() settingsData: any, @Req() req: any) {
+  async updatePaymentSettings(@Body() settingsData: PaymentSettingsDto, @Req() req: any) {
     const { tenantId } = this.getTenantAndHotelId(req, settingsData);
     const response = await this.paymentService.updatePaymentSettings({ ...settingsData, tenantId });
     return handleNatsResponse(response, 'Failed to update payment settings', HttpStatus.BAD_REQUEST);

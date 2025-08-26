@@ -1,22 +1,9 @@
-import { Injectable, Logger, Inject, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
-import { firstValueFrom } from 'rxjs';
+import { Observable } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
-import { 
-  BookingDto, 
-  BookingListResponseDto, 
-  BookingResponseDto,
-  PendingCheckinsResponseDto,
-  BookingConflictsResponseDto,
-  CalendarDataResponseDto,
-  RoomAssignmentHistoryResponseDto,
-  RecentActivitiesResponseDto,
-  BookingOperationResponseDto,
-  SmartSearchResponseDto,
-  GuestSearchResponseDto
-} from './dto/booking-response.dto';
 
-// Types from booking-service
+// NATS Response Interface
 export interface NatsResponse<T = any> {
   success: boolean;
   data?: T;
@@ -26,518 +13,603 @@ export interface NatsResponse<T = any> {
   };
 }
 
+// Booking Data Interfaces
+export interface Booking {
+  id: string;
+  tenantId: string;
+  hotelId: string;
+  guestName: string;
+  guestEmail: string;
+  guestPhone: string;
+  checkInDate: string;
+  checkOutDate: string;
+  roomTypeId: string;
+  roomId?: string;
+  guestCount: number;
+  specialRequests?: string;
+  totalAmount: number;
+  status: 'pending' | 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 'completed';
+  createdBy?: string;
+  updatedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BookingAssignment {
+  id: string;
+  bookingId: string;
+  roomId: string;
+  assignedAt: string;
+  assignedBy: string;
+  notes?: string;
+}
+
+export interface BookingConflict {
+  id: string;
+  bookingId: string;
+  conflictType: string;
+  description: string;
+  severity: 'low' | 'medium' | 'high' | 'critical';
+  isResolved: boolean;
+  resolutionNotes?: string;
+  createdAt: string;
+  resolvedAt?: string;
+}
+
+export interface BookingTimeline {
+  id: string;
+  bookingId: string;
+  action: string;
+  description: string;
+  performedBy: string;
+  performedAt: string;
+  metadata?: Record<string, any>;
+}
+
+// Request Interfaces
+export interface FindBookingsRequest {
+  tenantId?: string;
+  hotelId?: string;
+  status?: string;
+  guestName?: string;
+  checkInDateStart?: string;
+  checkInDateEnd?: string;
+  checkOutDateStart?: string;
+  checkOutDateEnd?: string;
+  roomTypeId?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface CreateBookingRequest {
+  tenantId?: string;
+  hotelId?: string;
+  guestName: string;
+  guestEmail: string;
+  guestPhone: string;
+  checkInDate: string;
+  checkOutDate: string;
+  roomTypeId: string;
+  roomId?: string;
+  guestCount: number;
+  specialRequests?: string;
+  totalAmount?: number;
+  createdBy?: string;
+  status?: 'pending' | 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 'completed';
+  updatedBy?: string;
+}
+
+export interface CheckInRequest {
+  tenantId?: string;
+  roomId?: string;
+  notes?: string;
+  checkedInBy?: string;
+  actualCheckInTime?: string;
+}
+
+export interface CheckOutRequest {
+  tenantId?: string;
+  notes?: string;
+  checkedOutBy?: string;
+  actualCheckOutTime?: string;
+  finalAmount?: number;
+}
+
+export interface AddServiceRequest {
+  serviceId: string;
+  quantity: number;
+  unitPrice?: number;
+  notes?: string;
+  tenantId?: string;
+  addedBy?: string;
+}
+
+export interface AddPaymentRequest {
+  amount: number;
+  method: string;
+  reference?: string;
+  notes?: string;
+  tenantId?: string;
+  addedBy?: string;
+}
+
+export interface RoomAssignmentRequest {
+  bookingId: string;
+  newRoomId: string;
+  assignedBy: string;
+  reason?: string;
+  tenantId?: string;
+  hotelId?: string;
+}
+
+export interface BookingMoveRequest {
+  newCheckInDate?: string;
+  newCheckOutDate?: string;
+  newRoomId?: string;
+  reason?: string;
+  tenantId?: string;
+  updatedBy?: string;
+}
+
+export interface ConflictResolutionRequest {
+  action: string;
+  newRoomId?: string;
+  newCheckInDate?: string;
+  newCheckOutDate?: string;
+  notes?: string;
+  tenantId?: string;
+  resolvedBy?: string;
+}
+
+export interface SmartSearchRequest {
+  query: string;
+  checkInDate?: string;
+  checkOutDate?: string;
+  guestCount?: number;
+  maxBudget?: number;
+  tenantId?: string;
+  hotelId?: string;
+}
+
 @Injectable()
 export class BookingService {
   private readonly logger = new Logger(BookingService.name);
 
-  constructor(
-    @Inject(NATS_SERVICE) private readonly natsClient: ClientProxy,
-  ) {}
+  constructor(@Inject(NATS_SERVICE) private readonly natsClient: ClientProxy) {}
 
-  // Booking Management APIs
-  async createBooking(bookingData: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<BookingOperationResponseDto>, any>('booking.create', bookingData)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to create booking: ${error.message}`);
-      throw error;
-    }
+  // Booking Management
+  createBooking(bookingData: CreateBookingRequest): Observable<NatsResponse<Booking>> {
+    return this.natsClient.send<NatsResponse<Booking>, CreateBookingRequest>(
+      'booking.create',
+      bookingData,
+    );
   }
 
-  async findBookings(params: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<BookingListResponseDto>, any>('booking.find_all', params)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to find bookings: ${error.message}`);
-      throw error;
-    }
+  findBookings(params: FindBookingsRequest): Observable<NatsResponse<{
+    bookings: Booking[];
+    total: number;
+    page: number;
+    limit: number;
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        bookings: Booking[];
+        total: number;
+        page: number;
+        limit: number;
+      }>,
+      FindBookingsRequest
+    >('booking.find_all', params);
   }
 
-  async findBookingById(id: string, params: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<BookingResponseDto>, { id: string; tenantId?: string; hotelId?: string }>('booking.find_one', { id, ...params })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to find booking: ${error.message}`);
-      throw error;
-    }
+  findBookingById(id: string): Observable<NatsResponse<Booking>> {
+    return this.natsClient.send<NatsResponse<Booking>, { id: string }>(
+      'booking.find_by_id',
+      { id },
+    );
   }
 
-  async updateBooking(id: string, updateData: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<BookingOperationResponseDto>, { id: string; updateBookingDto: any; updatedBy: string }>('booking.update', { id, updateBookingDto: updateData, updatedBy: updateData.updatedBy })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to update booking: ${error.message}`);
-      throw error;
-    }
+  updateBooking(
+    id: string,
+    updateData: Partial<CreateBookingRequest>,
+  ): Observable<NatsResponse<Booking>> {
+    return this.natsClient.send<
+      NatsResponse<Booking>,
+      { id: string; updateData: Partial<CreateBookingRequest> }
+    >('booking.update', { id, updateData });
   }
 
-  async cancelBooking(id: string, params: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<BookingOperationResponseDto>, { id: string; tenantId?: string; hotelId?: string; cancelledBy?: string }>('booking.cancel', { id, ...params })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to cancel booking: ${error.message}`);
-      throw error;
-    }
+  deleteBooking(id: string): Observable<NatsResponse<{ success: boolean; message: string }>> {
+    return this.natsClient.send<
+      NatsResponse<{ success: boolean; message: string }>,
+      { id: string }
+    >('booking.delete', { id });
   }
 
-  async deleteBooking(id: string, params: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ success: boolean; message: string }>, { id: string; tenantId?: string; hotelId?: string }>('booking.delete', { id, ...params })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to delete booking: ${error.message}`);
-      throw error;
-    }
+  // Check-in/Check-out
+  checkInBooking(
+    id: string,
+    checkInData: CheckInRequest,
+  ): Observable<NatsResponse<Booking>> {
+    return this.natsClient.send<
+      NatsResponse<Booking>,
+      { id: string; checkInData: CheckInRequest }
+    >('booking.check_in', { id, checkInData });
   }
 
-  async confirmBooking(id: string, params: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ booking: any; message: string }>, { id: string; tenantId?: string; hotelId?: string; confirmedBy?: string }>('booking.confirm', { id, ...params })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to confirm booking: ${error.message}`);
-      throw error;
-    }
+  checkOutBooking(
+    id: string,
+    checkOutData: CheckOutRequest,
+  ): Observable<NatsResponse<Booking>> {
+    return this.natsClient.send<
+      NatsResponse<Booking>,
+      { id: string; checkOutData: CheckOutRequest }
+    >('booking.check_out', { id, checkOutData });
   }
 
-  async checkInBooking(id: string, checkInData: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ booking: any; message: string }>, { id: string; checkInBookingDto: any }>('booking.check_in', { id, checkInBookingDto: checkInData })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to check in booking: ${error.message}`, error);
-      
-      // NATS errors come wrapped with {status: 'error', message: 'error message'}
-      const errorMessage = error.message || error.error || 'Unknown error occurred';
-      
-      // If it's just "Internal server error", we need to check the booking service logs
-      // But for now, provide a more user-friendly message
-      if (errorMessage === 'Internal server error') {
-        throw new BadRequestException('Check-in failed. Please check if the booking status allows check-in. If the booking is already checked in, it cannot be checked in again.');
+  // Services and Payments
+  addService(
+    bookingId: string,
+    serviceData: AddServiceRequest,
+  ): Observable<NatsResponse<{ booking: Booking; service: any }>> {
+    return this.natsClient.send<
+      NatsResponse<{ booking: Booking; service: any }>,
+      { bookingId: string; serviceData: AddServiceRequest }
+    >('booking.add_service', { bookingId, serviceData });
+  }
+
+  addPayment(
+    bookingId: string,
+    paymentData: AddPaymentRequest,
+  ): Observable<NatsResponse<{ booking: Booking; payment: any }>> {
+    return this.natsClient.send<
+      NatsResponse<{ booking: Booking; payment: any }>,
+      { bookingId: string; paymentData: AddPaymentRequest }
+    >('booking.add_payment', { bookingId, paymentData });
+  }
+
+  // Pending Check-ins
+  getPendingCheckIns(params: {
+    tenantId?: string;
+    hotelId?: string;
+    date?: string;
+    page?: number;
+    limit?: number;
+  }): Observable<NatsResponse<{
+    bookings: Booking[];
+    total: number;
+    page: number;
+    limit: number;
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        bookings: Booking[];
+        total: number;
+        page: number;
+        limit: number;
+      }>,
+      {
+        tenantId?: string;
+        hotelId?: string;
+        date?: string;
+        page?: number;
+        limit?: number;
       }
-      
-      // Extract meaningful error message from booking service
-      if (errorMessage.includes('Cannot check-in booking with status')) {
-        throw new BadRequestException(errorMessage);
+    >('booking.pending_checkins', params);
+  }
+
+  // Booking Conflicts
+  getBookingConflicts(params: {
+    tenantId?: string;
+    hotelId?: string;
+    status?: string;
+    page?: number;
+    limit?: number;
+  }): Observable<NatsResponse<{
+    conflicts: BookingConflict[];
+    total: number;
+    page: number;
+    limit: number;
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        conflicts: BookingConflict[];
+        total: number;
+        page: number;
+        limit: number;
+      }>,
+      {
+        tenantId?: string;
+        hotelId?: string;
+        status?: string;
+        page?: number;
+        limit?: number;
       }
-      
-      // Handle other known error types
-      if (errorMessage.includes('not found')) {
-        throw new NotFoundException('Booking not found');
+    >('booking.conflicts.get', params);
+  }
+
+  resolveConflict(
+    conflictId: string,
+    resolutionData: ConflictResolutionRequest,
+  ): Observable<NatsResponse<BookingConflict>> {
+    return this.natsClient.send<
+      NatsResponse<BookingConflict>,
+      { conflictId: string; resolutionData: ConflictResolutionRequest }
+    >('booking.conflict.resolve', { conflictId, resolutionData });
+  }
+
+  // Room Assignment
+  getUnassignedBookings(params: {
+    tenantId?: string;
+    hotelId?: string;
+    checkInDate?: string;
+    page?: number;
+    limit?: number;
+  }): Observable<NatsResponse<{
+    bookings: Booking[];
+    total: number;
+    page: number;
+    limit: number;
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        bookings: Booking[];
+        total: number;
+        page: number;
+        limit: number;
+      }>,
+      {
+        tenantId?: string;
+        hotelId?: string;
+        checkInDate?: string;
+        page?: number;
+        limit?: number;
       }
-      
-      // Handle validation errors
-      if (errorMessage.includes('BadRequestException')) {
-        throw new BadRequestException(errorMessage.replace('BadRequestException: ', ''));
+    >('booking.unassigned.get', params);
+  }
+
+  assignRoom(assignmentData: RoomAssignmentRequest): Observable<NatsResponse<BookingAssignment>> {
+    return this.natsClient.send<NatsResponse<BookingAssignment>, RoomAssignmentRequest>(
+      'booking.room.assign',
+      assignmentData,
+    );
+  }
+
+  getRoomAssignmentHistory(params: {
+    bookingId?: string;
+    roomId?: string;
+    tenantId?: string;
+    page?: number;
+    limit?: number;
+  }): Observable<NatsResponse<{
+    assignments: BookingAssignment[];
+    total: number;
+    page: number;
+    limit: number;
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        assignments: BookingAssignment[];
+        total: number;
+        page: number;
+        limit: number;
+      }>,
+      {
+        bookingId?: string;
+        roomId?: string;
+        tenantId?: string;
+        page?: number;
+        limit?: number;
       }
-      
-      // Generic fallback with more context
-      throw new BadRequestException(`Check-in failed: ${errorMessage}`);
-    }
+    >('booking.assignment.history', params);
   }
 
-  async checkOutBooking(id: string, checkOutData: any) {
-    try {
-      // Ensure checkedOutBy is part of checkOutBookingDto
-      const checkOutBookingDto = {
-        ...checkOutData,
-        checkedOutBy: checkOutData.checkedOutBy || 'unknown'
-      };
-      
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ booking: any; message: string }>, { id: string; checkOutBookingDto: any }>('booking.check_out', { id, checkOutBookingDto })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to check out booking: ${error.message}`);
-      this.logger.error(`Full error object:`, error);
-      
-      // Check if this is a structured error from the booking service
-      if (error && typeof error === 'object') {
-        if (error.status === 'error' && error.message) {
-          // Re-throw with proper HTTP status based on statusCode
-          const { BadRequestException, NotFoundException, InternalServerErrorException } = require('@nestjs/common');
-          
-          if (error.statusCode === 400) {
-            throw new BadRequestException(error.message);
-          } else if (error.statusCode === 404) {
-            throw new NotFoundException(error.message);
-          } else {
-            throw new InternalServerErrorException(error.message);
-          }
-        }
+  updateRoomAssignment(
+    assignmentId: string,
+    updateData: { newRoomId?: string; notes?: string; updatedBy?: string },
+  ): Observable<NatsResponse<BookingAssignment>> {
+    return this.natsClient.send<
+      NatsResponse<BookingAssignment>,
+      { assignmentId: string; updateData: { newRoomId?: string; notes?: string; updatedBy?: string } }
+    >('booking.assignment.update', { assignmentId, updateData });
+  }
+
+  // Booking Timeline & Calendar
+  getBookingTimeline(params: {
+    bookingId?: string;
+    tenantId?: string;
+    hotelId?: string;
+    startDate?: string;
+    endDate?: string;
+    page?: number;
+    limit?: number;
+  }): Observable<NatsResponse<{
+    timeline: BookingTimeline[];
+    total: number;
+    page: number;
+    limit: number;
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        timeline: BookingTimeline[];
+        total: number;
+        page: number;
+        limit: number;
+      }>,
+      {
+        bookingId?: string;
+        tenantId?: string;
+        hotelId?: string;
+        startDate?: string;
+        endDate?: string;
+        page?: number;
+        limit?: number;
       }
-      
-      throw error;
-    }
+    >('booking.timeline.get', params);
   }
 
-  async modifyBooking(id: string, modificationData: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ booking: any; message: string }>, { id: string; modificationData: any }>('booking.modify', { id, modificationData })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to modify booking: ${error.message}`);
-      throw error;
-    }
+  getCalendarData(params: {
+    tenantId?: string;
+    hotelId?: string;
+    startDate?: string;
+    endDate?: string;
+    roomTypeId?: string;
+  }): Observable<NatsResponse<{
+    calendar: any[];
+    events: any[];
+    occupancy: any;
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        calendar: any[];
+        events: any[];
+        occupancy: any;
+      }>,
+      {
+        tenantId?: string;
+        hotelId?: string;
+        startDate?: string;
+        endDate?: string;
+        roomTypeId?: string;
+      }
+    >('booking.calendar.get', params);
   }
 
-  async assignRoom(id: string, roomData: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ booking: any; assignment: any; message: string }>, { id: string; roomId: string; assignedBy?: string }>('booking.assign_room', { id, ...roomData })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to assign room: ${error.message}`);
-      throw error;
-    }
+  // Booking Move
+  moveBooking(
+    bookingId: string,
+    moveData: BookingMoveRequest,
+  ): Observable<NatsResponse<Booking>> {
+    return this.natsClient.send<
+      NatsResponse<Booking>,
+      { bookingId: string; moveData: BookingMoveRequest }
+    >('booking.move', { bookingId, moveData });
   }
 
-  async addBookingService(id: string, serviceData: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ booking: any; service: any; message: string }>, { id: string; addServiceDto: any }>('booking.add_service', { id, addServiceDto: serviceData })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to add booking service: ${error.message}`);
-      throw error;
-    }
+  // Quick Booking
+  createQuickBooking(bookingData: CreateBookingRequest): Observable<NatsResponse<Booking>> {
+    return this.natsClient.send<NatsResponse<Booking>, CreateBookingRequest>(
+      'booking.quick.create',
+      bookingData,
+    );
   }
 
-  async addBookingPayment(id: string, paymentData: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ booking: any; payment: any; message: string }>, { id: string; addPaymentDto: any }>('booking.add_payment', { id, addPaymentDto: paymentData })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to add booking payment: ${error.message}`);
-      throw error;
-    }
+  // Smart Search
+  smartBookingSearch(searchData: SmartSearchRequest): Observable<NatsResponse<{
+    bookings: Booking[];
+    suggestions: any[];
+    total: number;
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        bookings: Booking[];
+        suggestions: any[];
+        total: number;
+      }>,
+      SmartSearchRequest
+    >('booking.smart.search', searchData);
   }
 
-  async splitBooking(id: string, splitData: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ booking: any; newBooking: any; message: string }>, { id: string; splitData: any }>('booking.split', { id, splitData })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to split booking: ${error.message}`);
-      throw error;
-    }
+  createSmartBooking(bookingData: CreateBookingRequest): Observable<NatsResponse<Booking>> {
+    return this.natsClient.send<NatsResponse<Booking>, CreateBookingRequest>(
+      'booking.smart.create',
+      bookingData,
+    );
   }
 
-  // Room Assignment APIs
-  async getUnassignedBookings(params: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ bookings: any[]; total: number }>, any>('bookings.unassigned.get', params)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to get unassigned bookings: ${error.message}`);
-      throw error;
-    }
+  // Recent Activities
+  getRecentActivities(params: {
+    tenantId?: string;
+    hotelId?: string;
+    userId?: string;
+    limit?: number;
+  }): Observable<NatsResponse<{
+    activities: BookingTimeline[];
+    total: number;
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        activities: BookingTimeline[];
+        total: number;
+      }>,
+      {
+        tenantId?: string;
+        hotelId?: string;
+        userId?: string;
+        limit?: number;
+      }
+    >('booking.activities.recent', params);
   }
 
-  async getRoomAssignments(params: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ assignments: any[]; total: number }>, any>('booking.assignments.get', params)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to get room assignments: ${error.message}`);
-      throw error;
-    }
-  }
-
-  async createRoomAssignment(assignmentData: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ assignment: any; message: string }>, any>('booking.assignment.create', assignmentData)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to create room assignment: ${error.message}`);
-      throw error;
-    }
-  }
-
-  async updateRoomAssignment(id: string, updateData: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ assignment: any; message: string }>, { id: string; updateData: any }>('booking.assignment.update', { id, updateData })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to update room assignment: ${error.message}`);
-      throw error;
-    }
-  }
-
-  async removeRoomAssignment(id: string, params: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ success: boolean; message: string }>, { id: string; [key: string]: any }>('booking.assignment.remove', { id, ...params })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to remove room assignment: ${error.message}`);
-      throw error;
-    }
-  }
-
-  // Booking Conflicts Management
-  async getBookingConflicts(params: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<BookingConflictsResponseDto>, any>('booking.conflicts.get', params)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to get booking conflicts: ${error.message}`);
-      throw error;
-    }
-  }
-
-  async autoResolveConflict(id: string, data: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ conflict: any; resolution: any; message: string }>, { id: string; [key: string]: any }>('booking.conflicts.autoResolve', { id, ...data })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to auto resolve conflict: ${error.message}`);
-      throw error;
-    }
-  }
-
-  async resolveConflict(id: string, resolutionData: any, data: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ conflict: any; resolution: any; message: string }>, { id: string; resolutionData: any; [key: string]: any }>('booking.conflicts.resolve', { id, resolutionData, ...data })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to resolve conflict: ${error.message}`);
-      throw error;
-    }
-  }
-
-  async ignoreConflict(id: string, data: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ conflict: any; message: string }>, { id: string; [key: string]: any }>('booking.conflicts.ignore', { id, ...data })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to ignore conflict: ${error.message}`);
-      throw error;
-    }
-  }
-
-  // Booking Analytics and Statistics
-  async getBookingStats(params: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{
+  // Guest Search
+  searchGuests(params: {
+    query: string;
+    tenantId?: string;
+    hotelId?: string;
+    limit?: number;
+  }): Observable<NatsResponse<{
+    guests: {
+      id: string;
+      name: string;
+      email: string;
+      phone: string;
+      totalBookings: number;
+      lastBooking?: string;
+    }[];
+    total: number;
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        guests: {
+          id: string;
+          name: string;
+          email: string;
+          phone: string;
           totalBookings: number;
-          totalRevenue: number;
-          statusCounts: {
-            pending: number;
-            confirmed: number;
-            checkedIn: number;
-            checkedOut: number;
-            cancelled: number;
-            completed: number;
-          };
-          period: {
-            startDate?: string;
-            endDate?: string;
-          };
-        }>, any>('booking.get_stats', params)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to get booking stats: ${error.message}`);
-      throw error;
-    }
+          lastBooking?: string;
+        }[];
+        total: number;
+      }>,
+      {
+        query: string;
+        tenantId?: string;
+        hotelId?: string;
+        limit?: number;
+      }
+    >('booking.guests.search', params);
   }
 
-  async getRevenueStats(params: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ totalRevenue: number; dailyRevenue: number; monthlyRevenue: number; yearlyRevenue: number; breakdown: any[] }>, any>('booking.revenue.stats', params)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to get revenue stats: ${error.message}`);
-      throw error;
-    }
-  }
-
-  async getOccupancyStats(params: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ occupancyRate: number; totalRooms: number; occupiedRooms: number; availableRooms: number }>, any>('booking.occupancy.stats', params)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to get occupancy stats: ${error.message}`);
-      throw error;
-    }
-  }
-
-  // Booking Timeline and Calendar
-  async getBookingTimeline(params: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ timeline: any[]; total: number }>, any>('booking.timeline.get', params)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to get booking timeline: ${error.message}`);
-      throw error;
-    }
-  }
-
-  async getBookingCalendar(params: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ calendar: any[]; events: any[] }>, any>('booking.calendar.get', params)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to get booking calendar: ${error.message}`);
-      throw error;
-    }
-  }
-
-  // Additional methods needed by controller
-  async getPendingCheckins(params: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<PendingCheckinsResponseDto>, any>('booking.checkins.pending', params)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to get pending checkins: ${error.message}`);
-      throw error;
-    }
-  }
-
-  async getBookingById(id: string, tenantId: string, hotelId: string) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ booking: any }>, { id: string; tenantId: string; hotelId: string }>('booking.find_one', { id, tenantId, hotelId })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to get booking by ID: ${error.message}`);
-      throw error;
-    }
-  }
-
-  async getRecentActivities(tenantId: string, hotelId: string, limit?: number) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ activities: any[]; total: number }>, { tenantId: string; hotelId: string; limit?: number }>('booking.recent_activities', { tenantId, hotelId, limit })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to get recent activities: ${error.message}`);
-      throw error;
-    }
-  }
-
-  async getCalendarData(params: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ calendar: any[]; events: any[]; occupancy: any }>, any>('booking.calendar.data', params)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to get calendar data: ${error.message}`);
-      throw error;
-    }
-  }
-
-  async createQuickBooking(bookingData: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ booking: any; message: string }>, any>('booking.quick.create', bookingData)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to create quick booking: ${error.message}`);
-      throw error;
-    }
-  }
-
-  async moveBooking(id: string, moveData: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ booking: any; oldRoom: any; newRoom: any; message: string }>, { id: string; moveData: any }>('booking.move', { id, moveData })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to move booking: ${error.message}`);
-      throw error;
-    }
-  }
-
-  async smartBookingSearch(searchData: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ bookings: any[]; suggestions: any[]; total: number }>, any>('booking.search.smart', searchData)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to perform smart booking search: ${error.message}`);
-      throw error;
-    }
-  }
-
-  async createSmartBooking(bookingData: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ booking: any; recommendations: any[]; message: string }>, any>('booking.smart.create', bookingData)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to create smart booking: ${error.message}`);
-      throw error;
-    }
-  }
-
-  async findGuestByPhone(tenantId: string, hotelId: string, phone: string) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ guest: any | null }>, { tenantId: string; hotelId: string; phone: string }>('booking.guest.findByPhone', { tenantId, hotelId, phone })
-      );
-    } catch (error) {
-      this.logger.error(`Failed to find guest by phone: ${error.message}`);
-      return null;
-    }
-  }
-
-  async getRoomAssignmentHistory(bookingId: string, params: any) {
-    try {
-      const payload = {
-        bookingId,
-        tenantId: params.tenantId,
-        hotelId: params.hotelId,
-      };
-
-      // First try direct HTTP call to booking service
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ history: any[]; total: number }>, { bookingId: string; tenantId: string; hotelId: string }>('booking.room_assignment_history.get', payload)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to get room assignment history for booking ${bookingId}: ${error.message}`);
-      throw error;
-    }
-  }
-
-  async reassignRoom(reassignData: any) {
-    try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ booking: any; oldRoom: any; newRoom: any; message: string }>, any>('booking.room.reassign', reassignData)
-      );
-    } catch (error) {
-      this.logger.error(`Failed to reassign room for booking ${reassignData.bookingId}: ${error.message}`);
-      throw error;
-    }
+  // Booking Statistics
+  getBookingStats(params: {
+    tenantId?: string;
+    hotelId?: string;
+    period?: string;
+    startDate?: string;
+    endDate?: string;
+  }): Observable<NatsResponse<{
+    totalBookings: number;
+    confirmedBookings: number;
+    cancelledBookings: number;
+    occupancyRate: number;
+    averageStay: number;
+    revenue: number;
+  }>> {
+    return this.natsClient.send<
+      NatsResponse<{
+        totalBookings: number;
+        confirmedBookings: number;
+        cancelledBookings: number;
+        occupancyRate: number;
+        averageStay: number;
+        revenue: number;
+      }>,
+      {
+        tenantId?: string;
+        hotelId?: string;
+        period?: string;
+        startDate?: string;
+        endDate?: string;
+      }
+    >('booking.stats.get', params);
   }
 }

@@ -1,7 +1,6 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
-import { ServiceResponse } from '../common/interfaces/service-response.interface';
 import { NATS_SERVICE } from '../config/services';
 
 // Types from user-service
@@ -16,14 +15,20 @@ export interface NatsResponse<T = any> {
 
 @Injectable()
 export class UsersService {
-  constructor(
-    @Inject(NATS_SERVICE) private readonly natsClient: ClientProxy,
-  ) {}
+  constructor(@Inject(NATS_SERVICE) private readonly natsClient: ClientProxy) {}
 
   async findAll(params: { tenantId?: string; page?: number; limit?: number }) {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ users: any[]; total: number; page: number; limit: number }>, { tenantId?: string; page?: number; limit?: number }>('user.findAll', params)
+        this.natsClient.send<
+          NatsResponse<{
+            users: any[];
+            total: number;
+            page: number;
+            limit: number;
+          }>,
+          { tenantId?: string; page?: number; limit?: number }
+        >('user.findAll', params),
       );
       return {
         statusCode: 200,
@@ -32,7 +37,7 @@ export class UsersService {
     } catch (error) {
       return {
         statusCode: 500,
-        error: error.message || 'Internal Server Error',
+        error: (error as Error).message || 'Internal Server Error',
       };
     }
   }
@@ -40,7 +45,10 @@ export class UsersService {
   async findOne(id: string) {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ user: any }>, { id: string }>('user.findOne', { id })
+        this.natsClient.send<NatsResponse<{ user: any }>, { id: string }>(
+          'user.findOne',
+          { id },
+        ),
       );
       return {
         statusCode: 200,
@@ -49,7 +57,7 @@ export class UsersService {
     } catch (error) {
       return {
         statusCode: 500,
-        error: error.message || 'Internal Server Error',
+        error: (error as Error).message || 'Internal Server Error',
       };
     }
   }
@@ -57,7 +65,10 @@ export class UsersService {
   async create(createUserDto: any) {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ user: any }>, any>('user.create', createUserDto)
+        this.natsClient.send<NatsResponse<{ user: any }>, any>(
+          'user.create',
+          createUserDto,
+        ),
       );
       return {
         statusCode: 201,
@@ -66,7 +77,7 @@ export class UsersService {
     } catch (error) {
       return {
         statusCode: 500,
-        error: error.message || 'Internal Server Error',
+        error: (error as Error).message || 'Internal Server Error',
       };
     }
   }
@@ -74,7 +85,10 @@ export class UsersService {
   async update(id: string, updateUserDto: any) {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ user: any }>, { id: string; updateUserDto: any }>('user.update', { id, updateUserDto })
+        this.natsClient.send<
+          NatsResponse<{ user: any }>,
+          { id: string; updateUserDto: any }
+        >('user.update', { id, updateUserDto }),
       );
       return {
         statusCode: 200,
@@ -83,7 +97,7 @@ export class UsersService {
     } catch (error) {
       return {
         statusCode: 500,
-        error: error.message || 'Internal Server Error',
+        error: (error as Error).message || 'Internal Server Error',
       };
     }
   }
@@ -91,7 +105,10 @@ export class UsersService {
   async remove(id: string) {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ success: boolean; message: string }>, { id: string }>('user.remove', { id })
+        this.natsClient.send<
+          NatsResponse<{ success: boolean; message: string }>,
+          { id: string }
+        >('user.remove', { id }),
       );
       return {
         statusCode: 200,
@@ -100,23 +117,30 @@ export class UsersService {
     } catch (error) {
       return {
         statusCode: 500,
-        error: error.message || 'Internal Server Error',
+        error: (error as Error).message || 'Internal Server Error',
       };
     }
   }
 
-  async getStaff(params: { hotelId?: string; roles?: string; status?: string }) {
+  async getStaff(params: {
+    hotelId?: string;
+    roles?: string;
+    status?: string;
+  }) {
     try {
       const payload = {
         hotelId: params.hotelId,
         roles: params.roles ? params.roles.split(',') : undefined,
         staffStatus: params.status,
       };
-      
+
       const response = await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ staff: any[]; total: number }>, { hotelId?: string; roles?: string[]; staffStatus?: string }>('user.staff.findAll', payload)
+        this.natsClient.send<
+          NatsResponse<{ staff: any[]; total: number }>,
+          { hotelId?: string; roles?: string[]; staffStatus?: string }
+        >('user.staff.findAll', payload),
       );
-      
+
       return {
         statusCode: 200,
         data: response,
@@ -124,7 +148,7 @@ export class UsersService {
     } catch (error) {
       return {
         statusCode: 500,
-        error: error.message || 'Internal Server Error',
+        error: (error as Error).message || 'Internal Server Error',
       };
     }
   }
@@ -132,7 +156,14 @@ export class UsersService {
   async getUserStats(params: { tenantId?: string; hotelId?: string }) {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ totalUsers: number; activeUsers: number; staffCount: number }>, { tenantId?: string; hotelId?: string }>('user.stats', params)
+        this.natsClient.send<
+          NatsResponse<{
+            totalUsers: number;
+            activeUsers: number;
+            staffCount: number;
+          }>,
+          { tenantId?: string; hotelId?: string }
+        >('user.stats', params),
       );
       return {
         statusCode: 200,
@@ -141,15 +172,23 @@ export class UsersService {
     } catch (error) {
       return {
         statusCode: 500,
-        error: error.message || 'Internal Server Error',
+        error: (error as Error).message || 'Internal Server Error',
       };
     }
   }
 
-  async searchUsers(params: { query: string; tenantId?: string; role?: string; limit?: number }) {
+  async searchUsers(params: {
+    query: string;
+    tenantId?: string;
+    role?: string;
+    limit?: number;
+  }) {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ users: any[]; total: number }>, { query: string; tenantId?: string; role?: string; limit?: number }>('user.search', params)
+        this.natsClient.send<
+          NatsResponse<{ users: any[]; total: number }>,
+          { query: string; tenantId?: string; role?: string; limit?: number }
+        >('user.search', params),
       );
       return {
         statusCode: 200,
@@ -158,7 +197,7 @@ export class UsersService {
     } catch (error) {
       return {
         statusCode: 500,
-        error: error.message || 'Internal Server Error',
+        error: (error as Error).message || 'Internal Server Error',
       };
     }
   }
@@ -166,7 +205,10 @@ export class UsersService {
   async assignRoles(params: { userId: string; roles: string[] }) {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ user: any; assignedRoles: string[] }>, { userId: string; roles: string[] }>('user.roles.assign', params)
+        this.natsClient.send<
+          NatsResponse<{ user: any; assignedRoles: string[] }>,
+          { userId: string; roles: string[] }
+        >('user.roles.assign', params),
       );
       return {
         statusCode: 200,
@@ -175,7 +217,7 @@ export class UsersService {
     } catch (error) {
       return {
         statusCode: 500,
-        error: error.message || 'Internal Server Error',
+        error: (error as Error).message || 'Internal Server Error',
       };
     }
   }
@@ -183,7 +225,10 @@ export class UsersService {
   async activateUser(params: { id: string }) {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ user: any; message: string }>, { id: string }>('user.activate', params)
+        this.natsClient.send<
+          NatsResponse<{ user: any; message: string }>,
+          { id: string }
+        >('user.activate', params),
       );
       return {
         statusCode: 200,
@@ -192,7 +237,7 @@ export class UsersService {
     } catch (error) {
       return {
         statusCode: 500,
-        error: error.message || 'Internal Server Error',
+        error: (error as Error).message || 'Internal Server Error',
       };
     }
   }
@@ -200,7 +245,10 @@ export class UsersService {
   async deactivateUser(params: { id: string }) {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ user: any; message: string }>, { id: string }>('user.deactivate', params)
+        this.natsClient.send<
+          NatsResponse<{ user: any; message: string }>,
+          { id: string }
+        >('user.deactivate', params),
       );
       return {
         statusCode: 200,
@@ -209,7 +257,7 @@ export class UsersService {
     } catch (error) {
       return {
         statusCode: 500,
-        error: error.message || 'Internal Server Error',
+        error: (error as Error).message || 'Internal Server Error',
       };
     }
   }
@@ -217,7 +265,10 @@ export class UsersService {
   async createStaff(createStaffDto: any) {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ staff: any; message: string }>, any>('user.staff.create', createStaffDto)
+        this.natsClient.send<
+          NatsResponse<{ staff: any; message: string }>,
+          any
+        >('user.staff.create', createStaffDto),
       );
       return {
         statusCode: 201,
@@ -226,7 +277,7 @@ export class UsersService {
     } catch (error) {
       return {
         statusCode: 500,
-        error: error.message || 'Internal Server Error',
+        error: (error as Error).message || 'Internal Server Error',
       };
     }
   }
@@ -234,7 +285,10 @@ export class UsersService {
   async findStaffById(params: { id: string }) {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ staff: any }>, { staffId: string }>('user.staff.findOne', { staffId: params.id })
+        this.natsClient.send<NatsResponse<{ staff: any }>, { staffId: string }>(
+          'user.staff.findOne',
+          { staffId: params.id },
+        ),
       );
       return {
         statusCode: 200,
@@ -243,7 +297,7 @@ export class UsersService {
     } catch (error) {
       return {
         statusCode: 500,
-        error: error.message || 'Internal Server Error',
+        error: (error as Error).message || 'Internal Server Error',
       };
     }
   }
@@ -251,7 +305,10 @@ export class UsersService {
   async updateStaffStatus(params: { id: string; status: string }) {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ staff: any; message: string }>, { id: string; status: string }>('user.staff.updateStatus', params)
+        this.natsClient.send<
+          NatsResponse<{ staff: any; message: string }>,
+          { id: string; status: string }
+        >('user.staff.updateStatus', params),
       );
       return {
         statusCode: 200,
@@ -260,7 +317,7 @@ export class UsersService {
     } catch (error) {
       return {
         statusCode: 500,
-        error: error.message || 'Internal Server Error',
+        error: (error as Error).message || 'Internal Server Error',
       };
     }
   }
@@ -268,7 +325,10 @@ export class UsersService {
   async assignStaffToHotel(params: { id: string; hotelId: string }) {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ staff: any; message: string }>, { id: string; hotelId: string }>('user.staff.assignHotel', params)
+        this.natsClient.send<
+          NatsResponse<{ staff: any; message: string }>,
+          { id: string; hotelId: string }
+        >('user.staff.assignHotel', params),
       );
       return {
         statusCode: 200,
@@ -277,7 +337,7 @@ export class UsersService {
     } catch (error) {
       return {
         statusCode: 500,
-        error: error.message || 'Internal Server Error',
+        error: (error as Error).message || 'Internal Server Error',
       };
     }
   }

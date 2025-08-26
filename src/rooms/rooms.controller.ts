@@ -19,6 +19,14 @@ import {
   RoomSettingsResponseDto,
   UpdateRoomSettingsResponseDto
 } from './dto/rooms-response.dto';
+import {
+  RoomAssignmentOptimizationDto,
+  RoomMaintenanceDto,
+  RoomAssignmentDto,
+  AutoAssignmentDto,
+  RoomUnassignmentDto,
+  RoomSettingsDto
+} from './dto/rooms-request.dto';
 
 // DTOs for room timeline
 class RoomTimelineQueryDto {
@@ -325,7 +333,7 @@ export class RoomsController implements OnModuleInit {
       },
     },
   })
-  async getOptimizedRoomAssignment(@Body() assignmentData: any) {
+  async getOptimizedRoomAssignment(@Body() assignmentData: RoomAssignmentOptimizationDto) {
     return this.sendRequest('rooms.assignment.optimize', assignmentData);
   }
 
@@ -357,11 +365,11 @@ export class RoomsController implements OnModuleInit {
   })
   async scheduleRoomMaintenance(
     @Param('roomId', ParseUUIDPipe) roomId: string,
-    @Body() maintenanceData: any,
+    @Body() maintenanceData: RoomMaintenanceDto,
   ) {
     return this.sendRequest('rooms.maintenance.schedule', {
-      roomId,
       ...maintenanceData,
+      roomId, // Override DTO roomId with URL parameter roomId
     });
   }
 
@@ -460,7 +468,7 @@ export class RoomsController implements OnModuleInit {
       required: ['bookingId', 'roomId']
     }
   })
-  async assignRoom(@Body() assignmentData: any, @Request() req: any) {
+  async assignRoom(@Body() assignmentData: RoomAssignmentDto, @Request() req: any) {
     return this.sendRequest('rooms.assignment.assign', {
       ...assignmentData,
       assignedBy: req.user?.sub || '00000000-0000-0000-0000-000000000000', // Get user ID from JWT token
@@ -480,7 +488,7 @@ export class RoomsController implements OnModuleInit {
       required: ['bookings', 'hotelId']
     }
   })
-  async autoAssignBookings(@Body() autoAssignmentData: any, @Request() req: any) {
+  async autoAssignBookings(@Body() autoAssignmentData: AutoAssignmentDto, @Request() req: any) {
     return this.sendRequest('rooms.assignment.auto', {
       ...autoAssignmentData,
       assignedBy: req.user?.sub || '00000000-0000-0000-0000-000000000000', // Get user ID from JWT token
@@ -520,7 +528,7 @@ export class RoomsController implements OnModuleInit {
       required: ['bookingId']
     }
   })
-  async unassignRoom(@Body() unassignmentData: any, @Request() req: any) {
+  async unassignRoom(@Body() unassignmentData: RoomUnassignmentDto, @Request() req: any) {
     return this.sendRequest('rooms.assignment.unassign', {
       ...unassignmentData,
       unassignedBy: req.user?.sub || '00000000-0000-0000-0000-000000000000', // Get user ID from JWT token
@@ -605,7 +613,7 @@ export class RoomsController implements OnModuleInit {
     }
   })
   @ApiResponse({ status: 200, description: 'Room settings updated successfully.', type: UpdateRoomSettingsResponseDto })
-  async updateRoomSettings(@Body() settingsData: any) {
+  async updateRoomSettings(@Body() settingsData: RoomSettingsDto) {
     return this.sendRequest('rooms.settings.update', settingsData);
   }
 }

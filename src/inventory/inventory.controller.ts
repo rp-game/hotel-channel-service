@@ -1,12 +1,30 @@
-import { Controller, Get, Post, Put, Delete, Body, Query, Param, UseGuards, Req } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Query, Param, UseGuards, Req, HttpStatus } from '@nestjs/common';
 import { InventoryService } from './inventory.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Public } from '../auth/decorators/public.decorator';
 import { ApiTags, ApiOperation, ApiQuery, ApiBody, ApiResponse } from '@nestjs/swagger';
+import { firstValueFrom } from 'rxjs';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { FindAvailableRoomsDto } from './dto/find-available-rooms.dto';
 import { CheckRoomAvailableDto } from './dto/check-room-available.dto';
 import { BookRoomDto } from './dto/book-room.dto';
 import { GetRoomStatusDto } from './dto/get-room-status.dto';
+import { CreateRoomDto, UpdateRoomDto, CreateRoomTypeDto, UpdateRoomTypeDto } from './dto/inventory-request.dto';
+import {
+  RoomListResponseDto,
+  RoomDetailsResponseDto,
+  CreateRoomResponseDto,
+  UpdateRoomResponseDto,
+  AvailableRoomsResponseDto,
+  RoomAvailabilityResponseDto,
+  BookingConfirmationResponseDto,
+  CancellationResponseDto,
+  RoomStatusResponseDto,
+  RoomTypeListResponseDto,
+  CreateRoomTypeResponseDto,
+  UpdateRoomTypeResponseDto,
+  AlternativeRoomsResponseDto
+} from './dto/inventory-response.dto';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Resource } from '../casbin/decorators/resource.decorator';
 import { Action } from '../casbin/decorators/action.decorator';
@@ -21,7 +39,7 @@ export class InventoryController {
 
   @Get('rooms')
   @ApiOperation({ summary: 'Get all rooms' })
-  @ApiResponse({ status: 200, description: 'Returns list of all rooms' })
+  @ApiResponse({ status: 200, description: 'Returns list of all rooms', type: RoomListResponseDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
   async getAllRooms(
@@ -41,7 +59,7 @@ export class InventoryController {
 
   @Get('rooms/:id')
   @ApiOperation({ summary: 'Get a room by ID' })
-  @ApiResponse({ status: 200, description: 'Returns room details' })
+  @ApiResponse({ status: 200, description: 'Returns room details', type: RoomDetailsResponseDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
   async getRoom(
@@ -53,16 +71,17 @@ export class InventoryController {
       tenantId: tenantId || req.user?.tenantId,
     };
     
-    return this.inventoryService.getRoom(id, params);
+    const response = await firstValueFrom(this.inventoryService.getRoom(id, params));
+    return handleNatsResponse(response, 'Room not found', HttpStatus.NOT_FOUND);
   }
 
   @Post('rooms')
   @ApiOperation({ summary: 'Create a new room' })
-  @ApiResponse({ status: 201, description: 'Room created successfully' })
+  @ApiResponse({ status: 201, description: 'Room created successfully', type: CreateRoomResponseDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.CREATE)
   async createRoom(
-    @Body() roomData: any,
+    @Body() roomData: CreateRoomDto,
     @Req() req: any,
   ) {
     if (!roomData.tenantId && req.user?.tenantId) {
@@ -82,7 +101,7 @@ export class InventoryController {
   @Action(CasbinAction.UPDATE)
   async updateRoom(
     @Param('id') id: string,
-    @Body() roomData: any,
+    @Body() roomData: UpdateRoomDto,
     @Query('tenantId') tenantId?: string,
     @Req() req?: any,
   ) {
@@ -112,7 +131,7 @@ export class InventoryController {
 
   @Get('rooms/available')
   @ApiOperation({ summary: 'Find available rooms' })
-  @ApiResponse({ status: 200, description: 'Returns list of available rooms' })
+  @ApiResponse({ status: 200, description: 'Returns list of available rooms', type: AvailableRoomsResponseDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
   async findAvailableRooms(
@@ -129,7 +148,7 @@ export class InventoryController {
 
   @Get('rooms/check-availability')
   @ApiOperation({ summary: 'Check if a specific room is available' })
-  @ApiResponse({ status: 200, description: 'Returns availability status of the room' })
+  @ApiResponse({ status: 200, description: 'Returns availability status of the room', type: RoomAvailabilityResponseDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
   async checkRoomAvailability(
@@ -147,7 +166,7 @@ export class InventoryController {
   @Post('rooms/book')
   @ApiOperation({ summary: 'Book a room' })
   @ApiBody({ type: BookRoomDto, description: 'Booking details' })
-  @ApiResponse({ status: 200, description: 'Returns booking confirmation' })
+  @ApiResponse({ status: 200, description: 'Returns booking confirmation', type: BookingConfirmationResponseDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.UPDATE)
   async bookRoom(
@@ -224,7 +243,7 @@ export class InventoryController {
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.CREATE)
   async createRoomType(
-    @Body() roomTypeData: any,
+    @Body() roomTypeData: CreateRoomTypeDto,
     @Req() req: any,
   ) {
     if (!roomTypeData.tenantId && req.user?.tenantId) {
@@ -244,7 +263,7 @@ export class InventoryController {
   @Action(CasbinAction.UPDATE)
   async updateRoomType(
     @Param('id') id: string,
-    @Body() roomTypeData: any,
+    @Body() roomTypeData: UpdateRoomTypeDto,
     @Req() req: any,
   ) {
     if (!roomTypeData.tenantId && req.user?.tenantId) {

@@ -18,8 +18,38 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { TenantGuard } from '../auth/guards/tenant.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { BillingService } from './billing.service';
+import { BillingService, Subscription, PaymentMethod, Invoice, UsageRecord } from './billing.service';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
+import {
+  CreateSubscriptionDto,
+  UpdateSubscriptionDto,
+  ChangePlanDto,
+  CancelSubscriptionDto,
+  TrackUsageDto,
+  CreatePaymentMethodDto,
+  CreateInvoiceDto,
+  PayInvoiceDto
+} from './dto/billing-request.dto';
+import {
+  ListSubscriptionsQueryDto,
+  GetUsageQueryDto,
+  GetInvoicesQueryDto
+} from './dto/billing-query.dto';
+import {
+  CreateSubscriptionResponseDto,
+  SubscriptionListResponseDto,
+  SubscriptionDetailsResponseDto,
+  UpdateSubscriptionResponseDto,
+  ChangePlanResponseDto,
+  CancelSubscriptionResponseDto,
+  UsageResponseDto,
+  TrackUsageResponseDto,
+  CreatePaymentMethodResponseDto,
+  PaymentMethodListResponseDto,
+  CreateInvoiceResponseDto,
+  InvoiceListResponseDto,
+  PayInvoiceResponseDto
+} from './dto/billing-response.dto';
 
 @ApiTags('Billing & Subscriptions')
 @Controller('billing')
@@ -32,9 +62,9 @@ export class BillingController {
 
   @Post('subscriptions')
   @ApiOperation({ summary: 'Create a new subscription for tenant' })
-  @ApiResponse({ status: 201, description: 'Subscription created successfully' })
+  @ApiResponse({ status: 201, description: 'Subscription created successfully', type: CreateSubscriptionResponseDto })
   @Roles('PLATFORM_ADMIN', 'TENANT_ADMIN')
-  async createSubscription(@Body() createDto: any): Promise<any> {
+  async createSubscription(@Body() createDto: CreateSubscriptionDto): Promise<any> {
     const response = await firstValueFrom(this.billingService.createSubscription(createDto));
     return handleNatsResponse(response, 'Failed to create subscription', HttpStatus.BAD_REQUEST);
   }
@@ -62,9 +92,9 @@ export class BillingController {
   @Put('subscriptions/:id')
   @ApiOperation({ summary: 'Update subscription' })
   @ApiParam({ name: 'id', description: 'Subscription ID' })
-  @ApiResponse({ status: 200, description: 'Subscription updated successfully' })
+  @ApiResponse({ status: 200, description: 'Subscription updated successfully', type: UpdateSubscriptionResponseDto })
   @Roles('PLATFORM_ADMIN', 'TENANT_ADMIN')
-  async updateSubscription(@Param('id', ParseUUIDPipe) id: string, @Body() updateDto: any): Promise<any> {
+  async updateSubscription(@Param('id', ParseUUIDPipe) id: string, @Body() updateDto: UpdateSubscriptionDto): Promise<any> {
     const response = await firstValueFrom(this.billingService.updateSubscription(id, updateDto));
     return handleNatsResponse(response, 'Failed to update subscription', HttpStatus.BAD_REQUEST);
   }
@@ -72,9 +102,9 @@ export class BillingController {
   @Post('subscriptions/:id/change-plan')
   @ApiOperation({ summary: 'Change subscription plan' })
   @ApiParam({ name: 'id', description: 'Subscription ID' })
-  @ApiResponse({ status: 200, description: 'Plan changed successfully' })
+  @ApiResponse({ status: 200, description: 'Plan changed successfully', type: ChangePlanResponseDto })
   @Roles('PLATFORM_ADMIN', 'TENANT_ADMIN')
-  async changePlan(@Param('id', ParseUUIDPipe) id: string, @Body() planChangeDto: any): Promise<any> {
+  async changePlan(@Param('id', ParseUUIDPipe) id: string, @Body() planChangeDto: ChangePlanDto): Promise<any> {
     const response = await firstValueFrom(this.billingService.changePlan(id, planChangeDto));
     return handleNatsResponse(response, 'Failed to change plan', HttpStatus.BAD_REQUEST);
   }
@@ -84,7 +114,7 @@ export class BillingController {
   @ApiParam({ name: 'id', description: 'Subscription ID' })
   @ApiResponse({ status: 200, description: 'Subscription canceled successfully' })
   @Roles('PLATFORM_ADMIN', 'TENANT_ADMIN')
-  async cancelSubscription(@Param('id', ParseUUIDPipe) id: string, @Body() cancelDto: any): Promise<any> {
+  async cancelSubscription(@Param('id', ParseUUIDPipe) id: string, @Body() cancelDto: CancelSubscriptionDto): Promise<any> {
     const response = await firstValueFrom(this.billingService.cancelSubscription(id, cancelDto));
     return handleNatsResponse(response, 'Failed to cancel subscription', HttpStatus.BAD_REQUEST);
   }
@@ -105,7 +135,7 @@ export class BillingController {
   @ApiQuery({ name: 'plan', required: false, description: 'Filter by subscription plan' })
   @ApiResponse({ status: 200, description: 'List of subscriptions' })
   @Roles('PLATFORM_ADMIN')
-  async listSubscriptions(@Query() filters: any): Promise<any> {
+  async listSubscriptions(@Query() filters: ListSubscriptionsQueryDto): Promise<any> {
     const response = await firstValueFrom(this.billingService.listSubscriptions(filters));
     return handleNatsResponse(response, 'Failed to list subscriptions', HttpStatus.INTERNAL_SERVER_ERROR);
   }
@@ -147,7 +177,7 @@ export class BillingController {
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
   @ApiResponse({ status: 200, description: 'Usage tracked successfully' })
   @Roles('PLATFORM_ADMIN')
-  async trackUsage(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Body() usageData: any): Promise<any> {
+  async trackUsage(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Body() usageData: TrackUsageDto): Promise<any> {
     const response = await firstValueFrom(this.billingService.trackUsage({
       tenantId,
       ...usageData,
@@ -162,11 +192,8 @@ export class BillingController {
   @ApiParam({ name: 'id', description: 'Subscription ID' })
   @ApiResponse({ status: 201, description: 'Payment method added successfully' })
   @Roles('PLATFORM_ADMIN', 'TENANT_ADMIN')
-  async createPaymentMethod(@Param('id', ParseUUIDPipe) subscriptionId: string, @Body() paymentMethodDto: any): Promise<any> {
-    const response = await firstValueFrom(this.billingService.createPaymentMethod({
-      subscriptionId,
-      ...paymentMethodDto,
-    }));
+  async createPaymentMethod(@Param('id', ParseUUIDPipe) subscriptionId: string, @Body() paymentMethodDto: CreatePaymentMethodDto): Promise<any> {
+    const response = await firstValueFrom(this.billingService.createPaymentMethod(paymentMethodDto));
     return handleNatsResponse(response, 'Failed to create payment method', HttpStatus.BAD_REQUEST);
   }
 
@@ -212,7 +239,7 @@ export class BillingController {
   @ApiParam({ name: 'id', description: 'Subscription ID' })
   @ApiResponse({ status: 201, description: 'Invoice created successfully' })
   @Roles('PLATFORM_ADMIN')
-  async createInvoice(@Param('id', ParseUUIDPipe) subscriptionId: string, @Body() invoiceDto: any): Promise<any> {
+  async createInvoice(@Param('id', ParseUUIDPipe) subscriptionId: string, @Body() invoiceDto: CreateInvoiceDto): Promise<any> {
     const response = await firstValueFrom(this.billingService.createInvoice({
       subscriptionId,
       ...invoiceDto,
@@ -229,7 +256,7 @@ export class BillingController {
   @ApiQuery({ name: 'limit', required: false, description: 'Items per page' })
   @ApiResponse({ status: 200, description: 'List of invoices' })
   @Roles('PLATFORM_ADMIN', 'TENANT_ADMIN')
-  async getInvoices(@Param('id', ParseUUIDPipe) subscriptionId: string, @Query() filters: any): Promise<any> {
+  async getInvoices(@Param('id', ParseUUIDPipe) subscriptionId: string, @Query() filters: GetInvoicesQueryDto): Promise<any> {
     const response = await firstValueFrom(this.billingService.listInvoices(subscriptionId, filters));
     return handleNatsResponse(response, 'Failed to get invoices', HttpStatus.INTERNAL_SERVER_ERROR);
   }
@@ -249,7 +276,7 @@ export class BillingController {
   @ApiParam({ name: 'id', description: 'Invoice ID' })
   @ApiResponse({ status: 200, description: 'Invoice payment recorded' })
   @Roles('PLATFORM_ADMIN')
-  async payInvoice(@Param('id', ParseUUIDPipe) invoiceId: string, @Body() paymentData: any): Promise<any> {
+  async payInvoice(@Param('id', ParseUUIDPipe) invoiceId: string, @Body() paymentData: PayInvoiceDto): Promise<any> {
     const response = await firstValueFrom(this.billingService.payInvoice(invoiceId, paymentData));
     return handleNatsResponse(response, 'Failed to process invoice payment', HttpStatus.BAD_REQUEST);
   }
