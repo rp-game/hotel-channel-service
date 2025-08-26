@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuards, HttpStatus } from '@nestjs/common';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
@@ -28,7 +29,8 @@ export class HotelChainsController {
     @Query('region') region?: string,
     @Query('status') status?: string,
   ) {
-    return this.hotelChainsService.findAll({ country, region, status });
+    const response = await this.hotelChainsService.findAll({ country, region, status });
+    return handleNatsResponse(response, 'Failed to get hotel chains', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get(':id')
@@ -39,7 +41,8 @@ export class HotelChainsController {
   @ApiResponse({ status: 200, description: 'Return the hotel chain' })
   @ApiResponse({ status: 404, description: 'Hotel chain not found' })
   async findOne(@Param('id') id: string) {
-    return this.hotelChainsService.findOne(id);
+    const response = await this.hotelChainsService.findOne(id);
+    return handleNatsResponse(response, 'Hotel chain not found', HttpStatus.NOT_FOUND);
   }
 
   @Post()
@@ -48,7 +51,8 @@ export class HotelChainsController {
   @ApiOperation({ summary: 'Create a new hotel chain' })
   @ApiResponse({ status: 201, description: 'Hotel chain created successfully' })
   async create(@Body() createHotelChainDto: any) {
-    return this.hotelChainsService.create(createHotelChainDto);
+    const response = await this.hotelChainsService.create(createHotelChainDto);
+    return handleNatsResponse(response, 'Failed to create hotel chain', HttpStatus.BAD_REQUEST);
   }
 
   @Patch(':id')
@@ -59,7 +63,8 @@ export class HotelChainsController {
   @ApiResponse({ status: 200, description: 'Hotel chain updated successfully' })
   @ApiResponse({ status: 404, description: 'Hotel chain not found' })
   async update(@Param('id') id: string, @Body() updateHotelChainDto: any) {
-    return this.hotelChainsService.update(id, updateHotelChainDto);
+    const response = await this.hotelChainsService.update(id, updateHotelChainDto);
+    return handleNatsResponse(response, 'Failed to update hotel chain', HttpStatus.BAD_REQUEST);
   }
 
   @Put(':id')
@@ -70,7 +75,8 @@ export class HotelChainsController {
   @ApiResponse({ status: 200, description: 'Hotel chain updated successfully' })
   @ApiResponse({ status: 404, description: 'Hotel chain not found' })
   async updateFull(@Param('id') id: string, @Body() updateHotelChainDto: any) {
-    return this.hotelChainsService.update(id, updateHotelChainDto);
+    const response = await this.hotelChainsService.update(id, updateHotelChainDto);
+    return handleNatsResponse(response, 'Failed to update hotel chain', HttpStatus.BAD_REQUEST);
   }
 
   @Delete(':id')
@@ -81,7 +87,8 @@ export class HotelChainsController {
   @ApiResponse({ status: 200, description: 'Hotel chain deleted successfully' })
   @ApiResponse({ status: 404, description: 'Hotel chain not found' })
   async remove(@Param('id') id: string) {
-    return this.hotelChainsService.remove(id);
+    const response = await this.hotelChainsService.remove(id);
+    return handleNatsResponse(response, 'Failed to delete hotel chain', HttpStatus.BAD_REQUEST);
   }
 
   @Get(':id/hotels')
@@ -99,7 +106,8 @@ export class HotelChainsController {
     @Query('country') country?: string,
     @Query('status') status?: string,
   ) {
-    return this.hotelChainsService.getChainHotels(chainId, { city, country, status });
+    const response = await this.hotelChainsService.getChainHotels(chainId, { city, country, status });
+    return handleNatsResponse(response, 'Failed to get chain hotels', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post(':id/hotels')
@@ -109,7 +117,8 @@ export class HotelChainsController {
   @ApiParam({ name: 'id', description: 'Hotel Chain ID' })
   @ApiResponse({ status: 201, description: 'Hotel added to chain successfully' })
   async addHotelToChain(@Param('id') chainId: string, @Body() createHotelDto: any) {
-    return this.hotelChainsService.addHotelToChain(chainId, createHotelDto);
+    const response = await this.hotelChainsService.addHotelToChain(chainId, createHotelDto);
+    return handleNatsResponse(response, 'Failed to add hotel to chain', HttpStatus.BAD_REQUEST);
   }
 
   @Delete(':chainId/hotels/:hotelId')
@@ -123,7 +132,8 @@ export class HotelChainsController {
     @Param('chainId') chainId: string,
     @Param('hotelId') hotelId: string,
   ) {
-    return this.hotelChainsService.removeHotelFromChain(chainId, hotelId);
+    const response = await this.hotelChainsService.removeHotelFromChain(chainId, hotelId);
+    return handleNatsResponse(response, 'Failed to remove hotel from chain', HttpStatus.BAD_REQUEST);
   }
 
   @Get(':id/analytics')
@@ -137,7 +147,8 @@ export class HotelChainsController {
     @Param('id') chainId: string,
     @Query('period') period?: 'daily' | 'weekly' | 'monthly',
   ) {
-    return this.hotelChainsService.getChainAnalytics(chainId, period);
+    const response = await this.hotelChainsService.getChainAnalytics(chainId, period);
+    return handleNatsResponse(response, 'Failed to get chain analytics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get(':id/performance')
@@ -151,7 +162,8 @@ export class HotelChainsController {
     @Param('id') chainId: string,
     @Query('metric') metric?: 'occupancy' | 'revenue' | 'adr' | 'revpar',
   ) {
-    return this.hotelChainsService.getChainPerformance(chainId, metric);
+    const response = await this.hotelChainsService.getChainPerformance(chainId, metric);
+    return handleNatsResponse(response, 'Failed to get chain performance', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post(':id/standards')
@@ -161,7 +173,8 @@ export class HotelChainsController {
   @ApiParam({ name: 'id', description: 'Hotel Chain ID' })
   @ApiResponse({ status: 200, description: 'Brand standards updated successfully' })
   async setBrandStandards(@Param('id') chainId: string, @Body() standardsDto: any) {
-    return this.hotelChainsService.setBrandStandards(chainId, standardsDto);
+    const response = await this.hotelChainsService.setBrandStandards(chainId, standardsDto);
+    return handleNatsResponse(response, 'Failed to set brand standards', HttpStatus.BAD_REQUEST);
   }
 
   @Get(':id/standards')
@@ -171,7 +184,8 @@ export class HotelChainsController {
   @ApiParam({ name: 'id', description: 'Hotel Chain ID' })
   @ApiResponse({ status: 200, description: 'Return brand standards' })
   async getBrandStandards(@Param('id') chainId: string) {
-    return this.hotelChainsService.getBrandStandards(chainId);
+    const response = await this.hotelChainsService.getBrandStandards(chainId);
+    return handleNatsResponse(response, 'Failed to get brand standards', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post(':id/loyalty-sync')
@@ -181,6 +195,7 @@ export class HotelChainsController {
   @ApiParam({ name: 'id', description: 'Hotel Chain ID' })
   @ApiResponse({ status: 200, description: 'Loyalty programs synced successfully' })
   async syncLoyaltyPrograms(@Param('id') chainId: string) {
-    return this.hotelChainsService.syncLoyaltyPrograms(chainId);
+    const response = await this.hotelChainsService.syncLoyaltyPrograms(chainId);
+    return handleNatsResponse(response, 'Failed to sync loyalty programs', HttpStatus.BAD_REQUEST);
   }
 }

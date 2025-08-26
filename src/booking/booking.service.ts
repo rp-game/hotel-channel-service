@@ -2,6 +2,19 @@ import { Injectable, Logger, Inject, BadRequestException, NotFoundException } fr
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
+import { 
+  BookingDto, 
+  BookingListResponseDto, 
+  BookingResponseDto,
+  PendingCheckinsResponseDto,
+  BookingConflictsResponseDto,
+  CalendarDataResponseDto,
+  RoomAssignmentHistoryResponseDto,
+  RecentActivitiesResponseDto,
+  BookingOperationResponseDto,
+  SmartSearchResponseDto,
+  GuestSearchResponseDto
+} from './dto/booking-response.dto';
 
 // Types from booking-service
 export interface NatsResponse<T = any> {
@@ -25,7 +38,7 @@ export class BookingService {
   async createBooking(bookingData: any) {
     try {
       return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ booking: any; message: string }>, any>('booking.create', bookingData)
+        this.natsClient.send<NatsResponse<BookingOperationResponseDto>, any>('booking.create', bookingData)
       );
     } catch (error) {
       this.logger.error(`Failed to create booking: ${error.message}`);
@@ -36,7 +49,7 @@ export class BookingService {
   async findBookings(params: any) {
     try {
       return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ bookings: any[]; total: number; page: number; limit: number }>, any>('booking.find_all', params)
+        this.natsClient.send<NatsResponse<BookingListResponseDto>, any>('booking.find_all', params)
       );
     } catch (error) {
       this.logger.error(`Failed to find bookings: ${error.message}`);
@@ -47,7 +60,7 @@ export class BookingService {
   async findBookingById(id: string, params: any) {
     try {
       return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ booking: any }>, { id: string; tenantId?: string; hotelId?: string }>('booking.find_one', { id, ...params })
+        this.natsClient.send<NatsResponse<BookingResponseDto>, { id: string; tenantId?: string; hotelId?: string }>('booking.find_one', { id, ...params })
       );
     } catch (error) {
       this.logger.error(`Failed to find booking: ${error.message}`);
@@ -58,7 +71,7 @@ export class BookingService {
   async updateBooking(id: string, updateData: any) {
     try {
       return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ booking: any; message: string }>, { id: string; updateBookingDto: any; updatedBy: string }>('booking.update', { id, updateBookingDto: updateData, updatedBy: updateData.updatedBy })
+        this.natsClient.send<NatsResponse<BookingOperationResponseDto>, { id: string; updateBookingDto: any; updatedBy: string }>('booking.update', { id, updateBookingDto: updateData, updatedBy: updateData.updatedBy })
       );
     } catch (error) {
       this.logger.error(`Failed to update booking: ${error.message}`);
@@ -69,7 +82,7 @@ export class BookingService {
   async cancelBooking(id: string, params: any) {
     try {
       return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ booking: any; message: string }>, { id: string; tenantId?: string; hotelId?: string; cancelledBy?: string }>('booking.cancel', { id, ...params })
+        this.natsClient.send<NatsResponse<BookingOperationResponseDto>, { id: string; tenantId?: string; hotelId?: string; cancelledBy?: string }>('booking.cancel', { id, ...params })
       );
     } catch (error) {
       this.logger.error(`Failed to cancel booking: ${error.message}`);
@@ -286,7 +299,7 @@ export class BookingService {
   async getBookingConflicts(params: any) {
     try {
       return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ conflicts: any[]; total: number }>, any>('booking.conflicts.get', params)
+        this.natsClient.send<NatsResponse<BookingConflictsResponseDto>, any>('booking.conflicts.get', params)
       );
     } catch (error) {
       this.logger.error(`Failed to get booking conflicts: ${error.message}`);
@@ -331,7 +344,22 @@ export class BookingService {
   async getBookingStats(params: any) {
     try {
       return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ totalBookings: number; confirmedBookings: number; cancelledBookings: number; revenue: number; occupancyRate: number }>, any>('booking.get_stats', params)
+        this.natsClient.send<NatsResponse<{
+          totalBookings: number;
+          totalRevenue: number;
+          statusCounts: {
+            pending: number;
+            confirmed: number;
+            checkedIn: number;
+            checkedOut: number;
+            cancelled: number;
+            completed: number;
+          };
+          period: {
+            startDate?: string;
+            endDate?: string;
+          };
+        }>, any>('booking.get_stats', params)
       );
     } catch (error) {
       this.logger.error(`Failed to get booking stats: ${error.message}`);
@@ -388,7 +416,7 @@ export class BookingService {
   async getPendingCheckins(params: any) {
     try {
       return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ bookings: any[]; total: number }>, any>('booking.checkins.pending', params)
+        this.natsClient.send<NatsResponse<PendingCheckinsResponseDto>, any>('booking.checkins.pending', params)
       );
     } catch (error) {
       this.logger.error(`Failed to get pending checkins: ${error.message}`);

@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuards, HttpStatus } from '@nestjs/common';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
@@ -30,7 +31,8 @@ export class HotelsController {
     @Query('country') country?: string,
     @Query('status') status?: string,
   ) {
-    return this.hotelsService.findAll({ chainId, city, country, status });
+    const response = await this.hotelsService.findAll({ chainId, city, country, status });
+    return handleNatsResponse(response, 'Failed to get hotels', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get(':id')
@@ -41,7 +43,8 @@ export class HotelsController {
   @ApiResponse({ status: 200, description: 'Return the hotel' })
   @ApiResponse({ status: 404, description: 'Hotel not found' })
   async findOne(@Param('id') id: string) {
-    return this.hotelsService.findOne(id);
+    const response = await this.hotelsService.findOne(id);
+    return handleNatsResponse(response, 'Hotel not found', HttpStatus.NOT_FOUND);
   }
 
   @Post()
@@ -50,7 +53,8 @@ export class HotelsController {
   @ApiOperation({ summary: 'Create a new hotel' })
   @ApiResponse({ status: 201, description: 'Hotel created successfully' })
   async create(@Body() createHotelDto: any) {
-    return this.hotelsService.create(createHotelDto);
+    const response = await this.hotelsService.create(createHotelDto);
+    return handleNatsResponse(response, 'Failed to create hotel', HttpStatus.BAD_REQUEST);
   }
 
   @Patch(':id')
@@ -61,7 +65,8 @@ export class HotelsController {
   @ApiResponse({ status: 200, description: 'Hotel updated successfully' })
   @ApiResponse({ status: 404, description: 'Hotel not found' })
   async update(@Param('id') id: string, @Body() updateHotelDto: any) {
-    return this.hotelsService.update(id, updateHotelDto);
+    const response = await this.hotelsService.update(id, updateHotelDto);
+    return handleNatsResponse(response, 'Failed to update hotel', HttpStatus.BAD_REQUEST);
   }
 
   @Put(':id')
@@ -72,7 +77,8 @@ export class HotelsController {
   @ApiResponse({ status: 200, description: 'Hotel updated successfully' })
   @ApiResponse({ status: 404, description: 'Hotel not found' })
   async updateFull(@Param('id') id: string, @Body() updateHotelDto: any) {
-    return this.hotelsService.update(id, updateHotelDto);
+    const response = await this.hotelsService.update(id, updateHotelDto);
+    return handleNatsResponse(response, 'Failed to update hotel', HttpStatus.BAD_REQUEST);
   }
 
   @Delete(':id')
@@ -83,7 +89,8 @@ export class HotelsController {
   @ApiResponse({ status: 200, description: 'Hotel deleted successfully' })
   @ApiResponse({ status: 404, description: 'Hotel not found' })
   async remove(@Param('id') id: string) {
-    return this.hotelsService.remove(id);
+    const response = await this.hotelsService.remove(id);
+    return handleNatsResponse(response, 'Failed to delete hotel', HttpStatus.BAD_REQUEST);
   }
 
   @Post(':id/status')
@@ -96,7 +103,8 @@ export class HotelsController {
     @Param('id') id: string,
     @Body() statusDto: { status: 'ACTIVE' | 'INACTIVE' | 'MAINTENANCE' | 'CLOSED' }
   ) {
-    return this.hotelsService.updateStatus(id, statusDto.status);
+    const response = await this.hotelsService.updateStatus(id, statusDto.status);
+    return handleNatsResponse(response, 'Failed to update hotel status', HttpStatus.BAD_REQUEST);
   }
 
   @Get(':id/rooms')
@@ -112,7 +120,8 @@ export class HotelsController {
     @Query('status') status?: string,
     @Query('floor') floor?: number,
   ) {
-    return this.hotelsService.getHotelRooms(hotelId, { status, floor });
+    const response = await this.hotelsService.getHotelRooms(hotelId, { status, floor });
+    return handleNatsResponse(response, 'Failed to get hotel rooms', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get(':id/analytics')
@@ -126,7 +135,8 @@ export class HotelsController {
     @Param('id') hotelId: string,
     @Query('period') period?: 'daily' | 'weekly' | 'monthly',
   ) {
-    return this.hotelsService.getHotelAnalytics(hotelId, period);
+    const response = await this.hotelsService.getHotelAnalytics(hotelId, period);
+    return handleNatsResponse(response, 'Failed to get hotel analytics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post(':id/settings')
@@ -136,7 +146,8 @@ export class HotelsController {
   @ApiParam({ name: 'id', description: 'Hotel ID' })
   @ApiResponse({ status: 200, description: 'Hotel settings updated successfully' })
   async updateSettings(@Param('id') id: string, @Body() settingsDto: any) {
-    return this.hotelsService.updateSettings(id, settingsDto);
+    const response = await this.hotelsService.updateSettings(id, settingsDto);
+    return handleNatsResponse(response, 'Failed to update hotel settings', HttpStatus.BAD_REQUEST);
   }
 
   @Get(':id/settings')
@@ -146,6 +157,7 @@ export class HotelsController {
   @ApiParam({ name: 'id', description: 'Hotel ID' })
   @ApiResponse({ status: 200, description: 'Return hotel settings' })
   async getSettings(@Param('id') id: string) {
-    return this.hotelsService.getSettings(id);
+    const response = await this.hotelsService.getSettings(id);
+    return handleNatsResponse(response, 'Failed to get hotel settings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 }

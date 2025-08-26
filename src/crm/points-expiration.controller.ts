@@ -11,8 +11,10 @@ import {
   ParseUUIDPipe, 
   ParseIntPipe,
   Request,
-  BadRequestException 
+  BadRequestException,
+  HttpStatus 
 } from '@nestjs/common';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 import { IsString, IsUUID, IsOptional, IsNumber, IsBoolean, IsEnum, IsArray, IsDateString } from 'class-validator';
 import { ClientProxy } from '@nestjs/microservices';
@@ -173,10 +175,10 @@ export class PointsExpirationController {
   private async sendRequest(pattern: string, data: any) {
     try {
       const result = await firstValueFrom(this.natsClient.send(pattern, data));
-      return result;
+      return handleNatsResponse(result, 'Service request failed', HttpStatus.BAD_REQUEST);
     } catch (error) {
       console.error(`NATS request failed for pattern: ${pattern}`, error);
-      throw new BadRequestException(error.message || 'Service request failed');
+      throw error;
     }
   }
 

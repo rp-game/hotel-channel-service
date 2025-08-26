@@ -16,6 +16,7 @@ import {
   HttpCode,
   HttpStatus
 } from '@nestjs/common';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { 
   ApiTags, 
   ApiOperation, 
@@ -79,7 +80,8 @@ export class StaffMobileController {
   @Resource(CasbinResource.AUTH)
   @Action(CasbinAction.LOGIN)
   async authenticateWithZalo(@Body() zaloAuthDto: ZaloAuthDto) {
-    return this.staffMobileService.authenticateWithZalo(zaloAuthDto);
+    const response = await this.staffMobileService.authenticateWithZalo(zaloAuthDto);
+    return handleNatsResponse(response, 'Zalo authentication failed', HttpStatus.UNAUTHORIZED);
   }
 
   @Post('link-zalo-account')
@@ -90,7 +92,8 @@ export class StaffMobileController {
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.UPDATE)
   async linkZaloAccount(@Body() linkZaloAccountDto: LinkZaloAccountDto) {
-    return this.staffMobileService.linkZaloAccount(linkZaloAccountDto);
+    const response = await this.staffMobileService.linkZaloAccount(linkZaloAccountDto);
+    return handleNatsResponse(response, 'Failed to link Zalo account', HttpStatus.BAD_REQUEST);
   }
 
   @Get('hotels')
@@ -103,7 +106,8 @@ export class StaffMobileController {
     @Headers('X-Tenant-ID') tenantId: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.getStaffHotels(staffId, tenantId);
+    const response = await this.staffMobileService.getStaffHotels(staffId, tenantId);
+    return handleNatsResponse(response, 'Failed to get staff hotels', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post('select-hotel')
@@ -117,7 +121,8 @@ export class StaffMobileController {
     @Body() selectHotelDto: SelectHotelDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.selectHotel(staffId, selectHotelDto);
+    const response = await this.staffMobileService.selectHotel(staffId, selectHotelDto);
+    return handleNatsResponse(response, 'Failed to select hotel', HttpStatus.BAD_REQUEST);
   }
 
   @Get('user/:userId/public-info')
@@ -130,7 +135,8 @@ export class StaffMobileController {
     @Param('userId') userId: string,
     @Headers('X-Tenant-ID') tenantId: string
   ) {
-    return this.staffMobileService.getUserPublicInfo(userId, tenantId);
+    const response = await this.staffMobileService.getUserPublicInfo(userId, tenantId);
+    return handleNatsResponse(response, 'User not found', HttpStatus.NOT_FOUND);
   }
 
   @Get('users/public-list')
@@ -148,7 +154,8 @@ export class StaffMobileController {
     @Query('limit') limit = 20,
     @Query('search') search?: string
   ) {
-    return this.staffMobileService.getUsersPublicList(tenantId, hotelId, page, limit, search);
+    const response = await this.staffMobileService.getUsersPublicList(tenantId, hotelId, page, limit, search);
+    return handleNatsResponse(response, 'Failed to get users list', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('profile')
@@ -161,7 +168,8 @@ export class StaffMobileController {
     @Headers('X-Tenant-ID') tenantId: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.getCurrentUserProfile(staffId, tenantId);
+    const response = await this.staffMobileService.getCurrentUserProfile(staffId, tenantId);
+    return handleNatsResponse(response, 'Failed to get user profile', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Put('profile')
@@ -175,7 +183,8 @@ export class StaffMobileController {
     @Body() updateProfileDto: UpdateProfileDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.updateCurrentUserProfile(staffId, tenantId, updateProfileDto);
+    const response = await this.staffMobileService.updateCurrentUserProfile(staffId, tenantId, updateProfileDto);
+    return handleNatsResponse(response, 'Failed to update user profile', HttpStatus.BAD_REQUEST);
   }
 
   @Post('change-password')
@@ -191,7 +200,8 @@ export class StaffMobileController {
     @Body() changePasswordDto: ChangePasswordDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.changePassword(staffId, tenantId, changePasswordDto);
+    const response = await this.staffMobileService.changePassword(staffId, tenantId, changePasswordDto);
+    return handleNatsResponse(response, 'Failed to change password', HttpStatus.BAD_REQUEST);
   }
 
   @Post('avatar')
@@ -217,7 +227,8 @@ export class StaffMobileController {
     @Headers('X-Tenant-ID') tenantId: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.uploadAvatar(staffId, tenantId, file);
+    const response = await this.staffMobileService.uploadAvatar(staffId, tenantId, file);
+    return handleNatsResponse(response, 'Failed to upload avatar', HttpStatus.BAD_REQUEST);
   }
 
   @Get('schedule')
@@ -235,7 +246,8 @@ export class StaffMobileController {
     @Query('endDate') endDate: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.getStaffSchedule(staffId, tenantId, hotelId, startDate, endDate);
+    const response = await this.staffMobileService.getStaffSchedule(staffId, tenantId, hotelId, startDate, endDate);
+    return handleNatsResponse(response, 'Failed to get staff schedule', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('performance')
@@ -249,7 +261,8 @@ export class StaffMobileController {
     @Headers('X-Hotel-ID') hotelId: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.getStaffPerformance(staffId, tenantId, hotelId);
+    const response = await this.staffMobileService.getStaffPerformance(staffId, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to get staff performance', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post('feedback')
@@ -264,7 +277,8 @@ export class StaffMobileController {
     @Body() feedbackDto: FeedbackDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.submitFeedback(staffId, tenantId, feedbackDto);
+    const response = await this.staffMobileService.submitFeedback(staffId, tenantId, feedbackDto);
+    return handleNatsResponse(response, 'Failed to submit feedback', HttpStatus.BAD_REQUEST);
   }
 
   // ==================== TASK MANAGEMENT ENDPOINTS ====================
@@ -291,7 +305,8 @@ export class StaffMobileController {
   ) {
     const staffId = req.user?.sub || req.user?.id;
     const filters = { status, priority, type };
-    return this.staffMobileService.getMobileTasks(staffId, tenantId, hotelId, page, limit, filters);
+    const response = await this.staffMobileService.getMobileTasks(staffId, tenantId, hotelId, page, limit, filters);
+    return handleNatsResponse(response, 'Failed to get mobile tasks', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('tasks/recent')
@@ -307,7 +322,8 @@ export class StaffMobileController {
     @Query('limit') limit = 10
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.getRecentTasks(staffId, tenantId, hotelId, limit);
+    const response = await this.staffMobileService.getRecentTasks(staffId, tenantId, hotelId, limit);
+    return handleNatsResponse(response, 'Failed to get recent tasks', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('tasks/:taskId')
@@ -321,7 +337,8 @@ export class StaffMobileController {
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string
   ) {
-    return this.staffMobileService.getTaskById(taskId, tenantId, hotelId);
+    const response = await this.staffMobileService.getTaskById(taskId, tenantId, hotelId);
+    return handleNatsResponse(response, 'Task not found', HttpStatus.NOT_FOUND);
   }
 
   @Get('tasks/stats')
@@ -335,7 +352,8 @@ export class StaffMobileController {
     @Headers('X-Hotel-ID') hotelId: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.getTaskStats(staffId, tenantId, hotelId);
+    const response = await this.staffMobileService.getTaskStats(staffId, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to get task statistics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('tasks/search')
@@ -355,7 +373,8 @@ export class StaffMobileController {
     @Query('type') type?: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.searchTasks(staffId, tenantId, hotelId, query, { status, type });
+    const response = await this.staffMobileService.searchTasks(staffId, tenantId, hotelId, query, { status, type });
+    return handleNatsResponse(response, 'Failed to search tasks', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('tasks/room/:roomNumber')
@@ -369,7 +388,8 @@ export class StaffMobileController {
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string
   ) {
-    return this.staffMobileService.getRoomTasks(roomNumber, tenantId, hotelId);
+    const response = await this.staffMobileService.getRoomTasks(roomNumber, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to get room tasks', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post('tasks/:taskId/start')
@@ -386,7 +406,8 @@ export class StaffMobileController {
     @Headers('X-Hotel-ID') hotelId: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.startTask(taskId, staffId, tenantId, hotelId);
+    const response = await this.staffMobileService.startTask(taskId, staffId, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to start task', HttpStatus.BAD_REQUEST);
   }
 
   @Post('tasks/:taskId/pause')
@@ -403,7 +424,8 @@ export class StaffMobileController {
     @Headers('X-Hotel-ID') hotelId: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.pauseTask(taskId, staffId, tenantId, hotelId);
+    const response = await this.staffMobileService.pauseTask(taskId, staffId, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to pause task', HttpStatus.BAD_REQUEST);
   }
 
   @Post('tasks/:taskId/resume')
@@ -420,7 +442,8 @@ export class StaffMobileController {
     @Headers('X-Hotel-ID') hotelId: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.resumeTask(taskId, staffId, tenantId, hotelId);
+    const response = await this.staffMobileService.resumeTask(taskId, staffId, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to resume task', HttpStatus.BAD_REQUEST);
   }
 
   @Post('tasks/:taskId/notes')
@@ -438,7 +461,8 @@ export class StaffMobileController {
     @Body() notesDto: { notes: string }
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.addTaskNotes(taskId, staffId, tenantId, hotelId, notesDto.notes);
+    const response = await this.staffMobileService.addTaskNotes(taskId, staffId, tenantId, hotelId, notesDto.notes);
+    return handleNatsResponse(response, 'Failed to add task notes', HttpStatus.BAD_REQUEST);
   }
 
   @Post('tasks/:taskId/quick-complete')
@@ -456,7 +480,8 @@ export class StaffMobileController {
     @Body() quickCompleteDto: QuickCompleteTaskDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.quickCompleteTask(taskId, staffId, tenantId, hotelId, quickCompleteDto);
+    const response = await this.staffMobileService.quickCompleteTask(taskId, staffId, tenantId, hotelId, quickCompleteDto);
+    return handleNatsResponse(response, 'Failed to quick complete task', HttpStatus.BAD_REQUEST);
   }
 
   @Put('tasks/:taskId/mobile-update')
@@ -473,7 +498,8 @@ export class StaffMobileController {
     @Body() updateDto: MobileTaskUpdateDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.updateMobileTask(taskId, staffId, tenantId, hotelId, updateDto);
+    const response = await this.staffMobileService.updateMobileTask(taskId, staffId, tenantId, hotelId, updateDto);
+    return handleNatsResponse(response, 'Failed to update mobile task', HttpStatus.BAD_REQUEST);
   }
 
   // ==================== CHECKOUT ENDPOINTS ====================
@@ -489,7 +515,8 @@ export class StaffMobileController {
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string
   ) {
-    return this.staffMobileService.getCheckoutInfo(roomNumber, tenantId, hotelId);
+    const response = await this.staffMobileService.getCheckoutInfo(roomNumber, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to get checkout info', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('rooms/:roomNumber/checkout-detail')
@@ -503,7 +530,8 @@ export class StaffMobileController {
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string
   ) {
-    return this.staffMobileService.getCheckoutDetail(roomNumber, tenantId, hotelId);
+    const response = await this.staffMobileService.getCheckoutDetail(roomNumber, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to get checkout detail', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post('rooms/:roomNumber/mobile-checkout')
@@ -521,7 +549,8 @@ export class StaffMobileController {
     @Body() checkoutDto: MobileCheckoutDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.performMobileCheckout(roomNumber, staffId, tenantId, hotelId, checkoutDto);
+    const response = await this.staffMobileService.performMobileCheckout(roomNumber, staffId, tenantId, hotelId, checkoutDto);
+    return handleNatsResponse(response, 'Failed to perform mobile checkout', HttpStatus.BAD_REQUEST);
   }
 
   @Post('checkout/qr-scan')
@@ -537,7 +566,8 @@ export class StaffMobileController {
     @Body() qrCheckoutDto: QRCheckoutDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.performQRCheckout(staffId, tenantId, hotelId, qrCheckoutDto);
+    const response = await this.staffMobileService.performQRCheckout(staffId, tenantId, hotelId, qrCheckoutDto);
+    return handleNatsResponse(response, 'Failed to perform QR checkout', HttpStatus.BAD_REQUEST);
   }
 
   @Get('checkout/stats/today')
@@ -549,7 +579,8 @@ export class StaffMobileController {
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string
   ) {
-    return this.staffMobileService.getTodayCheckoutStats(tenantId, hotelId);
+    const response = await this.staffMobileService.getTodayCheckoutStats(tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to get today checkout stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('checkout/history')
@@ -565,7 +596,8 @@ export class StaffMobileController {
     @Query('page') page = 1,
     @Query('limit') limit = 20
   ) {
-    return this.staffMobileService.getCheckoutHistory(tenantId, hotelId, page, limit);
+    const response = await this.staffMobileService.getCheckoutHistory(tenantId, hotelId, page, limit);
+    return handleNatsResponse(response, 'Failed to get checkout history', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('checkout/search')
@@ -579,7 +611,8 @@ export class StaffMobileController {
     @Headers('X-Hotel-ID') hotelId: string,
     @Query('q') query: string
   ) {
-    return this.staffMobileService.searchCheckouts(tenantId, hotelId, query);
+    const response = await this.staffMobileService.searchCheckouts(tenantId, hotelId, query);
+    return handleNatsResponse(response, 'Failed to search checkouts', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post('checkout/validate-qr')
@@ -593,7 +626,8 @@ export class StaffMobileController {
     @Headers('X-Hotel-ID') hotelId: string,
     @Body() qrDto: { qrCode: string }
   ) {
-    return this.staffMobileService.validateQRCode(tenantId, hotelId, qrDto.qrCode);
+    const response = await this.staffMobileService.validateQRCode(tenantId, hotelId, qrDto.qrCode);
+    return handleNatsResponse(response, 'Invalid QR code', HttpStatus.BAD_REQUEST);
   }
 
   @Get('rooms/ready-for-checkout')
@@ -605,7 +639,8 @@ export class StaffMobileController {
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string
   ) {
-    return this.staffMobileService.getRoomsReadyForCheckout(tenantId, hotelId);
+    const response = await this.staffMobileService.getRoomsReadyForCheckout(tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to get rooms ready for checkout', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('checkout/items')
@@ -617,7 +652,8 @@ export class StaffMobileController {
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string
   ) {
-    return this.staffMobileService.getCheckoutItems(tenantId, hotelId);
+    const response = await this.staffMobileService.getCheckoutItems(tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to get checkout items', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post('rooms/:roomNumber/start-checkout')
@@ -634,7 +670,8 @@ export class StaffMobileController {
     @Headers('X-Hotel-ID') hotelId: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.startCheckout(roomNumber, staffId, tenantId, hotelId);
+    const response = await this.staffMobileService.startCheckout(roomNumber, staffId, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to start checkout', HttpStatus.BAD_REQUEST);
   }
 
   @Post('rooms/:roomNumber/complete-checkout')
@@ -652,7 +689,8 @@ export class StaffMobileController {
     @Body() checkoutData: any
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.completeCheckout(roomNumber, staffId, tenantId, hotelId, checkoutData);
+    const response = await this.staffMobileService.completeCheckout(roomNumber, staffId, tenantId, hotelId, checkoutData);
+    return handleNatsResponse(response, 'Failed to complete checkout', HttpStatus.BAD_REQUEST);
   }
 
   // ==================== NOTIFICATION ENDPOINTS ====================
@@ -670,7 +708,8 @@ export class StaffMobileController {
     @Body() registerDeviceDto: RegisterDeviceDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.registerDevice(staffId, tenantId, hotelId, registerDeviceDto);
+    const response = await this.staffMobileService.registerDevice(staffId, tenantId, hotelId, registerDeviceDto);
+    return handleNatsResponse(response, 'Failed to register device', HttpStatus.BAD_REQUEST);
   }
 
   @Get('notifications/mobile')
@@ -688,7 +727,8 @@ export class StaffMobileController {
     @Query('limit') limit = 20
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.getMobileNotifications(staffId, tenantId, hotelId, page, limit);
+    const response = await this.staffMobileService.getMobileNotifications(staffId, tenantId, hotelId, page, limit);
+    return handleNatsResponse(response, 'Failed to get mobile notifications', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   // Alias endpoint for mobile app compatibility
@@ -707,7 +747,8 @@ export class StaffMobileController {
     @Query('limit') limit = 20
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.getMobileNotifications(staffId, tenantId, hotelId, page, limit);
+    const response = await this.staffMobileService.getMobileNotifications(staffId, tenantId, hotelId, page, limit);
+    return handleNatsResponse(response, 'Failed to get mobile notifications', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post('notifications/mark-read')
@@ -722,7 +763,8 @@ export class StaffMobileController {
     @Body() markReadDto: MarkNotificationReadDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.markNotificationsRead(staffId, tenantId, markReadDto);
+    const response = await this.staffMobileService.markNotificationsRead(staffId, tenantId, markReadDto);
+    return handleNatsResponse(response, 'Failed to mark notifications as read', HttpStatus.BAD_REQUEST);
   }
 
   @Post('notifications/mark-all-read')
@@ -737,7 +779,8 @@ export class StaffMobileController {
     @Body() markAllReadDto?: MarkAllNotificationsReadDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.markAllNotificationsRead(staffId, tenantId, markAllReadDto);
+    const response = await this.staffMobileService.markAllNotificationsRead(staffId, tenantId, markAllReadDto);
+    return handleNatsResponse(response, 'Failed to mark all notifications as read', HttpStatus.BAD_REQUEST);
   }
 
   @Delete('notifications/device')
@@ -752,7 +795,8 @@ export class StaffMobileController {
     @Body() unregisterDto: UnregisterDeviceDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.unregisterDevice(staffId, tenantId, unregisterDto);
+    const response = await this.staffMobileService.unregisterDevice(staffId, tenantId, unregisterDto);
+    return handleNatsResponse(response, 'Failed to unregister device', HttpStatus.BAD_REQUEST);
   }
 
   @Get('notifications/unread-count')
@@ -766,7 +810,8 @@ export class StaffMobileController {
     @Headers('X-Hotel-ID') hotelId: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.getUnreadNotificationCount(staffId, tenantId, hotelId);
+    const response = await this.staffMobileService.getUnreadNotificationCount(staffId, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to get unread notification count', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Delete('notifications/:notificationId')
@@ -782,7 +827,8 @@ export class StaffMobileController {
     @Headers('X-Tenant-ID') tenantId: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.deleteNotification(notificationId, staffId, tenantId);
+    const response = await this.staffMobileService.deleteNotification(notificationId, staffId, tenantId);
+    return handleNatsResponse(response, 'Failed to delete notification', HttpStatus.BAD_REQUEST);
   }
 
   @Post('notifications/settings')
@@ -797,7 +843,8 @@ export class StaffMobileController {
     @Body() settings: any
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.updateNotificationSettings(staffId, tenantId, settings);
+    const response = await this.staffMobileService.updateNotificationSettings(staffId, tenantId, settings);
+    return handleNatsResponse(response, 'Failed to update notification settings', HttpStatus.BAD_REQUEST);
   }
 
   @Get('notifications/settings')
@@ -810,7 +857,8 @@ export class StaffMobileController {
     @Headers('X-Tenant-ID') tenantId: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.getNotificationSettings(staffId, tenantId);
+    const response = await this.staffMobileService.getNotificationSettings(staffId, tenantId);
+    return handleNatsResponse(response, 'Failed to get notification settings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   // ==================== DASHBOARD ENDPOINTS ====================
@@ -826,7 +874,8 @@ export class StaffMobileController {
     @Headers('X-Hotel-ID') hotelId: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.getMobileDashboard(staffId, tenantId, hotelId);
+    const response = await this.staffMobileService.getMobileDashboard(staffId, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to get mobile dashboard', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('dashboard/quick-stats')
@@ -840,7 +889,8 @@ export class StaffMobileController {
     @Headers('X-Hotel-ID') hotelId: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.getQuickStats(staffId, tenantId, hotelId);
+    const response = await this.staffMobileService.getQuickStats(staffId, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to get quick stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('shift/current')
@@ -854,7 +904,8 @@ export class StaffMobileController {
     @Headers('X-Hotel-ID') hotelId: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.getCurrentShift(staffId, tenantId, hotelId);
+    const response = await this.staffMobileService.getCurrentShift(staffId, tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to get current shift', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post('shift/clock-in')
@@ -870,7 +921,8 @@ export class StaffMobileController {
     @Body() clockData?: any
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.clockIn(staffId, tenantId, hotelId, clockData);
+    const response = await this.staffMobileService.clockIn(staffId, tenantId, hotelId, clockData);
+    return handleNatsResponse(response, 'Failed to clock in', HttpStatus.BAD_REQUEST);
   }
 
   @Post('shift/clock-out')
@@ -886,7 +938,8 @@ export class StaffMobileController {
     @Body() clockData?: any
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.clockOut(staffId, tenantId, hotelId, clockData);
+    const response = await this.staffMobileService.clockOut(staffId, tenantId, hotelId, clockData);
+    return handleNatsResponse(response, 'Failed to clock out', HttpStatus.BAD_REQUEST);
   }
 
   @Post('quick-actions/:actionId')
@@ -908,7 +961,8 @@ export class StaffMobileController {
       actionId,
       parameters: body
     };
-    return this.staffMobileService.executeQuickAction(staffId, tenantId, hotelId, actionDto);
+    const response = await this.staffMobileService.executeQuickAction(staffId, tenantId, hotelId, actionDto);
+    return handleNatsResponse(response, 'Failed to execute quick action', HttpStatus.BAD_REQUEST);
   }
 
   // ==================== PHOTO UPLOAD ENDPOINTS ====================
@@ -941,7 +995,8 @@ export class StaffMobileController {
     @Body() context?: { taskId?: string; roomNumber?: string; type?: string }
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.quickUploadPhoto(staffId, tenantId, hotelId, file, context);
+    const response = await this.staffMobileService.quickUploadPhoto(staffId, tenantId, hotelId, file, context);
+    return handleNatsResponse(response, 'Failed to upload photo', HttpStatus.BAD_REQUEST);
   }
 
   @Post('photos/batch-upload')
@@ -975,6 +1030,7 @@ export class StaffMobileController {
     @Body() context?: { taskId?: string; roomNumber?: string; type?: string }
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    return this.staffMobileService.batchUploadPhotos(staffId, tenantId, hotelId, files, context);
+    const response = await this.staffMobileService.batchUploadPhotos(staffId, tenantId, hotelId, files, context);
+    return handleNatsResponse(response, 'Failed to batch upload photos', HttpStatus.BAD_REQUEST);
   }
 }

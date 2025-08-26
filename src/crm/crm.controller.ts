@@ -1,4 +1,5 @@
 import { Controller, Inject, OnModuleInit, Get, Post, Patch, Delete, Param, Body, Query, UseGuards, HttpCode, HttpStatus, ParseUUIDPipe, BadRequestException, NotFoundException, ConflictException } from '@nestjs/common';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { IsString, IsUUID, IsOptional, IsBoolean, IsDateString } from 'class-validator';
 import { ClientProxy } from '@nestjs/microservices';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
@@ -23,6 +24,83 @@ import {
   CreateLoyaltyTransactionDto,
 } from './dto/crm.dto';
 
+// Import new Query DTOs
+import {
+  ListCustomersQueryDto,
+  SearchCustomersQueryDto,
+  ListInteractionsQueryDto,
+  ListLoyaltyProgramsQueryDto,
+  ListLoyaltyMembersQueryDto,
+  ListLoyaltyTransactionsQueryDto,
+  ListEmailCampaignsQueryDto,
+  ListSMSCampaignsQueryDto,
+  ListAutomationRulesQueryDto,
+  ListFeedbackQueryDto,
+  ListNPSResponsesQueryDto,
+  ListCustomerSegmentsQueryDto,
+  ListSegmentMembersQueryDto,
+  GetCustomerBookingsQueryDto,
+  GetCustomerInteractionsQueryDto,
+  GetCustomerAnalyticsQueryDto,
+  ExportCustomerAnalyticsQueryDto,
+  ListLoyaltyCampaignsQueryDto,
+  GetLoyaltyAnalyticsQueryDto,
+  GetGuestPreferencesQueryDto,
+  ManageLoyaltyCampaignQueryDto,
+} from './dto/crm-query.dto';
+
+// Import new Request DTOs
+import {
+  CreateEmailCampaignDto,
+  CreateSMSCampaignDto,
+  CreateAutomationRuleDto,
+  RespondToFeedbackDto,
+  CreateCustomerSegmentDto,
+  UpdateCustomerSegmentDto,
+  CreateLoyaltyCampaignDto,
+  UpdateLoyaltyCampaignDto,
+  SendPointsExpirationNotificationDto,
+  SaveGuestPreferencesDto,
+} from './dto/crm-request.dto';
+
+// Import new Response DTOs
+import {
+  CustomerStatsDto,
+  CustomersListResponseDto,
+  CustomerResponseDto,
+  InteractionsListResponseDto,
+  InteractionResponseDto,
+  LoyaltyProgramStatsDto,
+  LoyaltyProgramsListResponseDto,
+  LoyaltyProgramResponseDto,
+  LoyaltyTiersListResponseDto,
+  LoyaltyMemberStatsDto,
+  LoyaltyMembersListResponseDto,
+  LoyaltyMemberResponseDto,
+  LoyaltyTransactionsListResponseDto,
+  LoyaltyTransactionResponseDto,
+  MarketingStatsDto,
+  EmailCampaignsListResponseDto,
+  SMSCampaignsListResponseDto,
+  AutomationRulesListResponseDto,
+  FeedbackStatsDto,
+  FeedbackListResponseDto,
+  NPSResponsesListResponseDto,
+  CustomerSegmentationStatsDto,
+  CustomerSegmentsListResponseDto,
+  SegmentMembersListResponseDto,
+  CustomerBookingsResponseDto,
+  CustomerInteractionsResponseDto,
+  CustomerAnalyticsDto,
+  LoyaltyAnalyticsDto,
+  LoyaltyCampaignsListResponseDto,
+  LoyaltyCampaignStatsDto,
+  PointsExpirationStatsDto,
+  PointsExpirationNotificationResponseDto,
+  GuestPreferencesResponseDto,
+  CrmOperationResponseDto,
+} from './dto/crm-response.dto';
+
 @ApiTags('CRM')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
@@ -39,63 +117,20 @@ export class CrmController implements OnModuleInit {
     }
   }
 
-  private async sendRequest(pattern: string, data: any) {
+  private async sendRequest<T>(pattern: string, data: any): Promise<T> {
     try {
       const result = await firstValueFrom(this.client.send(pattern, data));
       
-      // Handle structured response from CRM service
-      if (result && typeof result === 'object' && result.hasOwnProperty('success')) {
-        if (!result.success) {
-          console.error(`Structured error from pattern ${pattern}:`, JSON.stringify(result, null, 2));
-          
-          // Map structured error responses to appropriate HTTP exceptions
-          switch (result.error) {
-            case 'CONFLICT':
-              throw new ConflictException(result.message);
-            case 'NOT_FOUND':
-              throw new NotFoundException(result.message);
-            case 'VALIDATION_ERROR':
-            case 'BAD_REQUEST':
-              throw new BadRequestException(result.message);
-            case 'INTERNAL_ERROR':
-            default:
-              throw new BadRequestException(result.message || 'Service error');
-          }
-        }
-        
-        // Return the data from successful response
-        return result.data || result;
+      // Use the standardized NATS response handler with custom error messages for specific patterns
+      if (pattern === 'crm.loyalty_transaction.findAllByCustomer') {
+        return handleNatsResponse(result, 'No loyalty member found for this customer. The customer is not enrolled in any loyalty program.', HttpStatus.NOT_FOUND);
       }
       
-      // Return result as-is if it's not structured response (backward compatibility)
-      return result;
+      return handleNatsResponse(result, 'Error communicating with CRM service', HttpStatus.BAD_REQUEST);
       
     } catch (error) {
       console.error(`Error sending request for pattern ${pattern}:`, JSON.stringify(error, null, 2));
-      
-      // Handle legacy NATS error responses
-      if (error && typeof error === 'object') {
-        // Handle specific patterns with better error messages for legacy errors
-        if (pattern === 'crm.loyalty_transaction.findAllByCustomer') {
-          throw new NotFoundException('No loyalty member found for this customer. The customer is not enrolled in any loyalty program.');
-        }
-        
-        if (error.message) {
-          // Check for specific error types and map to appropriate HTTP exceptions
-          if (error.message.includes('not found') || error.message.includes('No loyalty member found')) {
-            throw new NotFoundException(error.message);
-          }
-          if (error.message.includes('already exists') || error.message.includes('duplicate') || error.message.includes('already a member')) {
-            throw new ConflictException(error.message);
-          }
-          if (error.message.includes('invalid') || error.message.includes('validation')) {
-            throw new BadRequestException(error.message);
-          }
-        }
-      }
-      
-      // Default to BadRequestException for other errors
-      throw new BadRequestException(error?.message || 'Error communicating with CRM service');
+      throw error;
     }
   }
 
@@ -103,79 +138,75 @@ export class CrmController implements OnModuleInit {
   @Post('customers')
   @Permissions('crm.customer.create')
   @ApiOperation({ summary: 'Create a new customer' })
-  @ApiResponse({ status: 201, description: 'Customer created successfully.' })
-  async createCustomer(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Body() createCustomerDto: CreateCustomerDto) {
+  @ApiResponse({ status: 201, description: 'Customer created successfully.', type: CustomerResponseDto })
+  async createCustomer(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string, 
+    @Body() createCustomerDto: CreateCustomerDto
+  ): Promise<CustomerResponseDto> {
     if (createCustomerDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
-    return this.sendRequest('crm.customer.create', createCustomerDto);
+    return this.sendRequest<CustomerResponseDto>('crm.customer.create', createCustomerDto);
   }
 
   @Get('customers/stats')
   @Permissions('crm.customer.read_stats')
   @ApiOperation({ summary: 'Get customer statistics for the tenant' })
-  @ApiResponse({ status: 200, description: 'Customer statistics.' })
-  async getCustomerStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
-    return this.sendRequest('crm.customer.stats', { tenantId });
+  @ApiResponse({ status: 200, description: 'Customer statistics.', type: CustomerStatsDto })
+  async getCustomerStats(@Param('tenantId', ParseUUIDPipe) tenantId: string): Promise<CustomerStatsDto> {
+    return this.sendRequest<CustomerStatsDto>('crm.customer.stats', { tenantId });
   }
 
   @Get('loyalty-tiers')
   @Permissions('crm.loyalty_tier.list')
   @ApiOperation({ summary: 'Get all loyalty tiers for the tenant' })
-  @ApiResponse({ status: 200, description: 'List of loyalty tiers.' })
-  async getLoyaltyTiers(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
-    return this.sendRequest('crm.loyalty_tier.findAll', { tenantId });
+  @ApiResponse({ status: 200, description: 'List of loyalty tiers.', type: LoyaltyTiersListResponseDto })
+  async getLoyaltyTiers(@Param('tenantId', ParseUUIDPipe) tenantId: string): Promise<LoyaltyTiersListResponseDto> {
+    return this.sendRequest<LoyaltyTiersListResponseDto>('crm.loyalty_tier.findAll', { tenantId });
   }
 
   @Get('customers/search')
   @Permissions('crm.customer.search')
   @ApiOperation({ summary: 'Search customers by phone or email' })
-  @ApiQuery({ name: 'phone', required: false, description: 'Search by phone number' })
-  @ApiQuery({ name: 'email', required: false, description: 'Search by email address' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Limit results' })
-  @ApiResponse({ status: 200, description: 'Search results.' })
+  @ApiResponse({ status: 200, description: 'Search results.', type: CustomersListResponseDto })
   async searchCustomers(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Query('phone') phone?: string,
-    @Query('email') email?: string,
-    @Query('limit') limit?: number
-  ) {
-    if (phone) {
-      const customer = await this.sendRequest('crm.customer.findByPhone', { tenantId, phone });
-      return { data: customer ? [customer] : [] };
-    }
-    if (email) {
-      const customer = await this.sendRequest('crm.customer.findByEmail', { tenantId, email });
-      return { data: customer ? [customer] : [] };
-    }
-    throw new BadRequestException('Please provide either phone or email parameter');
+    @Query() query: SearchCustomersQueryDto
+  ): Promise<CustomersListResponseDto> {
+    return this.sendRequest<CustomersListResponseDto>('crm.customer.search', { tenantId, ...query });
   }
 
   @Get('customers')
   @Permissions('crm.customer.list')
   @ApiOperation({ summary: 'List all customers for the tenant' })
-  @ApiResponse({ status: 200, description: 'List of customers.' })
-  async findAllCustomers(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Query('page') page?: number, @Query('limit') limit?: number) {
-    return this.sendRequest('crm.customer.findAll', { tenantId, page, limit });
+  @ApiResponse({ status: 200, description: 'List of customers.', type: CustomersListResponseDto })
+  async findAllCustomers(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string, 
+    @Query() query: ListCustomersQueryDto
+  ): Promise<CustomersListResponseDto> {
+    return this.sendRequest<CustomersListResponseDto>('crm.customer.findAll', { tenantId, ...query });
   }
 
   @Get('customers/:customerId')
   @Permissions('crm.customer.read')
   @ApiOperation({ summary: 'Get a specific customer by ID' })
-  @ApiResponse({ status: 200, description: 'Customer details.' })
-  async findOneCustomer(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Param('customerId', ParseUUIDPipe) customerId: string) {
-    return this.sendRequest('crm.customer.findOne', { tenantId, customerId });
+  @ApiResponse({ status: 200, description: 'Customer details.', type: CustomerResponseDto })
+  async findOneCustomer(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string, 
+    @Param('customerId', ParseUUIDPipe) customerId: string
+  ): Promise<CustomerResponseDto> {
+    return this.sendRequest<CustomerResponseDto>('crm.customer.findOne', { tenantId, customerId });
   }
 
   @Patch('customers/:customerId')
   @Permissions('crm.customer.update')
   @ApiOperation({ summary: 'Update a customer' })
-  @ApiResponse({ status: 200, description: 'Customer updated successfully.' })
+  @ApiResponse({ status: 200, description: 'Customer updated successfully.', type: CustomerResponseDto })
   async updateCustomer(
     @Param('tenantId', ParseUUIDPipe) tenantId: string, 
     @Param('customerId', ParseUUIDPipe) customerId: string, 
     @Body() updateCustomerDto: UpdateCustomerDto
-  ) {
+  ): Promise<CustomerResponseDto> {
     if (updateCustomerDto.tenantId && updateCustomerDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
-    return this.sendRequest('crm.customer.update', { customerId, tenantId, updateDto: updateCustomerDto });
+    return this.sendRequest<CustomerResponseDto>('crm.customer.update', { customerId, tenantId, updateDto: updateCustomerDto });
   }
 
   @Delete('customers/:customerId')
@@ -183,8 +214,11 @@ export class CrmController implements OnModuleInit {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a customer' })
   @ApiResponse({ status: 204, description: 'Customer deleted successfully.' })
-  async removeCustomer(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Param('customerId', ParseUUIDPipe) customerId: string) {
-    return this.sendRequest('crm.customer.remove', { tenantId, customerId });
+  async removeCustomer(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string, 
+    @Param('customerId', ParseUUIDPipe) customerId: string
+  ): Promise<void> {
+    return this.sendRequest<void>('crm.customer.remove', { tenantId, customerId });
   }
 
   // --- Interactions --- (Example, expand for all entities)
@@ -199,16 +233,12 @@ export class CrmController implements OnModuleInit {
   @Get('interactions')
   @Permissions('crm.interaction.list')
   @ApiOperation({ summary: 'List interactions' })
-  @ApiQuery({ name: 'customerId', required: false })
-  @ApiQuery({ name: 'type', required: false })
+  @ApiResponse({ status: 200, description: 'List of interactions.', type: InteractionsListResponseDto })
   async findAllInteractions(
     @Param('tenantId', ParseUUIDPipe) tenantId: string, 
-    @Query('customerId') customerId?: string,
-    @Query('type') type?: string,
-    @Query('page') page?: number, 
-    @Query('limit') limit?: number
-  ) {
-    return this.sendRequest('crm.interaction.findAll', { tenantId, customerId, type, page, limit });
+    @Query() query: ListInteractionsQueryDto
+  ): Promise<InteractionsListResponseDto> {
+    return this.sendRequest<InteractionsListResponseDto>('crm.interaction.findAll', { tenantId, ...query });
   }
   
   @Get('interactions/:interactionId')
@@ -382,11 +412,9 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({ status: 200, description: 'List of loyalty members.' })
   async findAllLoyaltyMembersForTenant( // Renamed from findAllLoyaltyMembers
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Query('programId') programId?: string,
-    @Query('page') page?: number,
-    @Query('limit') limit?: number,
-  ) {
-    return this.sendRequest('crm.loyalty_member.findAllByTenant', { tenantId, programId, page, limit }); // Correct NATS pattern and payload
+    @Query() query: ListLoyaltyMembersQueryDto
+  ): Promise<LoyaltyMembersListResponseDto> {
+    return this.sendRequest<LoyaltyMembersListResponseDto>('crm.loyalty_member.findAllByTenant', { tenantId, ...query }); // Correct NATS pattern and payload
   }
 
   @Get('loyalty-members/:memberId')
@@ -489,11 +517,9 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({ status: 200, description: 'List of loyalty transactions for the tenant.' })
   async findAllLoyaltyTransactionsForTenant(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Query('type') type?: string, // In crm-service, this is LoyaltyTransactionType enum. API Gateway might receive as string.
-    @Query('page') page?: number,
-    @Query('limit') limit?: number,
-  ) {
-    return this.sendRequest('crm.loyalty_transaction.findAllByTenant', { tenantId, type, page, limit });
+    @Query() query: ListLoyaltyTransactionsQueryDto
+  ): Promise<LoyaltyTransactionsListResponseDto> {
+    return this.sendRequest<LoyaltyTransactionsListResponseDto>('crm.loyalty_transaction.findAllByTenant', { tenantId, ...query });
   }
 
   @Get('loyalty-transactions/:transactionId')
@@ -561,9 +587,9 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Create email campaign' })
   async createEmailCampaign(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Body() createDto: any
-  ) {
-    return this.sendRequest('crm.email_marketing.campaigns.create', { 
+    @Body() createDto: CreateEmailCampaignDto
+  ): Promise<CrmOperationResponseDto> {
+    return this.sendRequest<CrmOperationResponseDto>('crm.email_marketing.campaigns.create', { 
       tenantId, ...createDto 
     });
   }
@@ -591,9 +617,9 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Create SMS campaign' })
   async createSmsCampaign(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Body() createDto: any
-  ) {
-    return this.sendRequest('crm.sms_marketing.campaigns.create', { 
+    @Body() createDto: CreateSMSCampaignDto
+  ): Promise<CrmOperationResponseDto> {
+    return this.sendRequest<CrmOperationResponseDto>('crm.sms_marketing.campaigns.create', { 
       tenantId, ...createDto 
     });
   }
@@ -611,9 +637,9 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Create automation rule' })
   async createAutomationRule(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Body() createDto: any
-  ) {
-    return this.sendRequest('crm.marketing.automation.create', { 
+    @Body() createDto: CreateAutomationRuleDto
+  ): Promise<CrmOperationResponseDto> {
+    return this.sendRequest<CrmOperationResponseDto>('crm.marketing.automation.create', { 
       tenantId, ...createDto 
     });
   }
@@ -654,9 +680,9 @@ export class CrmController implements OnModuleInit {
   async respondToFeedback(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('feedbackId', ParseUUIDPipe) feedbackId: string,
-    @Body() responseDto: any
-  ) {
-    return this.sendRequest('crm.feedback.respond', { 
+    @Body() responseDto: RespondToFeedbackDto
+  ): Promise<CrmOperationResponseDto> {
+    return this.sendRequest<CrmOperationResponseDto>('crm.feedback.respond', { 
       tenantId, feedbackId, ...responseDto 
     });
   }
@@ -705,9 +731,9 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Create customer segment' })
   async createCustomerSegment(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Body() createDto: any
-  ) {
-    return this.sendRequest('crm.segmentation.segments.create', { 
+    @Body() createDto: CreateCustomerSegmentDto
+  ): Promise<CrmOperationResponseDto> {
+    return this.sendRequest<CrmOperationResponseDto>('crm.segmentation.segments.create', { 
       tenantId, ...createDto 
     });
   }
@@ -718,9 +744,9 @@ export class CrmController implements OnModuleInit {
   async updateCustomerSegment(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('segmentId', ParseUUIDPipe) segmentId: string,
-    @Body() updateDto: any
-  ) {
-    return this.sendRequest('crm.segmentation.segments.update', { 
+    @Body() updateDto: UpdateCustomerSegmentDto
+  ): Promise<CrmOperationResponseDto> {
+    return this.sendRequest<CrmOperationResponseDto>('crm.segmentation.segments.update', { 
       tenantId, segmentId, ...updateDto 
     });
   }
@@ -836,9 +862,9 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Create loyalty campaign' })
   async createLoyaltyCampaign(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Body() createDto: any
-  ) {
-    return this.sendRequest('crm.loyalty.campaigns.create', { 
+    @Body() createDto: CreateLoyaltyCampaignDto
+  ): Promise<CrmOperationResponseDto> {
+    return this.sendRequest<CrmOperationResponseDto>('crm.loyalty.campaigns.create', { 
       tenantId, ...createDto 
     });
   }
@@ -849,9 +875,9 @@ export class CrmController implements OnModuleInit {
   async updateLoyaltyCampaign(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('campaignId', ParseUUIDPipe) campaignId: string,
-    @Body() updateDto: any
-  ) {
-    return this.sendRequest('crm.loyalty.campaigns.update', { 
+    @Body() updateDto: UpdateLoyaltyCampaignDto
+  ): Promise<CrmOperationResponseDto> {
+    return this.sendRequest<CrmOperationResponseDto>('crm.loyalty.campaigns.update', { 
       tenantId, campaignId, ...updateDto 
     });
   }
@@ -917,9 +943,9 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Send points expiration notifications' })
   async sendPointsExpirationNotifications(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Body() notificationDto: any
-  ) {
-    return this.sendRequest('crm.loyalty.points_expiration.notify', { 
+    @Body() notificationDto: SendPointsExpirationNotificationDto
+  ): Promise<PointsExpirationNotificationResponseDto> {
+    return this.sendRequest<PointsExpirationNotificationResponseDto>('crm.loyalty.points_expiration.notify', { 
       tenantId, ...notificationDto 
     });
   }
@@ -945,10 +971,11 @@ export class CrmGuestController implements OnModuleInit {
 
   private async sendRequest(pattern: string, data: any) {
     try {
-      return await firstValueFrom(this.client.send(pattern, data));
+      const result = await firstValueFrom(this.client.send(pattern, data));
+      return handleNatsResponse(result, 'Error communicating with CRM service', HttpStatus.BAD_REQUEST);
     } catch (error) {
       console.error(`Error sending request for pattern ${pattern}:`, error);
-      throw new BadRequestException(error.message || 'Error communicating with CRM service');
+      throw error;
     }
   }
 
@@ -979,7 +1006,7 @@ export class CrmGuestController implements OnModuleInit {
   @Permissions('crm.guest.create_preferences')
   @ApiOperation({ summary: 'Create or update guest preferences' })
   @ApiResponse({ status: 201, description: 'Guest preferences saved successfully' })
-  async saveGuestPreferences(@Body() preferencesData: any) {
+  async saveGuestPreferences(@Body() preferencesData: SaveGuestPreferencesDto): Promise<GuestPreferencesResponseDto> {
     if (!preferencesData.tenantId || !preferencesData.email) {
       throw new BadRequestException('tenantId and email are required');
     }
