@@ -99,7 +99,44 @@ export class FinancialController {
   @Action(CasbinAction.CREATE)
   createInvoice(@Body() invoiceData: CreateInvoiceDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, invoiceData);
-    return this.financialService.createInvoice({ ...invoiceData, tenantId, hotelId });
+    
+    // Map DTO to FinancialInvoice format
+    const mappedInvoiceData = {
+      tenantId,
+      hotelId,
+      customerId: invoiceData.customerId,
+      bookingId: invoiceData.bookingId,
+      invoiceNumber: invoiceData.invoiceNumber,
+      amount: invoiceData.totalAmount, // Map totalAmount to amount
+      currency: invoiceData.currency || 'VND', // Default currency
+      status: invoiceData.status as 'draft' | 'pending' | 'paid' | 'cancelled' | 'overdue',
+      issueDate: new Date().toISOString(), // Default to current date
+      dueDate: invoiceData.dueDate,
+      paidDate: undefined,
+      paidAmount: undefined,
+      items: invoiceData.items?.map(item => ({
+        id: crypto.randomUUID(),
+        description: item.description,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        totalPrice: item.totalPrice
+      })) || [],
+      taxes: invoiceData.taxAmount ? [{
+        id: crypto.randomUUID(),
+        name: 'VAT',
+        rate: 10, // Default 10% VAT
+        amount: invoiceData.taxAmount
+      }] : [],
+      discounts: invoiceData.discountAmount ? [{
+        id: crypto.randomUUID(),
+        name: 'Discount',
+        type: 'FIXED' as const,
+        value: invoiceData.discountAmount,
+        amount: invoiceData.discountAmount
+      }] : []
+    };
+    
+    return this.financialService.createInvoice(mappedInvoiceData);
   }
 
   @Get('invoices')
@@ -166,7 +203,14 @@ export class FinancialController {
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, { ...query, ...invoiceData });
-    return this.financialService.updateInvoice(id, invoiceData, { ...query, tenantId, hotelId });
+    
+    // Map status to proper enum type if provided
+    const mappedUpdateData = {
+      ...invoiceData,
+      ...(invoiceData.status && { status: invoiceData.status as 'draft' | 'pending' | 'paid' | 'cancelled' | 'overdue' })
+    };
+    
+    return this.financialService.updateInvoice(id, mappedUpdateData, { ...query, tenantId, hotelId });
   }
 
   @Delete('invoices/:id')
@@ -213,7 +257,32 @@ export class FinancialController {
   @Action(CasbinAction.CREATE)
   createAdditionalService(@Body() serviceData: CreateServiceDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, serviceData);
-    return this.financialService.createAdditionalService({ ...serviceData, tenantId, hotelId });
+    
+    // Map category from DTO enum to ServiceCategory enum
+    const categoryMapping: Record<string, string> = {
+      'spa': 'SPA_WELLNESS',
+      'restaurant': 'FOOD_BEVERAGE', 
+      'transport': 'TRANSPORTATION',
+      'laundry': 'LAUNDRY_CLEANING',
+      'tour': 'ENTERTAINMENT',
+      'other': 'OTHER'
+    };
+    
+    // Map DTO to AdditionalService format
+    const mappedServiceData = {
+      tenantId,
+      hotelId,
+      name: serviceData.serviceName, // Map serviceName to name
+      description: serviceData.description,
+      category: categoryMapping[serviceData.category] as 'ROOM_SERVICE' | 'SPA_WELLNESS' | 'TRANSPORTATION' | 'FOOD_BEVERAGE' | 'LAUNDRY_CLEANING' | 'BUSINESS_SERVICES' | 'ENTERTAINMENT' | 'CONCIERGE' | 'PET_SERVICES' | 'OTHER',
+      price: serviceData.basePrice, // Map basePrice to price
+      currency: 'VND', // Default currency
+      duration: serviceData.durationMinutes,
+      isActive: serviceData.isActive ?? true,
+      availableHours: undefined // DTO doesn't have this field
+    };
+    
+    return this.financialService.createAdditionalService(mappedServiceData);
   }
 
   @Get('additional-services')
@@ -300,7 +369,27 @@ export class FinancialController {
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, { ...query, ...serviceData });
-    return this.financialService.updateAdditionalService(id, serviceData, { ...query, tenantId, hotelId });
+    
+    // Map category from DTO enum to ServiceCategory enum if provided
+    const categoryMapping: Record<string, string> = {
+      'spa': 'SPA_WELLNESS',
+      'restaurant': 'FOOD_BEVERAGE', 
+      'transport': 'TRANSPORTATION',
+      'laundry': 'LAUNDRY_CLEANING',
+      'tour': 'ENTERTAINMENT',
+      'other': 'OTHER'
+    };
+    
+    // Map DTO fields to service format
+    const mappedUpdateData = {
+      ...serviceData,
+      ...(serviceData.serviceName && { name: serviceData.serviceName }), // Map serviceName to name if provided
+      ...(serviceData.basePrice !== undefined && { price: serviceData.basePrice }), // Map basePrice to price if provided
+      ...(serviceData.category && { category: categoryMapping[serviceData.category] as 'ROOM_SERVICE' | 'SPA_WELLNESS' | 'TRANSPORTATION' | 'FOOD_BEVERAGE' | 'LAUNDRY_CLEANING' | 'BUSINESS_SERVICES' | 'ENTERTAINMENT' | 'CONCIERGE' | 'PET_SERVICES' | 'OTHER' }), // Map category to enum
+      ...(serviceData.durationMinutes !== undefined && { duration: serviceData.durationMinutes })
+    };
+    
+    return this.financialService.updateAdditionalService(id, mappedUpdateData, { ...query, tenantId, hotelId });
   }
 
   @Delete('additional-services/:id')
@@ -329,7 +418,23 @@ export class FinancialController {
   @Action(CasbinAction.CREATE)
   createServiceBooking(@Body() bookingData: CreateServiceBookingDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, bookingData);
-    return this.financialService.createServiceBooking({ ...bookingData, tenantId, hotelId });
+    
+    // Map DTO to ServiceBooking format
+    const mappedBookingData = {
+      tenantId,
+      hotelId,
+      serviceId: bookingData.serviceId,
+      customerId: bookingData.customerId,
+      bookingId: bookingData.bookingId,
+      quantity: bookingData.participantCount, // Map participantCount to quantity
+      unitPrice: bookingData.totalPrice || 0, // Map totalPrice to unitPrice
+      requestedDate: bookingData.serviceDate, // Map serviceDate to requestedDate
+      serviceTime: bookingData.serviceTime,
+      specialRequests: bookingData.specialRequests,
+      status: (bookingData.status as 'pending' | 'confirmed' | 'cancelled' | 'completed') || 'pending' // Cast to proper enum with default
+    };
+    
+    return this.financialService.createServiceBooking(mappedBookingData);
   }
 
   @Get('service-bookings')
@@ -381,7 +486,17 @@ export class FinancialController {
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, { ...query, ...bookingData });
-    return this.financialService.updateServiceBooking(id, bookingData, { ...query, tenantId, hotelId });
+    
+    // Map DTO fields to service format
+    const mappedUpdateData = {
+      ...bookingData,
+      ...(bookingData.participantCount !== undefined && { quantity: bookingData.participantCount }), // Map participantCount to quantity if provided
+      ...(bookingData.totalPrice !== undefined && { unitPrice: bookingData.totalPrice }), // Map totalPrice to unitPrice if provided
+      ...(bookingData.serviceDate && { requestedDate: bookingData.serviceDate }), // Map serviceDate to requestedDate if provided
+      ...(bookingData.status && { status: bookingData.status as 'pending' | 'confirmed' | 'cancelled' | 'completed' }) // Cast status to enum
+    };
+    
+    return this.financialService.updateServiceBooking(id, mappedUpdateData, { ...query, tenantId, hotelId });
   }
 
   @Delete('service-bookings/:id')
