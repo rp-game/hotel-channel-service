@@ -8,9 +8,6 @@ import { BOOKING_SERVICE, CRM_SERVICE, SERVICES } from '../config/services';
 import {
   CreateAmenityRequestDto as ExternalCreateAmenityRequestDto,
   UpdateAmenityRequestDto as ExternalUpdateAmenityRequestDto,
-  GetAmenityRequestsQueryDto,
-  GetServicesQueryDto,
-  GetServiceBookingsQueryDto,
   CreateServiceBookingDto as ExternalCreateServiceBookingDto,
   CreateBookingServiceDto,
   CreateGuestServiceDto
@@ -282,8 +279,8 @@ export interface ServiceWithMappedFields {
   basePrice?: number;
   price?: number;
   isActive: boolean;
-  createdAt: string;
-  updatedAt: string;
+  createdAt: Date | string;
+  updatedAt: Date | string;
 }
 
 export interface ServiceBooking {
@@ -1052,7 +1049,7 @@ export class GuestServicesService {
       // Map backend fields to frontend expectations for array of services
       if (Array.isArray(result?.data)) {
         result.data.forEach((service: ServiceResponse) => {
-          const mappedService = service as ServiceWithMappedFields;
+          const mappedService = service as ServiceResponse & { basePrice?: number; category?: string; price?: number; serviceType?: string; };
           if (mappedService.price !== undefined) {
             mappedService.basePrice = mappedService.price;
             delete mappedService.price;
@@ -1083,12 +1080,12 @@ export class GuestServicesService {
 
       // Map backend fields to frontend expectations
       if (result?.data && result.data.price !== undefined) {
-        const serviceData = result.data as ServiceWithMappedFields;
+        const serviceData = result.data as ServiceResponse & { basePrice?: number; category?: string; };
         serviceData.basePrice = serviceData.price;
         delete serviceData.price;
       }
       if (result?.data && result.data.serviceType !== undefined) {
-        const serviceData = result.data as ServiceWithMappedFields;
+        const serviceData = result.data as ServiceResponse & { basePrice?: number; category?: string; };
         serviceData.category = serviceData.serviceType;
         delete serviceData.serviceType;
       }
@@ -1129,12 +1126,12 @@ export class GuestServicesService {
 
       // Map backend fields to frontend expectations
       if (result?.data && result.data.price !== undefined) {
-        const serviceData = result.data as ServiceWithMappedFields;
+        const serviceData = result.data as ServiceResponse & { basePrice?: number; category?: string; };
         serviceData.basePrice = serviceData.price;
         delete serviceData.price;
       }
       if (result?.data && result.data.serviceType !== undefined) {
-        const serviceData = result.data as ServiceWithMappedFields;
+        const serviceData = result.data as ServiceResponse & { basePrice?: number; category?: string; };
         serviceData.category = serviceData.serviceType;
         delete serviceData.serviceType;
       }
