@@ -54,7 +54,8 @@ export class InventoryController {
       status,
     };
     
-    return this.inventoryService.getAllRooms(params);
+    const response = await firstValueFrom(this.inventoryService.getAllRooms(params));
+    return handleNatsResponse(response, 'Failed to get rooms', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('rooms/:id')
@@ -99,7 +100,8 @@ export class InventoryController {
       createdBy: req.user?.userId
     };
     
-    return this.inventoryService.createRoom(createRoomRequest);
+    const response = await firstValueFrom(this.inventoryService.createRoom(createRoomRequest));
+    return handleNatsResponse(response, 'Failed to create room', HttpStatus.BAD_REQUEST);
   }
 
   @Put('rooms/:id')
@@ -119,7 +121,8 @@ export class InventoryController {
       status: roomData.status?.toLowerCase() as 'available' | 'occupied' | 'maintenance' | 'out_of_order' | 'cleaning'
     };
     
-    return this.inventoryService.updateRoom(id, updateRoomRequest);
+    const response = await firstValueFrom(this.inventoryService.updateRoom(id, updateRoomRequest));
+    return handleNatsResponse(response, 'Failed to update room', HttpStatus.BAD_REQUEST);
   }
 
   @Delete('rooms/:id')
@@ -136,7 +139,8 @@ export class InventoryController {
       tenantId: tenantId || req.user?.tenantId,
     };
     
-    return this.inventoryService.deleteRoom(id, params);
+    const response = await firstValueFrom(this.inventoryService.deleteRoom(id, params));
+    return handleNatsResponse(response, 'Failed to delete room', HttpStatus.BAD_REQUEST);
   }
 
   @Get('rooms/available')
@@ -160,7 +164,8 @@ export class InventoryController {
       roomTypeId: query.roomTypeId
     };
     
-    return this.inventoryService.findAvailableRooms(findRequest);
+    const response = await firstValueFrom(this.inventoryService.findAvailableRooms(findRequest));
+    return handleNatsResponse(response, 'Failed to find available rooms', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('rooms/check-availability')
@@ -183,7 +188,8 @@ export class InventoryController {
       checkOutDate: query.date.toISOString().split('T')[0] + ' ' + query.endTime
     };
     
-    return this.inventoryService.checkRoomAvailability(checkRequest);
+    const response = await firstValueFrom(this.inventoryService.checkRoomAvailability(checkRequest));
+    return handleNatsResponse(response, 'Failed to check room availability', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post('rooms/book')
@@ -211,7 +217,8 @@ export class InventoryController {
       bookedBy: req.user?.userId
     };
     
-    return this.inventoryService.bookRoom(bookingRequest);
+    const response = await firstValueFrom(this.inventoryService.bookRoom(bookingRequest));
+    return handleNatsResponse(response, 'Failed to book room', HttpStatus.BAD_REQUEST);
   }
 
   @Post('rooms/cancel')
@@ -229,7 +236,8 @@ export class InventoryController {
       cancelData.tenantId = req.user.tenantId;
     }
     
-    return this.inventoryService.cancelBooking(cancelData);
+    const response = await firstValueFrom(this.inventoryService.cancelBooking(cancelData));
+    return handleNatsResponse(response, 'Failed to cancel booking', HttpStatus.BAD_REQUEST);
   }
 
   @Get('rooms/status')
@@ -250,7 +258,8 @@ export class InventoryController {
       date: query.date.toISOString().split('T')[0] // Convert Date to string format
     };
     
-    return this.inventoryService.getRoomStatusByDate(statusRequest);
+    const response = await firstValueFrom(this.inventoryService.getRoomStatusByDate(statusRequest));
+    return handleNatsResponse(response, 'Failed to get room status', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   // Room Types Management Endpoints
@@ -271,7 +280,8 @@ export class InventoryController {
       hotelId: hotelId || req.user?.hotelId,
     };
     
-    return this.inventoryService.getRoomTypes(params);
+    const response = await firstValueFrom(this.inventoryService.getRoomTypes(params));
+    return handleNatsResponse(response, 'Failed to get room types', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post('room-types')
@@ -293,7 +303,8 @@ export class InventoryController {
       description: roomTypeData.description || '' // Provide default empty string if not provided
     };
     
-    return this.inventoryService.createRoomType(roomTypeRequest);
+    const response = await firstValueFrom(this.inventoryService.createRoomType(roomTypeRequest));
+    return handleNatsResponse(response, 'Failed to create room type', HttpStatus.BAD_REQUEST);
   }
 
   @Put('room-types/:id')
@@ -313,7 +324,8 @@ export class InventoryController {
       roomTypeData.hotelId = req.user.hotelId;
     }
     
-    return this.inventoryService.updateRoomType(id, roomTypeData);
+    const response = await firstValueFrom(this.inventoryService.updateRoomType(id, roomTypeData));
+    return handleNatsResponse(response, 'Failed to update room type', HttpStatus.BAD_REQUEST);
   }
 
   @Delete('room-types/:id')
@@ -332,7 +344,8 @@ export class InventoryController {
       hotelId: hotelId || req.user?.hotelId,
     };
     
-    return this.inventoryService.deleteRoomType(id, params);
+    const response = await firstValueFrom(this.inventoryService.deleteRoomType(id, params));
+    return handleNatsResponse(response, 'Failed to delete room type', HttpStatus.BAD_REQUEST);
   }
 
   @Get('alternatives')
@@ -362,6 +375,7 @@ export class InventoryController {
       guestCount: guestCount || 1
     };
     
-    return this.inventoryService.getAlternativeRooms(params);
+    const response = await firstValueFrom(this.inventoryService.getAlternativeRooms(params));
+    return handleNatsResponse(response, 'Failed to get alternative rooms', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 }
