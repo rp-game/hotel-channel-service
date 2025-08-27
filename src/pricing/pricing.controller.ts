@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, UseGuards, HttpStatus } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { PricingService } from './pricing.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -35,6 +35,8 @@ import {
   UpdatePromotionRequestDto,
   ValidatePromotionRequestDto
 } from './dto/pricing-request.dto';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
+import { firstValueFrom } from 'rxjs';
 
 @ApiTags('pricing')
 @Controller('pricing')
@@ -69,7 +71,8 @@ export class PricingController {
       limit: 50
     };
     
-    return this.pricingService.getRates(query.tenantId!, mappedQuery);
+    const response = await this.pricingService.getRates(query.tenantId!, mappedQuery);
+    return handleNatsResponse(response, 'Failed to get rates', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post('rates/calculate')
@@ -79,7 +82,8 @@ export class PricingController {
     @Body() calculateRateDto: CalculateRateRequestDto,
   ) {
     const tenantId = calculateRateDto.tenantId;
-    return this.pricingService.calculateRate(tenantId, calculateRateDto);
+    const response = await this.pricingService.calculateRate(tenantId, calculateRateDto);
+    return handleNatsResponse(response, 'Failed to calculate rate', HttpStatus.BAD_REQUEST);
   }
 
   @Put('rates/update')
@@ -90,7 +94,8 @@ export class PricingController {
     @Param('tenantId') tenantId: string,
     @Body() updateRateDto: UpdateRateRequestDto,
   ) {
-    return this.pricingService.updateRate(tenantId, updateRateDto);
+    const response = await this.pricingService.updateRate(tenantId, updateRateDto);
+    return handleNatsResponse(response, 'Failed to update rate', HttpStatus.BAD_REQUEST);
   }
 
   @Post('rates/sync')
