@@ -154,9 +154,10 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'List of invoices', type: InvoiceListResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.READ)
-  getInvoices(@Query() query: GetInvoicesQueryDto, @Req() req: any) {
+  async getInvoices(@Query() query: GetInvoicesQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.financialService.getInvoices({ ...query, tenantId, hotelId });
+    const response = await this.financialService.getInvoices({ ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get invoices', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('invoices/stats')
@@ -168,9 +169,10 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'Financial statistics', type: FinancialStatsResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.READ)
-  getFinancialStats(@Query() query: GetFinancialStatsQueryDto, @Req() req: any) {
+  async getFinancialStats(@Query() query: GetFinancialStatsQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.financialService.getFinancialStats({ ...query, tenantId, hotelId });
+    const response = await this.financialService.getFinancialStats({ ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get financial stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('invoices/:id')
@@ -181,13 +183,14 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'Invoice details', type: InvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.READ)
-  getInvoice(
+  async getInvoice(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.financialService.getInvoice(id, { ...query, tenantId, hotelId });
+    const response = await this.financialService.getInvoice(id, { ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get invoice', HttpStatus.NOT_FOUND);
   }
 
   @Patch('invoices/:id')
@@ -228,7 +231,8 @@ export class FinancialController {
       ...(invoiceData.status && { status: invoiceData.status as 'draft' | 'pending' | 'paid' | 'cancelled' | 'overdue' })
     };
     
-    return this.financialService.updateInvoice(id, mappedUpdateData, { ...query, tenantId, hotelId });
+    const response = await this.financialService.updateInvoice(id, mappedUpdateData, { ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to update invoice', HttpStatus.BAD_REQUEST);
   }
 
   @Delete('invoices/:id')
@@ -246,7 +250,8 @@ export class FinancialController {
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.financialService.deleteInvoice(id, { ...query, tenantId, hotelId });
+    const response = await this.financialService.deleteInvoice(id, { ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to delete invoice', HttpStatus.BAD_REQUEST);
   }
 
   @Post('invoices/:id/mark-paid')
