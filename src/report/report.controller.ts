@@ -5,6 +5,7 @@ import {
   UseGuards,
   Req,
   Res,
+  HttpStatus,
 } from '@nestjs/common';
 import { 
   ApiTags, 
@@ -15,6 +16,7 @@ import {
 } from '@nestjs/swagger';
 import { Response } from 'express';
 import { ReportService } from './report.service';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Resource } from '../casbin/decorators/resource.decorator';
@@ -67,7 +69,8 @@ export class ReportController {
   @Action(CasbinAction.READ)
   async getRevenueReport(@Query() query: GetRevenueReportQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.reportService.getRevenueReport({ ...query, tenantId, hotelId });
+    const response = await this.reportService.getRevenueReport({ ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get revenue report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('occupancy')
@@ -82,7 +85,8 @@ export class ReportController {
   @Action(CasbinAction.READ)
   async getOccupancyReport(@Query() query: GetOccupancyReportQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.reportService.getOccupancyReport({ ...query, tenantId, hotelId });
+    const response = await this.reportService.getOccupancyReport({ ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get occupancy report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('guest-analytics')
@@ -97,7 +101,8 @@ export class ReportController {
   @Action(CasbinAction.READ)
   async getGuestAnalyticsReport(@Query() query: GetGuestAnalyticsReportQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.reportService.getGuestAnalyticsReport({ ...query, tenantId, hotelId });
+    const response = await this.reportService.getGuestAnalyticsReport({ ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get guest analytics report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('financial')
@@ -112,7 +117,8 @@ export class ReportController {
   @Action(CasbinAction.READ)
   async getFinancialReport(@Query() query: GetFinancialReportQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.reportService.getFinancialReport({ ...query, tenantId, hotelId });
+    const response = await this.reportService.getFinancialReport({ ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get financial report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('performance')
@@ -127,7 +133,8 @@ export class ReportController {
   @Action(CasbinAction.READ)
   async getPerformanceReport(@Query() query: GetPerformanceReportQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.reportService.getPerformanceReport({ ...query, tenantId, hotelId });
+    const response = await this.reportService.getPerformanceReport({ ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get performance report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('export')
@@ -147,7 +154,8 @@ export class ReportController {
     @Res() res: Response
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const result = await this.reportService.exportReport({ ...query, tenantId, hotelId });
+    const response = await this.reportService.exportReport({ ...query, tenantId, hotelId });
+    const result = handleNatsResponse(response, 'Failed to export report', HttpStatus.INTERNAL_SERVER_ERROR);
     
     // Set appropriate headers for file download
     const { reportType, format } = query;
@@ -171,7 +179,8 @@ export class ReportController {
   @Action(CasbinAction.READ)
   async getDashboardData(@Query() query: GetDashboardDataQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.reportService.getDashboardData({ ...query, tenantId, hotelId });
+    const response = await this.reportService.getDashboardData({ ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get dashboard data', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('comparative')
@@ -188,7 +197,8 @@ export class ReportController {
   @Action(CasbinAction.READ)
   async getComparativeReport(@Query() query: GetComparativeReportQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.reportService.getComparativeReport({ ...query, tenantId, hotelId });
+    const response = await this.reportService.getComparativeReport({ ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get comparative report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   private getContentType(format: string): string {
