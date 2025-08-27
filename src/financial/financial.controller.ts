@@ -201,7 +201,7 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'Invoice updated successfully', type: UpdateInvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.UPDATE)
-  updateInvoice(
+  async updateInvoice(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() invoiceData: UpdateInvoiceDto,
     @Query() query: BaseFinancialQueryDto,
@@ -244,7 +244,7 @@ export class FinancialController {
   @ApiResponse({ status: 204, description: 'Invoice deleted successfully', type: DeleteInvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.DELETE)
-  deleteInvoice(
+  async deleteInvoice(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: BaseFinancialQueryDto,
     @Req() req: any
