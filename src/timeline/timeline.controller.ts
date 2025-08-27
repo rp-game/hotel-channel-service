@@ -1,6 +1,7 @@
-import { Controller, Get, Post, Body, Param, Query, UseGuards, Req } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, UseGuards, Req, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { TimelineService } from './timeline.service';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Resource } from '../casbin/decorators/resource.decorator';
@@ -52,12 +53,13 @@ export class TimelineController {
       endDate = weekDates.endDate;
     }
 
-    return await this.timelineService.getWeeklyTimeline(
+    const response = await this.timelineService.getWeeklyTimeline(
       hotelId,
       startDate,
       endDate,
       timezone
     );
+    return handleNatsResponse(response, 'Failed to get weekly timeline', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post('rooms/:roomId/actions')
@@ -80,12 +82,13 @@ export class TimelineController {
     },
     @Req() req: any
   ) {
-    return await this.timelineService.performRoomAction(
+    const response = await this.timelineService.performRoomAction(
       roomId,
       actionData.action,
       actionData.bookingId,
       actionData.data
     );
+    return handleNatsResponse(response, 'Failed to perform room action', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('rooms/:roomId/details')
@@ -100,7 +103,8 @@ export class TimelineController {
     @Query('date') date: string,
     @Req() req: any
   ) {
-    return await this.timelineService.getRoomDetails(roomId, date);
+    const response = await this.timelineService.getRoomDetails(roomId, date);
+    return handleNatsResponse(response, 'Failed to get room details', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('current-week')
@@ -113,7 +117,8 @@ export class TimelineController {
     @Req() req: any,
     @Query('timezone') timezone?: string
   ) {
-    return this.timelineService.getCurrentWeekDates(timezone || 'UTC');
+    const response = await this.timelineService.getCurrentWeekDates(timezone || 'UTC');
+    return handleNatsResponse(response, 'Failed to get current week dates', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('week/:weekOffset')
@@ -129,6 +134,7 @@ export class TimelineController {
     @Query('timezone') timezone?: string
   ) {
     const offset = parseInt(weekOffset);
-    return this.timelineService.getWeekDates(offset, timezone || 'UTC');
+    const response = await this.timelineService.getWeekDates(offset, timezone || 'UTC');
+    return handleNatsResponse(response, 'Failed to get week dates', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 }
