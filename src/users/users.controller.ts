@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -19,6 +19,8 @@ import {
   StaffListResponseDto,
   DeleteUserResponseDto
 } from './dto/users-response.dto';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
+import { firstValueFrom } from 'rxjs';
 
 @ApiTags('users')
 @ApiBearerAuth('JWT-auth')
@@ -56,7 +58,8 @@ export class UsersController {
     @Query('page') page?: number,
     @Query('limit') limit?: number
   ) {
-    return this.usersService.findAll({ tenantId, page, limit });
+    const response = await firstValueFrom(this.usersService.findAll({ tenantId, page, limit }));
+    return handleNatsResponse(response, 'Failed to get users', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get(':id')
@@ -67,7 +70,8 @@ export class UsersController {
   @ApiResponse({ status: 200, description: 'Return the user' })
   @ApiResponse({ status: 404, description: 'User not found' })
   async findOne(@Param('id') id: string) {
-    return this.usersService.findOne(id);
+    const response = await firstValueFrom(this.usersService.findOne(id));
+    return handleNatsResponse(response, 'Failed to get user', HttpStatus.NOT_FOUND);
   }
 
   @Post()
@@ -76,7 +80,8 @@ export class UsersController {
   @Action(CasbinAction.CREATE)
   @ApiResponse({ status: 201, description: 'User created successfully', type: CreateUserResponseDto })
   async create(@Body() createUserDto: CreateUserDto) {
-    return this.usersService.create(createUserDto);
+    const response = await firstValueFrom(this.usersService.create(createUserDto));
+    return handleNatsResponse(response, 'Failed to create user', HttpStatus.BAD_REQUEST);
   }
 
   @Patch(':id')

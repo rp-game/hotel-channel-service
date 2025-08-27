@@ -77,6 +77,7 @@ import {
   CreateServiceBookingDto,
   UpdateServiceBookingDto
 } from './dto/financial-request.dto';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
 
 @ApiTags('Financial')
 @ApiBearerAuth()
@@ -97,7 +98,7 @@ export class FinancialController {
   @ApiResponse({ status: 201, description: 'Invoice created successfully', type: CreateInvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.CREATE)
-  createInvoice(@Body() invoiceData: CreateInvoiceDto, @Req() req: any) {
+  async createInvoice(@Body() invoiceData: CreateInvoiceDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, invoiceData);
     
     // Map DTO to FinancialInvoice format
@@ -136,7 +137,8 @@ export class FinancialController {
       }] : []
     };
     
-    return this.financialService.createInvoice(mappedInvoiceData);
+    const response = await this.financialService.createInvoice(mappedInvoiceData);
+    return handleNatsResponse(response, 'Failed to create invoice', HttpStatus.BAD_REQUEST);
   }
 
   @Get('invoices')

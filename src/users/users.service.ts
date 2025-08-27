@@ -1,6 +1,6 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
-import { firstValueFrom } from 'rxjs';
+import { Observable, firstValueFrom } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
 import { CreateUserDto } from './dto/users-request.dto';
 
@@ -18,69 +18,37 @@ export interface NatsResponse<T = any> {
 export class UsersService {
   constructor(@Inject(NATS_SERVICE) private readonly natsClient: ClientProxy) {}
 
-  async findAll(params: { tenantId?: string; page?: number; limit?: number }) {
-    try {
-      const response = await firstValueFrom(
-        this.natsClient.send<
-          NatsResponse<{
-            users: any[];
-            total: number;
-            page: number;
-            limit: number;
-          }>,
-          { tenantId?: string; page?: number; limit?: number }
-        >('user.findAll', params),
-      );
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: (error as Error).message || 'Internal Server Error',
-      };
-    }
+  findAll(params: { tenantId?: string; page?: number; limit?: number }): Observable<
+    NatsResponse<{
+      users: any[];
+      total: number;
+      page: number;
+      limit: number;
+    }>
+  > {
+    return this.natsClient.send<
+      NatsResponse<{
+        users: any[];
+        total: number;
+        page: number;
+        limit: number;
+      }>,
+      { tenantId?: string; page?: number; limit?: number }
+    >('user.findAll', params);
   }
 
-  async findOne(id: string) {
-    try {
-      const response = await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ user: any }>, { id: string }>(
-          'user.findOne',
-          { id },
-        ),
-      );
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: (error as Error).message || 'Internal Server Error',
-      };
-    }
+  findOne(id: string): Observable<NatsResponse<{ user: any }>> {
+    return this.natsClient.send<NatsResponse<{ user: any }>, { id: string }>(
+      'user.findOne',
+      { id },
+    );
   }
 
-  async create(createUserDto: CreateUserDto) {
-    try {
-      const response = await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ user: any }>, CreateUserDto>(
-          'user.create',
-          createUserDto,
-        ),
-      );
-      return {
-        statusCode: 201,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: (error as Error).message || 'Internal Server Error',
-      };
-    }
+  create(createUserDto: CreateUserDto): Observable<NatsResponse<{ user: any }>> {
+    return this.natsClient.send<NatsResponse<{ user: any }>, CreateUserDto>(
+      'user.create',
+      createUserDto,
+    );
   }
 
   async update(id: string, updateUserDto: any) {

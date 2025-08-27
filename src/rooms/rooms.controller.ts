@@ -4,6 +4,7 @@ import { ClientProxy } from '@nestjs/microservices';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { firstValueFrom } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Permissions } from '../casbin/decorators/permissions.decorator';
@@ -119,13 +120,13 @@ export class RoomsController implements OnModuleInit {
     this.natsClient.connect();
   }
 
-  private async sendRequest(pattern: string, data: any) {
+  private async sendRequest(pattern: string, data: any, errorMessage = 'Service request failed') {
     try {
       const result = await firstValueFrom(this.natsClient.send(pattern, data));
-      return result;
+      return handleNatsResponse(result, errorMessage, HttpStatus.BAD_REQUEST);
     } catch (error) {
       console.error(`NATS request failed for pattern: ${pattern}`, error);
-      throw new BadRequestException(error.message || 'Service request failed');
+      throw new BadRequestException(error.message || errorMessage);
     }
   }
 
