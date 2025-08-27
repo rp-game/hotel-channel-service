@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { TenantsService } from './tenants.service';
 import { Public } from '../auth/decorators/public.decorator';
@@ -8,6 +8,8 @@ import {
   CreateTenantDto,
   UpdateTenantDto
 } from '../tenants/dto/tenants-request.dto';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
+import { firstValueFrom } from 'rxjs';
 
 @ApiTags('tenants')
 @ApiBearerAuth('JWT-auth')
@@ -21,7 +23,8 @@ export class TenantsController {
   @ApiOperation({ summary: 'Get all tenants' })
   @ApiResponse({ status: 200, description: 'Return all tenants' })
   async findAll() {
-    return this.tenantsService.findAll();
+    const response = await firstValueFrom(this.tenantsService.findAll());
+    return handleNatsResponse(response, 'Failed to get tenants', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get(':id')
@@ -32,7 +35,8 @@ export class TenantsController {
   @ApiResponse({ status: 200, description: 'Return the tenant' })
   @ApiResponse({ status: 404, description: 'Tenant not found' })
   async findOne(@Param('id') id: string) {
-    return this.tenantsService.findOne(id);
+    const response = await firstValueFrom(this.tenantsService.findOne(id));
+    return handleNatsResponse(response, 'Failed to get tenant', HttpStatus.NOT_FOUND);
   }
 
   @Post()
@@ -41,7 +45,8 @@ export class TenantsController {
   @ApiOperation({ summary: 'Create a new tenant' })
   @ApiResponse({ status: 201, description: 'Tenant created successfully' })
   async create(@Body() createTenantDto: CreateTenantDto) {
-    return this.tenantsService.create(createTenantDto);
+    const response = await firstValueFrom(this.tenantsService.create(createTenantDto));
+    return handleNatsResponse(response, 'Failed to create tenant', HttpStatus.BAD_REQUEST);
   }
 
   @Patch(':id')
@@ -52,7 +57,8 @@ export class TenantsController {
   @ApiResponse({ status: 200, description: 'Tenant updated successfully' })
   @ApiResponse({ status: 404, description: 'Tenant not found' })
   async update(@Param('id') id: string, @Body() updateTenantDto: UpdateTenantDto) {
-    return this.tenantsService.update(id, updateTenantDto);
+    const response = await firstValueFrom(this.tenantsService.update(id, updateTenantDto));
+    return handleNatsResponse(response, 'Failed to update tenant', HttpStatus.BAD_REQUEST);
   }
 
   @Put(':id')
@@ -63,7 +69,8 @@ export class TenantsController {
   @ApiResponse({ status: 200, description: 'Tenant updated successfully' })
   @ApiResponse({ status: 404, description: 'Tenant not found' })
   async updateFull(@Param('id') id: string, @Body() updateTenantDto: UpdateTenantDto) {
-    return this.tenantsService.update(id, updateTenantDto);
+    const response = await firstValueFrom(this.tenantsService.update(id, updateTenantDto));
+    return handleNatsResponse(response, 'Failed to update tenant', HttpStatus.BAD_REQUEST);
   }
 
   @Delete(':id')
@@ -74,6 +81,7 @@ export class TenantsController {
   @ApiResponse({ status: 200, description: 'Tenant deleted successfully' })
   @ApiResponse({ status: 404, description: 'Tenant not found' })
   async remove(@Param('id') id: string) {
-    return this.tenantsService.remove(id);
+    const response = await firstValueFrom(this.tenantsService.remove(id));
+    return handleNatsResponse(response, 'Failed to delete tenant', HttpStatus.BAD_REQUEST);
   }
 }

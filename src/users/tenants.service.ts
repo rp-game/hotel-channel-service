@@ -1,8 +1,17 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
-import { firstValueFrom } from 'rxjs';
-import { ServiceResponse } from '../common/interfaces/service-response.interface';
+import { Observable } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
+
+// NATS Response Interface
+export interface NatsResponse<T = any> {
+  success: boolean;
+  data?: T;
+  error?: {
+    vi: string;
+    en: string;
+  };
+}
 
 @Injectable()
 export class TenantsService {
@@ -10,88 +19,23 @@ export class TenantsService {
     @Inject(NATS_SERVICE) private readonly natsClient: ClientProxy,
   ) {}
 
-  async findAll(): Promise<ServiceResponse> {
-    try {
-      const response = await firstValueFrom(
-        this.natsClient.send('tenants.findAll', {})
-      );
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Internal Server Error',
-      };
-    }
+  findAll(): Observable<NatsResponse<any>> {
+    return this.natsClient.send<NatsResponse<any>, {}>('tenants.findAll', {});
   }
 
-  async findOne(id: string): Promise<ServiceResponse> {
-    try {
-      const response = await firstValueFrom(
-        this.natsClient.send('tenants.findById', { id })
-      );
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Internal Server Error',
-      };
-    }
+  findOne(id: string): Observable<NatsResponse<any>> {
+    return this.natsClient.send<NatsResponse<any>, { id: string }>('tenants.findById', { id });
   }
 
-  async create(createTenantDto: any): Promise<ServiceResponse> {
-    try {
-      const response = await firstValueFrom(
-        this.natsClient.send('tenants.create', createTenantDto)
-      );
-      return {
-        statusCode: 201,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Internal Server Error',
-      };
-    }
+  create(createTenantDto: any): Observable<NatsResponse<any>> {
+    return this.natsClient.send<NatsResponse<any>, any>('tenants.create', createTenantDto);
   }
 
-  async update(id: string, updateTenantDto: any): Promise<ServiceResponse> {
-    try {
-      const response = await firstValueFrom(
-        this.natsClient.send('tenants.update', { id, ...updateTenantDto })
-      );
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Internal Server Error',
-      };
-    }
+  update(id: string, updateTenantDto: any): Observable<NatsResponse<any>> {
+    return this.natsClient.send<NatsResponse<any>, any>('tenants.update', { id, ...updateTenantDto });
   }
 
-  async remove(id: string): Promise<ServiceResponse> {
-    try {
-      const response = await firstValueFrom(
-        this.natsClient.send('tenants.delete', { id })
-      );
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Internal Server Error',
-      };
-    }
+  remove(id: string): Observable<NatsResponse<any>> {
+    return this.natsClient.send<NatsResponse<any>, { id: string }>('tenants.delete', { id });
   }
 }

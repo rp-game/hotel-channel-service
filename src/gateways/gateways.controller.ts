@@ -3,7 +3,8 @@ import {
   Get, 
   Query, 
   UseGuards, 
-  Req 
+  Req,
+  HttpStatus 
 } from '@nestjs/common';
 import { 
   ApiTags, 
@@ -23,6 +24,7 @@ import {
   GetHotelPaymentGatewaysQueryDto,
   GetChainPaymentGatewaysQueryDto
 } from './dto/gateways-query.dto';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
 
 @ApiTags('Payment Gateways')
 @ApiBearerAuth()
@@ -44,9 +46,10 @@ export class GatewaysController {
   @ApiResponse({ status: 200, description: 'List of payment gateways' })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  getPaymentGateways(@Query() query: GetPaymentGatewaysQueryDto, @Req() req: any) {
+  async getPaymentGateways(@Query() query: GetPaymentGatewaysQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.paymentService.getPaymentGateways({ tenantId, hotelId });
+    const response = await this.paymentService.getPaymentGateways({ tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get payment gateways', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('hotel')
@@ -56,9 +59,10 @@ export class GatewaysController {
   @ApiResponse({ status: 200, description: 'List of hotel-level payment gateways' })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  getHotelPaymentGateways(@Query() query: GetHotelPaymentGatewaysQueryDto, @Req() req: any) {
+  async getHotelPaymentGateways(@Query() query: GetHotelPaymentGatewaysQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.paymentService.getHotelPaymentGateways({ tenantId, hotelId });
+    const response = await this.paymentService.getHotelPaymentGateways({ tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get hotel payment gateways', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('chain')
@@ -68,9 +72,10 @@ export class GatewaysController {
   @ApiResponse({ status: 200, description: 'List of chain-level payment gateways' })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  getChainPaymentGateways(@Query() query: GetChainPaymentGatewaysQueryDto, @Req() req: any) {
+  async getChainPaymentGateways(@Query() query: GetChainPaymentGatewaysQueryDto, @Req() req: any) {
     const { tenantId } = this.getTenantAndHotelId(req, query);
     const chainId = query.chainId || req.user?.chainId;
-    return this.paymentService.getChainPaymentGateways({ tenantId, chainId });
+    const response = await this.paymentService.getChainPaymentGateways({ tenantId, chainId });
+    return handleNatsResponse(response, 'Failed to get chain payment gateways', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 }
