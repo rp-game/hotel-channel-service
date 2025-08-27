@@ -1,7 +1,6 @@
 import { Injectable, Logger, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { Observable } from 'rxjs';
-import { NATS_SERVICE } from '../config/services';
 
 // NATS Response Interface
 export interface NatsResponse<T = any> {
@@ -206,7 +205,7 @@ export interface CancelBookingRequest {
 export class InventoryService {
   private readonly logger = new Logger(InventoryService.name);
 
-  constructor(@Inject(NATS_SERVICE) private readonly natsClient: ClientProxy) {}
+  constructor(@Inject('INVENTORY_SERVICE') private readonly natsClient: ClientProxy) {}
 
   // Room Management
   getAllRooms(params: FindRoomsRequest): Observable<
