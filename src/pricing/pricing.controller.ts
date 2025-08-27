@@ -106,7 +106,8 @@ export class PricingController {
     @Param('tenantId') tenantId: string,
     @Body() syncRatesDto: SyncRatesRequestDto,
   ) {
-    return this.pricingService.syncRates(tenantId, syncRatesDto);
+    const response = await this.pricingService.syncRates(tenantId, syncRatesDto);
+    return handleNatsResponse(response, 'Failed to sync rates', HttpStatus.BAD_REQUEST);
   }
 
   @Get('rates/:id')
@@ -118,7 +119,8 @@ export class PricingController {
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
   ) {
-    return this.pricingService.getRateById(tenantId, id);
+    const response = await this.pricingService.getRateById(tenantId, id);
+    return handleNatsResponse(response, 'Failed to get rate', HttpStatus.NOT_FOUND);
   }
 
   @Post('rates')
@@ -128,7 +130,8 @@ export class PricingController {
     @Body() createRateDto: CreateRateRequestDto,
   ) {
     const tenantId = createRateDto.tenantId;
-    return this.pricingService.createRate(tenantId, createRateDto);
+    const response = await this.pricingService.createRate(tenantId, createRateDto);
+    return handleNatsResponse(response, 'Failed to create rate', HttpStatus.BAD_REQUEST);
   }
 
   @Put('rates/:id')
@@ -141,7 +144,8 @@ export class PricingController {
     @Body() updateRateDto: UpdateRateByIdRequestDto,
   ) {
     const tenantId = updateRateDto.tenantId;
-    return this.pricingService.updateRateById(tenantId, id, updateRateDto);
+    const response = await this.pricingService.updateRateById(tenantId, id, updateRateDto);
+    return handleNatsResponse(response, 'Failed to update rate', HttpStatus.BAD_REQUEST);
   }
 
   @Delete('rates/:id')
@@ -153,7 +157,8 @@ export class PricingController {
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
   ) {
-    return this.pricingService.deleteRate(tenantId, id);
+    const response = await this.pricingService.deleteRate(tenantId, id);
+    return handleNatsResponse(response, 'Failed to delete rate', HttpStatus.BAD_REQUEST);
   }
 
   @Get('rates/room-type/:roomTypeId')
@@ -169,7 +174,8 @@ export class PricingController {
     @Query() query: GetPricingRulesQueryDto,
   ) {
     const tenantId = query.tenantId;
-    return this.pricingService.getRatesByRoomType(tenantId!, roomTypeId, query);
+    const response = await this.pricingService.getRatesByRoomType(tenantId!, roomTypeId, query);
+    return handleNatsResponse(response, 'Failed to get rates by room type', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post('rates/bulk')
@@ -179,7 +185,8 @@ export class PricingController {
     @Body() bulkCreateDto: BulkCreateRatesRequestDto,
   ) {
     const tenantId = bulkCreateDto.tenantId;
-    return this.pricingService.createBulkRates(tenantId, bulkCreateDto);
+    const response = await this.pricingService.createBulkRates(tenantId, bulkCreateDto);
+    return handleNatsResponse(response, 'Failed to create bulk rates', HttpStatus.BAD_REQUEST);
   }
 
   @Put('rates/bulk')
@@ -189,7 +196,8 @@ export class PricingController {
     @Body() bulkUpdateDto: BulkUpdateRatesRequestDto,
   ) {
     const tenantId = bulkUpdateDto.tenantId;
-    return this.pricingService.updateBulkRates(tenantId, bulkUpdateDto);
+    const response = await this.pricingService.updateBulkRates(tenantId, bulkUpdateDto);
+    return handleNatsResponse(response, 'Failed to update bulk rates', HttpStatus.BAD_REQUEST);
   }
 
   @Get('promotions')
@@ -208,7 +216,8 @@ export class PricingController {
     @Query() query: GetPricingAnalyticsQueryDto,
   ) {
     const tenantId = query.tenantId;
-    return this.pricingService.getPromotions(tenantId!, query);
+    const response = await this.pricingService.getPromotions(tenantId!, query);
+    return handleNatsResponse(response, 'Failed to get promotions', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('promotions/:id')
@@ -221,7 +230,8 @@ export class PricingController {
     @Param('tenantId') tenantId: string,
     @Param('id') id: string,
   ) {
-    return this.pricingService.getPromotionById(tenantId, id);
+    const response = await this.pricingService.getPromotionById(tenantId, id);
+    return handleNatsResponse(response, 'Failed to get promotion', HttpStatus.NOT_FOUND);
   }
 
   @Post('promotions')
@@ -231,7 +241,8 @@ export class PricingController {
     @Body() createPromotionDto: CreatePromotionRequestDto,
   ) {
     const tenantId = createPromotionDto.tenantId;
-    return this.pricingService.createPromotion(tenantId, createPromotionDto);
+    const response = await this.pricingService.createPromotion(tenantId, createPromotionDto);
+    return handleNatsResponse(response, 'Failed to create promotion', HttpStatus.BAD_REQUEST);
   }
 
   @Put('promotions/:id')
@@ -244,7 +255,8 @@ export class PricingController {
     @Body() updatePromotionDto: UpdatePromotionRequestDto,
   ) {
     const tenantId = updatePromotionDto.tenantId;
-    return this.pricingService.updatePromotion(tenantId, id, updatePromotionDto);
+    const response = await this.pricingService.updatePromotion(tenantId, id, updatePromotionDto);
+    return handleNatsResponse(response, 'Failed to update promotion', HttpStatus.BAD_REQUEST);
   }
 
   @Delete('promotions/:id')
@@ -256,7 +268,8 @@ export class PricingController {
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
   ) {
-    return this.pricingService.deletePromotion(tenantId, id);
+    const response = await this.pricingService.deletePromotion(tenantId, id);
+    return handleNatsResponse(response, 'Failed to delete promotion', HttpStatus.BAD_REQUEST);
   }
 
   @Post('promotions/validate')
@@ -266,6 +279,7 @@ export class PricingController {
     @Body() validatePromotionDto: ValidatePromotionRequestDto,
   ) {
     const tenantId = validatePromotionDto.tenantId;
-    return this.pricingService.validatePromotion(tenantId, validatePromotionDto);
+    const response = await this.pricingService.validatePromotion(tenantId, validatePromotionDto);
+    return handleNatsResponse(response, 'Failed to validate promotion', HttpStatus.BAD_REQUEST);
   }
 }
