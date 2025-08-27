@@ -8,6 +8,7 @@ import {
   Body,
   Query,
   UseGuards,
+  HttpStatus
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { TenantsService } from './tenants.service';
@@ -16,6 +17,8 @@ import {
   UpdateTenantDto,
   UpdateTenantSettingsDto
 } from './dto/tenants-request.dto';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
+import { firstValueFrom } from 'rxjs';
 
 @Controller('tenants')
 @UseGuards(JwtAuthGuard)
@@ -29,22 +32,25 @@ export class TenantsController {
     @Query('status') status?: string,
     @Query('type') type?: string,
   ) {
-    return this.tenantsService.getAllTenants({
+    const response = await firstValueFrom(this.tenantsService.getAllTenants({
       country,
       city,
       status,
       type,
-    });
+    }));
+    return handleNatsResponse(response, 'Failed to get tenants', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get(':id')
   async getTenantById(@Param('id') id: string) {
-    return this.tenantsService.getTenantById(id);
+    const response = await firstValueFrom(this.tenantsService.getTenantById(id));
+    return handleNatsResponse(response, 'Failed to get tenant', HttpStatus.NOT_FOUND);
   }
 
   @Post()
   async createTenant(@Body() createTenantDto: CreateTenantDto) {
-    return this.tenantsService.createTenant(createTenantDto);
+    const response = await firstValueFrom(this.tenantsService.createTenant(createTenantDto));
+    return handleNatsResponse(response, 'Failed to create tenant', HttpStatus.BAD_REQUEST);
   }
 
   @Patch(':id')
@@ -52,12 +58,14 @@ export class TenantsController {
     @Param('id') id: string,
     @Body() updateTenantDto: UpdateTenantDto,
   ) {
-    return this.tenantsService.updateTenant(id, updateTenantDto);
+    const response = await firstValueFrom(this.tenantsService.updateTenant(id, updateTenantDto));
+    return handleNatsResponse(response, 'Failed to update tenant', HttpStatus.BAD_REQUEST);
   }
 
   @Delete(':id')
   async deleteTenant(@Param('id') id: string) {
-    return this.tenantsService.deleteTenant(id);
+    const response = await firstValueFrom(this.tenantsService.deleteTenant(id));
+    return handleNatsResponse(response, 'Failed to delete tenant', HttpStatus.BAD_REQUEST);
   }
 
   @Post(':id/settings')
@@ -65,11 +73,13 @@ export class TenantsController {
     @Param('id') id: string,
     @Body() settings: UpdateTenantSettingsDto,
   ) {
-    return this.tenantsService.updateTenantSettings(id, settings);
+    const response = await firstValueFrom(this.tenantsService.updateTenantSettings(id, settings));
+    return handleNatsResponse(response, 'Failed to update tenant settings', HttpStatus.BAD_REQUEST);
   }
 
   @Get(':id/settings')
   async getTenantSettings(@Param('id') id: string) {
-    return this.tenantsService.getTenantSettings(id);
+    const response = await firstValueFrom(this.tenantsService.getTenantSettings(id));
+    return handleNatsResponse(response, 'Failed to get tenant settings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 }

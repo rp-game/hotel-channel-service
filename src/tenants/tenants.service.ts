@@ -1,6 +1,16 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
-import { firstValueFrom } from 'rxjs';
+import { Observable } from 'rxjs';
+
+// NATS Response Interface
+export interface NatsResponse<T = any> {
+  success: boolean;
+  data?: T;
+  error?: {
+    vi: string;
+    en: string;
+  };
+}
 
 @Injectable()
 export class TenantsService {
@@ -9,42 +19,36 @@ export class TenantsService {
     @Inject('CRM_SERVICE') private readonly crmClient: ClientProxy,
   ) {}
 
-  async getAllTenants(filters?: {
+  getAllTenants(filters?: {
     country?: string;
     city?: string;
     status?: string;
     type?: string;
-  }) {
-    return firstValueFrom(this.userClient.send('tenants.findAll', { filters }));
+  }): Observable<NatsResponse<any>> {
+    return this.userClient.send<NatsResponse<any>, any>('tenants.findAll', { filters });
   }
 
-  async getTenantById(id: string) {
-    return firstValueFrom(this.userClient.send('tenants.findById', { id }));
+  getTenantById(id: string): Observable<NatsResponse<any>> {
+    return this.userClient.send<NatsResponse<any>, { id: string }>('tenants.findById', { id });
   }
 
-  async createTenant(createTenantDto: any) {
-    return firstValueFrom(
-      this.userClient.send('tenants.create', createTenantDto),
-    );
+  createTenant(createTenantDto: any): Observable<NatsResponse<any>> {
+    return this.userClient.send<NatsResponse<any>, any>('tenants.create', createTenantDto);
   }
 
-  async updateTenant(id: string, updateTenantDto: any) {
-    return firstValueFrom(
-      this.userClient.send('tenants.update', { id, ...updateTenantDto }),
-    );
+  updateTenant(id: string, updateTenantDto: any): Observable<NatsResponse<any>> {
+    return this.userClient.send<NatsResponse<any>, any>('tenants.update', { id, ...updateTenantDto });
   }
 
-  async deleteTenant(id: string) {
-    return firstValueFrom(this.userClient.send('tenants.delete', { id }));
+  deleteTenant(id: string): Observable<NatsResponse<any>> {
+    return this.userClient.send<NatsResponse<any>, { id: string }>('tenants.delete', { id });
   }
 
-  async updateTenantSettings(id: string, settings: any) {
-    return firstValueFrom(
-      this.userClient.send('tenants.updateSettings', { id, settings }),
-    );
+  updateTenantSettings(id: string, settings: any): Observable<NatsResponse<any>> {
+    return this.userClient.send<NatsResponse<any>, any>('tenants.updateSettings', { id, settings });
   }
 
-  async getTenantSettings(id: string) {
-    return firstValueFrom(this.userClient.send('tenants.getSettings', { id }));
+  getTenantSettings(id: string): Observable<NatsResponse<any>> {
+    return this.userClient.send<NatsResponse<any>, { id: string }>('tenants.getSettings', { id });
   }
 }
