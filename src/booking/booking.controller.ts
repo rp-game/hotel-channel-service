@@ -269,7 +269,7 @@ export class BookingController {
     }
 
     // Frontend status is already in correct uppercase format for database enum
-    const mappedUpdateData: any = { ...updateData };
+    // const mappedUpdateData: any = { ...updateData };
     if (updateData.status) {
       // Database enum expects: PENDING, CONFIRMED, CHECKED_IN, CHECKED_OUT, COMPLETED, CANCELLED, NO_SHOW
       const validStatuses = ['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'COMPLETED', 'CANCELLED', 'NO_SHOW'];
@@ -280,7 +280,7 @@ export class BookingController {
       }
     }
 
-    const response = await firstValueFrom(this.bookingService.updateBooking(id, mappedUpdateData));
+    const response = await firstValueFrom(this.bookingService.updateBooking(id, updateData));
     return handleNatsResponse(response, 'Failed to update booking', HttpStatus.BAD_REQUEST);
   }
 
