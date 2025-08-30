@@ -84,19 +84,76 @@ export interface FindBookingsRequest {
 export interface CreateBookingRequest {
   tenantId?: string;
   hotelId?: string;
-  guestName: string;
-  guestEmail: string;
-  guestPhone: string;
-  checkInDate: string;
-  checkOutDate: string;
-  roomTypeId: string;
-  roomId?: string;
-  guestCount: number;
-  specialRequests?: string;
-  totalAmount?: number;
-  createdBy?: string;
-  status?: 'pending' | 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 'completed';
+  guestId?: string;
+  guestInfo: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+    nationality?: string;
+    idType?: string;
+    idNumber?: string;
+  };
+  bookingDetails: {
+    checkInDate: string;
+    checkOutDate: string;
+    totalAmount: number;
+    currency?: string;
+    source: string;
+    specialRequests?: string;
+    createdBy: string;
+    rooms: Array<{
+      roomTypeId: string;
+      roomTypeName: string;
+      quantity: number;
+      pricePerNight: number;
+      adultCount: number;
+      childCount: number;
+      totalNights: number;
+    }>;
+  };
+  paymentInfo?: {
+    paymentMethodId?: string;
+    depositAmount?: number;
+    paymentStatus: string;
+  };
   updatedBy?: string;
+}
+
+export interface UpdateBookingRequest {
+  status?: 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
+  updatedBy?: string;
+  guestInfo?: {
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    phone?: string;
+    nationality?: string;
+    idType?: string;
+    idNumber?: string;
+  };
+  bookingDetails?: {
+    checkInDate?: string;
+    checkOutDate?: string;
+    totalAmount?: number;
+    currency?: string;
+    source?: string;
+    specialRequests?: string;
+    rooms?: Array<{
+      roomTypeId?: string;
+      roomTypeName?: string;
+      quantity?: number;
+      pricePerNight?: number;
+      adultCount?: number;
+      childCount?: number;
+      totalNights?: number;
+    }>;
+  };
+  paymentInfo?: {
+    paymentMethodId?: string;
+    depositAmount?: number;
+    paymentStatus?: string;
+  };
 }
 
 export interface CheckInRequest {
@@ -205,10 +262,10 @@ export class BookingService {
     return this.natsClient.send<NatsResponse<Booking>, { id: string }>('booking.find_by_id', { id });
   }
 
-  updateBooking(id: string, updateData: Partial<CreateBookingRequest>): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<NatsResponse<Booking>, { id: string; updateData: Partial<CreateBookingRequest> }>(
+  updateBooking(id: string, updateData: UpdateBookingRequest): Observable<NatsResponse<Booking>> {
+    return this.natsClient.send<NatsResponse<Booking>, { id: string; updateBookingDto: UpdateBookingRequest; updatedBy?: string }>(
       'booking.update',
-      { id, updateData },
+      { id, updateBookingDto: updateData, updatedBy: updateData.updatedBy },
     );
   }
 

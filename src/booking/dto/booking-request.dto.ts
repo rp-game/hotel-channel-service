@@ -3,6 +3,124 @@ import { IsUUID, IsString, IsNumber, IsDateString, IsOptional, IsEnum, IsArray, 
 import { Type } from 'class-transformer';
 import { BookingStatus } from './booking-query.dto';
 
+// Nested DTOs for consistent structure with frontend and NATS handlers
+export class GuestInfoDto {
+  @ApiProperty({ description: 'Guest first name' })
+  @IsString()
+  firstName: string;
+
+  @ApiProperty({ description: 'Guest last name' })
+  @IsString()
+  lastName: string;
+
+  @ApiProperty({ description: 'Guest email' })
+  @IsString()
+  email: string;
+
+  @ApiProperty({ description: 'Guest phone number' })
+  @IsString()
+  phone: string;
+
+  @ApiPropertyOptional({ description: 'Guest nationality' })
+  @IsOptional()
+  @IsString()
+  nationality?: string;
+
+  @ApiPropertyOptional({ description: 'ID type' })
+  @IsOptional()
+  @IsString()
+  idType?: string;
+
+  @ApiPropertyOptional({ description: 'ID number' })
+  @IsOptional()
+  @IsString()
+  idNumber?: string;
+}
+
+export class BookingRoomDto {
+  @ApiProperty({ description: 'Room type ID' })
+  @IsUUID()
+  roomTypeId: string;
+
+  @ApiProperty({ description: 'Room type name' })
+  @IsString()
+  roomTypeName: string;
+
+  @ApiProperty({ description: 'Number of rooms' })
+  @IsNumber()
+  quantity: number;
+
+  @ApiProperty({ description: 'Price per night' })
+  @IsNumber()
+  pricePerNight: number;
+
+  @ApiProperty({ description: 'Number of adults' })
+  @IsNumber()
+  adultCount: number;
+
+  @ApiProperty({ description: 'Number of children' })
+  @IsNumber()
+  childCount: number;
+
+  @ApiProperty({ description: 'Total nights' })
+  @IsNumber()
+  totalNights: number;
+}
+
+export class BookingDetailsDto {
+  @ApiProperty({ description: 'Check-in date', example: '2025-08-26' })
+  @IsDateString()
+  checkInDate: string;
+
+  @ApiProperty({ description: 'Check-out date', example: '2025-08-28' })
+  @IsDateString()
+  checkOutDate: string;
+
+  @ApiProperty({ description: 'Total amount for booking' })
+  @IsNumber()
+  totalAmount: number;
+
+  @ApiPropertyOptional({ description: 'Currency' })
+  @IsOptional()
+  @IsString()
+  currency?: string;
+
+  @ApiProperty({ description: 'Booking source', enum: ['DIRECT', 'ONLINE', 'PHONE', 'WALK_IN', 'AGENT'] })
+  @IsEnum(['DIRECT', 'ONLINE', 'PHONE', 'WALK_IN', 'AGENT'])
+  source: string;
+
+  @ApiPropertyOptional({ description: 'Special requests from guest' })
+  @IsOptional()
+  @IsString()
+  specialRequests?: string;
+
+  @ApiProperty({ description: 'User ID who created the booking' })
+  @IsString()
+  createdBy: string;
+
+  @ApiProperty({ description: 'Room booking details' })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => BookingRoomDto)
+  rooms: BookingRoomDto[];
+}
+
+export class PaymentInfoDto {
+  @ApiPropertyOptional({ description: 'Payment method ID' })
+  @IsOptional()
+  @IsString()
+  paymentMethodId?: string;
+
+  @ApiPropertyOptional({ description: 'Deposit amount' })
+  @IsOptional()
+  @IsNumber()
+  depositAmount?: number;
+
+  @ApiProperty({ description: 'Payment status', enum: ['PENDING', 'COMPLETED', 'FAILED', 'REFUNDED'] })
+  @IsEnum(['PENDING', 'COMPLETED', 'FAILED', 'REFUNDED'])
+  paymentStatus: string;
+}
+
 export class CreateBookingDto {
   @ApiPropertyOptional({ description: 'Tenant ID' })
   @IsOptional()
@@ -14,54 +132,26 @@ export class CreateBookingDto {
   @IsUUID()
   hotelId?: string;
 
-  @ApiProperty({ description: 'Guest name' })
-  @IsString()
-  guestName: string;
-
-  @ApiProperty({ description: 'Guest email' })
-  @IsString()
-  guestEmail: string;
-
-  @ApiProperty({ description: 'Guest phone number' })
-  @IsString()
-  guestPhone: string;
-
-  @ApiProperty({ description: 'Check-in date', example: '2025-08-26' })
-  @IsDateString()
-  checkInDate: string;
-
-  @ApiProperty({ description: 'Check-out date', example: '2025-08-28' })
-  @IsDateString()
-  checkOutDate: string;
-
-  @ApiProperty({ description: 'Room type ID' })
-  @IsUUID()
-  roomTypeId: string;
-
-  @ApiPropertyOptional({ description: 'Specific room ID' })
+  @ApiPropertyOptional({ description: 'Guest ID if existing guest' })
   @IsOptional()
   @IsUUID()
-  roomId?: string;
+  guestId?: string;
 
-  @ApiProperty({ description: 'Number of guests', minimum: 1 })
-  @IsNumber()
-  @Min(1)
-  guestCount: number;
+  @ApiProperty({ description: 'Guest information' })
+  @ValidateNested()
+  @Type(() => GuestInfoDto)
+  guestInfo: GuestInfoDto;
 
-  @ApiPropertyOptional({ description: 'Special requests from guest' })
+  @ApiProperty({ description: 'Booking details' })
+  @ValidateNested()
+  @Type(() => BookingDetailsDto)
+  bookingDetails: BookingDetailsDto;
+
+  @ApiPropertyOptional({ description: 'Payment information' })
   @IsOptional()
-  @IsString()
-  specialRequests?: string;
-
-  @ApiPropertyOptional({ description: 'Total amount for booking' })
-  @IsOptional()
-  @IsNumber()
-  totalAmount?: number;
-
-  @ApiPropertyOptional({ description: 'User ID who created the booking' })
-  @IsOptional()
-  @IsUUID()
-  createdBy?: string;
+  @ValidateNested()
+  @Type(() => PaymentInfoDto)
+  paymentInfo?: PaymentInfoDto;
 }
 
 export class UpdateBookingDto {
@@ -70,64 +160,46 @@ export class UpdateBookingDto {
   @IsUUID()
   tenantId?: string;
 
-  @ApiPropertyOptional({ description: 'Guest name' })
-  @IsOptional()
-  @IsString()
-  guestName?: string;
-
-  @ApiPropertyOptional({ description: 'Guest email' })
-  @IsOptional()
-  @IsString()
-  guestEmail?: string;
-
-  @ApiPropertyOptional({ description: 'Guest phone number' })
-  @IsOptional()
-  @IsString()
-  guestPhone?: string;
-
-  @ApiPropertyOptional({ description: 'Check-in date' })
-  @IsOptional()
-  @IsDateString()
-  checkInDate?: string;
-
-  @ApiPropertyOptional({ description: 'Check-out date' })
-  @IsOptional()
-  @IsDateString()
-  checkOutDate?: string;
-
-  @ApiPropertyOptional({ description: 'Room type ID' })
+  @ApiPropertyOptional({ description: 'Hotel ID' })
   @IsOptional()
   @IsUUID()
-  roomTypeId?: string;
-
-  @ApiPropertyOptional({ description: 'Number of guests' })
-  @IsOptional()
-  @IsNumber()
-  @Min(1)
-  guestCount?: number;
-
-  @ApiPropertyOptional({ description: 'Special requests from guest' })
-  @IsOptional()
-  @IsString()
-  specialRequests?: string;
-
-  @ApiPropertyOptional({ description: 'Total amount for booking' })
-  @IsOptional()
-  @IsNumber()
-  totalAmount?: number;
+  hotelId?: string;
 
   @ApiPropertyOptional({ 
     description: 'Booking status',
-    enum: BookingStatus 
+    enum: ['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED', 'COMPLETED']
   })
   @IsOptional()
-  @IsEnum(BookingStatus)
-  status?: BookingStatus;
+  @IsEnum(['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED', 'COMPLETED'])
+  status?: string;
+
+  @ApiPropertyOptional({ description: 'Notes or additional information' })
+  @IsOptional()
+  @IsString()
+  notes?: string;
 
   @ApiPropertyOptional({ description: 'User ID who updated the booking' })
   @IsOptional()
   @IsUUID()
   updatedBy?: string;
+
+  @ApiPropertyOptional({ description: 'Guest information updates' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => GuestInfoDto)
+  guestInfo?: Partial<GuestInfoDto>;
+
+  @ApiPropertyOptional({ description: 'Booking details updates' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BookingDetailsDto)
+  bookingDetails?: Partial<BookingDetailsDto>;
+
+  @ApiPropertyOptional({ description: 'Payment information updates' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PaymentInfoDto)
+  paymentInfo?: Partial<PaymentInfoDto>;
 }
 
 export class CheckInBookingDto {
