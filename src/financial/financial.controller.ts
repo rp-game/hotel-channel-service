@@ -262,14 +262,15 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'Invoice marked as paid', type: PayInvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.UPDATE)
-  markInvoiceAsPaid(
+  async markInvoiceAsPaid(
     @Param('id', ParseUUIDPipe) id: string,
     @Body('paidAmount') paidAmount: number,
     @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.financialService.markInvoiceAsPaid(id, paidAmount, { ...query, tenantId, hotelId });
+    const response = await this.financialService.markInvoiceAsPaid(id, paidAmount, { ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to mark invoice as paid', HttpStatus.BAD_REQUEST);
   }
 
   // Additional services endpoints
@@ -278,7 +279,7 @@ export class FinancialController {
   @ApiResponse({ status: 201, description: 'Service created successfully', type: CreateServiceResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.CREATE)
-  createAdditionalService(@Body() serviceData: CreateServiceDto, @Req() req: any) {
+  async createAdditionalService(@Body() serviceData: CreateServiceDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, serviceData);
     
     // Map category from DTO enum to ServiceCategory enum
@@ -305,7 +306,8 @@ export class FinancialController {
       availableHours: undefined // DTO doesn't have this field
     };
     
-    return this.financialService.createAdditionalService(mappedServiceData);
+    const response = await this.financialService.createAdditionalService(mappedServiceData);
+    return handleNatsResponse(response, 'Failed to create additional service', HttpStatus.BAD_REQUEST);
   }
 
   @Get('additional-services')
@@ -319,9 +321,10 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'List of additional services', type: ServiceListResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
-  getAdditionalServices(@Query() query: BaseFinancialQueryDto, @Req() req: any) {
+  async getAdditionalServices(@Query() query: BaseFinancialQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.financialService.getAdditionalServices({ ...query, tenantId, hotelId });
+    const response = await this.financialService.getAdditionalServices({ ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get additional services', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('additional-services/categories')
@@ -331,9 +334,10 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'List of service categories', type: ServiceCategoriesResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
-  getServiceCategories(@Query() query: BaseFinancialQueryDto, @Req() req: any) {
+  async getServiceCategories(@Query() query: BaseFinancialQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.financialService.getServiceCategories({ tenantId });
+    const response = await this.financialService.getServiceCategories({ tenantId });
+    return handleNatsResponse(response, 'Failed to get service categories', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('additional-services/stats')
@@ -343,9 +347,10 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'Additional services statistics', type: ServiceStatsResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
-  getAdditionalServicesStats(@Query() query: GetAdditionalServicesStatsQueryDto, @Req() req: any) {
+  async getAdditionalServicesStats(@Query() query: GetAdditionalServicesStatsQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.financialService.getAdditionalServicesStats({ tenantId, hotelId });
+    const response = await this.financialService.getAdditionalServicesStats({ tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get additional services stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('additional-services/dashboard')
@@ -355,9 +360,10 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'Additional services dashboard data', type: ServiceDashboardResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
-  getAdditionalServicesDashboard(@Query() query: GetAdditionalServicesDashboardQueryDto, @Req() req: any) {
+  async getAdditionalServicesDashboard(@Query() query: GetAdditionalServicesDashboardQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.financialService.getAdditionalServicesDashboard({ tenantId, hotelId });
+    const response = await this.financialService.getAdditionalServicesDashboard({ tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get additional services dashboard', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('additional-services/:id')
@@ -368,13 +374,14 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'Service details', type: AdditionalServiceResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
-  getAdditionalService(
+  async getAdditionalService(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.financialService.getAdditionalService(id, { ...query, tenantId, hotelId });
+    const response = await this.financialService.getAdditionalService(id, { ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get additional service', HttpStatus.NOT_FOUND);
   }
 
   @Patch('additional-services/:id')
@@ -385,7 +392,7 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'Service updated successfully', type: AdditionalServiceResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.UPDATE)
-  updateAdditionalService(
+  async updateAdditionalService(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() serviceData: UpdateServiceDto,
     @Query() query: BaseFinancialQueryDto,
@@ -417,7 +424,8 @@ export class FinancialController {
       ...(serviceData.durationMinutes !== undefined && { duration: serviceData.durationMinutes })
     };
     
-    return this.financialService.updateAdditionalService(id, mappedUpdateData, { ...query, tenantId, hotelId });
+    const response = await this.financialService.updateAdditionalService(id, mappedUpdateData, { ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to update additional service', HttpStatus.BAD_REQUEST);
   }
 
   @Delete('additional-services/:id')
@@ -429,13 +437,14 @@ export class FinancialController {
   @ApiResponse({ status: 204, description: 'Service deleted successfully', type: DeleteInvoiceResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.DELETE)
-  deleteAdditionalService(
+  async deleteAdditionalService(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.financialService.deleteAdditionalService(id, { ...query, tenantId, hotelId });
+    const response = await this.financialService.deleteAdditionalService(id, { ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to delete additional service', HttpStatus.BAD_REQUEST);
   }
 
   // Service booking endpoints
@@ -444,7 +453,7 @@ export class FinancialController {
   @ApiResponse({ status: 201, description: 'Service booking created successfully', type: CreateServiceBookingResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.CREATE)
-  createServiceBooking(@Body() bookingData: CreateServiceBookingDto, @Req() req: any) {
+  async createServiceBooking(@Body() bookingData: CreateServiceBookingDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, bookingData);
     
     // Map DTO to ServiceBooking format
@@ -463,7 +472,8 @@ export class FinancialController {
       status: (bookingData.status as 'pending' | 'confirmed' | 'cancelled' | 'completed') || 'pending' // Cast to proper enum with default
     };
     
-    return this.financialService.createServiceBooking(mappedBookingData);
+    const response = await this.financialService.createServiceBooking(mappedBookingData);
+    return handleNatsResponse(response, 'Failed to create service booking', HttpStatus.BAD_REQUEST);
   }
 
   @Get('service-bookings')
@@ -478,9 +488,10 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'List of service bookings', type: ServiceBookingListResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
-  getServiceBookings(@Query() query: GetServiceBookingsQueryDto, @Req() req: any) {
+  async getServiceBookings(@Query() query: GetServiceBookingsQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.financialService.getServiceBookings({ ...query, tenantId, hotelId });
+    const response = await this.financialService.getServiceBookings({ ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get service bookings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('service-bookings/:id')
@@ -491,13 +502,14 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'Service booking details', type: ServiceBookingResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
-  getServiceBooking(
+  async getServiceBooking(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.financialService.getServiceBooking(id, { ...query, tenantId, hotelId });
+    const response = await this.financialService.getServiceBooking(id, { ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get service booking', HttpStatus.NOT_FOUND);
   }
 
   @Patch('service-bookings/:id')
@@ -508,7 +520,7 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'Service booking updated successfully', type: ServiceBookingResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.UPDATE)
-  updateServiceBooking(
+  async updateServiceBooking(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() bookingData: UpdateServiceBookingDto,
     @Query() query: BaseFinancialQueryDto,
@@ -528,7 +540,8 @@ export class FinancialController {
       ...(bookingData.status && { status: bookingData.status as 'pending' | 'confirmed' | 'cancelled' | 'completed' }) // Cast status to enum
     };
     
-    return this.financialService.updateServiceBooking(id, mappedUpdateData, { ...query, tenantId, hotelId });
+    const response = await this.financialService.updateServiceBooking(id, mappedUpdateData, { ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to update service booking', HttpStatus.BAD_REQUEST);
   }
 
   @Delete('service-bookings/:id')
@@ -540,13 +553,14 @@ export class FinancialController {
   @ApiResponse({ status: 204, description: 'Service booking deleted successfully', type: DeleteInvoiceResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.DELETE)
-  deleteServiceBooking(
+  async deleteServiceBooking(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: BaseFinancialQueryDto,
     @Req() req: any
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.financialService.deleteServiceBooking(id, { ...query, tenantId, hotelId });
+    const response = await this.financialService.deleteServiceBooking(id, { ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to delete service booking', HttpStatus.BAD_REQUEST);
   }
 
 }
