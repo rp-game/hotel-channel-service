@@ -263,10 +263,10 @@ export class BookingService {
   }
 
   updateBooking(id: string, updateData: UpdateBookingRequest): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<NatsResponse<Booking>, { id: string; updateBookingDto: UpdateBookingRequest; updatedBy?: string }>(
-      'booking.update',
-      { id, updateBookingDto: updateData, updatedBy: updateData.updatedBy },
-    );
+    return this.natsClient.send<
+      NatsResponse<Booking>,
+      { id: string; updateBookingDto: UpdateBookingRequest; updatedBy?: string }
+    >('booking.update', { id, updateBookingDto: updateData, updatedBy: updateData.updatedBy });
   }
 
   deleteBooking(id: string): Observable<NatsResponse<{ success: boolean; message: string }>> {

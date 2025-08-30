@@ -2,6 +2,7 @@ import { Injectable, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { Observable } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
+import { CreateTenantDto, TenantResponseDto, UpdateTenantDto } from 'src/tenants/dto/tenants-request.dto';
 
 // NATS Response Interface
 export interface NatsResponse<T = any> {
@@ -15,27 +16,25 @@ export interface NatsResponse<T = any> {
 
 @Injectable()
 export class TenantsService {
-  constructor(
-    @Inject(NATS_SERVICE) private readonly natsClient: ClientProxy,
-  ) {}
+  constructor(@Inject(NATS_SERVICE) private readonly natsClient: ClientProxy) {}
 
-  findAll(): Observable<NatsResponse<any>> {
-    return this.natsClient.send<NatsResponse<any>, {}>('tenants.findAll', {});
+  findAll(): Observable<NatsResponse<TenantResponseDto[]>> {
+    return this.natsClient.send<NatsResponse<TenantResponseDto[]>, any>('tenants.findAll', {});
   }
 
-  findOne(id: string): Observable<NatsResponse<any>> {
-    return this.natsClient.send<NatsResponse<any>, { id: string }>('tenants.findById', { id });
+  findOne(id: string): Observable<NatsResponse<TenantResponseDto>> {
+    return this.natsClient.send<NatsResponse<TenantResponseDto>, { id: string }>('tenants.findById', { id });
   }
 
-  create(createTenantDto: any): Observable<NatsResponse<any>> {
-    return this.natsClient.send<NatsResponse<any>, any>('tenants.create', createTenantDto);
+  create(createTenantDto: CreateTenantDto): Observable<NatsResponse<TenantResponseDto>> {
+    return this.natsClient.send<NatsResponse<TenantResponseDto>, CreateTenantDto>('tenants.create', createTenantDto);
   }
 
-  update(id: string, updateTenantDto: any): Observable<NatsResponse<any>> {
-    return this.natsClient.send<NatsResponse<any>, any>('tenants.update', { id, ...updateTenantDto });
+  update(id: string, updateTenantDto: UpdateTenantDto): Observable<NatsResponse<TenantResponseDto>> {
+    return this.natsClient.send<NatsResponse<TenantResponseDto>, any>('tenants.update', { id, ...updateTenantDto });
   }
 
-  remove(id: string): Observable<NatsResponse<any>> {
-    return this.natsClient.send<NatsResponse<any>, { id: string }>('tenants.delete', { id });
+  remove(id: string): Observable<NatsResponse<{ message: string }>> {
+    return this.natsClient.send<NatsResponse<{ message: string }>, { id: string }>('tenants.delete', { id });
   }
 }

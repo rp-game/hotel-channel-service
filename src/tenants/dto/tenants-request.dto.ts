@@ -1,29 +1,81 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { 
-  IsString, 
-  IsEnum, 
-  IsEmail, 
-  IsOptional, 
-  IsObject 
-} from 'class-validator';
+import { IsString, IsEnum, IsEmail, IsOptional, IsObject, IsBoolean, IsNumber, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
 
 export enum TenantType {
   HOTEL = 'HOTEL',
   HOTEL_CHAIN = 'HOTEL_CHAIN',
-  INDEPENDENT = 'INDEPENDENT'
+  INDEPENDENT = 'INDEPENDENT',
 }
 
 export enum TenantStatus {
   ACTIVE = 'ACTIVE',
   INACTIVE = 'INACTIVE',
   PENDING = 'PENDING',
-  SUSPENDED = 'SUSPENDED'
+  SUSPENDED = 'SUSPENDED',
 }
 
 export enum SubscriptionPlan {
   BASIC = 'BASIC',
   PREMIUM = 'PREMIUM',
-  ENTERPRISE = 'ENTERPRISE'
+  ENTERPRISE = 'ENTERPRISE',
+}
+
+// Business Hours DTO
+export class BusinessHoursDto {
+  @ApiPropertyOptional({ description: 'Business day start time', example: '06:00' })
+  @IsOptional()
+  @IsString()
+  start?: string;
+
+  @ApiPropertyOptional({ description: 'Business day end time', example: '23:00' })
+  @IsOptional()
+  @IsString()
+  end?: string;
+}
+
+// Hotel Operation Settings DTO for input validation
+export class HotelOperationSettingsDto {
+  @ApiPropertyOptional({ description: 'Default check-in time', example: '14:00' })
+  @IsOptional()
+  @IsString()
+  checkInTime?: string;
+
+  @ApiPropertyOptional({ description: 'Default check-out time', example: '12:00' })
+  @IsOptional()
+  @IsString()
+  checkOutTime?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel timezone', example: 'UTC' })
+  @IsOptional()
+  @IsString()
+  timezone?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel currency', example: 'USD' })
+  @IsOptional()
+  @IsString()
+  currency?: string;
+
+  @ApiPropertyOptional({ description: 'Default cleaning duration in minutes', example: 60 })
+  @IsOptional()
+  @IsNumber()
+  defaultCleaningDuration?: number;
+
+  @ApiPropertyOptional({ description: 'Grace period for late check-out in minutes', example: 15 })
+  @IsOptional()
+  @IsNumber()
+  gracePeriodMinutes?: number;
+
+  @ApiPropertyOptional({ description: 'Auto assign rooms on booking confirmation', example: true })
+  @IsOptional()
+  @IsBoolean()
+  autoAssignRooms?: boolean;
+
+  @ApiPropertyOptional({ description: 'Business hours', type: BusinessHoursDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BusinessHoursDto)
+  businessHours?: BusinessHoursDto;
 }
 
 // Create tenant DTO
@@ -111,6 +163,12 @@ export class UpdateTenantDto {
   @IsOptional()
   @IsEnum(TenantStatus)
   status?: TenantStatus;
+
+  @ApiPropertyOptional({ description: 'Hotel operation settings', type: HotelOperationSettingsDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => HotelOperationSettingsDto)
+  operationSettings?: HotelOperationSettingsDto;
 }
 
 // Tenant settings DTO
@@ -154,4 +212,50 @@ export class UpdateTenantSettingsDto {
   @IsOptional()
   @IsObject()
   operational?: Record<string, any>;
+}
+
+// Response DTOs
+
+export class TenantResponseDto {
+  @ApiProperty({ description: 'Tenant ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Tenant name' })
+  name: string;
+
+  @ApiProperty({ description: 'Tenant type', enum: TenantType })
+  type: TenantType;
+
+  @ApiPropertyOptional({ description: 'Parent tenant ID' })
+  parentId?: string;
+
+  @ApiProperty({ description: 'Is tenant active' })
+  isActive: boolean;
+
+  @ApiPropertyOptional({ description: 'Tenant description' })
+  description?: string;
+
+  @ApiPropertyOptional({ description: 'Contact email' })
+  contactEmail?: string;
+
+  @ApiPropertyOptional({ description: 'Contact phone' })
+  contactPhone?: string;
+
+  @ApiPropertyOptional({ description: 'Address' })
+  address?: string;
+
+  @ApiPropertyOptional({ description: 'City' })
+  city?: string;
+
+  @ApiPropertyOptional({ description: 'Country' })
+  country?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel operation settings', type: HotelOperationSettingsDto })
+  operationSettings?: HotelOperationSettingsDto;
+
+  @ApiProperty({ description: 'Created at' })
+  createdAt: string;
+
+  @ApiProperty({ description: 'Updated at' })
+  updatedAt: string;
 }
