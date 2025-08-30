@@ -11,6 +11,7 @@ import {
   Req,
   Patch,
   HttpStatus,
+  BadRequestException,
 } from '@nestjs/common';
 import { BookingService, Booking, BookingConflict } from './booking.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -78,8 +79,12 @@ export class BookingController {
       bookingData.tenantId = req.user.tenantId;
     }
 
-    if (!bookingData.createdBy && req.user?.id) {
-      bookingData.createdBy = req.user.id;
+    if (!bookingData.hotelId && req.user?.hotelId) {
+      bookingData.hotelId = req.user.hotelId;
+    }
+
+    if (!bookingData.bookingDetails.createdBy && req.user?.id) {
+      bookingData.bookingDetails.createdBy = req.user.id;
     }
 
     const response = await firstValueFrom(this.bookingService.createBooking(bookingData));
@@ -263,7 +268,19 @@ export class BookingController {
       updateData.updatedBy = req.user.id;
     }
 
-    const response = await firstValueFrom(this.bookingService.updateBooking(id, updateData));
+    // Frontend status is already in correct uppercase format for database enum
+    const mappedUpdateData: any = { ...updateData };
+    if (updateData.status) {
+      // Database enum expects: PENDING, CONFIRMED, CHECKED_IN, CHECKED_OUT, COMPLETED, CANCELLED, NO_SHOW
+      const validStatuses = ['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'COMPLETED', 'CANCELLED', 'NO_SHOW'];
+      if (validStatuses.includes(updateData.status)) {
+        mappedUpdateData.status = updateData.status; // Keep uppercase
+      } else {
+        throw new BadRequestException(`Invalid status: ${updateData.status}. Valid values: ${validStatuses.join(', ')}`);
+      }
+    }
+
+    const response = await firstValueFrom(this.bookingService.updateBooking(id, mappedUpdateData));
     return handleNatsResponse(response, 'Failed to update booking', HttpStatus.BAD_REQUEST);
   }
 
@@ -292,7 +309,7 @@ export class BookingController {
     }
 
     const response = await firstValueFrom(
-      this.bookingService.updateBooking(id, { status: 'cancelled', updatedBy: query.cancelledBy }),
+      this.bookingService.updateBooking(id, { status: 'CANCELLED', updatedBy: query.cancelledBy }),
     );
     return handleNatsResponse(response, 'Failed to cancel booking', HttpStatus.BAD_REQUEST);
   }
@@ -486,8 +503,8 @@ export class BookingController {
     if (!bookingData.hotelId && req.user?.hotelId) {
       bookingData.hotelId = req.user.hotelId;
     }
-    if (!bookingData.createdBy && req.user?.id) {
-      bookingData.createdBy = req.user.id;
+    if (!bookingData.bookingDetails.createdBy && req.user?.id) {
+      bookingData.bookingDetails.createdBy = req.user.id;
     }
     const response = await firstValueFrom(this.bookingService.createQuickBooking(bookingData));
     return handleNatsResponse(response, 'Failed to create quick booking', HttpStatus.BAD_REQUEST);
@@ -595,8 +612,8 @@ export class BookingController {
     if (!bookingData.hotelId && req.user?.hotelId) {
       bookingData.hotelId = req.user.hotelId;
     }
-    if (!bookingData.createdBy && req.user?.id) {
-      bookingData.createdBy = req.user.id;
+    if (!bookingData.bookingDetails.createdBy && req.user?.id) {
+      bookingData.bookingDetails.createdBy = req.user.id;
     }
     const response = await firstValueFrom(this.bookingService.createSmartBooking(bookingData));
     return handleNatsResponse(response, 'Failed to create smart booking', HttpStatus.BAD_REQUEST);
