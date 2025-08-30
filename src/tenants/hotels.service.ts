@@ -63,9 +63,9 @@ export class HotelsService {
   async findAll(filters: any = {}) {
     try {
       this.logger.log('Fetching all hotels with filters:', filters);
-      
+
       const hotels = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<Hotel[]>, any>('hotels.findAll', filters)
+        this.inventoryClient.send<NatsResponse<Hotel[]>, any>('hotels.findAll', filters),
       );
 
       // Enrich with additional data if needed
@@ -79,9 +79,9 @@ export class HotelsService {
   async findOne(id: string) {
     try {
       this.logger.log(`Fetching hotel with ID: ${id}`);
-      
+
       const hotel = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<Hotel>, { id: string }>('hotels.findOne', { id })
+        this.inventoryClient.send<NatsResponse<Hotel>, { id: string }>('hotels.findOne', { id }),
       );
 
       if (!hotel?.data) {
@@ -89,15 +89,12 @@ export class HotelsService {
       }
 
       // Get additional hotel details
-      const [rooms, analytics] = await Promise.allSettled([
-        this.getHotelRooms(id),
-        this.getBasicAnalytics(id)
-      ]);
+      const [rooms, analytics] = await Promise.allSettled([this.getHotelRooms(id), this.getBasicAnalytics(id)]);
 
       return {
         ...hotel.data,
         roomCount: rooms.status === 'fulfilled' ? rooms.value?.length || 0 : 0,
-        analytics: analytics.status === 'fulfilled' ? analytics.value : null
+        analytics: analytics.status === 'fulfilled' ? analytics.value : null,
       };
     } catch (error) {
       this.logger.error(`Failed to fetch hotel ${id}:`, error);
@@ -112,7 +109,9 @@ export class HotelsService {
       // Validate tenant exists
       if (createHotelDto.tenantId) {
         const tenant = await firstValueFrom(
-          this.userClient.send<NatsResponse<Tenant>, { id: string }>('tenants.findById', { id: createHotelDto.tenantId })
+          this.userClient.send<NatsResponse<Tenant>, { id: string }>('tenants.findById', {
+            id: createHotelDto.tenantId,
+          }),
         );
 
         if (!tenant?.data) {
@@ -121,7 +120,7 @@ export class HotelsService {
       }
 
       const hotel = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<Hotel>, any>('hotels.create', createHotelDto)
+        this.inventoryClient.send<NatsResponse<Hotel>, any>('hotels.create', createHotelDto),
       );
 
       this.logger.log(`Hotel created successfully with ID: ${hotel?.data?.id}`);
@@ -137,7 +136,10 @@ export class HotelsService {
       this.logger.log(`Updating hotel ${id}:`, updateHotelDto);
 
       const hotel = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<Hotel>, { id: string; [key: string]: any }>('hotels.update', { id, ...updateHotelDto })
+        this.inventoryClient.send<NatsResponse<Hotel>, { id: string; [key: string]: any }>('hotels.update', {
+          id,
+          ...updateHotelDto,
+        }),
       );
 
       this.logger.log(`Hotel ${id} updated successfully`);
@@ -159,7 +161,10 @@ export class HotelsService {
       }
 
       const result = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<{ success: boolean; message: string }>, { id: string }>('hotels.delete', { id })
+        this.inventoryClient.send<NatsResponse<{ success: boolean; message: string }>, { id: string }>(
+          'hotels.delete',
+          { id },
+        ),
       );
 
       this.logger.log(`Hotel ${id} deleted successfully`);
@@ -175,7 +180,10 @@ export class HotelsService {
       this.logger.log(`Updating hotel ${id} status to: ${status}`);
 
       const hotel = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<Hotel>, { id: string; status: string }>('hotels.updateStatus', { id, status })
+        this.inventoryClient.send<NatsResponse<Hotel>, { id: string; status: string }>('hotels.updateStatus', {
+          id,
+          status,
+        }),
       );
 
       // Notify other services about status change
@@ -193,7 +201,10 @@ export class HotelsService {
       this.logger.log(`Fetching rooms for hotel ${hotelId} with filters:`, filters);
 
       const rooms = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<Room[]>, { hotelId: string; [key: string]: any }>('rooms.findByHotel', { hotelId, ...filters })
+        this.inventoryClient.send<NatsResponse<Room[]>, { hotelId: string; [key: string]: any }>('rooms.findByHotel', {
+          hotelId,
+          ...filters,
+        }),
       );
 
       return rooms?.data || [];
@@ -210,21 +221,30 @@ export class HotelsService {
       // Get analytics from multiple services
       const [occupancyData, revenueData, customerData] = await Promise.allSettled([
         firstValueFrom(
-          this.inventoryClient.send<NatsResponse<any>, { hotelId: string; period: string }>('hotels.analytics.occupancy', { hotelId, period })
+          this.inventoryClient.send<NatsResponse<any>, { hotelId: string; period: string }>(
+            'hotels.analytics.occupancy',
+            { hotelId, period },
+          ),
         ),
         firstValueFrom(
-          this.inventoryClient.send<NatsResponse<any>, { hotelId: string; period: string }>('hotels.analytics.revenue', { hotelId, period })
+          this.inventoryClient.send<NatsResponse<any>, { hotelId: string; period: string }>(
+            'hotels.analytics.revenue',
+            { hotelId, period },
+          ),
         ),
         firstValueFrom(
-          this.crmClient.send<NatsResponse<any>, { hotelId: string; period: string }>('hotels.analytics.customers', { hotelId, period })
-        )
+          this.crmClient.send<NatsResponse<any>, { hotelId: string; period: string }>('hotels.analytics.customers', {
+            hotelId,
+            period,
+          }),
+        ),
       ]);
 
       return {
         occupancy: occupancyData.status === 'fulfilled' ? occupancyData.value?.data : null,
         revenue: revenueData.status === 'fulfilled' ? revenueData.value?.data : null,
         customers: customerData.status === 'fulfilled' ? customerData.value?.data : null,
-        period
+        period,
       };
     } catch (error) {
       this.logger.error(`Failed to fetch analytics for hotel ${hotelId}:`, error);
@@ -238,12 +258,18 @@ export class HotelsService {
 
       // Update hotel settings via tenant service
       const updatedSettings = await firstValueFrom(
-        this.userClient.send<NatsResponse<HotelSettings>, { hotelId: string; settings: any }>('tenants.settings.update', { hotelId, settings })
+        this.userClient.send<NatsResponse<HotelSettings>, { hotelId: string; settings: any }>(
+          'tenants.settings.update',
+          { hotelId, settings },
+        ),
       );
 
       // Notify inventory service about settings change
       await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<{ success: boolean }>, { hotelId: string; settings: any }>('hotels.settings.updated', { hotelId, settings })
+        this.inventoryClient.send<NatsResponse<{ success: boolean }>, { hotelId: string; settings: any }>(
+          'hotels.settings.updated',
+          { hotelId, settings },
+        ),
       );
 
       return updatedSettings?.data || null;
@@ -258,7 +284,7 @@ export class HotelsService {
       this.logger.log(`Fetching settings for hotel ${hotelId}`);
 
       const settings = await firstValueFrom(
-        this.userClient.send<NatsResponse<HotelSettings>, { hotelId: string }>('tenants.settings.get', { hotelId })
+        this.userClient.send<NatsResponse<HotelSettings>, { hotelId: string }>('tenants.settings.get', { hotelId }),
       );
 
       return settings?.data || null;
@@ -284,11 +310,11 @@ export class HotelsService {
       const rooms = await this.getHotelRooms(hotelId);
       const totalRooms = rooms?.length || 0;
       const occupiedRooms = rooms?.filter((room: any) => room.status === 'OCCUPIED').length || 0;
-      
+
       return {
         totalRooms,
         occupiedRooms,
-        occupancyRate: totalRooms > 0 ? (occupiedRooms / totalRooms) * 100 : 0
+        occupancyRate: totalRooms > 0 ? (occupiedRooms / totalRooms) * 100 : 0,
       };
     } catch (error) {
       this.logger.warn(`Failed to get basic analytics for hotel ${hotelId}:`, error);
