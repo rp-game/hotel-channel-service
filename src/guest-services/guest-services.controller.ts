@@ -12,6 +12,7 @@ import {
   Req,
   HttpStatus,
 } from '@nestjs/common';
+import { firstValueFrom } from 'rxjs';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { GuestServicesService } from './guest-services.service';
@@ -76,7 +77,7 @@ export class GuestServicesController {
   @ApiResponse({ status: 200, description: 'List of amenity requests retrieved successfully', type: AmenityRequestListResponseDto })
   async getAmenityRequests(@Query() query: GetAmenityRequestsQueryDto) {
     this.logger.log(`Getting amenity requests with filters: ${JSON.stringify(query)}`);
-    const response = await this.guestServicesService.getAmenityRequests(query);
+    const response = await firstValueFrom(this.guestServicesService.getAmenityRequests(query));
     return handleNatsResponse(response, 'Failed to get amenity requests', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 

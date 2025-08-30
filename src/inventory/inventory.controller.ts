@@ -1,5 +1,14 @@
 import { Controller, Get, Post, Put, Delete, Body, Query, Param, UseGuards, Req, HttpStatus } from '@nestjs/common';
-import { InventoryService, UpdateRoomRequest, FindAvailableRoomsRequest, CheckAvailabilityRequest, BookingRequest, GetRoomStatusRequest, CreateRoomTypeRequest, GetAlternativeRoomsRequest } from './inventory.service';
+import {
+  InventoryService,
+  UpdateRoomRequest,
+  FindAvailableRoomsRequest,
+  CheckAvailabilityRequest,
+  BookingRequest,
+  GetRoomStatusRequest,
+  CreateRoomTypeRequest,
+  GetAlternativeRoomsRequest,
+} from './inventory.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Public } from '../auth/decorators/public.decorator';
 import { ApiTags, ApiOperation, ApiQuery, ApiBody, ApiResponse } from '@nestjs/swagger';
@@ -23,7 +32,7 @@ import {
   RoomTypeListResponseDto,
   CreateRoomTypeResponseDto,
   UpdateRoomTypeResponseDto,
-  AlternativeRoomsResponseDto
+  AlternativeRoomsResponseDto,
 } from './dto/inventory-response.dto';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Resource } from '../casbin/decorators/resource.decorator';
@@ -53,28 +62,9 @@ export class InventoryController {
       hotelId: hotelId || req.user?.hotelId,
       status,
     };
-    
+
     const response = await firstValueFrom(this.inventoryService.getAllRooms(params));
     return handleNatsResponse(response, 'Failed to get rooms', HttpStatus.INTERNAL_SERVER_ERROR);
-  }
-
-  @Get('rooms/:id')
-  @ApiOperation({ summary: 'Get a room by ID' })
-  @ApiResponse({ status: 200, description: 'Returns room details', type: RoomDetailsResponseDto })
-  @Resource(CasbinResource.ROOM)
-  @Action(CasbinAction.READ)
-  async getRoom(
-    @Param('id') id: string,
-    @Query('tenantId') tenantId?: string,
-    @Req() req?: any,
-  ) {
-    const params = {
-      id,
-      tenantId: tenantId || req.user?.tenantId,
-    };
-    
-    const response = await firstValueFrom(this.inventoryService.getRoom(id, params));
-    return handleNatsResponse(response, 'Room not found', HttpStatus.NOT_FOUND);
   }
 
   @Post('rooms')
@@ -82,24 +72,21 @@ export class InventoryController {
   @ApiResponse({ status: 201, description: 'Room created successfully', type: CreateRoomResponseDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.CREATE)
-  async createRoom(
-    @Body() roomData: CreateRoomDto,
-    @Req() req: any,
-  ) {
+  async createRoom(@Body() roomData: CreateRoomDto, @Req() req: any) {
     if (!roomData.tenantId && req.user?.tenantId) {
       roomData.tenantId = req.user.tenantId;
     }
     if (!roomData.hotelId && req.user?.hotelId) {
       roomData.hotelId = req.user.hotelId;
     }
-    
+
     const createRoomRequest = {
       ...roomData,
       maxOccupancy: roomData.maxOccupancy || 1,
       baseRate: (roomData as CreateRoomDto & { baseRate?: number }).baseRate || 0,
-      createdBy: req.user?.userId
+      createdBy: req.user?.userId,
     };
-    
+
     const response = await firstValueFrom(this.inventoryService.createRoom(createRoomRequest));
     return handleNatsResponse(response, 'Failed to create room', HttpStatus.BAD_REQUEST);
   }
@@ -118,9 +105,9 @@ export class InventoryController {
     const updateRoomRequest: UpdateRoomRequest = {
       ...roomData,
       tenantId: tenantId || req.user?.tenantId,
-      status: roomData.status?.toLowerCase() as 'available' | 'occupied' | 'maintenance' | 'out_of_order' | 'cleaning'
+      status: roomData.status?.toLowerCase() as 'available' | 'occupied' | 'maintenance' | 'out_of_order' | 'cleaning',
     };
-    
+
     const response = await firstValueFrom(this.inventoryService.updateRoom(id, updateRoomRequest));
     return handleNatsResponse(response, 'Failed to update room', HttpStatus.BAD_REQUEST);
   }
@@ -130,15 +117,11 @@ export class InventoryController {
   @ApiResponse({ status: 200, description: 'Room deleted successfully' })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.DELETE)
-  async deleteRoom(
-    @Param('id') id: string,
-    @Query('tenantId') tenantId?: string,
-    @Req() req?: any,
-  ) {
+  async deleteRoom(@Param('id') id: string, @Query('tenantId') tenantId?: string, @Req() req?: any) {
     const params = {
       tenantId: tenantId || req.user?.tenantId,
     };
-    
+
     const response = await firstValueFrom(this.inventoryService.deleteRoom(id, params));
     return handleNatsResponse(response, 'Failed to delete room', HttpStatus.BAD_REQUEST);
   }
@@ -148,46 +131,44 @@ export class InventoryController {
   @ApiResponse({ status: 200, description: 'Returns list of available rooms', type: AvailableRoomsResponseDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
-  async findAvailableRooms(
-    @Query() query: FindAvailableRoomsDto,
-    @Req() req: any,
-  ) {
+  async findAvailableRooms(@Query() query: FindAvailableRoomsDto, @Req() req: any) {
     // Nếu tenantId không được cung cấp trong query, sử dụng từ token
     const tenantId = query.tenantId || req.user?.tenantId;
-    
+
     const findRequest: FindAvailableRoomsRequest = {
       tenantId,
       hotelId: query.hotelId,
       checkInDate: query.date.toISOString().split('T')[0] + ' ' + query.startTime,
       checkOutDate: query.date.toISOString().split('T')[0] + ' ' + query.endTime,
       guestCount: 1, // Default guest count
-      roomTypeId: query.roomTypeId
+      roomTypeId: query.roomTypeId,
     };
-    
+
     const response = await firstValueFrom(this.inventoryService.findAvailableRooms(findRequest));
     return handleNatsResponse(response, 'Failed to find available rooms', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('rooms/check-availability')
   @ApiOperation({ summary: 'Check if a specific room is available' })
-  @ApiResponse({ status: 200, description: 'Returns availability status of the room', type: RoomAvailabilityResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns availability status of the room',
+    type: RoomAvailabilityResponseDto,
+  })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
-  async checkRoomAvailability(
-    @Query() query: CheckRoomAvailableDto,
-    @Req() req: any,
-  ) {
+  async checkRoomAvailability(@Query() query: CheckRoomAvailableDto, @Req() req: any) {
     // Nếu tenantId không được cung cấp trong query, sử dụng từ token
     const tenantId = query.tenantId || req.user?.tenantId;
-    
+
     const checkRequest: CheckAvailabilityRequest = {
       tenantId,
       hotelId: query.hotelId,
       roomId: query.roomId,
       checkInDate: query.date.toISOString().split('T')[0] + ' ' + query.startTime,
-      checkOutDate: query.date.toISOString().split('T')[0] + ' ' + query.endTime
+      checkOutDate: query.date.toISOString().split('T')[0] + ' ' + query.endTime,
     };
-    
+
     const response = await firstValueFrom(this.inventoryService.checkRoomAvailability(checkRequest));
     return handleNatsResponse(response, 'Failed to check room availability', HttpStatus.INTERNAL_SERVER_ERROR);
   }
@@ -198,13 +179,10 @@ export class InventoryController {
   @ApiResponse({ status: 200, description: 'Returns booking confirmation', type: BookingConfirmationResponseDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.UPDATE)
-  async bookRoom(
-    @Body() bookingData: BookRoomDto,
-    @Req() req: any,
-  ) {
+  async bookRoom(@Body() bookingData: BookRoomDto, @Req() req: any) {
     // Nếu tenantId không được cung cấp trong body, sử dụng từ token
     const tenantId = bookingData.tenantId || req.user?.tenantId;
-    
+
     const bookingRequest: BookingRequest = {
       tenantId,
       hotelId: bookingData.hotelId,
@@ -214,9 +192,9 @@ export class InventoryController {
       checkOutDate: bookingData.date.toISOString().split('T')[0] + ' ' + bookingData.endTime,
       guestCount: 1, // Default guest count
       rate: 0, // Default rate
-      bookedBy: req.user?.userId
+      bookedBy: req.user?.userId,
     };
-    
+
     const response = await firstValueFrom(this.inventoryService.bookRoom(bookingRequest));
     return handleNatsResponse(response, 'Failed to book room', HttpStatus.BAD_REQUEST);
   }
@@ -227,15 +205,12 @@ export class InventoryController {
   @ApiResponse({ status: 200, description: 'Returns cancellation confirmation' })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CANCEL)
-  async cancelBooking(
-    @Body() cancelData: BookRoomDto,
-    @Req() req: any,
-  ) {
+  async cancelBooking(@Body() cancelData: BookRoomDto, @Req() req: any) {
     // Nếu tenantId không được cung cấp trong body, sử dụng từ token
     if (!cancelData.tenantId && req.user?.tenantId) {
       cancelData.tenantId = req.user.tenantId;
     }
-    
+
     const response = await firstValueFrom(this.inventoryService.cancelBooking(cancelData));
     return handleNatsResponse(response, 'Failed to cancel booking', HttpStatus.BAD_REQUEST);
   }
@@ -245,21 +220,33 @@ export class InventoryController {
   @ApiResponse({ status: 200, description: 'Returns status of rooms for the specified date' })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
-  async getRoomStatusByDate(
-    @Query() query: GetRoomStatusDto,
-    @Req() req: any,
-  ) {
+  async getRoomStatusByDate(@Query() query: GetRoomStatusDto, @Req() req: any) {
     // Nếu tenantId không được cung cấp trong query, sử dụng từ token
     const tenantId = query.tenantId || req.user?.tenantId;
-    
+
     const statusRequest: GetRoomStatusRequest = {
       tenantId,
       hotelId: query.hotelId,
-      date: query.date.toISOString().split('T')[0] // Convert Date to string format
+      date: query.date.toISOString().split('T')[0], // Convert Date to string format
     };
-    
+
     const response = await firstValueFrom(this.inventoryService.getRoomStatusByDate(statusRequest));
     return handleNatsResponse(response, 'Failed to get room status', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  @Get('rooms/:id')
+  @ApiOperation({ summary: 'Get a room by ID' })
+  @ApiResponse({ status: 200, description: 'Returns room details', type: RoomDetailsResponseDto })
+  @Resource(CasbinResource.ROOM)
+  @Action(CasbinAction.READ)
+  async getRoom(@Param('id') id: string, @Query('tenantId') tenantId?: string, @Req() req?: any) {
+    const params = {
+      id,
+      tenantId: tenantId || req.user?.tenantId,
+    };
+
+    const response = await firstValueFrom(this.inventoryService.getRoom(id, params));
+    return handleNatsResponse(response, 'Room not found', HttpStatus.NOT_FOUND);
   }
 
   // Room Types Management Endpoints
@@ -270,16 +257,12 @@ export class InventoryController {
   @ApiResponse({ status: 200, description: 'Returns list of room types' })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
-  async getRoomTypes(
-    @Query('tenantId') tenantId?: string,
-    @Query('hotelId') hotelId?: string,
-    @Req() req?: any,
-  ) {
+  async getRoomTypes(@Query('tenantId') tenantId?: string, @Query('hotelId') hotelId?: string, @Req() req?: any) {
     const params = {
       tenantId: tenantId || req.user?.tenantId,
       hotelId: hotelId || req.user?.hotelId,
     };
-    
+
     const response = await firstValueFrom(this.inventoryService.getRoomTypes(params));
     return handleNatsResponse(response, 'Failed to get room types', HttpStatus.INTERNAL_SERVER_ERROR);
   }
@@ -289,20 +272,17 @@ export class InventoryController {
   @ApiResponse({ status: 201, description: 'Room type created successfully' })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.CREATE)
-  async createRoomType(
-    @Body() roomTypeData: CreateRoomTypeDto,
-    @Req() req: any,
-  ) {
+  async createRoomType(@Body() roomTypeData: CreateRoomTypeDto, @Req() req: any) {
     const tenantId = roomTypeData.tenantId || req.user?.tenantId;
     const hotelId = roomTypeData.hotelId || req.user?.hotelId;
-    
+
     const roomTypeRequest: CreateRoomTypeRequest = {
       ...roomTypeData,
       tenantId,
       hotelId,
-      description: roomTypeData.description || '' // Provide default empty string if not provided
+      description: roomTypeData.description || '', // Provide default empty string if not provided
     };
-    
+
     const response = await firstValueFrom(this.inventoryService.createRoomType(roomTypeRequest));
     return handleNatsResponse(response, 'Failed to create room type', HttpStatus.BAD_REQUEST);
   }
@@ -312,18 +292,14 @@ export class InventoryController {
   @ApiResponse({ status: 200, description: 'Room type updated successfully' })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.UPDATE)
-  async updateRoomType(
-    @Param('id') id: string,
-    @Body() roomTypeData: UpdateRoomTypeDto,
-    @Req() req: any,
-  ) {
+  async updateRoomType(@Param('id') id: string, @Body() roomTypeData: UpdateRoomTypeDto, @Req() req: any) {
     if (!roomTypeData.tenantId && req.user?.tenantId) {
       roomTypeData.tenantId = req.user.tenantId;
     }
     if (!roomTypeData.hotelId && req.user?.hotelId) {
       roomTypeData.hotelId = req.user.hotelId;
     }
-    
+
     const response = await firstValueFrom(this.inventoryService.updateRoomType(id, roomTypeData));
     return handleNatsResponse(response, 'Failed to update room type', HttpStatus.BAD_REQUEST);
   }
@@ -343,7 +319,7 @@ export class InventoryController {
       tenantId: tenantId || req.user?.tenantId,
       hotelId: hotelId || req.user?.hotelId,
     };
-    
+
     const response = await firstValueFrom(this.inventoryService.deleteRoomType(id, params));
     return handleNatsResponse(response, 'Failed to delete room type', HttpStatus.BAD_REQUEST);
   }
@@ -371,10 +347,10 @@ export class InventoryController {
       hotelId: hotelId || req.user?.hotelId,
       originalRoomId: originalRoomId || conflictId || '', // Use conflictId as fallback
       checkInDate: checkInDate || new Date().toISOString().split('T')[0],
-      checkOutDate: checkOutDate || new Date(Date.now() + 24*60*60*1000).toISOString().split('T')[0], // Tomorrow
-      guestCount: guestCount || 1
+      checkOutDate: checkOutDate || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0], // Tomorrow
+      guestCount: guestCount || 1,
     };
-    
+
     const response = await firstValueFrom(this.inventoryService.getAlternativeRooms(params));
     return handleNatsResponse(response, 'Failed to get alternative rooms', HttpStatus.INTERNAL_SERVER_ERROR);
   }

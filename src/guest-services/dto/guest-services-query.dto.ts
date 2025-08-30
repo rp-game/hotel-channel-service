@@ -41,6 +41,24 @@ export class GetAmenityRequestsQueryDto extends BaseGuestServicesQueryDto {
   @Type(() => Number)
   @IsNumber()
   limit?: number;
+
+  @ApiPropertyOptional({ 
+    description: 'Sort field',
+    enum: ['requestedAt', 'status', 'amenityType', 'roomNumber', 'createdAt'],
+    default: 'requestedAt'
+  })
+  @IsOptional()
+  @IsEnum(['requestedAt', 'status', 'amenityType', 'roomNumber', 'createdAt'])
+  sortBy?: string;
+
+  @ApiPropertyOptional({ 
+    description: 'Sort order',
+    enum: ['ASC', 'DESC'],
+    default: 'DESC'
+  })
+  @IsOptional()
+  @IsEnum(['ASC', 'DESC'])
+  sortOrder?: string;
 }
 
 export class GetServicesQueryDto extends BaseGuestServicesQueryDto {

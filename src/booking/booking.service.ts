@@ -530,28 +530,16 @@ export class BookingService {
   }
 
   // Guest Search
-  searchGuests(params: { query: string; tenantId?: string; hotelId?: string; limit?: number }): Observable<
-    NatsResponse<{
-      guests: {
-        id: string;
-        name: string;
-        email: string;
-        phone: string;
-        totalBookings: number;
-        lastBooking?: string;
-      }[];
-      total: number;
-    }>
-  > {
+  searchGuests(params: { query: string; tenantId?: string; hotelId?: string; limit?: number }) {
     return this.natsClient.send<
       NatsResponse<{
-        guests: {
+        data: {
           id: string;
-          name: string;
+          fullName: string;
           email: string;
           phone: string;
-          totalBookings: number;
-          lastBooking?: string;
+          // totalBookings: number;
+          // lastBooking?: string;
         }[];
         total: number;
       }>,

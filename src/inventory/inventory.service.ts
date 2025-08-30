@@ -309,7 +309,7 @@ export class InventoryService {
         };
       }>,
       GetRoomStatusRequest
-    >('inventory.rooms.status', params);
+    >('rooms.status.get', params);
   }
 
   // Room Booking

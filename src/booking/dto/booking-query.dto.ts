@@ -24,11 +24,13 @@ export class FindBookingsQueryDto {
 
   @ApiPropertyOptional({ 
     description: 'Booking status filter',
-    enum: BookingStatus 
+    enum: BookingStatus,
+    enumName: 'BookingStatus',
+    example: 'confirmed'
   })
   @IsOptional()
-  @IsEnum(BookingStatus)
-  status?: BookingStatus;
+  @IsEnum(['pending', 'confirmed', 'checked_in', 'checked_out', 'cancelled', 'completed', 'PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED', 'COMPLETED'])
+  status?: string;
 
   @ApiPropertyOptional({ 
     description: 'Page number for pagination',
@@ -63,6 +65,32 @@ export class FindBookingsQueryDto {
   @IsOptional()
   @IsString()
   bookingReference?: string;
+
+  @ApiPropertyOptional({ 
+    description: 'Filter by check-in date (YYYY-MM-DD)',
+    example: '2025-08-27'
+  })
+  @IsOptional()
+  @IsDateString()
+  checkInDate?: string;
+
+  @ApiPropertyOptional({ 
+    description: 'Sort field',
+    enum: ['createdAt', 'checkIn', 'checkOut', 'guestName', 'bookingReference', 'status'],
+    default: 'createdAt'
+  })
+  @IsOptional()
+  @IsEnum(['createdAt', 'checkIn', 'checkOut', 'guestName', 'bookingReference', 'status'])
+  sortBy?: string;
+
+  @ApiPropertyOptional({ 
+    description: 'Sort order',
+    enum: ['ASC', 'DESC'],
+    default: 'DESC'
+  })
+  @IsOptional()
+  @IsEnum(['ASC', 'DESC'])
+  sortOrder?: string;
 }
 
 export class PendingCheckinsQueryDto {
