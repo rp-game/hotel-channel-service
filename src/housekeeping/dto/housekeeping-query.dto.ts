@@ -204,6 +204,11 @@ export class GetPerformanceMetricsQueryDto extends BaseHousekeepingQueryDto {
   @IsUUID()
   staffId?: string;
 
+  @ApiPropertyOptional({ description: 'Date for metrics (YYYY-MM-DD)' })
+  @IsOptional()
+  @IsDateString()
+  date?: string;
+
   @ApiPropertyOptional({ description: 'Start date for metrics period' })
   @IsOptional()
   @IsDateString()

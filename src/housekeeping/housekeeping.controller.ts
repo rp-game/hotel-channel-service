@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { HousekeepingService } from './housekeeping.service';
+import { firstValueFrom } from 'rxjs';
 import { CreateAmenityDto } from './dtos/create-amenity.dto';
 import { UpdateAmenityDto } from './dtos/update-amenity.dto';
 import { CreateCleaningTaskDto } from './dtos/create-cleaning-task.dto';
@@ -586,7 +587,7 @@ export class HousekeepingController {
   @Action(CasbinAction.READ)
   async getHousekeepingTasks(@Query() query: GetHousekeepingTasksQueryDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getHousekeepingTasks(hotelId, query.date || '');
+    const response = await firstValueFrom(this.housekeepingService.getHousekeepingTasks(hotelId, query.date || ''));
     return handleNatsResponse(response, 'Failed to get housekeeping tasks', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 

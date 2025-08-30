@@ -324,6 +324,8 @@ export class GuestServicesService {
       category: query.amenityType,
       page: query.page,
       limit: query.limit,
+      sortBy: query.sortBy,
+      sortOrder: query.sortOrder as 'ASC' | 'DESC',
     };
     return this.bookingClient.send<NatsResponse<PaginatedAmenityResponse>, FindAmenityRequestsDto>(
       'amenity_requests.find_all',

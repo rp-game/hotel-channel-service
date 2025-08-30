@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsUUID, IsString, IsNumber, IsDateString, IsEnum, Min, Max } from 'class-validator';
+import { IsOptional, IsUUID, IsString, IsNumber, IsDateString, IsEnum, Min, Max, MinLength } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class ListCustomersQueryDto {
@@ -30,9 +30,21 @@ export class ListCustomersQueryDto {
 }
 
 export class SearchCustomersQueryDto {
-  @ApiProperty({ description: 'Search term for phone or email' })
+  @ApiPropertyOptional({ description: 'General search term for customer name or phone (min 3 chars)', minLength: 3 })
+  @IsOptional()
   @IsString()
-  search: string;
+  @MinLength(3)
+  q?: string;
+
+  @ApiPropertyOptional({ description: 'Search by exact phone number' })
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @ApiPropertyOptional({ description: 'Search by exact email address' })
+  @IsOptional()
+  @IsString()
+  email?: string;
 
   @ApiPropertyOptional({ description: 'Limit number of results', minimum: 1, maximum: 50, default: 10 })
   @IsOptional()
@@ -49,12 +61,18 @@ export class ListInteractionsQueryDto {
   @IsUUID()
   customerId?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by interaction type', enum: ['STAY', 'BOOKING', 'COMPLAINT', 'INQUIRY', 'FEEDBACK', 'SERVICE_REQUEST', 'CANCELLATION'] })
+  @ApiPropertyOptional({
+    description: 'Filter by interaction type',
+    enum: ['STAY', 'BOOKING', 'COMPLAINT', 'INQUIRY', 'FEEDBACK', 'SERVICE_REQUEST', 'CANCELLATION'],
+  })
   @IsOptional()
   @IsEnum(['STAY', 'BOOKING', 'COMPLAINT', 'INQUIRY', 'FEEDBACK', 'SERVICE_REQUEST', 'CANCELLATION'])
   interactionType?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by channel', enum: ['WEBSITE_BOOKING', 'PHONE_CALL', 'EMAIL', 'IN_PERSON', 'MOBILE_APP', 'SOCIAL_MEDIA'] })
+  @ApiPropertyOptional({
+    description: 'Filter by channel',
+    enum: ['WEBSITE_BOOKING', 'PHONE_CALL', 'EMAIL', 'IN_PERSON', 'MOBILE_APP', 'SOCIAL_MEDIA'],
+  })
   @IsOptional()
   @IsEnum(['WEBSITE_BOOKING', 'PHONE_CALL', 'EMAIL', 'IN_PERSON', 'MOBILE_APP', 'SOCIAL_MEDIA'])
   interactionChannel?: string;
@@ -145,7 +163,10 @@ export class ListLoyaltyTransactionsQueryDto {
   @IsUUID()
   memberId?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by transaction type', enum: ['EARN_POINTS', 'REDEEM_POINTS', 'ADJUST_POINTS', 'EXPIRE_POINTS'] })
+  @ApiPropertyOptional({
+    description: 'Filter by transaction type',
+    enum: ['EARN_POINTS', 'REDEEM_POINTS', 'ADJUST_POINTS', 'EXPIRE_POINTS'],
+  })
   @IsOptional()
   @IsEnum(['EARN_POINTS', 'REDEEM_POINTS', 'ADJUST_POINTS', 'EXPIRE_POINTS'])
   transactionType?: string;

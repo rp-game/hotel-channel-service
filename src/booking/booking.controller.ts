@@ -1,5 +1,18 @@
-import { Controller, Get, Post, Body, Param, Put, Delete, Query, UseGuards, Req, Patch, HttpException, HttpStatus } from '@nestjs/common';
-import { BookingService, Booking, BookingConflict, BookingTimeline, BookingAssignment } from './booking.service';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Put,
+  Delete,
+  Query,
+  UseGuards,
+  Req,
+  Patch,
+  HttpStatus,
+} from '@nestjs/common';
+import { BookingService, Booking, BookingConflict } from './booking.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ApiTags, ApiOperation, ApiQuery, ApiBody, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
@@ -18,11 +31,7 @@ import {
   BookingByIdQueryDto,
   RoomAssignmentHistoryQueryDto,
   RecentActivitiesQueryDto,
-  SearchGuestsQueryDto,
   CancelBookingQueryDto,
-  SendBookingConfirmationQueryDto,
-  GetAvailabilityQueryDto,
-  UpdateBookingStatusQueryDto
 } from './dto/booking-query.dto';
 import {
   CreateBookingDto,
@@ -34,7 +43,7 @@ import {
   RoomReassignDto,
   BookingMoveDto,
   ConflictResolutionDto,
-  SmartSearchDto
+  SmartSearchDto,
 } from './dto/booking-request.dto';
 import {
   BookingListResponseDto,
@@ -42,11 +51,7 @@ import {
   PendingCheckinsResponseDto,
   BookingConflictsResponseDto,
   CalendarDataResponseDto,
-  RoomAssignmentHistoryResponseDto,
-  RecentActivitiesResponseDto,
   BookingOperationResponseDto,
-  SmartSearchResponseDto,
-  GuestSearchResponseDto
 } from './dto/booking-response.dto';
 
 // Import all response DTOs for proper ApiResponse types
@@ -60,36 +65,33 @@ export class BookingController {
 
   @Post()
   @ApiOperation({ summary: 'Create a new booking' })
-  @ApiResponse({ 
-    status: 201, 
+  @ApiResponse({
+    status: 201,
     description: 'Booking created successfully',
-    type: BookingOperationResponseDto 
+    type: BookingOperationResponseDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CREATE)
-  async createBooking(
-    @Body() bookingData: CreateBookingDto,
-    @Req() req: any,
-  ): Promise<Booking> {
+  async createBooking(@Body() bookingData: CreateBookingDto, @Req() req: any): Promise<Booking> {
     // Auto-inject tenantId from token if not provided
     if (!bookingData.tenantId && req.user?.tenantId) {
       bookingData.tenantId = req.user.tenantId;
     }
-    
+
     if (!bookingData.createdBy && req.user?.id) {
       bookingData.createdBy = req.user.id;
     }
-    
+
     const response = await firstValueFrom(this.bookingService.createBooking(bookingData));
     return handleNatsResponse(response, 'Failed to create booking', HttpStatus.BAD_REQUEST);
   }
 
   @Get()
   @ApiOperation({ summary: 'Find bookings with filters' })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Returns filtered bookings',
-    type: BookingListResponseDto 
+    type: BookingListResponseDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
@@ -101,7 +103,7 @@ export class BookingController {
     if (!query.tenantId && req.user?.tenantId) {
       query.tenantId = req.user.tenantId;
     }
-    
+
     const response = await firstValueFrom(this.bookingService.findBookings(query));
     return handleNatsResponse(response, 'Failed to find bookings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
@@ -115,47 +117,51 @@ export class BookingController {
   @ApiResponse({ status: 200, description: 'Returns booking statistics', type: BookingStatsResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
-  async getBookingStats(
-    @Query() query: GetBookingStatsQueryDto,
-    @Req() req: any,
-  ) {
+  async getBookingStats(@Query() query: GetBookingStatsQueryDto, @Req() req: any) {
     // Auto-inject tenantId from token if not provided
     if (!query.tenantId && req.user?.tenantId) {
       query.tenantId = req.user.tenantId;
     }
-    
+
     const response = await firstValueFrom(this.bookingService.getBookingStats(query));
     return handleNatsResponse(response, 'Failed to get booking statistics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('stats')
   @ApiOperation({ summary: 'Get booking statistics' })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Returns booking statistics',
-    type: BookingStatsResponseDto 
+    type: BookingStatsResponseDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getBookingStatsShort(
     @Query() query: GetBookingStatsQueryDto,
     @Req() req: any,
-  ): Promise<{ totalBookings: number; confirmedBookings: number; cancelledBookings: number; occupancyRate: number; averageStay: number; revenue: number }> {
+  ): Promise<{
+    totalBookings: number;
+    confirmedBookings: number;
+    cancelledBookings: number;
+    occupancyRate: number;
+    averageStay: number;
+    revenue: number;
+  }> {
     // Auto-inject tenantId from token if not provided
     if (!query.tenantId && req.user?.tenantId) {
       query.tenantId = req.user.tenantId;
     }
-    
+
     const response = await firstValueFrom(this.bookingService.getBookingStats(query));
     return handleNatsResponse(response, 'Failed to get booking statistics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('pending-checkins')
   @ApiOperation({ summary: 'Get bookings pending check-in' })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Returns bookings pending check-in',
-    type: PendingCheckinsResponseDto 
+    type: PendingCheckinsResponseDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
@@ -167,23 +173,23 @@ export class BookingController {
     if (!query.tenantId && req.user?.tenantId) {
       query.tenantId = req.user.tenantId;
     }
-    
+
     const response = await firstValueFrom(this.bookingService.getPendingCheckIns(query));
     return handleNatsResponse(response, 'Failed to get pending check-ins', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('conflicts')
   @ApiOperation({ summary: 'Get booking conflicts' })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'List of booking conflicts',
-    type: BookingConflictsResponseDto 
+    type: BookingConflictsResponseDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getBookingConflicts(
-    @Query() query: BookingConflictsQueryDto, 
-    @Req() req: any
+    @Query() query: BookingConflictsQueryDto,
+    @Req() req: any,
   ): Promise<{ conflicts: BookingConflict[]; total: number; page: number; limit: number }> {
     const tenantId = query.tenantId || req.user?.tenantId;
     const hotelId = query.hotelId || req.user?.hotelId;
@@ -193,16 +199,16 @@ export class BookingController {
 
   @Get('calendar-data')
   @ApiOperation({ summary: 'Get booking calendar data' })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Calendar booking data',
-    type: CalendarDataResponseDto 
+    type: CalendarDataResponseDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getCalendarData(
-    @Query() query: CalendarDataQueryDto, 
-    @Req() req: any
+    @Query() query: CalendarDataQueryDto,
+    @Req() req: any,
   ): Promise<{ calendar: any[]; events: any[]; occupancy: any }> {
     const tenantId = query.tenantId || req.user?.tenantId;
     const hotelId = query.hotelId || req.user?.hotelId;
@@ -213,10 +219,10 @@ export class BookingController {
   @Get(':id')
   @ApiOperation({ summary: 'Get booking by ID' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Returns booking details',
-    type: BookingResponseDto 
+    type: BookingResponseDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
@@ -228,7 +234,7 @@ export class BookingController {
     // Auto-inject tenantId from token if not provided
     const actualTenantId = query.tenantId || req.user?.tenantId;
     const actualHotelId = query.hotelId || req.user?.hotelId;
-    
+
     const response = await firstValueFrom(this.bookingService.findBookingById(id));
     return handleNatsResponse(response, 'Booking not found', HttpStatus.NOT_FOUND);
   }
@@ -236,10 +242,10 @@ export class BookingController {
   @Put(':id')
   @ApiOperation({ summary: 'Update booking' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Booking updated successfully',
-    type: BookingOperationResponseDto 
+    type: BookingOperationResponseDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
@@ -252,11 +258,11 @@ export class BookingController {
     if (!updateData.tenantId && req.user?.tenantId) {
       updateData.tenantId = req.user.tenantId;
     }
-    
+
     if (!updateData.updatedBy && req.user?.id) {
       updateData.updatedBy = req.user.id;
     }
-    
+
     const response = await firstValueFrom(this.bookingService.updateBooking(id, updateData));
     return handleNatsResponse(response, 'Failed to update booking', HttpStatus.BAD_REQUEST);
   }
@@ -264,10 +270,10 @@ export class BookingController {
   @Delete(':id')
   @ApiOperation({ summary: 'Cancel booking' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Booking cancelled successfully',
-    type: BookingOperationResponseDto 
+    type: BookingOperationResponseDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CANCEL)
@@ -280,12 +286,14 @@ export class BookingController {
     if (!query.tenantId && req.user?.tenantId) {
       query.tenantId = req.user.tenantId;
     }
-    
+
     if (!query.cancelledBy && req.user?.id) {
       query.cancelledBy = req.user.id;
     }
-    
-    const response = await firstValueFrom(this.bookingService.updateBooking(id, { status: 'cancelled', updatedBy: query.cancelledBy }));
+
+    const response = await firstValueFrom(
+      this.bookingService.updateBooking(id, { status: 'cancelled', updatedBy: query.cancelledBy }),
+    );
     return handleNatsResponse(response, 'Failed to cancel booking', HttpStatus.BAD_REQUEST);
   }
 
@@ -296,20 +304,16 @@ export class BookingController {
   @ApiResponse({ status: 200, description: 'Booking checked in successfully' })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CHECK_IN)
-  async checkInBooking(
-    @Param('id') id: string,
-    @Body() checkInData: CheckInBookingDto,
-    @Req() req: any,
-  ) {
+  async checkInBooking(@Param('id') id: string, @Body() checkInData: CheckInBookingDto, @Req() req: any) {
     // Auto-inject metadata from token
     if (!checkInData.tenantId && req.user?.tenantId) {
       checkInData.tenantId = req.user.tenantId;
     }
-    
+
     if (!checkInData.checkedInBy && req.user?.id) {
       checkInData.checkedInBy = req.user.id;
     }
-    
+
     const response = await firstValueFrom(this.bookingService.checkInBooking(id, checkInData));
     return handleNatsResponse(response, 'Failed to check in booking', HttpStatus.BAD_REQUEST);
   }
@@ -321,20 +325,16 @@ export class BookingController {
   @ApiResponse({ status: 200, description: 'Booking checked out successfully' })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CHECK_OUT)
-  async checkOutBooking(
-    @Param('id') id: string,
-    @Body() checkOutData: CheckOutBookingDto,
-    @Req() req: any,
-  ) {
+  async checkOutBooking(@Param('id') id: string, @Body() checkOutData: CheckOutBookingDto, @Req() req: any) {
     // Auto-inject metadata from token
     if (!checkOutData.tenantId && req.user?.tenantId) {
       checkOutData.tenantId = req.user.tenantId;
     }
-    
+
     if (!checkOutData.checkedOutBy && req.user?.id) {
       checkOutData.checkedOutBy = req.user.id;
     }
-    
+
     const response = await firstValueFrom(this.bookingService.checkOutBooking(id, checkOutData));
     return handleNatsResponse(response, 'Failed to check out booking', HttpStatus.BAD_REQUEST);
   }
@@ -344,7 +344,11 @@ export class BookingController {
   @ApiParam({ name: 'id', description: 'Booking ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
-  @ApiResponse({ status: 200, description: 'Returns room assignment history for the booking', type: BookingResponseTypes.RoomAssignmentHistoryResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns room assignment history for the booking',
+    type: BookingResponseTypes.RoomAssignmentHistoryResponseDto,
+  })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getRoomAssignmentHistory(
@@ -356,18 +360,18 @@ export class BookingController {
     if (!query.tenantId && req.user?.tenantId) {
       query.tenantId = req.user.tenantId;
     }
-    
+
     if (!query.hotelId && req.user?.hotelId) {
       query.hotelId = req.user.hotelId;
     }
-    
+
     const response = await firstValueFrom(this.bookingService.getRoomAssignmentHistory(query));
     return handleNatsResponse(response, 'Failed to get room assignment history', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post('room/reassign')
   @ApiOperation({ summary: 'Reassign booking to a different room' })
-  @ApiBody({ 
+  @ApiBody({
     description: 'Room reassignment data',
     schema: {
       type: 'object',
@@ -378,30 +382,27 @@ export class BookingController {
         assignedBy: { type: 'string', format: 'uuid' },
         reason: { type: 'string' },
         tenantId: { type: 'string', format: 'uuid' },
-        hotelId: { type: 'string', format: 'uuid' }
-      }
-    }
+        hotelId: { type: 'string', format: 'uuid' },
+      },
+    },
   })
   @ApiResponse({ status: 200, description: 'Room reassigned successfully' })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
-  async reassignRoom(
-    @Body() reassignData: RoomReassignDto,
-    @Req() req: any,
-  ) {
+  async reassignRoom(@Body() reassignData: RoomReassignDto, @Req() req: any) {
     // Auto-inject metadata from token if not provided
     if (!reassignData.tenantId && req.user?.tenantId) {
       reassignData.tenantId = req.user.tenantId;
     }
-    
+
     if (!reassignData.hotelId && req.user?.hotelId) {
       reassignData.hotelId = req.user.hotelId;
     }
-    
+
     if (!reassignData.assignedBy && req.user?.id) {
       reassignData.assignedBy = req.user.id;
     }
-    
+
     const response = await firstValueFrom(this.bookingService.assignRoom(reassignData));
     return handleNatsResponse(response, 'Failed to reassign room', HttpStatus.BAD_REQUEST);
   }
@@ -413,20 +414,16 @@ export class BookingController {
   @ApiResponse({ status: 200, description: 'Service added to booking successfully' })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
-  async addBookingService(
-    @Param('id') id: string,
-    @Body() serviceData: AddServiceDto,
-    @Req() req: any,
-  ) {
+  async addBookingService(@Param('id') id: string, @Body() serviceData: AddServiceDto, @Req() req: any) {
     // Auto-inject metadata from token
     if (!serviceData.tenantId && req.user?.tenantId) {
       serviceData.tenantId = req.user.tenantId;
     }
-    
+
     if (!serviceData.addedBy && req.user?.id) {
       serviceData.addedBy = req.user.id;
     }
-    
+
     const response = await firstValueFrom(this.bookingService.addService(id, serviceData));
     return handleNatsResponse(response, 'Failed to add booking service', HttpStatus.BAD_REQUEST);
   }
@@ -438,20 +435,16 @@ export class BookingController {
   @ApiResponse({ status: 200, description: 'Payment added to booking successfully' })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
-  async addBookingPayment(
-    @Param('id') id: string,
-    @Body() paymentData: AddPaymentDto,
-    @Req() req: any,
-  ) {
+  async addBookingPayment(@Param('id') id: string, @Body() paymentData: AddPaymentDto, @Req() req: any) {
     // Auto-inject metadata from token
     if (!paymentData.tenantId && req.user?.tenantId) {
       paymentData.tenantId = req.user.tenantId;
     }
-    
+
     if (!paymentData.addedBy && req.user?.id) {
       paymentData.addedBy = req.user.id;
     }
-    
+
     const response = await firstValueFrom(this.bookingService.addPayment(id, paymentData));
     return handleNatsResponse(response, 'Failed to add booking payment', HttpStatus.BAD_REQUEST);
   }
@@ -461,13 +454,14 @@ export class BookingController {
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
   @ApiQuery({ name: 'limit', required: false, description: 'Number of activities to return (default: 10)' })
-  @ApiResponse({ status: 200, description: 'Returns recent booking activities', type: BookingResponseTypes.RecentActivitiesResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns recent booking activities',
+    type: BookingResponseTypes.RecentActivitiesResponseDto,
+  })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
-  async getRecentActivities(
-    @Query() query: RecentActivitiesQueryDto,
-    @Req() req: any,
-  ) {
+  async getRecentActivities(@Query() query: RecentActivitiesQueryDto, @Req() req: any) {
     // Auto-inject tenant info from token if not provided
     const tenantId = query.tenantId || req.user?.tenantId;
     const hotelId = query.hotelId || req.user?.hotelId;
@@ -506,11 +500,7 @@ export class BookingController {
   @ApiResponse({ status: 200, description: 'Booking moved successfully' })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
-  async moveBooking(
-    @Param('id') id: string,
-    @Body() moveData: BookingMoveDto,
-    @Req() req: any
-  ) {
+  async moveBooking(@Param('id') id: string, @Body() moveData: BookingMoveDto, @Req() req: any) {
     if (!moveData.tenantId && req.user?.tenantId) {
       moveData.tenantId = req.user.tenantId;
     }
@@ -532,7 +522,9 @@ export class BookingController {
   async autoResolveConflict(@Param('id') id: string, @Req() req: any) {
     const tenantId = req.user?.tenantId;
     const resolvedBy = req.user?.id;
-    const response = await firstValueFrom(this.bookingService.resolveConflict(id, { action: 'auto', tenantId, resolvedBy }));
+    const response = await firstValueFrom(
+      this.bookingService.resolveConflict(id, { action: 'auto', tenantId, resolvedBy }),
+    );
     return handleNatsResponse(response, 'Failed to auto-resolve conflict', HttpStatus.BAD_REQUEST);
   }
 
@@ -543,18 +535,16 @@ export class BookingController {
   @ApiResponse({ status: 200, description: 'Conflict resolved' })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
-  async resolveConflict(
-    @Param('id') id: string,
-    @Body() resolutionData: ConflictResolutionDto,
-    @Req() req: any
-  ) {
+  async resolveConflict(@Param('id') id: string, @Body() resolutionData: ConflictResolutionDto, @Req() req: any) {
     if (!resolutionData.tenantId && req.user?.tenantId) {
       resolutionData.tenantId = req.user.tenantId;
     }
     if (!resolutionData.resolvedBy && req.user?.id) {
       resolutionData.resolvedBy = req.user.id;
     }
-    const response = await firstValueFrom(this.bookingService.resolveConflict(id, { ...resolutionData, tenantId: req.user?.tenantId }));
+    const response = await firstValueFrom(
+      this.bookingService.resolveConflict(id, { ...resolutionData, tenantId: req.user?.tenantId }),
+    );
     return handleNatsResponse(response, 'Failed to resolve conflict', HttpStatus.BAD_REQUEST);
   }
 
@@ -567,7 +557,9 @@ export class BookingController {
   async ignoreConflict(@Param('id') id: string, @Req() req: any) {
     const tenantId = req.user?.tenantId;
     const ignoredBy = req.user?.id;
-    const response = await firstValueFrom(this.bookingService.resolveConflict(id, { action: 'ignore', tenantId, resolvedBy: ignoredBy }));
+    const response = await firstValueFrom(
+      this.bookingService.resolveConflict(id, { action: 'ignore', tenantId, resolvedBy: ignoredBy }),
+    );
     return handleNatsResponse(response, 'Failed to ignore conflict', HttpStatus.BAD_REQUEST);
   }
 
@@ -615,20 +607,53 @@ export class BookingController {
   @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
   @ApiQuery({ name: 'phone', required: true, description: 'Phone number to search' })
-  @ApiResponse({ status: 200, description: 'Guest search results' })
+  @ApiResponse({
+    status: 200,
+    description: 'Guest search results',
+    schema: {
+      type: 'object',
+      properties: {
+        data: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string' },
+              fullName: { type: 'string' },
+              email: { type: 'string' },
+              phone: { type: 'string' },
+            },
+          },
+        },
+        total: { type: 'number' },
+      },
+    },
+  })
+  @ApiResponse({ status: 400, description: 'Bad request - missing required parameters' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async searchGuests(
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
     @Query('phone') phone: string,
-  ) {
+  ): Promise<{
+    data: {
+      id: string;
+      fullName: string;
+      email: string;
+      phone: string;
+    }[];
+    total: number;
+  }> {
     if (!tenantId || !hotelId || !phone) {
       throw new Error('tenantId, hotelId, and phone are required parameters');
     }
-    
-    const response = await firstValueFrom(this.bookingService.searchGuests({ query: phone, tenantId, hotelId, limit: 10 }));
-    const guest = handleNatsResponse(response, 'Failed to search guests', HttpStatus.INTERNAL_SERVER_ERROR);
-    return { data: guest ? [guest] : [] };
+
+    const response = await firstValueFrom(
+      this.bookingService.searchGuests({ query: phone, tenantId, hotelId, limit: 10 }),
+    );
+    const result = handleNatsResponse(response, 'Failed to search guests', HttpStatus.INTERNAL_SERVER_ERROR);
+    return result;
   }
 }

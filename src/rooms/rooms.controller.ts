@@ -421,6 +421,61 @@ export class RoomsController implements OnModuleInit {
   @ApiQuery({ name: 'hotelId', required: true })
   @ApiQuery({ name: 'startDate', required: true, description: 'Start date (YYYY-MM-DD)' })
   @ApiQuery({ name: 'endDate', required: true, description: 'End date (YYYY-MM-DD)' })
+  @ApiResponse({
+    status: 200,
+    description: 'Comprehensive room analytics retrieved successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        overview: {
+          type: 'object',
+          properties: {
+            totalRooms: { type: 'number' },
+            availableRooms: { type: 'number' },
+            occupiedRooms: { type: 'number' },
+            outOfOrderRooms: { type: 'number' },
+            occupancyRate: { type: 'number' },
+            adr: { type: 'number', description: 'Average Daily Rate' },
+            revpar: { type: 'number', description: 'Revenue Per Available Room' },
+            totalRevenue: { type: 'number' },
+            avgLengthOfStay: { type: 'number' },
+            checkoutOnTime: { type: 'number' },
+            cleaningEfficiency: { type: 'number' }
+          }
+        },
+        trends: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              date: { type: 'string' },
+              occupancyRate: { type: 'number' },
+              adr: { type: 'number' },
+              revpar: { type: 'number' },
+              revenue: { type: 'number' },
+              availableRooms: { type: 'number' },
+              occupiedRooms: { type: 'number' }
+            }
+          }
+        },
+        roomTypePerformance: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              roomType: { type: 'object' },
+              totalRooms: { type: 'number' },
+              occupancyRate: { type: 'number' },
+              adr: { type: 'number' },
+              revpar: { type: 'number' },
+              revenue: { type: 'number' },
+              avgBookingValue: { type: 'number' }
+            }
+          }
+        }
+      }
+    }
+  })
   async getComprehensiveAnalytics(
     @Query('hotelId', ParseUUIDPipe) hotelId: string,
     @Query('startDate') startDate: string,
@@ -440,6 +495,42 @@ export class RoomsController implements OnModuleInit {
   @ApiQuery({ name: 'startDate', required: true, description: 'Current period start date (YYYY-MM-DD)' })
   @ApiQuery({ name: 'endDate', required: true, description: 'Current period end date (YYYY-MM-DD)' })
   @ApiQuery({ name: 'comparisonPeriod', required: true, enum: ['previous_period', 'previous_year', 'previous_month'] })
+  @ApiResponse({
+    status: 200,
+    description: 'Analytics comparison retrieved successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        current: {
+          type: 'object',
+          properties: {
+            occupancyRate: { type: 'number' },
+            adr: { type: 'number' },
+            revpar: { type: 'number' },
+            revenue: { type: 'number' }
+          }
+        },
+        previous: {
+          type: 'object',
+          properties: {
+            occupancyRate: { type: 'number' },
+            adr: { type: 'number' },
+            revpar: { type: 'number' },
+            revenue: { type: 'number' }
+          }
+        },
+        growth: {
+          type: 'object',
+          properties: {
+            occupancyRate: { type: 'number' },
+            adr: { type: 'number' },
+            revpar: { type: 'number' },
+            revenue: { type: 'number' }
+          }
+        }
+      }
+    }
+  })
   async getAnalyticsComparison(
     @Query('hotelId', ParseUUIDPipe) hotelId: string,
     @Query('startDate') startDate: string,
