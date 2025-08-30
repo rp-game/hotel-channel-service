@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsUUID, IsString, IsNumber, IsDateString, IsEnum, Min, Max, IsBoolean } from 'class-validator';
-import { Type } from 'class-transformer';
+import { IsOptional, IsUUID, IsString, IsNumber, IsDateString, IsEnum, Min, Max, IsBoolean, ValidateIf } from 'class-validator';
+import { Type, Transform } from 'class-transformer';
 
 // Base Query DTO for common fields
 export class BaseHousekeepingQueryDto {
@@ -46,6 +46,7 @@ export class ListCleaningTasksQueryDto extends BaseHousekeepingQueryDto {
     description: 'Filter by task status',
     enum: ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'],
   })
+  @Transform(({ value }) => value === '' ? undefined : value)
   @IsOptional()
   @IsEnum(['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'])
   status?: string;
@@ -54,16 +55,19 @@ export class ListCleaningTasksQueryDto extends BaseHousekeepingQueryDto {
     description: 'Filter by task type',
     enum: ['CLEANING', 'MAINTENANCE', 'INSPECTION', 'DEEP_CLEAN'],
   })
+  @Transform(({ value }) => value === '' ? undefined : value)
   @IsOptional()
   @IsEnum(['CLEANING', 'MAINTENANCE', 'INSPECTION', 'DEEP_CLEAN'])
   type?: string;
 
   @ApiPropertyOptional({ description: 'Filter by priority', enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] })
+  @Transform(({ value }) => value === '' ? undefined : value)
   @IsOptional()
   @IsEnum(['LOW', 'MEDIUM', 'HIGH', 'URGENT'])
   priority?: string;
 
   @ApiPropertyOptional({ description: 'Filter by assigned staff ID' })
+  @Transform(({ value }) => value === '' ? undefined : value)
   @IsOptional()
   @IsUUID()
   assignedTo?: string;
@@ -129,6 +133,11 @@ export class ListStaffQueryDto extends BaseHousekeepingQueryDto {
   @IsOptional()
   @IsEnum(['HOUSEKEEPER', 'SUPERVISOR', 'MANAGER'])
   role?: string;
+
+  @ApiPropertyOptional({ description: 'Comma-separated list of roles to filter by' })
+  @IsOptional()
+  @IsString()
+  roles?: string;
 
   @ApiPropertyOptional({ description: 'Filter by department' })
   @IsOptional()

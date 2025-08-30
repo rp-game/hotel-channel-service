@@ -239,12 +239,19 @@ export class HousekeepingController {
   @ApiResponse({ status: 200, description: 'List of cleaning tasks', type: CleaningTasksListResponseDto })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ) // Or LIST if you have a separate LIST action
-  async findAllCleaningTasks(@Query() query: ListCleaningTasksQueryDto, @Req() req: any): Promise<any> {
+  async findAllCleaningTasks(@Query() query: ListCleaningTasksQueryDto & { taskType?: string }, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const { roomId, assignedTo: assignedToId, status, type: taskType, priority, page, limit } = query;
+    const { roomId, assignedTo: assignedToId, status, type, priority, startDate, endDate, page, limit, taskType } = query;
+    // Support both 'type' (new) and 'taskType' (legacy) parameters
+    const finalType = type || taskType;
     const response = await this.housekeepingService.findAllCleaningTasks(tenantId, hotelId, {
       roomId,
+      assignedToId,
       status,
+      type: finalType,
+      priority,
+      startDate,
+      endDate,
       page,
       limit,
     });
@@ -335,10 +342,9 @@ export class HousekeepingController {
   @Action(CasbinAction.READ) // Or LIST
   async findAllStaff(@Query() query: ListStaffQueryDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    // Extract roles from JWT token for filtering
-    const userRoles = req.user?.roles;
-    const response = await this.housekeepingService.findAllStaffFromUserService(hotelId, userRoles);
-    return handleNatsResponse(response, 'Failed to get staff members', HttpStatus.INTERNAL_SERVER_ERROR);
+    // Use roles from query parameter, fallback to user roles from JWT token
+    const queryRoles = query.roles ? query.roles.split(',') : req.user?.roles;
+    return await this.housekeepingService.findAllStaffFromUserService(hotelId, queryRoles);
   }
 
   @Get('staff/:id')

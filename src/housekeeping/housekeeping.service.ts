@@ -523,15 +523,32 @@ export class HousekeepingService {
   async findAllCleaningTasks(
     tenantId: string,
     hotelId: string,
-    filters: { page?: number; limit?: number; status?: string; roomId?: string },
+    filters: { 
+      page?: number; 
+      limit?: number; 
+      status?: string; 
+      roomId?: string;
+      assignedToId?: string;
+      type?: string;
+      priority?: string;
+      startDate?: string;
+      endDate?: string;
+    },
   ) {
     this.logger.log(`Finding cleaning tasks for tenant ${tenantId}, hotel ${hotelId}`);
-    return await firstValueFrom(
+    const natsResponse = await firstValueFrom(
       this.housekeepingClient.send<NatsResponse<MobileTaskResponse[]>, FindAllTasksPayload>(
         'housekeeping.cleaning-tasks.findAll',
         { tenantId, hotelId, ...filters },
       ),
     );
+    
+    // Extract array from NATS response and wrap in expected format
+    const tasksArray = natsResponse?.data || [];
+    return {
+      data: tasksArray,
+      total: tasksArray.length,
+    };
   }
 
   async getCleaningTaskStats(tenantId: string, hotelId: string) {
@@ -586,6 +603,20 @@ export class HousekeepingService {
   // Staff Endpoints - Removed unused HTTP-based methods
   // Controller uses NATS-based methods below instead
 
+  // Helper method to map staff status to working status
+  private mapStaffStatusToWorkingStatus(staffStatus?: string): 'AVAILABLE' | 'BUSY' | 'ON_BREAK' | 'OFF_DUTY' {
+    switch (staffStatus?.toLowerCase()) {
+      case 'active':
+        return 'AVAILABLE';
+      case 'inactive':
+        return 'OFF_DUTY';
+      case 'on_leave':
+        return 'OFF_DUTY';
+      default:
+        return 'AVAILABLE';
+    }
+  }
+
   // Route staff requests to user service via NATS
   async findAllStaffFromUserService(hotelId: string, userRoles?: string[]) {
     try {
@@ -599,11 +630,26 @@ export class HousekeepingService {
         this.userClient.send<NatsResponse<StaffDto[]>, { hotelId: string }>('users.staff.findByHotel', requestPayload),
       );
 
-      // Transform the data to include fullName for compatibility
+      // Transform the data to match frontend Staff interface
       const staffArray = staffData?.data || [];
       const transformedData = staffArray.map((staff) => ({
-        ...staff,
+        id: staff.id,
         fullName: staff.fullName || 'Unknown Staff',
+        email: staff.email,
+        phone: staff.phoneNumber || '', // Map phoneNumber to phone
+        position: staff.position || 'staff',
+        status: this.mapStaffStatusToWorkingStatus(staff.staffStatus), // Map staffStatus to working status
+        shiftStart: '08:00', // Default shift times
+        shiftEnd: '17:00',
+        skills: [], // Default empty skills
+        rating: 4.5, // Default rating
+        totalTasksCompleted: 0, // Default - could be fetched from housekeeping service
+        currentTasksCount: 0, // Default - could be fetched from housekeeping service
+        roles: staff.roles,
+        tenantId: staff.tenantId,
+        hotelId: staff.hotelId,
+        createdAt: staff.createdAt,
+        updatedAt: staff.updatedAt,
       }));
 
       return { data: transformedData, total: transformedData.length };
