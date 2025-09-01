@@ -277,16 +277,16 @@ export class BookingService {
 
   // Check-in/Check-out
   checkInBooking(id: string, checkInData: CheckInRequest): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<NatsResponse<Booking>, { id: string; checkInData: CheckInRequest }>(
+    return this.natsClient.send<NatsResponse<Booking>, { id: string; checkInBookingDto: CheckInRequest; checkedInBy: string }>(
       'booking.check_in',
-      { id, checkInData },
+      { id, checkInBookingDto: checkInData, checkedInBy: checkInData.checkedInBy || '' },
     );
   }
 
   checkOutBooking(id: string, checkOutData: CheckOutRequest): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<NatsResponse<Booking>, { id: string; checkOutData: CheckOutRequest }>(
+    return this.natsClient.send<NatsResponse<Booking>, { id: string; checkOutBookingDto: CheckOutRequest }>(
       'booking.check_out',
-      { id, checkOutData },
+      { id, checkOutBookingDto: checkOutData },
     );
   }
 
