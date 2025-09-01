@@ -364,6 +364,11 @@ export class BookingController {
       checkOutData.checkedOutBy = req.user.id;
     }
 
+    // Map frontend field names to backend expected names
+    if (checkOutData.roomInspectionNotes && !checkOutData.notes) {
+      checkOutData.notes = checkOutData.roomInspectionNotes;
+    }
+
     const response = await firstValueFrom(this.bookingService.checkOutBooking(id, checkOutData));
     return handleNatsResponse(response, 'Failed to check out booking', HttpStatus.BAD_REQUEST);
   }
