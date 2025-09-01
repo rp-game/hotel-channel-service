@@ -269,7 +269,7 @@ export class BookingController {
     }
 
     // Frontend status is already in correct uppercase format for database enum
-    // const mappedUpdateData: any = { ...updateData };
+    const mappedUpdateData: any = { ...updateData };
     if (updateData.status) {
       // Database enum expects: PENDING, CONFIRMED, CHECKED_IN, CHECKED_OUT, COMPLETED, CANCELLED, NO_SHOW
       const validStatuses = ['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'COMPLETED', 'CANCELLED', 'NO_SHOW'];
@@ -280,7 +280,7 @@ export class BookingController {
       }
     }
 
-    const response = await firstValueFrom(this.bookingService.updateBooking(id, updateData));
+    const response = await firstValueFrom(this.bookingService.updateBooking(id, mappedUpdateData));
     return handleNatsResponse(response, 'Failed to update booking', HttpStatus.BAD_REQUEST);
   }
 
@@ -327,6 +327,10 @@ export class BookingController {
       checkInData.tenantId = req.user.tenantId;
     }
 
+    if (!checkInData.hotelId && req.user?.hotelId) {
+      checkInData.hotelId = req.user.hotelId;
+    }
+
     if (!checkInData.checkedInBy && req.user?.id) {
       checkInData.checkedInBy = req.user.id;
     }
@@ -343,9 +347,17 @@ export class BookingController {
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CHECK_OUT)
   async checkOutBooking(@Param('id') id: string, @Body() checkOutData: CheckOutBookingDto, @Req() req: any) {
-    // Auto-inject metadata from token
+    // Auto-inject metadata from token and URL param
     if (!checkOutData.tenantId && req.user?.tenantId) {
       checkOutData.tenantId = req.user.tenantId;
+    }
+
+    if (!checkOutData.hotelId && req.user?.hotelId) {
+      checkOutData.hotelId = req.user.hotelId;
+    }
+
+    if (!checkOutData.bookingId) {
+      checkOutData.bookingId = id;
     }
 
     if (!checkOutData.checkedOutBy && req.user?.id) {

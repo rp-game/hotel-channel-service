@@ -208,6 +208,11 @@ export class CheckInBookingDto {
   @IsUUID()
   tenantId?: string;
 
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+
   @ApiPropertyOptional({ description: 'Room ID for check-in' })
   @IsOptional()
   @IsUUID()
@@ -235,6 +240,26 @@ export class CheckOutBookingDto {
   @IsUUID()
   tenantId?: string;
 
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+
+  @ApiPropertyOptional({ description: 'Booking ID' })
+  @IsOptional()
+  @IsUUID()
+  bookingId?: string;
+
+  @ApiPropertyOptional({ description: 'Actual check-out time' })
+  @IsOptional()
+  @IsString()
+  actualCheckOutTime?: string;
+
+  @ApiPropertyOptional({ description: 'Additional charges' })
+  @IsOptional()
+  @IsNumber()
+  additionalCharges?: number;
+
   @ApiPropertyOptional({ description: 'Special notes for check-out' })
   @IsOptional()
   @IsString()
@@ -244,11 +269,6 @@ export class CheckOutBookingDto {
   @IsOptional()
   @IsUUID()
   checkedOutBy?: string;
-
-  @ApiPropertyOptional({ description: 'Actual check-out time' })
-  @IsOptional()
-  @IsDateString()
-  actualCheckOutTime?: string;
 
   @ApiPropertyOptional({ description: 'Final bill amount' })
   @IsOptional()
