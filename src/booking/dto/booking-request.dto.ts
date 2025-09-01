@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsUUID, IsString, IsNumber, IsDateString, IsOptional, IsEnum, IsArray, ValidateNested, Min } from 'class-validator';
+import { IsUUID, IsString, IsNumber, IsDateString, IsOptional, IsEnum, IsArray, ValidateNested, Min, IsNumberString } from 'class-validator';
 import { Type } from 'class-transformer';
 import { BookingStatus } from './booking-query.dto';
 
@@ -274,6 +274,30 @@ export class CheckOutBookingDto {
   @IsOptional()
   @IsNumber()
   finalAmount?: number;
+
+  @ApiPropertyOptional({ description: 'Final bill amount from frontend calculation' })
+  @IsOptional()
+  @IsNumberString()
+  finalBillAmount?: string | number;
+
+  @ApiPropertyOptional({ description: 'Payment method for checkout' })
+  @IsOptional()
+  @IsString()
+  paymentMethod?: string;
+
+  @ApiPropertyOptional({ description: 'Deposit refund amount' })
+  @IsOptional()
+  @IsNumber()
+  depositRefund?: number;
+
+  @ApiPropertyOptional({ description: 'Bill items breakdown' })
+  @IsOptional()
+  billItems?: any[];
+
+  @ApiPropertyOptional({ description: 'Room inspection notes from frontend' })
+  @IsOptional()
+  @IsString()
+  roomInspectionNotes?: string;
 }
 
 export class AddServiceDto {
