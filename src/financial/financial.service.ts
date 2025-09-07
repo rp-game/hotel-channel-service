@@ -2,14 +2,7 @@ import { Injectable, HttpException, HttpStatus, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
-
-// Response Types
-export interface NatsResponse<T> {
-  data?: T;
-  status?: string;
-  message?: string;
-  error?: string;
-}
+import { natsMessageError, natsMessageSuccess, NatsResponse } from '../common/utils/nats-response.util';
 
 export interface FinancialInvoice {
   id: string;
@@ -84,12 +77,19 @@ export interface ServiceBooking {
 }
 
 export interface FinancialStats {
-  totalRevenue: number;
-  paidInvoices: number;
-  pendingInvoices: number;
-  overdueInvoices: number;
-  averageInvoiceAmount: number;
-  totalOutstanding: number;
+  totalPayments: number;
+  totalAmount: number;
+  completedPayments: number;
+  completedAmount: number;
+  pendingPayments: number;
+  pendingAmount: number;
+  failedPayments: number;
+  failedAmount: number;
+  averagePaymentAmount: number;
+  paymentMethods: Record<string, { count: number; amount: number }>;
+  period: { startDate?: string; endDate?: string };
+  tenantId: string;
+  hotelId?: string;
 }
 
 export interface ServiceStats {
@@ -108,7 +108,7 @@ export interface ServiceDashboard {
   recentBookings: ServiceBooking[];
 }
 
-export type ServiceCategory = 
+export type ServiceCategory =
   | 'ROOM_SERVICE'
   | 'SPA_WELLNESS'
   | 'TRANSPORTATION'
@@ -122,240 +122,382 @@ export type ServiceCategory =
 
 @Injectable()
 export class FinancialService {
-  constructor(
-    @Inject(NATS_SERVICE) private readonly natsClient: ClientProxy,
-  ) {}
+  constructor(@Inject(NATS_SERVICE) private readonly natsClient: ClientProxy) {}
 
   // Invoice operations
-  async createInvoice(invoiceData: Omit<FinancialInvoice, 'id'>) {
+  async createInvoice(invoiceData: Omit<FinancialInvoice, 'id'>): Promise<NatsResponse<FinancialInvoice>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<FinancialInvoice>, Omit<FinancialInvoice, 'id'>>('payment.invoice.create', invoiceData)
+      const response = await firstValueFrom(
+        this.natsClient.send<NatsResponse<FinancialInvoice>, Omit<FinancialInvoice, 'id'>>(
+          'payment.invoice.create',
+          invoiceData,
+        ),
       );
+      return response || natsMessageError<FinancialInvoice>('No response', 'No response from payment service');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<FinancialInvoice>(error, 'Failed to create invoice');
     }
   }
 
-  async getInvoices(params: { tenantId: string; hotelId?: string; status?: string; customerId?: string; page?: number; limit?: number }) {
+  async getInvoices(params: {
+    tenantId: string;
+    hotelId?: string;
+    status?: string;
+    customerId?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<NatsResponse<{ data: FinancialInvoice[]; total: number; page: number; limit: number }>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ invoices: FinancialInvoice[]; total: number; page: number; limit: number }>, { tenantId: string; hotelId?: string; status?: string; customerId?: string; page?: number; limit?: number }>('payment.invoice.findAll', params)
+      const response = await firstValueFrom(
+        this.natsClient.send<
+          NatsResponse<{ data: FinancialInvoice[]; total: number; page: number; limit: number }>,
+          { tenantId: string; hotelId?: string; status?: string; customerId?: string; page?: number; limit?: number }
+        >('payment.invoice.findAll', params),
       );
+      return response || natsMessageError<{ data: FinancialInvoice[]; total: number; page: number; limit: number }>('No response', 'No response from payment service');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<{ data: FinancialInvoice[]; total: number; page: number; limit: number }>(error, 'Failed to get invoices');
     }
   }
 
-  async getInvoice(id: string, params: { tenantId: string; hotelId?: string }) {
+  async getInvoice(id: string, params: { tenantId: string; hotelId?: string }): Promise<NatsResponse<FinancialInvoice>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<FinancialInvoice>, { id: string; tenantId: string; hotelId?: string }>('payment.invoice.findOne', { id, ...params })
+      const response = await firstValueFrom(
+        this.natsClient.send<NatsResponse<FinancialInvoice>, { id: string; tenantId: string; hotelId?: string }>(
+          'payment.invoice.findOne',
+          { id, ...params },
+        ),
       );
+      return response || natsMessageError<FinancialInvoice>('No response', 'No response from payment service');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<FinancialInvoice>(error, 'Failed to get invoice');
     }
   }
 
-  async updateInvoice(id: string, invoiceData: Partial<FinancialInvoice>, params: { tenantId: string; hotelId?: string }) {
+  async updateInvoice(
+    id: string,
+    invoiceData: Partial<FinancialInvoice>,
+    params: { tenantId: string; hotelId?: string },
+  ): Promise<NatsResponse<FinancialInvoice>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<FinancialInvoice>, { id: string; updateInvoiceDto: Partial<FinancialInvoice>; tenantId: string; hotelId?: string }>('payment.invoice.update', {
+      const response = await firstValueFrom(
+        this.natsClient.send<
+          NatsResponse<FinancialInvoice>,
+          { id: string; updateInvoiceDto: Partial<FinancialInvoice>; tenantId: string; hotelId?: string }
+        >('payment.invoice.update', {
           id,
           updateInvoiceDto: invoiceData,
-          ...params
-        })
+          ...params,
+        }),
       );
+      return response || natsMessageError<FinancialInvoice>('No response', 'No response from payment service');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<FinancialInvoice>(error, 'Failed to update invoice');
     }
   }
 
-  async deleteInvoice(id: string, params: { tenantId: string; hotelId?: string }) {
+  async deleteInvoice(id: string, params: { tenantId: string; hotelId?: string }): Promise<NatsResponse<{ success: boolean; message: string }>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ success: boolean; message: string }>, { id: string; tenantId: string; hotelId?: string }>('payment.invoice.remove', { id, ...params })
+      const response = await firstValueFrom(
+        this.natsClient.send<
+          NatsResponse<{ success: boolean; message: string }>,
+          { id: string; tenantId: string; hotelId?: string }
+        >('payment.invoice.remove', { id, ...params }),
       );
+      return response || natsMessageError<{ success: boolean; message: string }>('No response', 'No response from payment service');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<{ success: boolean; message: string }>(error, 'Failed to delete invoice');
     }
   }
 
-  async markInvoiceAsPaid(id: string, paidAmount: number, params: { tenantId: string; hotelId?: string; paidDate?: string }) {
+  async markInvoiceAsPaid(
+    id: string,
+    paidAmount: number,
+    params: { tenantId: string; hotelId?: string; paidDate?: string },
+  ): Promise<NatsResponse<FinancialInvoice>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<FinancialInvoice>, { id: string; paidAmount: number; tenantId: string; hotelId?: string; paidDate?: string }>('payment.invoice.markPaid', {
+      const response = await firstValueFrom(
+        this.natsClient.send<
+          NatsResponse<FinancialInvoice>,
+          { id: string; paidAmount: number; tenantId: string; hotelId?: string; paidDate?: string }
+        >('payment.invoice.markPaid', {
           id,
           paidAmount,
-          ...params
-        })
+          ...params,
+        }),
       );
+      return response || natsMessageError<FinancialInvoice>('No response', 'No response from payment service');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<FinancialInvoice>(error, 'Failed to mark invoice as paid');
     }
   }
 
-  async getFinancialStats(params: { tenantId: string; hotelId?: string; startDate?: string; endDate?: string }) {
+  async getFinancialStats(params: { tenantId: string; hotelId?: string; startDate?: string; endDate?: string }): Promise<NatsResponse<FinancialStats>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<FinancialStats>, { tenantId: string; hotelId?: string; startDate?: string; endDate?: string }>('payment.invoice.stats', params)
+      const response = await firstValueFrom(
+        this.natsClient.send<
+          NatsResponse<FinancialStats>,
+          { tenantId: string; hotelId?: string; startDate?: string; endDate?: string }
+        >('payment.invoice.stats', params),
       );
+      return response || natsMessageError<FinancialStats>('No response', 'No response from financial service');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<FinancialStats>(error, 'Failed to get financial stats');
     }
   }
 
   // Additional services operations
-  async createAdditionalService(serviceData: Omit<AdditionalService, 'id'>) {
+  async createAdditionalService(serviceData: Omit<AdditionalService, 'id'>): Promise<NatsResponse<AdditionalService>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<AdditionalService>, Omit<AdditionalService, 'id'>>('additional-services.service.create', serviceData)
+      const response = await firstValueFrom(
+        this.natsClient.send<NatsResponse<AdditionalService>, Omit<AdditionalService, 'id'>>(
+          'additional-services.service.create',
+          serviceData,
+        ),
       );
+      
+      return response || natsMessageError<AdditionalService>('No response', 'No response from additional services');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<AdditionalService>(error, 'Failed to create additional service');
     }
   }
 
-  async getAdditionalServices(params: { tenantId: string; hotelId?: string; category?: ServiceCategory; isActive?: boolean; page?: number; limit?: number }) {
+  async getAdditionalServices(params: {
+    tenantId: string;
+    hotelId?: string;
+    category?: ServiceCategory;
+    isActive?: boolean;
+    page?: number;
+    limit?: number;
+  }): Promise<NatsResponse<{ services: AdditionalService[]; total: number; page: number; limit: number }>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ services: AdditionalService[]; total: number; page: number; limit: number }>, { tenantId: string; hotelId?: string; category?: ServiceCategory; isActive?: boolean; page?: number; limit?: number }>('additional-services.service.findAll', params)
+      const response = await firstValueFrom(
+        this.natsClient.send<
+          NatsResponse<{ services: AdditionalService[]; total: number; page: number; limit: number }>,
+          {
+            tenantId: string;
+            hotelId?: string;
+            category?: ServiceCategory;
+            isActive?: boolean;
+            page?: number;
+            limit?: number;
+          }
+        >('additional-services.service.findAll', params),
       );
+      
+      return response || natsMessageError<{ services: AdditionalService[]; total: number; page: number; limit: number }>('No response', 'No response from additional services');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<{ services: AdditionalService[]; total: number; page: number; limit: number }>(error, 'Failed to get additional services');
     }
   }
 
-  async getAdditionalService(id: string, params: { tenantId: string; hotelId?: string }) {
+  async getAdditionalService(id: string, params: { tenantId: string; hotelId?: string }): Promise<NatsResponse<AdditionalService>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<AdditionalService>, { id: string; tenantId: string; hotelId?: string }>('additional-services.service.findOne', { id, ...params })
+      const response = await firstValueFrom(
+        this.natsClient.send<NatsResponse<AdditionalService>, { id: string; tenantId: string; hotelId?: string }>(
+          'additional-services.service.findOne',
+          { id, ...params },
+        ),
       );
+      
+      return response || natsMessageError<AdditionalService>('No response', 'No response from additional services');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<AdditionalService>(error, 'Failed to get additional service');
     }
   }
 
-  async updateAdditionalService(id: string, serviceData: Partial<AdditionalService>, params: { tenantId: string; hotelId?: string }) {
+  async updateAdditionalService(
+    id: string,
+    serviceData: Partial<AdditionalService>,
+    params: { tenantId: string; hotelId?: string },
+  ): Promise<NatsResponse<AdditionalService>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<AdditionalService>, { id: string; updateServiceDto: Partial<AdditionalService>; tenantId: string; hotelId?: string }>('additional-services.service.update', {
+      const response = await firstValueFrom(
+        this.natsClient.send<
+          NatsResponse<AdditionalService>,
+          { id: string; updateServiceDto: Partial<AdditionalService>; tenantId: string; hotelId?: string }
+        >('additional-services.service.update', {
           id,
           updateServiceDto: serviceData,
-          ...params
-        })
+          ...params,
+        }),
       );
+      
+      return response || natsMessageError<AdditionalService>('No response', 'No response from additional services');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<AdditionalService>(error, 'Failed to update additional service');
     }
   }
 
-  async deleteAdditionalService(id: string, params: { tenantId: string; hotelId?: string }) {
+  async deleteAdditionalService(id: string, params: { tenantId: string; hotelId?: string }): Promise<NatsResponse<{ success: boolean; message: string }>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ success: boolean; message: string }>, { id: string; tenantId: string; hotelId?: string }>('additional-services.service.remove', { id, ...params })
+      const response = await firstValueFrom(
+        this.natsClient.send<
+          NatsResponse<{ success: boolean; message: string }>,
+          { id: string; tenantId: string; hotelId?: string }
+        >('additional-services.service.remove', { id, ...params }),
       );
+      
+      return response || natsMessageError<{ success: boolean; message: string }>('No response', 'No response from additional services');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<{ success: boolean; message: string }>(error, 'Failed to delete additional service');
     }
   }
 
-  async getServiceCategories(params: { tenantId: string }) {
+  async getServiceCategories(params: { tenantId: string }): Promise<NatsResponse<{ categories: ServiceCategory[] }>> {
     try {
-      // Return predefined categories from the enum
-      return {
-        data: {
-          categories: [
-            'ROOM_SERVICE',
-            'SPA_WELLNESS',
-            'TRANSPORTATION',
-            'FOOD_BEVERAGE',
-            'LAUNDRY_CLEANING',
-            'BUSINESS_SERVICES',
-            'ENTERTAINMENT',
-            'CONCIERGE',
-            'PET_SERVICES',
-            'OTHER'
-          ] as ServiceCategory[]
-        }
-      };
+      // Return predefined categories from the enum in NatsResponse format
+      return natsMessageSuccess({
+        categories: [
+          'ROOM_SERVICE',
+          'SPA_WELLNESS',
+          'TRANSPORTATION',
+          'FOOD_BEVERAGE',
+          'LAUNDRY_CLEANING',
+          'BUSINESS_SERVICES',
+          'ENTERTAINMENT',
+          'CONCIERGE',
+          'PET_SERVICES',
+          'OTHER',
+        ] as ServiceCategory[],
+      });
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<{ categories: ServiceCategory[] }>(error, 'Failed to get service categories');
     }
   }
 
   // Service booking operations
-  async createServiceBooking(bookingData: Omit<ServiceBooking, 'id'>) {
+  async createServiceBooking(bookingData: Omit<ServiceBooking, 'id'>): Promise<NatsResponse<ServiceBooking>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<ServiceBooking>, Omit<ServiceBooking, 'id'>>('additional-services.booking.create', bookingData)
+      const response = await firstValueFrom(
+        this.natsClient.send<NatsResponse<ServiceBooking>, Omit<ServiceBooking, 'id'>>(
+          'additional-services.booking.create',
+          bookingData,
+        ),
       );
+      
+      return response || natsMessageError<ServiceBooking>('No response', 'No response from additional services');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<ServiceBooking>(error, 'Failed to create service booking');
     }
   }
 
-  async getServiceBookings(params: { tenantId: string; hotelId?: string; serviceId?: string; customerId?: string; status?: string; page?: number; limit?: number }) {
+  async getServiceBookings(params: {
+    tenantId: string;
+    hotelId?: string;
+    serviceId?: string;
+    customerId?: string;
+    status?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<NatsResponse<{ bookings: ServiceBooking[]; total: number; page: number; limit: number }>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ bookings: ServiceBooking[]; total: number; page: number; limit: number }>, { tenantId: string; hotelId?: string; serviceId?: string; customerId?: string; status?: string; page?: number; limit?: number }>('additional-services.booking.findAll', params)
+      const response = await firstValueFrom(
+        this.natsClient.send<
+          NatsResponse<{ bookings: ServiceBooking[]; total: number; page: number; limit: number }>,
+          {
+            tenantId: string;
+            hotelId?: string;
+            serviceId?: string;
+            customerId?: string;
+            status?: string;
+            page?: number;
+            limit?: number;
+          }
+        >('additional-services.booking.findAll', params),
       );
+      
+      return response || natsMessageError<{ bookings: ServiceBooking[]; total: number; page: number; limit: number }>('No response', 'No response from additional services');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<{ bookings: ServiceBooking[]; total: number; page: number; limit: number }>(error, 'Failed to get service bookings');
     }
   }
 
-  async getServiceBooking(id: string, params: { tenantId: string; hotelId?: string }) {
+  async getServiceBooking(id: string, params: { tenantId: string; hotelId?: string }): Promise<NatsResponse<ServiceBooking>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<ServiceBooking>, { id: string; tenantId: string; hotelId?: string }>('additional-services.booking.findOne', { id, ...params })
+      const response = await firstValueFrom(
+        this.natsClient.send<NatsResponse<ServiceBooking>, { id: string; tenantId: string; hotelId?: string }>(
+          'additional-services.booking.findOne',
+          { id, ...params },
+        ),
       );
+      
+      return response || natsMessageError<ServiceBooking>('No response', 'No response from additional services');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<ServiceBooking>(error, 'Failed to get service booking');
     }
   }
 
-  async updateServiceBooking(id: string, bookingData: Partial<ServiceBooking>, params: { tenantId: string; hotelId?: string }) {
+  async updateServiceBooking(
+    id: string,
+    bookingData: Partial<ServiceBooking>,
+    params: { tenantId: string; hotelId?: string },
+  ): Promise<NatsResponse<ServiceBooking>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<ServiceBooking>, { id: string; updateBookingDto: Partial<ServiceBooking>; tenantId: string; hotelId?: string }>('additional-services.booking.update', {
+      const response = await firstValueFrom(
+        this.natsClient.send<
+          NatsResponse<ServiceBooking>,
+          { id: string; updateBookingDto: Partial<ServiceBooking>; tenantId: string; hotelId?: string }
+        >('additional-services.booking.update', {
           id,
           updateBookingDto: bookingData,
-          ...params
-        })
+          ...params,
+        }),
       );
+      
+      return response || natsMessageError<ServiceBooking>('No response', 'No response from additional services');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<ServiceBooking>(error, 'Failed to update service booking');
     }
   }
 
-  async deleteServiceBooking(id: string, params: { tenantId: string; hotelId?: string }) {
+  async deleteServiceBooking(id: string, params: { tenantId: string; hotelId?: string }): Promise<NatsResponse<{ success: boolean; message: string }>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<{ success: boolean; message: string }>, { id: string; tenantId: string; hotelId?: string }>('additional-services.booking.remove', { id, ...params })
+      const response = await firstValueFrom(
+        this.natsClient.send<
+          NatsResponse<{ success: boolean; message: string }>,
+          { id: string; tenantId: string; hotelId?: string }
+        >('additional-services.booking.remove', { id, ...params }),
       );
+      
+      return response || natsMessageError<{ success: boolean; message: string }>('No response', 'No response from additional services');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<{ success: boolean; message: string }>(error, 'Failed to delete service booking');
     }
   }
 
-  async getAdditionalServicesStats(params: { tenantId: string; hotelId?: string; startDate?: string; endDate?: string }) {
+  async getAdditionalServicesStats(params: {
+    tenantId: string;
+    hotelId?: string;
+    startDate?: string;
+    endDate?: string;
+  }): Promise<NatsResponse<ServiceStats>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<ServiceStats>, { tenantId: string; hotelId?: string; startDate?: string; endDate?: string }>('additional-services.stats', params)
+      const response = await firstValueFrom(
+        this.natsClient.send<
+          NatsResponse<ServiceStats>,
+          { tenantId: string; hotelId?: string; startDate?: string; endDate?: string }
+        >('additional-services.stats', params),
       );
+      
+      return response || natsMessageError<ServiceStats>('No response', 'No response from additional services');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<ServiceStats>(error, 'Failed to get additional services stats');
     }
   }
 
-  async getAdditionalServicesDashboard(params: { tenantId: string; hotelId?: string }) {
+  async getAdditionalServicesDashboard(params: { tenantId: string; hotelId?: string }): Promise<NatsResponse<ServiceDashboard>> {
     try {
-      return await firstValueFrom(
-        this.natsClient.send<NatsResponse<ServiceDashboard>, { tenantId: string; hotelId?: string }>('additional-services.dashboard', params)
+      const response = await firstValueFrom(
+        this.natsClient.send<NatsResponse<ServiceDashboard>, { tenantId: string; hotelId?: string }>(
+          'additional-services.dashboard',
+          params,
+        ),
       );
+      
+      return response || natsMessageError<ServiceDashboard>('No response', 'No response from additional services');
     } catch (error) {
-      this.handleError(error);
+      return natsMessageError<ServiceDashboard>(error, 'Failed to get additional services dashboard');
     }
   }
 
@@ -366,9 +508,6 @@ export class FinancialService {
         error.statusCode || HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
-    throw new HttpException(
-      'Financial service unavailable',
-      HttpStatus.SERVICE_UNAVAILABLE,
-    );
+    throw new HttpException('Financial service unavailable', HttpStatus.SERVICE_UNAVAILABLE);
   }
 }

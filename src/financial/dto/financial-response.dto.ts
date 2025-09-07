@@ -8,38 +8,6 @@ export class FinancialBaseResponseDto {
   message: string;
 }
 
-export class InvoiceResponseDto {
-  @ApiProperty({ description: 'Invoice ID' })
-  id: string;
-
-  @ApiProperty({ description: 'Invoice number' })
-  invoiceNumber: string;
-
-  @ApiProperty({ description: 'Booking ID' })
-  bookingId: string;
-
-  @ApiProperty({ description: 'Guest ID' })
-  guestId: string;
-
-  @ApiProperty({ description: 'Total amount' })
-  totalAmount: number;
-
-  @ApiProperty({ description: 'Currency' })
-  currency: string;
-
-  @ApiProperty({ description: 'Invoice status' })
-  status: string;
-
-  @ApiProperty({ description: 'Creation date' })
-  createdAt: string;
-
-  @ApiProperty({ description: 'Due date' })
-  dueDate: string;
-
-  @ApiProperty({ description: 'Items list' })
-  items: InvoiceItemDto[];
-}
-
 export class InvoiceItemDto {
   @ApiProperty({ description: 'Item ID' })
   id: string;
@@ -53,8 +21,121 @@ export class InvoiceItemDto {
   @ApiProperty({ description: 'Unit price' })
   unitPrice: number;
 
+  @ApiProperty({ description: 'Amount' })
+  amount: number;
+
+  @ApiProperty({ description: 'Subtotal' })
+  subtotal: number;
+
+  @ApiProperty({ description: 'Tax amount' })
+  taxAmount: number;
+
+  @ApiProperty({ description: 'Tax rate' })
+  taxRate: number;
+
+  @ApiProperty({ description: 'Discount' })
+  discount: number;
+
+  @ApiProperty({ description: 'Total' })
+  total: number;
+}
+
+export class InvoiceResponseDto {
+  @ApiProperty({ description: 'Invoice ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Invoice number' })
+  invoiceNumber: string;
+
+  @ApiProperty({ description: 'Booking ID', required: false })
+  bookingId?: string;
+
+  @ApiProperty({ description: 'Booking code', required: false })
+  bookingCode?: string;
+
+  @ApiProperty({ description: 'Customer ID', required: false })
+  customerId?: string;
+
+  @ApiProperty({ description: 'Guest name', required: false })
+  guestName?: string;
+
+  @ApiProperty({ description: 'Guest email', required: false })
+  guestEmail?: string;
+
+  @ApiProperty({ description: 'Customer name', required: false })
+  customerName?: string;
+
+  @ApiProperty({ description: 'Customer address', required: false })
+  customerAddress?: string;
+
+  @ApiProperty({ description: 'Customer tax code', required: false })
+  customerTaxCode?: string;
+
+  @ApiProperty({ description: 'Amount' })
+  amount: number;
+
+  @ApiProperty({ description: 'Subtotal' })
+  subtotal: number;
+
+  @ApiProperty({ description: 'Tax amount' })
+  taxAmount: number;
+
+  @ApiProperty({ description: 'Tax rate' })
+  taxRate: number;
+
+  @ApiProperty({ description: 'Discount' })
+  discount: number;
+
   @ApiProperty({ description: 'Total amount' })
   totalAmount: number;
+
+  @ApiProperty({ description: 'Total' })
+  total: number;
+
+  @ApiProperty({ description: 'Paid amount', required: false })
+  paidAmount?: number;
+
+  @ApiProperty({ description: 'Remaining amount', required: false })
+  remainingAmount?: number;
+
+  @ApiProperty({ description: 'Currency' })
+  currency: string;
+
+  @ApiProperty({ description: 'Invoice status' })
+  status: string;
+
+  @ApiProperty({ description: 'Payment status' })
+  paymentStatus: string;
+
+  @ApiProperty({ description: 'Due date', required: false })
+  dueDate?: string;
+
+  @ApiProperty({ description: 'Issued date', required: false })
+  issuedDate?: string;
+
+  @ApiProperty({ description: 'Issued at', required: false })
+  issuedAt?: string;
+
+  @ApiProperty({ description: 'Paid at', required: false })
+  paidAt?: string;
+
+  @ApiProperty({ description: 'Notes', required: false })
+  notes?: string;
+
+  @ApiProperty({ description: 'Tenant ID' })
+  tenantId: string;
+
+  @ApiProperty({ description: 'Hotel ID', required: false })
+  hotelId?: string;
+
+  @ApiProperty({ description: 'Creation date' })
+  createdAt: string;
+
+  @ApiProperty({ description: 'Updated date' })
+  updatedAt: string;
+
+  @ApiProperty({ description: 'Items list', type: [InvoiceItemDto], required: false })
+  items?: InvoiceItemDto[];
 }
 
 export class CreateInvoiceResponseDto extends FinancialBaseResponseDto {
@@ -62,35 +143,36 @@ export class CreateInvoiceResponseDto extends FinancialBaseResponseDto {
   data: InvoiceResponseDto;
 }
 
-export class InvoiceListResponseDto extends FinancialBaseResponseDto {
+export class InvoiceListResponseDto {
   @ApiProperty({ type: [InvoiceResponseDto], description: 'List of invoices' })
   data: InvoiceResponseDto[];
 
   @ApiProperty({ description: 'Total count' })
-  totalCount: number;
+  total: number;
 
   @ApiProperty({ description: 'Current page' })
-  currentPage: number;
+  page: number;
 
   @ApiProperty({ description: 'Items per page' })
   limit: number;
 }
 
 export class FinancialStatsResponseDto extends FinancialBaseResponseDto {
-  @ApiProperty({ description: 'Statistics data' })
+  @ApiProperty({ description: 'Financial statistics data' })
   data: {
-    totalRevenue: number;
-    totalInvoices: number;
-    paidInvoices: number;
-    pendingInvoices: number;
-    overdueInvoices: number;
-    averageInvoiceValue: number;
-    monthlyRevenue: number[];
-    topServices: Array<{
-      serviceName: string;
-      revenue: number;
-      count: number;
-    }>;
+    totalPayments: number;
+    totalAmount: number;
+    completedPayments: number;
+    completedAmount: number;
+    pendingPayments: number;
+    pendingAmount: number;
+    failedPayments: number;
+    failedAmount: number;
+    averagePaymentAmount: number;
+    paymentMethods: Record<string, { count: number; amount: number }>;
+    period: { startDate?: string; endDate?: string };
+    tenantId: string;
+    hotelId?: string;
   };
 }
 

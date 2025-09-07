@@ -28,6 +28,7 @@ import { StaffMobileModule } from './staff-mobile/staff-mobile.module';
 import { RoomMoveModule } from './room-move/room-move.module';
 import { WebhooksController } from './webhooks/webhooks.controller';
 import { HttpModule } from '@nestjs/axios';
+import { WelcomePackageModule } from './welcome-package/welcome-package.module';
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { HttpModule } from '@nestjs/axios';
     GuestServicesModule,
     StaffMobileModule,
     RoomMoveModule,
+    WelcomePackageModule,
   ],
   controllers: [AppController, WebhooksController],
   providers: [

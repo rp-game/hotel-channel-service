@@ -136,7 +136,7 @@ export class AutoAssignmentDto extends RoomRequestBaseDto {
   @ApiProperty({ description: 'Array of booking IDs for auto assignment' })
   @IsArray()
   @IsUUID(undefined, { each: true })
-  bookingIds: string[];
+  bookings: string[];
 
   @ApiPropertyOptional({ description: 'Assignment strategy', enum: ['first_available', 'best_match', 'revenue_optimize', 'guest_preference'] })
   @IsOptional()

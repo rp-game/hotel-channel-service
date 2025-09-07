@@ -3,6 +3,7 @@ import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom, Observable } from 'rxjs';
 import { fromZonedTime } from 'date-fns-tz';
 import { BOOKING_SERVICE, CRM_SERVICE, SERVICES } from '../config/services';
+import { natsMessageError, natsMessageSuccess, NatsResponse } from '../common/utils/nats-response.util';
 // All DTOs are now defined locally to match NATS handlers
 // Import the external DTOs for type compatibility
 import {
@@ -11,15 +12,7 @@ import {
 } from './dto/guest-services-request.dto';
 import { GetAmenityRequestsQueryDto, GetServicesQueryDto } from './dto/guest-services-query.dto';
 
-// NATS Response Types from booking service
-export interface NatsResponse<T> {
-  success: boolean;
-  data?: T;
-  error?: {
-    vi: string;
-    en: string;
-  };
-}
+// Using common NatsResponse interface from utils
 
 // DTOs matching booking service NATS handlers
 interface FindAmenityRequestsDto {
@@ -45,9 +38,6 @@ interface CreateAmenityRequestDto {
   requestedTime?: string;
   specialInstructions?: string;
   estimatedCost?: number;
-  requestCategory?: string;
-  requestDescription?: string;
-  requestedBy?: string;
 }
 
 // Special request processing DTOs
@@ -177,14 +167,28 @@ export interface AmenityRequestResponse {
   id: string;
   tenantId: string;
   hotelId: string;
+  roomId?: string;
+  guestId?: string;
+  guestName?: string;
+  roomNumber?: string;
   bookingId?: string;
-  requestCategory: string;
-  requestDescription: string;
-  status: string;
-  priority: string;
+  amenityType: string;
+  description: string;
+  status: 'PENDING' | 'ASSIGNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  requestedTime?: string;
+  specialInstructions?: string;
+  estimatedCost?: number;
+  actualCost?: number;
   assignedTo?: string;
-  createdAt: Date;
-  updatedAt: Date;
+  assignedStaff?: {
+    id: string;
+    name: string;
+    department: string;
+  };
+  createdAt: Date | string;
+  updatedAt: Date | string;
+  completedAt?: string;
 }
 
 export interface PaginatedAmenityResponse {
@@ -202,14 +206,19 @@ export interface ServiceResponse {
   tenantId: string;
   hotelId: string;
   serviceName: string;
+  description?: string;
   serviceType?: string;
   category?: string;
-  basePrice?: number;
+  basePrice: number;
   price?: number;
+  duration?: number;
+  maxCapacity?: number;
+  availableSlots?: string[];
+  requiredEquipment?: string[];
   isActive: boolean;
   operatingHours?: string;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: Date | string;
+  updatedAt: Date | string;
 }
 
 export interface ServiceBookingResponse {
@@ -217,13 +226,22 @@ export interface ServiceBookingResponse {
   tenantId: string;
   hotelId: string;
   serviceId: string;
+  serviceName?: string;
+  guestId?: string;
+  guestName?: string;
+  roomId?: string;
+  roomNumber?: string;
   bookingId?: string;
-  status: string;
-  requestedDate: Date;
+  bookingDateTime: string;
+  numberOfGuests?: number;
+  status: 'PENDING' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+  totalPrice?: number;
+  specialRequests?: string;
+  requestedDate?: Date | string;
   estimatedCost?: number;
   actualCost?: number;
-  createdAt: Date;
-  updatedAt: Date;
+  createdAt: Date | string;
+  updatedAt: Date | string;
 }
 
 // Specific response types for different services
@@ -231,12 +249,27 @@ export interface AmenityRequest {
   id: string;
   tenantId: string;
   hotelId: string;
-  requestCategory: string;
-  requestDescription: string;
-  status: string;
+  roomId: string;
+  guestId: string;
+  guestName?: string;
+  roomNumber?: string;
+  amenityType: string;
+  description: string;
+  status: 'PENDING' | 'ASSIGNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+  priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  requestedTime?: string;
+  specialInstructions?: string;
+  estimatedCost?: number;
+  actualCost?: number;
   assignedTo?: string;
+  assignedStaff?: {
+    id: string;
+    name: string;
+    department: string;
+  };
   createdAt: string;
   updatedAt: string;
+  completedAt?: string;
 }
 
 export interface Service {
@@ -582,17 +615,19 @@ export class GuestServicesService {
         : null;
 
       // Combine request details with preferences
-      return {
+      const suggestionsData = {
         request,
         preferences: customerPrefs,
         suggestions: this.generatePreferencesSuggestions(request, customerPrefs?.data || []),
       };
+      
+      return natsMessageSuccess(suggestionsData);
     } catch (error) {
       this.logger.error(
         `Failed to get preferences suggestions for request ${id}: ${(error as Error).message}`,
         (error as Error).stack,
       );
-      throw error;
+      return natsMessageError(error, 'Failed to get preferences suggestions');
     }
   }
 
@@ -614,10 +649,7 @@ export class GuestServicesService {
     }> = [];
 
     if (request?.data) {
-      const category =
-        request.data.requestCategory ||
-        (request.data as AmenityRequestResponse & { amenityType?: string }).amenityType ||
-        'GENERAL';
+      const category = request.data.amenityType || 'GENERAL';
       const relevantPrefs = preferences.filter((pref) => this.isPreferenceRelevant(pref.preferenceType, category));
 
       for (const pref of relevantPrefs) {
@@ -633,7 +665,7 @@ export class GuestServicesService {
     return suggestions.sort((a, b) => b.priority - a.priority);
   }
 
-  private isPreferenceRelevant(preferenceType: string, requestCategory: string): boolean {
+  private isPreferenceRelevant(preferenceType: string, amenityType: string): boolean {
     const relevanceMap = {
       ROOM_PREFERENCE: ['ROOM_TYPE', 'FLOOR_PREFERENCE', 'BED_TYPE', 'ROOM_TEMPERATURE'],
       ACCESSIBILITY_NEEDS: ['ACCESSIBILITY_NEEDS'],
@@ -644,7 +676,7 @@ export class GuestServicesService {
       SERVICES: ['SERVICES'],
     };
 
-    return relevanceMap[requestCategory]?.includes(preferenceType) || false;
+    return relevanceMap[amenityType]?.includes(preferenceType) || false;
   }
 
   // Service Booking methods - delegate to booking service
@@ -665,7 +697,7 @@ export class GuestServicesService {
       );
     } catch (error) {
       this.logger.error(`Failed to get services: ${(error as Error).message}`, (error as Error).stack);
-      throw error;
+      return natsMessageError(error, 'Failed to get services');
     }
   }
 
@@ -730,7 +762,7 @@ export class GuestServicesService {
       );
     } catch (error) {
       this.logger.error(`Failed to get service stats: ${(error as Error).message}`, (error as Error).stack);
-      throw error;
+      return natsMessageError(error, 'Failed to get service stats');
     }
   }
 
@@ -921,7 +953,7 @@ export class GuestServicesService {
       );
     } catch (error) {
       this.logger.error(`Failed to get service booking stats: ${(error as Error).message}`, (error as Error).stack);
-      throw error;
+      return natsMessageError(error, 'Failed to get service booking stats');
     }
   }
 
@@ -1023,7 +1055,7 @@ export class GuestServicesService {
       // Map backend fields to frontend expectations
       if (result?.data && result.data.price !== undefined) {
         const serviceData = result.data;
-        (serviceData as ServiceResponse & { basePrice?: number }).basePrice = serviceData.price;
+        (serviceData as ServiceResponse & { basePrice?: number }).basePrice = serviceData.price ?? 0;
         delete (serviceData as ServiceResponse & { price?: number }).price;
       }
 
@@ -1091,7 +1123,7 @@ export class GuestServicesService {
       // Map backend fields to frontend expectations
       if (result?.data && result.data.price !== undefined) {
         const serviceData = result.data as ServiceResponse & { basePrice?: number; category?: string };
-        serviceData.basePrice = serviceData.price;
+        serviceData.basePrice = serviceData.price ?? 0;
         delete serviceData.price;
       }
       if (result?.data && result.data.serviceType !== undefined) {
@@ -1137,7 +1169,7 @@ export class GuestServicesService {
       // Map backend fields to frontend expectations
       if (result?.data && result.data.price !== undefined) {
         const serviceData = result.data as ServiceResponse & { basePrice?: number; category?: string };
-        serviceData.basePrice = serviceData.price;
+        serviceData.basePrice = serviceData.price ?? 0;
         delete serviceData.price;
       }
       if (result?.data && result.data.serviceType !== undefined) {

@@ -46,7 +46,7 @@ export class HotelOperationSettingsDto {
   @IsString()
   checkOutTime?: string;
 
-  @ApiPropertyOptional({ description: 'Hotel timezone', example: 'UTC' })
+  @ApiPropertyOptional({ description: 'Hotel timezone', example: 'Asia/Ho_Chi_Minh' })
   @IsOptional()
   @IsString()
   timezone?: string;

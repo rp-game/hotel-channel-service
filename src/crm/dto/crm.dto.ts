@@ -628,3 +628,39 @@ export class CreateLoyaltyTransactionDto {
   @IsDateString()
   expirationDate?: Date;
 }
+
+// Simple loyalty enrollment DTO for frontend
+export class EnrollLoyaltyMemberDto {
+  @ApiProperty({ description: 'Loyalty Program ID' })
+  @IsUUID()
+  @IsNotEmpty()
+  programId: string;
+
+  @ApiPropertyOptional({ description: 'Initial points to award', default: 0 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  initialPoints?: number;
+
+  @ApiPropertyOptional({ description: 'Customer ID - if not provided, will create new customer' })
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
+
+  @ApiPropertyOptional({ description: 'Customer email for new customer creation' })
+  @IsOptional()
+  @IsEmail()
+  customerEmail?: string;
+
+  @ApiPropertyOptional({ description: 'Customer first name for new customer creation' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  customerFirstName?: string;
+
+  @ApiPropertyOptional({ description: 'Customer last name for new customer creation' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  customerLastName?: string;
+}

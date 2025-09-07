@@ -158,10 +158,23 @@ export interface UpdateBookingRequest {
 
 export interface CheckInRequest {
   tenantId?: string;
-  roomId?: string;
+  hotelId?: string;
+  actualCheckInTime?: string;
+  keyCardNumbers?: string;
+  depositAmount?: number;
   notes?: string;
   checkedInBy?: string;
-  actualCheckInTime?: string;
+  primaryGuest?: {
+    fullName: string;
+    email?: string;
+    phone?: string;
+    nationality?: string;
+    address?: string;
+    idType?: string;
+    idNumber?: string;
+    dateOfBirth?: string;
+  };
+  additionalGuests?: any[];
 }
 
 export interface CheckOutRequest {
@@ -258,8 +271,8 @@ export class BookingService {
     >('booking.find_all', params);
   }
 
-  findBookingById(id: string): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<NatsResponse<Booking>, { id: string }>('booking.find_by_id', { id });
+  findBookingById(id: string, tenantId: string, hotelId: string): Observable<NatsResponse<Booking>> {
+    return this.natsClient.send<NatsResponse<Booking>, { id: string; tenantId: string; hotelId: string }>('booking.find_one', { id, tenantId, hotelId });
   }
 
   updateBooking(id: string, updateData: UpdateBookingRequest): Observable<NatsResponse<Booking>> {
@@ -340,7 +353,7 @@ export class BookingService {
         page?: number;
         limit?: number;
       }
-    >('booking.pending_checkins', params);
+    >('booking.checkins.pending', params);
   }
 
   // Booking Conflicts

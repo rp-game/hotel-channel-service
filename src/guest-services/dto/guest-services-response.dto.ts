@@ -68,116 +68,73 @@ export class AmenityRequestDto {
   completedAt?: string;
 }
 
-export class CreateAmenityRequestResponseDto extends GuestServicesBaseResponseDto {
+export class CreateAmenityRequestResponseDto {
   @ApiProperty({ type: AmenityRequestDto, description: 'Created amenity request data' })
   data: AmenityRequestDto;
 }
 
-export class AmenityRequestListResponseDto extends GuestServicesBaseResponseDto {
+export class AmenityRequestListResponseDto {
   @ApiProperty({ type: [AmenityRequestDto], description: 'List of amenity requests' })
   data: AmenityRequestDto[];
 
-  @ApiProperty({ description: 'Total count' })
-  totalCount: number;
-
-  @ApiProperty({ description: 'Current page' })
-  currentPage: number;
-
-  @ApiProperty({ description: 'Items per page' })
-  limit: number;
+  @ApiProperty({ description: 'Pagination information' })
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 }
 
-export class UpdateAmenityRequestResponseDto extends GuestServicesBaseResponseDto {
+export class UpdateAmenityRequestResponseDto {
   @ApiProperty({ type: AmenityRequestDto, description: 'Updated amenity request data' })
   data: AmenityRequestDto;
 }
 
-export class AssignAmenityRequestResponseDto extends GuestServicesBaseResponseDto {
-  @ApiProperty({ description: 'Assignment result' })
-  data: {
-    requestId: string;
-    assignedTo: string;
-    assignedStaffName: string;
-    assignmentDate: string;
-    estimatedCompletionTime?: string;
-  };
+export class AssignAmenityRequestResponseDto {
+  @ApiProperty({ type: AmenityRequestDto, description: 'Updated amenity request with assignment' })
+  data: AmenityRequestDto;
 }
 
-export class CompleteAmenityRequestResponseDto extends GuestServicesBaseResponseDto {
-  @ApiProperty({ description: 'Completion result' })
-  data: {
-    requestId: string;
-    completedAt: string;
-    completedBy: string;
-    actualCost?: number;
-    qualityRating?: number;
-    completionNotes?: string;
-  };
+export class CompleteAmenityRequestResponseDto {
+  @ApiProperty({ type: AmenityRequestDto, description: 'Completed amenity request data' })
+  data: AmenityRequestDto;
 }
 
-export class CancelAmenityRequestResponseDto extends GuestServicesBaseResponseDto {
-  @ApiProperty({ description: 'Cancellation result' })
-  data: {
-    requestId: string;
-    cancelledAt: string;
-    cancelledBy: string;
-    reason: string;
-    refundAmount?: number;
-  };
+export class CancelAmenityRequestResponseDto {
+  @ApiProperty({ type: AmenityRequestDto, description: 'Cancelled amenity request data' })
+  data: AmenityRequestDto;
 }
 
-export class FeasibilityAssessmentResponseDto extends GuestServicesBaseResponseDto {
+export class FeasibilityAssessmentResponseDto {
   @ApiProperty({ description: 'Feasibility assessment result' })
   data: {
-    requestId: string;
-    assessment: 'FEASIBLE' | 'NOT_FEASIBLE' | 'NEEDS_APPROVAL';
-    assessedBy: string;
-    assessmentDate: string;
-    estimatedCost?: number;
-    estimatedTime?: number;
-    notes?: string;
+    success: boolean;
+    message: string;
   };
 }
 
-export class QualityCheckResponseDto extends GuestServicesBaseResponseDto {
+export class QualityCheckResponseDto {
   @ApiProperty({ description: 'Quality check result' })
   data: {
-    requestId: string;
-    result: 'PASSED' | 'FAILED' | 'NEEDS_REVISION';
-    qualityScore?: number;
-    checkedBy: string;
-    checkDate: string;
-    qualityNotes?: string;
-    improvementsRequired?: string[];
+    success: boolean;
+    message: string;
   };
 }
 
-export class GuestApprovalResponseDto extends GuestServicesBaseResponseDto {
+export class GuestApprovalResponseDto {
   @ApiProperty({ description: 'Guest approval request result' })
   data: {
-    requestId: string;
-    approvalRequestSent: boolean;
-    approvalMessage: string;
-    approvalOptions?: string[];
-    approvalDeadline?: string;
-    sentAt: string;
+    success: boolean;
+    message: string;
   };
 }
 
-export class DepartmentCoordinationResponseDto extends GuestServicesBaseResponseDto {
+export class DepartmentCoordinationResponseDto {
   @ApiProperty({ description: 'Department coordination result' })
   data: {
-    requestId: string;
-    coordinatedDepartments: string[];
-    coordinationMessage: string;
-    coordinationDate: string;
-    coordinationDeadline?: string;
-    responses: Array<{
-      department: string;
-      response: 'PENDING' | 'CONFIRMED' | 'DECLINED';
-      responseDate?: string;
-      notes?: string;
-    }>;
+    success: boolean;
+    message: string;
   };
 }
 
@@ -185,17 +142,29 @@ export class BookingServiceDto {
   @ApiProperty({ description: 'Service ID' })
   id: string;
 
+  @ApiProperty({ description: 'Tenant ID' })
+  tenantId: string;
+
+  @ApiProperty({ description: 'Hotel ID' })
+  hotelId: string;
+
   @ApiProperty({ description: 'Service name' })
   serviceName: string;
 
   @ApiProperty({ description: 'Description' })
-  description: string;
+  description?: string;
+
+  @ApiProperty({ description: 'Service type' })
+  serviceType?: string;
 
   @ApiProperty({ description: 'Category' })
-  category: string;
+  category?: string;
 
   @ApiProperty({ description: 'Base price' })
   basePrice: number;
+
+  @ApiProperty({ description: 'Price' })
+  price?: number;
 
   @ApiProperty({ description: 'Duration in minutes' })
   duration?: number;
@@ -212,24 +181,30 @@ export class BookingServiceDto {
   @ApiProperty({ description: 'Is active' })
   isActive: boolean;
 
+  @ApiProperty({ description: 'Operating hours' })
+  operatingHours?: string;
+
   @ApiProperty({ description: 'Created at' })
   createdAt: string;
+
+  @ApiProperty({ description: 'Updated at' })
+  updatedAt: string;
 }
 
-export class CreateBookingServiceResponseDto extends GuestServicesBaseResponseDto {
+export class CreateBookingServiceResponseDto {
   @ApiProperty({ type: BookingServiceDto, description: 'Created service data' })
   data: BookingServiceDto;
 }
 
-export class BookingServiceListResponseDto extends GuestServicesBaseResponseDto {
+export class BookingServiceListResponseDto {
   @ApiProperty({ type: [BookingServiceDto], description: 'List of services' })
   data: BookingServiceDto[];
 
   @ApiProperty({ description: 'Total count' })
-  totalCount: number;
+  totalCount?: number;
 }
 
-export class UpdateBookingServiceResponseDto extends GuestServicesBaseResponseDto {
+export class UpdateBookingServiceResponseDto {
   @ApiProperty({ type: BookingServiceDto, description: 'Updated service data' })
   data: BookingServiceDto;
 }
@@ -238,23 +213,32 @@ export class ServiceBookingDto {
   @ApiProperty({ description: 'Booking ID' })
   id: string;
 
+  @ApiProperty({ description: 'Tenant ID' })
+  tenantId: string;
+
+  @ApiProperty({ description: 'Hotel ID' })
+  hotelId: string;
+
   @ApiProperty({ description: 'Service ID' })
   serviceId: string;
 
   @ApiProperty({ description: 'Service name' })
-  serviceName: string;
+  serviceName?: string;
 
   @ApiProperty({ description: 'Guest ID' })
-  guestId: string;
+  guestId?: string;
 
   @ApiProperty({ description: 'Guest name' })
-  guestName: string;
+  guestName?: string;
 
   @ApiProperty({ description: 'Room ID' })
-  roomId: string;
+  roomId?: string;
 
   @ApiProperty({ description: 'Room number' })
-  roomNumber: string;
+  roomNumber?: string;
+
+  @ApiProperty({ description: 'Booking ID reference' })
+  bookingId?: string;
 
   @ApiProperty({ description: 'Booking date and time' })
   bookingDateTime: string;
@@ -266,10 +250,16 @@ export class ServiceBookingDto {
   status: 'PENDING' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 
   @ApiProperty({ description: 'Total price' })
-  totalPrice: number;
+  totalPrice?: number;
 
   @ApiProperty({ description: 'Special requests' })
   specialRequests?: string;
+
+  @ApiProperty({ description: 'Estimated cost' })
+  estimatedCost?: number;
+
+  @ApiProperty({ description: 'Actual cost' })
+  actualCost?: number;
 
   @ApiProperty({ description: 'Created at' })
   createdAt: string;
@@ -278,20 +268,20 @@ export class ServiceBookingDto {
   updatedAt: string;
 }
 
-export class CreateServiceBookingResponseDto extends GuestServicesBaseResponseDto {
+export class CreateServiceBookingResponseDto {
   @ApiProperty({ type: ServiceBookingDto, description: 'Created service booking data' })
   data: ServiceBookingDto;
 }
 
-export class ServiceBookingListResponseDto extends GuestServicesBaseResponseDto {
+export class ServiceBookingListResponseDto {
   @ApiProperty({ type: [ServiceBookingDto], description: 'List of service bookings' })
   data: ServiceBookingDto[];
 
   @ApiProperty({ description: 'Total count' })
-  totalCount: number;
+  totalCount?: number;
 }
 
-export class UpdateServiceBookingResponseDto extends GuestServicesBaseResponseDto {
+export class UpdateServiceBookingResponseDto {
   @ApiProperty({ type: ServiceBookingDto, description: 'Updated service booking data' })
   data: ServiceBookingDto;
 }
@@ -300,17 +290,38 @@ export class GuestServiceDto {
   @ApiProperty({ description: 'Service ID' })
   id: string;
 
+  @ApiProperty({ description: 'Tenant ID' })
+  tenantId: string;
+
+  @ApiProperty({ description: 'Hotel ID' })
+  hotelId: string;
+
   @ApiProperty({ description: 'Service name' })
   serviceName: string;
 
   @ApiProperty({ description: 'Description' })
-  description: string;
+  description?: string;
 
   @ApiProperty({ description: 'Category' })
-  category: string;
+  category?: string;
 
   @ApiProperty({ description: 'Base price' })
   basePrice: number;
+
+  @ApiProperty({ description: 'Price' })
+  price?: number;
+
+  @ApiProperty({ description: 'Duration' })
+  duration?: number;
+
+  @ApiProperty({ description: 'Max capacity' })
+  maxCapacity?: number;
+
+  @ApiProperty({ description: 'Available slots' })
+  availableSlots?: string[];
+
+  @ApiProperty({ description: 'Required equipment' })
+  requiredEquipment?: string[];
 
   @ApiProperty({ description: 'Service type' })
   serviceType?: 'ROOM_SERVICE' | 'CONCIERGE' | 'TRANSPORTATION' | 'WELLNESS' | 'DINING' | 'ENTERTAINMENT';
@@ -318,24 +329,30 @@ export class GuestServiceDto {
   @ApiProperty({ description: 'Is active' })
   isActive: boolean;
 
+  @ApiProperty({ description: 'Operating hours' })
+  operatingHours?: string;
+
   @ApiProperty({ description: 'Created at' })
   createdAt: string;
+
+  @ApiProperty({ description: 'Updated at' })
+  updatedAt: string;
 }
 
-export class CreateGuestServiceResponseDto extends GuestServicesBaseResponseDto {
+export class CreateGuestServiceResponseDto {
   @ApiProperty({ type: GuestServiceDto, description: 'Created guest service data' })
   data: GuestServiceDto;
 }
 
-export class GuestServiceListResponseDto extends GuestServicesBaseResponseDto {
+export class GuestServiceListResponseDto {
   @ApiProperty({ type: [GuestServiceDto], description: 'List of guest services' })
   data: GuestServiceDto[];
 
   @ApiProperty({ description: 'Total count' })
-  totalCount: number;
+  totalCount?: number;
 }
 
-export class UpdateGuestServiceResponseDto extends GuestServicesBaseResponseDto {
+export class UpdateGuestServiceResponseDto {
   @ApiProperty({ type: GuestServiceDto, description: 'Updated guest service data' })
   data: GuestServiceDto;
 }
