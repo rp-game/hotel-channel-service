@@ -1,5 +1,19 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsUUID, IsOptional, IsBoolean, IsDateString, IsEmail, IsEnum, IsArray, IsNumber, IsObject, Min, Max, ValidateNested } from 'class-validator';
+import {
+  IsString,
+  IsUUID,
+  IsOptional,
+  IsBoolean,
+  IsDateString,
+  IsEmail,
+  IsEnum,
+  IsArray,
+  IsNumber,
+  IsObject,
+  Min,
+  Max,
+  ValidateNested,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 // Marketing DTOs
@@ -53,6 +67,11 @@ export class CreateEmailCampaignDto {
   senderName?: string;
 }
 
+export class EmailCampaignDto extends CreateEmailCampaignDto {
+  @ApiProperty({ description: 'Campaign ID' })
+  @IsString()
+  id: string;
+}
 export class CreateSMSCampaignDto {
   @ApiProperty({ description: 'Campaign name' })
   @IsString()
@@ -289,7 +308,10 @@ export class UpdateLoyaltyCampaignDto {
   @IsString()
   description?: string;
 
-  @ApiPropertyOptional({ description: 'Campaign type', enum: ['POINTS_BONUS', 'TIER_PROMOTION', 'ANNIVERSARY', 'REFERRAL'] })
+  @ApiPropertyOptional({
+    description: 'Campaign type',
+    enum: ['POINTS_BONUS', 'TIER_PROMOTION', 'ANNIVERSARY', 'REFERRAL'],
+  })
   @IsOptional()
   @IsEnum(['POINTS_BONUS', 'TIER_PROMOTION', 'ANNIVERSARY', 'REFERRAL'])
   campaignType?: string;

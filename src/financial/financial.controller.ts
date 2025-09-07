@@ -1,11 +1,11 @@
-import { 
-  Controller, 
-  Get, 
-  Post, 
-  Body, 
-  Patch, 
-  Param, 
-  Delete, 
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
   Query,
   UseGuards,
   Req,
@@ -13,14 +13,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { 
-  ApiTags, 
-  ApiOperation, 
-  ApiResponse, 
-  ApiQuery, 
-  ApiParam, 
-  ApiBearerAuth 
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { FinancialService } from './financial.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
@@ -49,7 +42,7 @@ import {
   GetInvoiceQueryDto,
   UpdateInvoiceQueryDto,
   DeleteInvoiceQueryDto,
-  MarkInvoiceAsPaidQueryDto
+  MarkInvoiceAsPaidQueryDto,
 } from './dto/financial-query.dto';
 import {
   CreateInvoiceResponseDto,
@@ -67,7 +60,7 @@ import {
   AdditionalServiceResponseDto,
   CreateServiceBookingResponseDto,
   ServiceBookingListResponseDto,
-  ServiceBookingResponseDto
+  ServiceBookingResponseDto,
 } from './dto/financial-response.dto';
 import {
   CreateInvoiceDto,
@@ -75,7 +68,7 @@ import {
   CreateServiceDto,
   UpdateServiceDto,
   CreateServiceBookingDto,
-  UpdateServiceBookingDto
+  UpdateServiceBookingDto,
 } from './dto/financial-request.dto';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 
@@ -86,7 +79,7 @@ import { handleNatsResponse } from '../common/utils/nats-response.util';
 export class FinancialController {
   constructor(private readonly financialService: FinancialService) {}
 
-  private getTenantAndHotelId(req: any, queryOrBody: any): { tenantId: string, hotelId: string } {
+  private getTenantAndHotelId(req: any, queryOrBody: any): { tenantId: string; hotelId: string } {
     const tenantId = queryOrBody.tenantId || req.user?.tenantId;
     const hotelId = queryOrBody.hotelId || req.user?.hotelId;
     return { tenantId, hotelId };
@@ -100,7 +93,7 @@ export class FinancialController {
   @Action(CasbinAction.CREATE)
   async createInvoice(@Body() invoiceData: CreateInvoiceDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, invoiceData);
-    
+
     // Map DTO to FinancialInvoice format
     const mappedInvoiceData = {
       tenantId,
@@ -115,28 +108,37 @@ export class FinancialController {
       dueDate: invoiceData.dueDate,
       paidDate: undefined,
       paidAmount: undefined,
-      items: invoiceData.items?.map(item => ({
-        id: crypto.randomUUID(),
-        description: item.description,
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
-        totalPrice: item.totalPrice
-      })) || [],
-      taxes: invoiceData.taxAmount ? [{
-        id: crypto.randomUUID(),
-        name: 'VAT',
-        rate: 10, // Default 10% VAT
-        amount: invoiceData.taxAmount
-      }] : [],
-      discounts: invoiceData.discountAmount ? [{
-        id: crypto.randomUUID(),
-        name: 'Discount',
-        type: 'fixed' as const,
-        value: invoiceData.discountAmount,
-        amount: invoiceData.discountAmount
-      }] : []
+      items:
+        invoiceData.items?.map((item) => ({
+          id: crypto.randomUUID(),
+          description: item.description,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          totalPrice: item.totalPrice,
+        })) || [],
+      taxes: invoiceData.taxAmount
+        ? [
+            {
+              id: crypto.randomUUID(),
+              name: 'VAT',
+              rate: 10, // Default 10% VAT
+              amount: invoiceData.taxAmount,
+            },
+          ]
+        : [],
+      discounts: invoiceData.discountAmount
+        ? [
+            {
+              id: crypto.randomUUID(),
+              name: 'Discount',
+              type: 'fixed' as const,
+              value: invoiceData.discountAmount,
+              amount: invoiceData.discountAmount,
+            },
+          ]
+        : [],
     };
-    
+
     const response = await this.financialService.createInvoice(mappedInvoiceData);
     return handleNatsResponse(response, 'Failed to create invoice', HttpStatus.BAD_REQUEST);
   }
@@ -183,11 +185,7 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'Invoice details', type: InvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.READ)
-  async getInvoice(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Query() query: BaseFinancialQueryDto,
-    @Req() req: any
-  ) {
+  async getInvoice(@Param('id', ParseUUIDPipe) id: string, @Query() query: BaseFinancialQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.financialService.getInvoice(id, { ...query, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to get invoice', HttpStatus.NOT_FOUND);
@@ -205,10 +203,10 @@ export class FinancialController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() invoiceData: UpdateInvoiceDto,
     @Query() query: BaseFinancialQueryDto,
-    @Req() req: any
+    @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, { ...query, ...invoiceData });
-    
+
     // Map status to proper enum type if provided
     const mappedUpdateData = {
       tenantId: invoiceData.tenantId,
@@ -219,18 +217,20 @@ export class FinancialController {
       taxAmount: invoiceData.taxAmount,
       discountAmount: invoiceData.discountAmount,
       dueDate: invoiceData.dueDate,
-      items: invoiceData.items?.map(item => ({
+      items: invoiceData.items?.map((item) => ({
         id: crypto.randomUUID(),
         description: item.description,
         quantity: item.quantity,
         unitPrice: item.unitPrice,
-        totalPrice: item.totalPrice
+        totalPrice: item.totalPrice,
       })),
       notes: invoiceData.notes,
       updatedBy: invoiceData.updatedBy,
-      ...(invoiceData.status && { status: invoiceData.status as 'draft' | 'pending' | 'paid' | 'cancelled' | 'overdue' })
+      ...(invoiceData.status && {
+        status: invoiceData.status as 'draft' | 'pending' | 'paid' | 'cancelled' | 'overdue',
+      }),
     };
-    
+
     const response = await this.financialService.updateInvoice(id, mappedUpdateData, { ...query, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to update invoice', HttpStatus.BAD_REQUEST);
   }
@@ -244,11 +244,7 @@ export class FinancialController {
   @ApiResponse({ status: 204, description: 'Invoice deleted successfully', type: DeleteInvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.DELETE)
-  async deleteInvoice(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Query() query: BaseFinancialQueryDto,
-    @Req() req: any
-  ) {
+  async deleteInvoice(@Param('id', ParseUUIDPipe) id: string, @Query() query: BaseFinancialQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.financialService.deleteInvoice(id, { ...query, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to delete invoice', HttpStatus.BAD_REQUEST);
@@ -266,7 +262,7 @@ export class FinancialController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body('paidAmount') paidAmount: number,
     @Query() query: BaseFinancialQueryDto,
-    @Req() req: any
+    @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.financialService.markInvoiceAsPaid(id, paidAmount, { ...query, tenantId, hotelId });
@@ -281,31 +277,41 @@ export class FinancialController {
   @Action(CasbinAction.CREATE)
   async createAdditionalService(@Body() serviceData: CreateServiceDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, serviceData);
-    
+
     // Map category from DTO enum to ServiceCategory enum
     const categoryMapping: Record<string, string> = {
-      'spa': 'SPA_WELLNESS',
-      'restaurant': 'FOOD_BEVERAGE', 
-      'transport': 'TRANSPORTATION',
-      'laundry': 'LAUNDRY_CLEANING',
-      'tour': 'ENTERTAINMENT',
-      'other': 'OTHER'
+      spa: 'SPA_WELLNESS',
+      restaurant: 'FOOD_BEVERAGE',
+      transport: 'TRANSPORTATION',
+      laundry: 'LAUNDRY_CLEANING',
+      tour: 'ENTERTAINMENT',
+      other: 'OTHER',
     };
-    
+
     // Map DTO to AdditionalService format
     const mappedServiceData = {
       tenantId,
       hotelId,
       name: serviceData.serviceName, // Map serviceName to name
       description: serviceData.description,
-      category: categoryMapping[serviceData.category] as 'ROOM_SERVICE' | 'SPA_WELLNESS' | 'TRANSPORTATION' | 'FOOD_BEVERAGE' | 'LAUNDRY_CLEANING' | 'BUSINESS_SERVICES' | 'ENTERTAINMENT' | 'CONCIERGE' | 'PET_SERVICES' | 'OTHER',
+      category: categoryMapping[serviceData.category] as
+        | 'ROOM_SERVICE'
+        | 'SPA_WELLNESS'
+        | 'TRANSPORTATION'
+        | 'FOOD_BEVERAGE'
+        | 'LAUNDRY_CLEANING'
+        | 'BUSINESS_SERVICES'
+        | 'ENTERTAINMENT'
+        | 'CONCIERGE'
+        | 'PET_SERVICES'
+        | 'OTHER',
       price: serviceData.basePrice, // Map basePrice to price
       currency: 'VND', // Default currency
       duration: serviceData.durationMinutes,
       isActive: serviceData.isActive ?? true,
-      availableHours: undefined // DTO doesn't have this field
+      availableHours: undefined, // DTO doesn't have this field
     };
-    
+
     const response = await this.financialService.createAdditionalService(mappedServiceData);
     return handleNatsResponse(response, 'Failed to create additional service', HttpStatus.BAD_REQUEST);
   }
@@ -363,7 +369,11 @@ export class FinancialController {
   async getAdditionalServicesDashboard(@Query() query: GetAdditionalServicesDashboardQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.financialService.getAdditionalServicesDashboard({ tenantId, hotelId });
-    return handleNatsResponse(response, 'Failed to get additional services dashboard', HttpStatus.INTERNAL_SERVER_ERROR);
+    return handleNatsResponse(
+      response,
+      'Failed to get additional services dashboard',
+      HttpStatus.INTERNAL_SERVER_ERROR,
+    );
   }
 
   @Get('additional-services/:id')
@@ -377,7 +387,7 @@ export class FinancialController {
   async getAdditionalService(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: BaseFinancialQueryDto,
-    @Req() req: any
+    @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.financialService.getAdditionalService(id, { ...query, tenantId, hotelId });
@@ -396,20 +406,20 @@ export class FinancialController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() serviceData: UpdateServiceDto,
     @Query() query: BaseFinancialQueryDto,
-    @Req() req: any
+    @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, { ...query, ...serviceData });
-    
+
     // Map category from DTO enum to ServiceCategory enum if provided
     const categoryMapping: Record<string, string> = {
-      'spa': 'SPA_WELLNESS',
-      'restaurant': 'FOOD_BEVERAGE', 
-      'transport': 'TRANSPORTATION',
-      'laundry': 'LAUNDRY_CLEANING',
-      'tour': 'ENTERTAINMENT',
-      'other': 'OTHER'
+      spa: 'SPA_WELLNESS',
+      restaurant: 'FOOD_BEVERAGE',
+      transport: 'TRANSPORTATION',
+      laundry: 'LAUNDRY_CLEANING',
+      tour: 'ENTERTAINMENT',
+      other: 'OTHER',
     };
-    
+
     // Map DTO fields to service format
     const mappedUpdateData = {
       tenantId: serviceData.tenantId,
@@ -420,11 +430,27 @@ export class FinancialController {
       updatedBy: serviceData.updatedBy,
       ...(serviceData.serviceName && { name: serviceData.serviceName }), // Map serviceName to name if provided
       ...(serviceData.basePrice !== undefined && { price: serviceData.basePrice }), // Map basePrice to price if provided
-      ...(serviceData.category && { category: categoryMapping[serviceData.category] as 'ROOM_SERVICE' | 'SPA_WELLNESS' | 'TRANSPORTATION' | 'FOOD_BEVERAGE' | 'LAUNDRY_CLEANING' | 'BUSINESS_SERVICES' | 'ENTERTAINMENT' | 'CONCIERGE' | 'PET_SERVICES' | 'OTHER' }), // Map category to enum
-      ...(serviceData.durationMinutes !== undefined && { duration: serviceData.durationMinutes })
+      ...(serviceData.category && {
+        category: categoryMapping[serviceData.category] as
+          | 'ROOM_SERVICE'
+          | 'SPA_WELLNESS'
+          | 'TRANSPORTATION'
+          | 'FOOD_BEVERAGE'
+          | 'LAUNDRY_CLEANING'
+          | 'BUSINESS_SERVICES'
+          | 'ENTERTAINMENT'
+          | 'CONCIERGE'
+          | 'PET_SERVICES'
+          | 'OTHER',
+      }), // Map category to enum
+      ...(serviceData.durationMinutes !== undefined && { duration: serviceData.durationMinutes }),
     };
-    
-    const response = await this.financialService.updateAdditionalService(id, mappedUpdateData, { ...query, tenantId, hotelId });
+
+    const response = await this.financialService.updateAdditionalService(id, mappedUpdateData, {
+      ...query,
+      tenantId,
+      hotelId,
+    });
     return handleNatsResponse(response, 'Failed to update additional service', HttpStatus.BAD_REQUEST);
   }
 
@@ -440,7 +466,7 @@ export class FinancialController {
   async deleteAdditionalService(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: BaseFinancialQueryDto,
-    @Req() req: any
+    @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.financialService.deleteAdditionalService(id, { ...query, tenantId, hotelId });
@@ -450,12 +476,16 @@ export class FinancialController {
   // Service booking endpoints
   @Post('service-bookings')
   @ApiOperation({ summary: 'Create a new service booking' })
-  @ApiResponse({ status: 201, description: 'Service booking created successfully', type: CreateServiceBookingResponseDto })
+  @ApiResponse({
+    status: 201,
+    description: 'Service booking created successfully',
+    type: CreateServiceBookingResponseDto,
+  })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.CREATE)
   async createServiceBooking(@Body() bookingData: CreateServiceBookingDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, bookingData);
-    
+
     // Map DTO to ServiceBooking format
     const mappedBookingData = {
       tenantId,
@@ -469,9 +499,9 @@ export class FinancialController {
       requestedDate: bookingData.serviceDate, // Map serviceDate to requestedDate
       serviceTime: bookingData.serviceTime,
       specialRequests: bookingData.specialRequests,
-      status: (bookingData.status as 'pending' | 'confirmed' | 'cancelled' | 'completed') || 'pending' // Cast to proper enum with default
+      status: (bookingData.status as 'pending' | 'confirmed' | 'cancelled' | 'completed') || 'pending', // Cast to proper enum with default
     };
-    
+
     const response = await this.financialService.createServiceBooking(mappedBookingData);
     return handleNatsResponse(response, 'Failed to create service booking', HttpStatus.BAD_REQUEST);
   }
@@ -505,7 +535,7 @@ export class FinancialController {
   async getServiceBooking(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: BaseFinancialQueryDto,
-    @Req() req: any
+    @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.financialService.getServiceBooking(id, { ...query, tenantId, hotelId });
@@ -524,10 +554,10 @@ export class FinancialController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() bookingData: UpdateServiceBookingDto,
     @Query() query: BaseFinancialQueryDto,
-    @Req() req: any
+    @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, { ...query, ...bookingData });
-    
+
     // Map DTO fields to service format
     const mappedUpdateData = {
       tenantId: bookingData.tenantId,
@@ -537,10 +567,14 @@ export class FinancialController {
       ...(bookingData.participantCount !== undefined && { quantity: bookingData.participantCount }), // Map participantCount to quantity if provided
       ...(bookingData.totalPrice !== undefined && { unitPrice: bookingData.totalPrice }), // Map totalPrice to unitPrice if provided
       ...(bookingData.serviceDate && { requestedDate: bookingData.serviceDate }), // Map serviceDate to requestedDate if provided
-      ...(bookingData.status && { status: bookingData.status as 'pending' | 'confirmed' | 'cancelled' | 'completed' }) // Cast status to enum
+      ...(bookingData.status && { status: bookingData.status as 'pending' | 'confirmed' | 'cancelled' | 'completed' }), // Cast status to enum
     };
-    
-    const response = await this.financialService.updateServiceBooking(id, mappedUpdateData, { ...query, tenantId, hotelId });
+
+    const response = await this.financialService.updateServiceBooking(id, mappedUpdateData, {
+      ...query,
+      tenantId,
+      hotelId,
+    });
     return handleNatsResponse(response, 'Failed to update service booking', HttpStatus.BAD_REQUEST);
   }
 
@@ -556,11 +590,10 @@ export class FinancialController {
   async deleteServiceBooking(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: BaseFinancialQueryDto,
-    @Req() req: any
+    @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.financialService.deleteServiceBooking(id, { ...query, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to delete service booking', HttpStatus.BAD_REQUEST);
   }
-
 }

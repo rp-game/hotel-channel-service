@@ -1,57 +1,92 @@
 import { Injectable, Logger, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
+import { NatsResponse } from 'src/auth/auth.service';
+import { WeeklyTimelineResponseDto } from './dto/timeline-response.dto';
+interface WeeklyTimelineRequest {
+  hotelId: string;
+  startDate: string;
+  endDate: string;
+  timezone?: string;
+}
+
+export enum BookingStatus {
+  PENDING = 'PENDING',
+  CONFIRMED = 'CONFIRMED',
+  CHECKED_IN = 'CHECKED_IN',
+  CHECKED_OUT = 'CHECKED_OUT',
+  COMPLETED = 'COMPLETED',
+  CANCELLED = 'CANCELLED',
+  NO_SHOW = 'NO_SHOW',
+}
+
+export interface TimelineBlock {
+  id: string;
+  startTime: Date;
+  endTime: Date;
+  type: 'available' | 'pending' | 'confirmed' | 'occupied' | 'maintenance' | 'checkout_ready';
+  bookingId?: string;
+  guestName?: string;
+  status?: BookingStatus;
+  actions: string[];
+  bookingData?: any;
+}
+
+export interface RoomTimeline {
+  id: string;
+  number: string;
+  type: string;
+  floor: number;
+  timeline: TimelineBlock[];
+}
+interface WeeklyTimelineResponse {
+  rooms: RoomTimeline[];
+  currentTime: Date;
+  weekStart: Date;
+  weekEnd: Date;
+}
 
 @Injectable()
 export class TimelineService {
   private readonly logger = new Logger(TimelineService.name);
 
-  constructor(
-    @Inject('BOOKING_SERVICE') private readonly bookingClient: ClientProxy,
-  ) {}
+  constructor(@Inject('BOOKING_SERVICE') private readonly bookingClient: ClientProxy) {}
 
-  async getWeeklyTimeline(
-    hotelId: string,
-    startDate: string,
-    endDate: string,
-    timezone: string = 'UTC'
-  ) {
+  async getWeeklyTimeline(hotelId: string, startDate: string, endDate: string, timezone: string = 'Asia/Ho_Chi_Minh') {
     try {
       const timelineData = await firstValueFrom(
-        this.bookingClient.send('booking.timeline.weekly', {
-          hotelId,
-          startDate,
-          endDate,
-          timezone
-        })
+        this.bookingClient.send<NatsResponse<WeeklyTimelineResponseDto>, WeeklyTimelineRequest>(
+          'booking.timeline.weekly',
+          {
+            hotelId,
+            startDate,
+            endDate,
+            timezone,
+          },
+        ),
       );
 
       return timelineData;
     } catch (error) {
-      this.logger.error(`Failed to get weekly timeline: ${error.message}`);
+      this.logger.error(`Failed to get weekly timeline: ${(error as Error).message}`);
       throw error;
     }
   }
 
-  async performRoomAction(
-    roomId: string,
-    action: string,
-    bookingId?: string,
-    actionData?: any
-  ) {
+  async performRoomAction(roomId: string, action: string, bookingId?: string, actionData?: any) {
     try {
       const result = await firstValueFrom(
         this.bookingClient.send('booking.timeline.action', {
           roomId,
           action,
           bookingId,
-          actionData
-        })
+          actionData,
+        }),
       );
 
       return result;
     } catch (error) {
-      this.logger.error(`Failed to perform room action ${action}: ${error.message}`);
+      this.logger.error(`Failed to perform room action ${action}: ${(error as Error).message}`);
       throw error;
     }
   }
@@ -59,24 +94,27 @@ export class TimelineService {
   async getRoomDetails(roomId: string, date: string) {
     try {
       const roomDetails = await firstValueFrom(
-        this.bookingClient.send('booking.timeline.room-details', {
-          roomId,
-          date
-        })
+        this.bookingClient.send<NatsResponse<RoomTimeline>, { roomId: string; date: string }>(
+          'booking.timeline.room-details',
+          {
+            roomId,
+            date,
+          },
+        ),
       );
 
       return roomDetails;
     } catch (error) {
-      this.logger.error(`Failed to get room details: ${error.message}`);
+      this.logger.error(`Failed to get room details: ${(error as Error).message}`);
       throw error;
     }
   }
 
   // Helper method to get current week dates
-  getCurrentWeekDates(timezone: string = 'UTC') {
+  getCurrentWeekDates() {
     const now = new Date();
     const startOfWeek = new Date(now);
-    
+
     // Get Monday as start of week
     const dayOfWeek = now.getDay();
     const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
@@ -94,14 +132,14 @@ export class TimelineService {
   }
 
   // Helper method to navigate weeks
-  getWeekDates(weekOffset: number = 0, timezone: string = 'UTC') {
+  getWeekDates(weekOffset: number = 0) {
     const now = new Date();
     const startOfWeek = new Date(now);
-    
+
     // Get Monday as start of week
     const dayOfWeek = now.getDay();
     const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-    startOfWeek.setDate(now.getDate() - daysToMonday + (weekOffset * 7));
+    startOfWeek.setDate(now.getDate() - daysToMonday + weekOffset * 7);
     startOfWeek.setHours(0, 0, 0, 0);
 
     const endOfWeek = new Date(startOfWeek);

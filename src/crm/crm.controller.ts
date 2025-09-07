@@ -9,16 +9,14 @@ import {
   Param,
   Body,
   Query,
+  Req,
   UseGuards,
   HttpCode,
   HttpStatus,
   ParseUUIDPipe,
   BadRequestException,
-  NotFoundException,
-  ConflictException,
 } from '@nestjs/common';
-import { handleNatsResponse } from '../common/utils/nats-response.util';
-import { IsString, IsUUID, IsOptional, IsBoolean, IsDateString } from 'class-validator';
+import { handleNatsResponse, NatsResponse } from '../common/utils/nats-response.util';
 import { ClientProxy } from '@nestjs/microservices';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { firstValueFrom } from 'rxjs';
@@ -39,6 +37,7 @@ import {
   UpdateLoyaltyTierDto,
   CreateLoyaltyMemberDto,
   UpdateLoyaltyMemberDto,
+  EnrollLoyaltyMemberDto,
   CreateLoyaltyTransactionDto,
 } from './dto/crm.dto';
 
@@ -47,24 +46,8 @@ import {
   ListCustomersQueryDto,
   SearchCustomersQueryDto,
   ListInteractionsQueryDto,
-  ListLoyaltyProgramsQueryDto,
   ListLoyaltyMembersQueryDto,
   ListLoyaltyTransactionsQueryDto,
-  ListEmailCampaignsQueryDto,
-  ListSMSCampaignsQueryDto,
-  ListAutomationRulesQueryDto,
-  ListFeedbackQueryDto,
-  ListNPSResponsesQueryDto,
-  ListCustomerSegmentsQueryDto,
-  ListSegmentMembersQueryDto,
-  GetCustomerBookingsQueryDto,
-  GetCustomerInteractionsQueryDto,
-  GetCustomerAnalyticsQueryDto,
-  ExportCustomerAnalyticsQueryDto,
-  ListLoyaltyCampaignsQueryDto,
-  GetLoyaltyAnalyticsQueryDto,
-  GetGuestPreferencesQueryDto,
-  ManageLoyaltyCampaignQueryDto,
 } from './dto/crm-query.dto';
 
 // Import new Request DTOs
@@ -72,7 +55,6 @@ import {
   CreateEmailCampaignDto,
   CreateSMSCampaignDto,
   CreateAutomationRuleDto,
-  RespondToFeedbackDto,
   CreateCustomerSegmentDto,
   UpdateCustomerSegmentDto,
   CreateLoyaltyCampaignDto,
@@ -85,18 +67,14 @@ import {
 import {
   CustomerStatsDto,
   CustomersListResponseDto,
-  CustomerResponseDto,
   InteractionsListResponseDto,
-  InteractionResponseDto,
   LoyaltyProgramStatsDto,
   LoyaltyProgramsListResponseDto,
-  LoyaltyProgramResponseDto,
   LoyaltyTiersListResponseDto,
   LoyaltyMemberStatsDto,
   LoyaltyMembersListResponseDto,
-  LoyaltyMemberResponseDto,
+  LoyaltyMemberDto,
   LoyaltyTransactionsListResponseDto,
-  LoyaltyTransactionResponseDto,
   MarketingStatsDto,
   EmailCampaignsListResponseDto,
   SMSCampaignsListResponseDto,
@@ -115,8 +93,18 @@ import {
   LoyaltyCampaignStatsDto,
   PointsExpirationStatsDto,
   PointsExpirationNotificationResponseDto,
-  GuestPreferencesResponseDto,
-  CrmOperationResponseDto,
+  InteractionDto,
+  LoyaltyProgramDto,
+  LoyaltyTierDto,
+  CustomerDto,
+  LoyaltyTransactionDto,
+  EmailCampaignDto,
+  SMSCampaignDto,
+  AutomationRuleDto,
+  CustomerSegmentDto,
+  CustomerAnalyticsResponseDto,
+  LoyaltyCampaignDto,
+  GuestPreferencesDto,
 } from './dto/crm-response.dto';
 
 @ApiTags('CRM')
@@ -135,19 +123,18 @@ export class CrmController implements OnModuleInit {
     }
   }
 
-
   // --- Customers --- (Example, expand for all entities)
   @Post('customers')
   @Permissions('crm.customer.create')
   @ApiOperation({ summary: 'Create a new customer' })
-  @ApiResponse({ status: 201, description: 'Customer created successfully.', type: CustomerResponseDto })
+  @ApiResponse({ status: 201, description: 'Customer created successfully.', type: CustomerDto })
   async createCustomer(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createCustomerDto: CreateCustomerDto,
-  ): Promise<CustomerResponseDto> {
+  ): Promise<CustomerDto> {
     if (createCustomerDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
     const result = await firstValueFrom(
-      this.client.send<CustomerResponseDto, CreateCustomerDto>('crm.customer.create', createCustomerDto)
+      this.client.send<NatsResponse<CustomerDto>, CreateCustomerDto>('crm.customer.create', createCustomerDto),
     );
     return handleNatsResponse(result, 'Error creating customer', HttpStatus.BAD_REQUEST);
   }
@@ -158,7 +145,7 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({ status: 200, description: 'Customer statistics.', type: CustomerStatsDto })
   async getCustomerStats(@Param('tenantId', ParseUUIDPipe) tenantId: string): Promise<CustomerStatsDto> {
     const result = await firstValueFrom(
-      this.client.send<CustomerStatsDto, { tenantId: string }>('crm.customer.stats', { tenantId })
+      this.client.send<NatsResponse<CustomerStatsDto>, { tenantId: string }>('crm.customer.stats', { tenantId }),
     );
     return handleNatsResponse(result, 'Error getting customer statistics', HttpStatus.BAD_REQUEST);
   }
@@ -169,7 +156,9 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({ status: 200, description: 'List of loyalty tiers.', type: LoyaltyTiersListResponseDto })
   async getLoyaltyTiers(@Param('tenantId', ParseUUIDPipe) tenantId: string): Promise<LoyaltyTiersListResponseDto> {
     const result = await firstValueFrom(
-      this.client.send<LoyaltyTiersListResponseDto, { tenantId: string }>('crm.loyalty_tier.findAll', { tenantId })
+      this.client.send<NatsResponse<LoyaltyTiersListResponseDto>, { tenantId: string }>('crm.loyalty_tier.findAll', {
+        tenantId,
+      }),
     );
     return handleNatsResponse(result, 'Error getting loyalty tiers', HttpStatus.BAD_REQUEST);
   }
@@ -198,18 +187,18 @@ export class CrmController implements OnModuleInit {
     }
 
     const result = await firstValueFrom(
-      this.client.send<CustomersListResponseDto, { tenantId: string; q?: string; phone?: string; email?: string; limit?: number }>(
-        'crm.customer.search',
-        { 
-          tenantId,
-          q: query.q,
-          phone: query.phone, 
-          email: query.email,
-          limit: query.limit
-        }
-      )
+      this.client.send<
+        NatsResponse<CustomersListResponseDto>,
+        { tenantId: string; q?: string; phone?: string; email?: string; limit?: number }
+      >('crm.customer.search', {
+        tenantId,
+        q: query.q,
+        phone: query.phone,
+        email: query.email,
+        limit: query.limit,
+      }),
     );
-    
+
     return handleNatsResponse(result, 'No customers found matching search criteria.', HttpStatus.NOT_FOUND);
   }
 
@@ -222,10 +211,13 @@ export class CrmController implements OnModuleInit {
     @Query() query: ListCustomersQueryDto,
   ): Promise<CustomersListResponseDto> {
     const result = await firstValueFrom(
-      this.client.send<CustomersListResponseDto, { tenantId: string } & ListCustomersQueryDto>(
-        'crm.customer.findAll', 
-        { tenantId, ...query }
-      )
+      this.client.send<NatsResponse<CustomersListResponseDto>, { tenantId: string } & ListCustomersQueryDto>(
+        'crm.customer.findAll',
+        {
+          tenantId,
+          ...query,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Error getting customers list', HttpStatus.BAD_REQUEST);
   }
@@ -233,13 +225,16 @@ export class CrmController implements OnModuleInit {
   @Get('customers/:customerId')
   @Permissions('crm.customer.read')
   @ApiOperation({ summary: 'Get a specific customer by ID' })
-  @ApiResponse({ status: 200, description: 'Customer details.', type: CustomerResponseDto })
+  @ApiResponse({ status: 200, description: 'Customer details.', type: CustomerDto })
   async findOneCustomer(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('customerId', ParseUUIDPipe) customerId: string,
-  ): Promise<CustomerResponseDto> {
+  ): Promise<CustomerDto> {
     const result = await firstValueFrom(
-      this.client.send<CustomerResponseDto, { tenantId: string; customerId: string }>('crm.customer.findOne', { tenantId, customerId })
+      this.client.send<NatsResponse<CustomerDto>, { tenantId: string; customerId: string }>('crm.customer.findOne', {
+        tenantId,
+        customerId,
+      }),
     );
     return handleNatsResponse(result, 'Customer not found', HttpStatus.NOT_FOUND);
   }
@@ -247,20 +242,23 @@ export class CrmController implements OnModuleInit {
   @Patch('customers/:customerId')
   @Permissions('crm.customer.update')
   @ApiOperation({ summary: 'Update a customer' })
-  @ApiResponse({ status: 200, description: 'Customer updated successfully.', type: CustomerResponseDto })
+  @ApiResponse({ status: 200, description: 'Customer updated successfully.', type: CustomerDto })
   async updateCustomer(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('customerId', ParseUUIDPipe) customerId: string,
     @Body() updateCustomerDto: UpdateCustomerDto,
-  ): Promise<CustomerResponseDto> {
+  ): Promise<CustomerDto> {
     if (updateCustomerDto.tenantId && updateCustomerDto.tenantId !== tenantId)
       throw new BadRequestException('Tenant ID mismatch');
     const result = await firstValueFrom(
-      this.client.send<CustomerResponseDto, { customerId: string; tenantId: string; updateDto: UpdateCustomerDto }>('crm.customer.update', {
+      this.client.send<
+        NatsResponse<CustomerDto>,
+        { customerId: string; tenantId: string; updateDto: UpdateCustomerDto }
+      >('crm.customer.update', {
         customerId,
         tenantId,
         updateDto: updateCustomerDto,
-      })
+      }),
     );
     return handleNatsResponse(result, 'Error updating customer', HttpStatus.BAD_REQUEST);
   }
@@ -275,7 +273,10 @@ export class CrmController implements OnModuleInit {
     @Param('customerId', ParseUUIDPipe) customerId: string,
   ): Promise<void> {
     const result = await firstValueFrom(
-      this.client.send<void, { tenantId: string; customerId: string }>('crm.customer.remove', { tenantId, customerId })
+      this.client.send<NatsResponse<void>, { tenantId: string; customerId: string }>('crm.customer.remove', {
+        tenantId,
+        customerId,
+      }),
     );
     return handleNatsResponse(result, 'Error deleting customer', HttpStatus.BAD_REQUEST);
   }
@@ -284,13 +285,17 @@ export class CrmController implements OnModuleInit {
   @Post('interactions')
   @Permissions('crm.interaction.create')
   @ApiOperation({ summary: 'Create a new interaction' })
+  @ApiResponse({ status: 201, description: 'Interaction created successfully.', type: InteractionDto })
   async createInteraction(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createInteractionDto: CreateInteractionDto,
   ) {
     if (createInteractionDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
     const result = await firstValueFrom(
-      this.client.send<InteractionResponseDto, CreateInteractionDto>('crm.interaction.create', createInteractionDto)
+      this.client.send<NatsResponse<InteractionDto>, CreateInteractionDto>(
+        'crm.interaction.create',
+        createInteractionDto,
+      ),
     );
     return handleNatsResponse(result, 'Error creating interaction', HttpStatus.BAD_REQUEST);
   }
@@ -304,7 +309,10 @@ export class CrmController implements OnModuleInit {
     @Query() query: ListInteractionsQueryDto,
   ): Promise<InteractionsListResponseDto> {
     const result = await firstValueFrom(
-      this.client.send<InteractionsListResponseDto, { tenantId: string } & ListInteractionsQueryDto>('crm.interaction.findAll', { tenantId, ...query })
+      this.client.send<NatsResponse<InteractionsListResponseDto>, { tenantId: string } & ListInteractionsQueryDto>(
+        'crm.interaction.findAll',
+        { tenantId, ...query },
+      ),
     );
     return handleNatsResponse(result, 'Error getting interactions list', HttpStatus.BAD_REQUEST);
   }
@@ -312,12 +320,19 @@ export class CrmController implements OnModuleInit {
   @Get('interactions/:interactionId')
   @Permissions('crm.interaction.read')
   @ApiOperation({ summary: 'Get an interaction by ID' })
+  @ApiResponse({ status: 200, description: 'Interaction details.', type: InteractionDto })
   async findOneInteraction(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('interactionId', ParseUUIDPipe) interactionId: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<InteractionResponseDto, { tenantId: string; interactionId: string }>('crm.interaction.findOne', { tenantId, interactionId })
+      this.client.send<NatsResponse<InteractionDto>, { tenantId: string; interactionId: string }>(
+        'crm.interaction.findOne',
+        {
+          tenantId,
+          interactionId,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Interaction not found', HttpStatus.NOT_FOUND);
   }
@@ -333,7 +348,10 @@ export class CrmController implements OnModuleInit {
     if (updateInteractionDto.tenantId && updateInteractionDto.tenantId !== tenantId)
       throw new BadRequestException('Tenant ID mismatch');
     const result = await firstValueFrom(
-      this.client.send<InteractionResponseDto, { interactionId: string; tenantId: string; updateDto: UpdateInteractionDto }>('crm.interaction.update', { interactionId, tenantId, updateDto: updateInteractionDto })
+      this.client.send<
+        NatsResponse<InteractionDto>,
+        { interactionId: string; tenantId: string; updateDto: UpdateInteractionDto }
+      >('crm.interaction.update', { interactionId, tenantId, updateDto: updateInteractionDto }),
     );
     return handleNatsResponse(result, 'Error updating interaction', HttpStatus.BAD_REQUEST);
   }
@@ -347,7 +365,10 @@ export class CrmController implements OnModuleInit {
     @Param('interactionId', ParseUUIDPipe) interactionId: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<void, { tenantId: string; interactionId: string }>('crm.interaction.remove', { tenantId, interactionId })
+      this.client.send<NatsResponse<void>, { tenantId: string; interactionId: string }>('crm.interaction.remove', {
+        tenantId,
+        interactionId,
+      }),
     );
     return handleNatsResponse(result, 'Error deleting interaction', HttpStatus.BAD_REQUEST);
   }
@@ -362,7 +383,10 @@ export class CrmController implements OnModuleInit {
   ) {
     if (createDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
     const result = await firstValueFrom(
-      this.client.send<LoyaltyProgramResponseDto, CreateLoyaltyProgramDto>('crm.loyalty_program.create', createDto)
+      this.client.send<NatsResponse<LoyaltyProgramDto>, CreateLoyaltyProgramDto>(
+        'crm.loyalty_program.create',
+        createDto,
+      ),
     );
     return handleNatsResponse(result, 'Error creating loyalty program', HttpStatus.BAD_REQUEST);
   }
@@ -373,7 +397,9 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({ status: 200, description: 'Loyalty programs statistics.' })
   async getLoyaltyProgramsStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const result = await firstValueFrom(
-      this.client.send<LoyaltyProgramStatsDto, { tenantId: string }>('crm.loyalty_program.stats', { tenantId })
+      this.client.send<NatsResponse<LoyaltyProgramStatsDto>, { tenantId: string }>('crm.loyalty_program.stats', {
+        tenantId,
+      }),
     );
     return handleNatsResponse(result, 'Error getting loyalty program statistics', HttpStatus.BAD_REQUEST);
   }
@@ -389,7 +415,10 @@ export class CrmController implements OnModuleInit {
     @Query('limit') limit?: number,
   ) {
     const result = await firstValueFrom(
-      this.client.send<LoyaltyProgramsListResponseDto, { tenantId: string; page?: number; limit?: number }>('crm.loyalty_program.findAll', { tenantId, page, limit })
+      this.client.send<
+        NatsResponse<LoyaltyProgramsListResponseDto>,
+        { tenantId: string; page?: number; limit?: number }
+      >('crm.loyalty_program.findAll', { tenantId, page, limit }),
     );
     return handleNatsResponse(result, 'Error getting loyalty programs list', HttpStatus.BAD_REQUEST);
   }
@@ -402,7 +431,10 @@ export class CrmController implements OnModuleInit {
     @Param('programId', ParseUUIDPipe) programId: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<LoyaltyProgramResponseDto, { tenantId: string; programId: string }>('crm.loyalty_program.findOne', { tenantId, programId })
+      this.client.send<NatsResponse<LoyaltyProgramDto>, { tenantId: string; programId: string }>(
+        'crm.loyalty_program.findOne',
+        { tenantId, programId },
+      ),
     );
     return handleNatsResponse(result, 'Loyalty program not found', HttpStatus.NOT_FOUND);
   }
@@ -417,7 +449,10 @@ export class CrmController implements OnModuleInit {
   ) {
     if (updateDto.tenantId && updateDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
     const result = await firstValueFrom(
-      this.client.send<LoyaltyProgramResponseDto, { programId: string; tenantId: string; updateDto: UpdateLoyaltyProgramDto }>('crm.loyalty_program.update', { programId, tenantId, updateDto: updateDto })
+      this.client.send<
+        NatsResponse<LoyaltyProgramDto>,
+        { programId: string; tenantId: string; updateDto: UpdateLoyaltyProgramDto }
+      >('crm.loyalty_program.update', { programId, tenantId, updateDto: updateDto }),
     );
     return handleNatsResponse(result, 'Error updating loyalty program', HttpStatus.BAD_REQUEST);
   }
@@ -431,7 +466,10 @@ export class CrmController implements OnModuleInit {
     @Param('programId', ParseUUIDPipe) programId: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<void, { tenantId: string; programId: string }>('crm.loyalty_program.remove', { tenantId, programId })
+      this.client.send<NatsResponse<void>, { tenantId: string; programId: string }>('crm.loyalty_program.remove', {
+        tenantId,
+        programId,
+      }),
     );
     return handleNatsResponse(result, 'Error deleting loyalty program', HttpStatus.BAD_REQUEST);
   }
@@ -446,7 +484,10 @@ export class CrmController implements OnModuleInit {
     @Body() createDto: CreateLoyaltyTierDto,
   ) {
     const result = await firstValueFrom(
-      this.client.send<any, { programId: string; tenantId: string; createTierDto: CreateLoyaltyTierDto }>('crm.loyalty_program.tier.add', { programId, tenantId, createTierDto: createDto })
+      this.client.send<
+        NatsResponse<LoyaltyTierDto>,
+        { programId: string; tenantId: string; createTierDto: CreateLoyaltyTierDto }
+      >('crm.loyalty_program.tier.add', { programId, tenantId, createTierDto: createDto }),
     );
     return handleNatsResponse(result, 'Error adding loyalty tier', HttpStatus.BAD_REQUEST);
   }
@@ -461,12 +502,15 @@ export class CrmController implements OnModuleInit {
     @Body() updateDto: UpdateLoyaltyTierDto,
   ) {
     const result = await firstValueFrom(
-      this.client.send<any, { programId: string; tierId: string; tenantId: string; updateTierDto: UpdateLoyaltyTierDto }>('crm.loyalty_program.tier.update', {
+      this.client.send<
+        NatsResponse<LoyaltyTierDto>,
+        { programId: string; tierId: string; tenantId: string; updateTierDto: UpdateLoyaltyTierDto }
+      >('crm.loyalty_program.tier.update', {
         programId,
         tierId,
         tenantId,
         updateTierDto: updateDto,
-      })
+      }),
     );
     return handleNatsResponse(result, 'Error updating loyalty tier', HttpStatus.BAD_REQUEST);
   }
@@ -481,7 +525,10 @@ export class CrmController implements OnModuleInit {
     @Param('tierId', ParseUUIDPipe) tierId: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<void, { tenantId: string; programId: string; tierId: string }>('crm.loyalty_program.tier.remove', { tenantId, programId, tierId })
+      this.client.send<NatsResponse<void>, { tenantId: string; programId: string; tierId: string }>(
+        'crm.loyalty_program.tier.remove',
+        { tenantId, programId, tierId },
+      ),
     );
     return handleNatsResponse(result, 'Error deleting loyalty tier', HttpStatus.BAD_REQUEST);
   }
@@ -489,39 +536,122 @@ export class CrmController implements OnModuleInit {
   // --- Loyalty Members ---
   @Post('loyalty-members')
   @Permissions('crm.loyalty_member.create')
-  @ApiOperation({ summary: 'Enroll a customer into a loyalty program' })
-  @ApiBody({ type: CreateLoyaltyMemberDto })
+  @ApiOperation({ summary: 'Enroll into a loyalty program (simple enrollment)' })
+  @ApiBody({ type: EnrollLoyaltyMemberDto })
   @ApiResponse({ status: 201, description: 'Loyalty member enrolled successfully.' })
   async enrollLoyaltyMember(
-    // Renamed from createLoyaltyMember
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Body() createLoyaltyMemberDto: CreateLoyaltyMemberDto, // DTO name updated for clarity
+    @Body() enrollDto: EnrollLoyaltyMemberDto,
+    @Req() req: { user?: { email?: string } },
   ) {
-    // Set tenantId from URL parameter if not provided
-    if (!createLoyaltyMemberDto.tenantId) {
-      createLoyaltyMemberDto.tenantId = tenantId;
+    let customerId = enrollDto.customerId;
+
+    // If no customerId provided, try to find or create customer
+    if (!customerId) {
+      let customerEmail = enrollDto.customerEmail;
+      let customerFirstName = enrollDto.customerFirstName;
+      let customerLastName = enrollDto.customerLastName;
+
+      // If no customer details provided, use JWT token information
+      if (!customerEmail && req.user?.email) {
+        customerEmail = req.user.email;
+        // Extract names from email if not provided
+        if (!customerFirstName || !customerLastName) {
+          const emailParts = req.user.email.split('@')[0].split('.');
+          customerFirstName = customerFirstName || emailParts[0] || 'Guest';
+          customerLastName = customerLastName || emailParts[1] || 'User';
+        }
+      }
+
+      if (!customerEmail) {
+        throw new BadRequestException('Customer ID, customer email, or valid JWT token with email is required');
+      }
+
+      // Try to find existing customer by email first
+      try {
+        const existingCustomerResult = await firstValueFrom(
+          this.client.send<NatsResponse<CustomerDto>, { tenantId: string; email: string }>('crm.customer.findByEmail', {
+            tenantId,
+            email: customerEmail,
+          }),
+        );
+
+        const existingCustomer = handleNatsResponse(existingCustomerResult, '', HttpStatus.NOT_FOUND);
+        if (existingCustomer && existingCustomer.id) {
+          // findByEmail returns CustomerDto directly
+          customerId = existingCustomer.id;
+        } else {
+          throw new Error('Customer not found');
+        }
+      } catch (_error) {
+        // Customer not found, create a new one
+        const createCustomerDto: CreateCustomerDto = {
+          tenantId,
+          firstName: customerFirstName || 'Guest',
+          lastName: customerLastName || 'User',
+          email: customerEmail,
+        };
+
+        const customerResult = await firstValueFrom(
+          this.client.send<NatsResponse<CustomerDto>, CreateCustomerDto>('crm.customer.create', createCustomerDto),
+        );
+
+        const newCustomer = handleNatsResponse(customerResult, 'Error creating customer', HttpStatus.BAD_REQUEST);
+        if (!newCustomer || !newCustomer.id) {
+          throw new BadRequestException('Failed to create customer - invalid response structure');
+        }
+        customerId = newCustomer.id;
+      }
     }
 
-    // Validate tenantId matches URL parameter
-    if (createLoyaltyMemberDto.tenantId !== tenantId) {
-      throw new BadRequestException('Tenant ID mismatch in API Gateway for loyalty member enrollment.');
-    }
-
-    // Generate membershipId if not provided
-    if (!createLoyaltyMemberDto.membershipId) {
-      const timestamp = Date.now();
-      createLoyaltyMemberDto.membershipId = `MEMBER-${timestamp}`;
-    }
-
-    // Set joinDate to current date if not provided
-    if (!createLoyaltyMemberDto.joinDate) {
-      createLoyaltyMemberDto.joinDate = new Date().toISOString();
-    }
+    // Now enroll in loyalty program
+    const createLoyaltyMemberDto: CreateLoyaltyMemberDto = {
+      tenantId,
+      customerId,
+      programId: enrollDto.programId,
+      membershipId: `MEMBER-${Date.now()}`,
+      joinDate: new Date().toISOString(),
+      isActive: true,
+    };
 
     const result = await firstValueFrom(
-      this.client.send<LoyaltyMemberResponseDto, CreateLoyaltyMemberDto>('crm.loyalty_member.enroll', createLoyaltyMemberDto)
+      this.client.send<NatsResponse<LoyaltyMemberDto>, CreateLoyaltyMemberDto>(
+        'crm.loyalty_member.enroll',
+        createLoyaltyMemberDto,
+      ),
     );
-    return handleNatsResponse(result, 'Error enrolling loyalty member', HttpStatus.BAD_REQUEST);
+
+    const loyaltyMember = handleNatsResponse(result, 'Error enrolling loyalty member', HttpStatus.BAD_REQUEST);
+
+    if (!loyaltyMember || !loyaltyMember.id) {
+      throw new BadRequestException('Failed to enroll loyalty member - invalid response structure');
+    }
+
+    // Award initial points if specified
+    if (enrollDto.initialPoints && enrollDto.initialPoints > 0) {
+      const pointsDto: CreateLoyaltyTransactionDto = {
+        tenantId,
+        memberId: loyaltyMember.id,
+        transactionType: 'EARN_POINTS',
+        pointsEarned: enrollDto.initialPoints,
+        description: 'Welcome bonus points',
+        transactionDate: new Date(),
+      };
+
+      try {
+        await firstValueFrom(
+          this.client.send<NatsResponse<void>, CreateLoyaltyTransactionDto>(
+            'crm.loyalty_transaction.create',
+            pointsDto,
+          ),
+        );
+      } catch (pointsError) {
+        // Log error but don't fail the enrollment
+        console.error('Failed to award initial points:', pointsError);
+      }
+    }
+
+    return loyaltyMember;
   }
 
   @Get('loyalty-members/stats')
@@ -530,7 +660,9 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({ status: 200, description: 'Loyalty members statistics.' })
   async getLoyaltyMembersStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const result = await firstValueFrom(
-      this.client.send<LoyaltyMemberStatsDto, { tenantId: string }>('crm.loyalty_member.stats', { tenantId })
+      this.client.send<NatsResponse<LoyaltyMemberStatsDto>, { tenantId: string }>('crm.loyalty_member.stats', {
+        tenantId,
+      }),
     );
     return handleNatsResponse(result, 'Error getting loyalty member statistics', HttpStatus.BAD_REQUEST);
   }
@@ -548,10 +680,13 @@ export class CrmController implements OnModuleInit {
     @Query() query: ListLoyaltyMembersQueryDto,
   ): Promise<LoyaltyMembersListResponseDto> {
     const result = await firstValueFrom(
-      this.client.send<LoyaltyMembersListResponseDto, { tenantId: string } & ListLoyaltyMembersQueryDto>('crm.loyalty_member.findAllByTenant', {
-        tenantId,
-        ...query,
-      })
+      this.client.send<NatsResponse<LoyaltyMembersListResponseDto>, { tenantId: string } & ListLoyaltyMembersQueryDto>(
+        'crm.loyalty_member.findAllByTenant',
+        {
+          tenantId,
+          ...query,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Error getting loyalty members list', HttpStatus.BAD_REQUEST);
   }
@@ -566,7 +701,10 @@ export class CrmController implements OnModuleInit {
     @Param('memberId', ParseUUIDPipe) memberId: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<LoyaltyMemberResponseDto, { tenantId: string; memberId: string }>('crm.loyalty_member.findOneById', { tenantId, memberId })
+      this.client.send<NatsResponse<LoyaltyMemberDto>, { tenantId: string; memberId: string }>(
+        'crm.loyalty_member.findOneById',
+        { tenantId, memberId },
+      ),
     );
     return handleNatsResponse(result, 'Loyalty member not found', HttpStatus.NOT_FOUND);
   }
@@ -581,7 +719,10 @@ export class CrmController implements OnModuleInit {
     @Param('membershipId') membershipId: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<LoyaltyMemberResponseDto, { tenantId: string; membershipId: string }>('crm.loyalty_member.findByMembershipId', { tenantId, membershipId })
+      this.client.send<NatsResponse<LoyaltyMemberDto>, { tenantId: string; membershipId: string }>(
+        'crm.loyalty_member.findByMembershipId',
+        { tenantId, membershipId },
+      ),
     );
     return handleNatsResponse(result, 'Loyalty member not found', HttpStatus.NOT_FOUND);
   }
@@ -603,7 +744,10 @@ export class CrmController implements OnModuleInit {
     @Query('limit') limit?: number,
   ) {
     const result = await firstValueFrom(
-      this.client.send<LoyaltyMembersListResponseDto, { tenantId: string; customerId: string; programId?: string; page?: number; limit?: number }>('crm.loyalty_member.findAllByCustomer', { tenantId, customerId, programId, page, limit })
+      this.client.send<
+        NatsResponse<LoyaltyMembersListResponseDto>,
+        { tenantId: string; customerId: string; programId?: string; page?: number; limit?: number }
+      >('crm.loyalty_member.findAllByCustomer', { tenantId, customerId, programId, page, limit }),
     );
     return handleNatsResponse(result, 'Error getting customer loyalty memberships', HttpStatus.BAD_REQUEST);
   }
@@ -613,7 +757,7 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Update a loyalty member' })
   @ApiParam({ name: 'memberId', description: 'Loyalty Member ID', type: String })
   @ApiBody({ type: UpdateLoyaltyMemberDto })
-  @ApiResponse({ status: 200, description: 'Loyalty member updated successfully.' })
+  @ApiResponse({ status: 200, description: 'Loyalty member updated successfully.', type: LoyaltyMemberDto })
   async updateLoyaltyMember(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('memberId', ParseUUIDPipe) memberId: string,
@@ -623,11 +767,14 @@ export class CrmController implements OnModuleInit {
       throw new BadRequestException('Tenant ID mismatch in API Gateway for loyalty member update.');
     }
     const result = await firstValueFrom(
-      this.client.send<LoyaltyMemberResponseDto, { memberId: string; tenantId: string; updateDto: UpdateLoyaltyMemberDto }>('crm.loyalty_member.updateDetails', {
+      this.client.send<
+        NatsResponse<LoyaltyMemberDto>,
+        { memberId: string; tenantId: string; updateDto: UpdateLoyaltyMemberDto }
+      >('crm.loyalty_member.updateDetails', {
         memberId,
         tenantId,
         updateDto: updateLoyaltyMemberDto,
-      })
+      }),
     );
     return handleNatsResponse(result, 'Error updating loyalty member', HttpStatus.BAD_REQUEST);
   }
@@ -643,7 +790,10 @@ export class CrmController implements OnModuleInit {
     @Param('memberId', ParseUUIDPipe) memberId: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<void, { tenantId: string; memberId: string }>('crm.loyalty_member.removeMember', { tenantId, memberId })
+      this.client.send<NatsResponse<void>, { tenantId: string; memberId: string }>('crm.loyalty_member.removeMember', {
+        tenantId,
+        memberId,
+      }),
     );
     return handleNatsResponse(result, 'Error removing loyalty member', HttpStatus.BAD_REQUEST);
   }
@@ -664,7 +814,10 @@ export class CrmController implements OnModuleInit {
     }
     // Ensure all required fields for the NATS payload are present in createDto as per crm-service handler
     const result = await firstValueFrom(
-      this.client.send<LoyaltyTransactionResponseDto, CreateLoyaltyTransactionDto>('crm.loyalty_transaction.create', createDto)
+      this.client.send<NatsResponse<LoyaltyTransactionDto>, CreateLoyaltyTransactionDto>(
+        'crm.loyalty_transaction.create',
+        createDto,
+      ),
     );
     return handleNatsResponse(result, 'Error creating loyalty transaction', HttpStatus.BAD_REQUEST);
   }
@@ -686,10 +839,13 @@ export class CrmController implements OnModuleInit {
     @Query() query: ListLoyaltyTransactionsQueryDto,
   ): Promise<LoyaltyTransactionsListResponseDto> {
     const result = await firstValueFrom(
-      this.client.send<LoyaltyTransactionsListResponseDto, { tenantId: string } & ListLoyaltyTransactionsQueryDto>('crm.loyalty_transaction.findAllByTenant', {
+      this.client.send<
+        NatsResponse<LoyaltyTransactionsListResponseDto>,
+        { tenantId: string } & ListLoyaltyTransactionsQueryDto
+      >('crm.loyalty_transaction.findAllByTenant', {
         tenantId,
         ...query,
-      })
+      }),
     );
     return handleNatsResponse(result, 'Error getting loyalty transactions list', HttpStatus.BAD_REQUEST);
   }
@@ -705,7 +861,10 @@ export class CrmController implements OnModuleInit {
     @Param('transactionId', ParseUUIDPipe) transactionId: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<LoyaltyTransactionResponseDto, { tenantId: string; transactionId: string }>('crm.loyalty_transaction.findOneById', { tenantId, transactionId })
+      this.client.send<NatsResponse<LoyaltyTransactionDto>, { tenantId: string; transactionId: string }>(
+        'crm.loyalty_transaction.findOneById',
+        { tenantId, transactionId },
+      ),
     );
     return handleNatsResponse(result, 'Loyalty transaction not found', HttpStatus.NOT_FOUND);
   }
@@ -728,9 +887,16 @@ export class CrmController implements OnModuleInit {
   ) {
     // Use the new NATS pattern that finds loyalty member by customerId
     const result = await firstValueFrom(
-      this.client.send<LoyaltyTransactionsListResponseDto, { tenantId: string; customerId: string; page?: number; limit?: number }>('crm.loyalty_transaction.findAllByCustomer', { tenantId, customerId, page, limit })
+      this.client.send<
+        NatsResponse<LoyaltyTransactionsListResponseDto>,
+        { tenantId: string; customerId: string; page?: number; limit?: number }
+      >('crm.loyalty_transaction.findAllByCustomer', { tenantId, customerId, page, limit }),
     );
-    return handleNatsResponse(result, 'No loyalty member found for this customer. The customer is not enrolled in any loyalty program.', HttpStatus.NOT_FOUND);
+    return handleNatsResponse(
+      result,
+      'No loyalty member found for this customer. The customer is not enrolled in any loyalty program.',
+      HttpStatus.NOT_FOUND,
+    );
   }
 
   // === MARKETING ENDPOINTS ===
@@ -739,9 +905,10 @@ export class CrmController implements OnModuleInit {
   @Get('marketing/stats')
   @Permissions('crm.marketing.read_stats')
   @ApiOperation({ summary: 'Get marketing statistics' })
+  @ApiResponse({ status: 200, description: 'Marketing statistics.', type: MarketingStatsDto })
   async getMarketingStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const result = await firstValueFrom(
-      this.client.send<MarketingStatsDto, { tenantId: string }>('crm.marketing.stats', { tenantId })
+      this.client.send<NatsResponse<MarketingStatsDto>, { tenantId: string }>('crm.marketing.stats', { tenantId }),
     );
     return handleNatsResponse(result, 'Error getting marketing statistics', HttpStatus.BAD_REQUEST);
   }
@@ -759,12 +926,15 @@ export class CrmController implements OnModuleInit {
     @Query('createdTo') createdTo?: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<EmailCampaignsListResponseDto, { tenantId: string; status?: string; createdFrom?: string; createdTo?: string }>('crm.email_marketing.campaigns.findAll', {
+      this.client.send<
+        NatsResponse<EmailCampaignsListResponseDto>,
+        { tenantId: string; status?: string; createdFrom?: string; createdTo?: string }
+      >('crm.email_marketing.campaigns.findAll', {
         tenantId,
         status,
         createdFrom,
         createdTo,
-      })
+      }),
     );
     return handleNatsResponse(result, 'Error getting email campaigns', HttpStatus.BAD_REQUEST);
   }
@@ -775,12 +945,15 @@ export class CrmController implements OnModuleInit {
   async createEmailCampaign(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateEmailCampaignDto,
-  ): Promise<CrmOperationResponseDto> {
+  ): Promise<EmailCampaignDto> {
     const result = await firstValueFrom(
-      this.client.send<CrmOperationResponseDto, { tenantId: string } & CreateEmailCampaignDto>('crm.email_marketing.campaigns.create', {
-        tenantId,
-        ...createDto,
-      })
+      this.client.send<NatsResponse<EmailCampaignDto>, { tenantId: string } & CreateEmailCampaignDto>(
+        'crm.email_marketing.campaigns.create',
+        {
+          tenantId,
+          ...createDto,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Error creating email campaign', HttpStatus.BAD_REQUEST);
   }
@@ -799,12 +972,15 @@ export class CrmController implements OnModuleInit {
     @Query('createdTo') createdTo?: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<SMSCampaignsListResponseDto, { tenantId: string; status?: string; createdFrom?: string; createdTo?: string }>('crm.sms_marketing.campaigns.findAll', {
+      this.client.send<
+        NatsResponse<SMSCampaignsListResponseDto>,
+        { tenantId: string; status?: string; createdFrom?: string; createdTo?: string }
+      >('crm.sms_marketing.campaigns.findAll', {
         tenantId,
         status,
         createdFrom,
         createdTo,
-      })
+      }),
     );
     return handleNatsResponse(result, 'Error getting SMS campaigns', HttpStatus.BAD_REQUEST);
   }
@@ -815,12 +991,15 @@ export class CrmController implements OnModuleInit {
   async createSmsCampaign(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateSMSCampaignDto,
-  ): Promise<CrmOperationResponseDto> {
+  ): Promise<SMSCampaignDto> {
     const result = await firstValueFrom(
-      this.client.send<CrmOperationResponseDto, { tenantId: string } & CreateSMSCampaignDto>('crm.sms_marketing.campaigns.create', {
-        tenantId,
-        ...createDto,
-      })
+      this.client.send<NatsResponse<SMSCampaignDto>, { tenantId: string } & CreateSMSCampaignDto>(
+        'crm.sms_marketing.campaigns.create',
+        {
+          tenantId,
+          ...createDto,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Error creating SMS campaign', HttpStatus.BAD_REQUEST);
   }
@@ -831,7 +1010,12 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'List automation rules' })
   async getAutomationRules(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const result = await firstValueFrom(
-      this.client.send<AutomationRulesListResponseDto, { tenantId: string }>('crm.marketing.automation.findAll', { tenantId })
+      this.client.send<NatsResponse<AutomationRulesListResponseDto>, { tenantId: string }>(
+        'crm.marketing.automation.findAll',
+        {
+          tenantId,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Error getting automation rules', HttpStatus.BAD_REQUEST);
   }
@@ -842,12 +1026,15 @@ export class CrmController implements OnModuleInit {
   async createAutomationRule(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateAutomationRuleDto,
-  ): Promise<CrmOperationResponseDto> {
+  ): Promise<AutomationRuleDto> {
     const result = await firstValueFrom(
-      this.client.send<CrmOperationResponseDto, { tenantId: string } & CreateAutomationRuleDto>('crm.marketing.automation.create', {
-        tenantId,
-        ...createDto,
-      })
+      this.client.send<NatsResponse<AutomationRuleDto>, { tenantId: string } & CreateAutomationRuleDto>(
+        'crm.marketing.automation.create',
+        {
+          tenantId,
+          ...createDto,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Error creating automation rule', HttpStatus.BAD_REQUEST);
   }
@@ -859,7 +1046,7 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Get feedback statistics' })
   async getFeedbackStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const result = await firstValueFrom(
-      this.client.send<FeedbackStatsDto, { tenantId: string }>('crm.feedback.stats', { tenantId })
+      this.client.send<NatsResponse<FeedbackStatsDto>, { tenantId: string }>('crm.feedback.stats', { tenantId }),
     );
     return handleNatsResponse(result, 'Error getting feedback statistics', HttpStatus.BAD_REQUEST);
   }
@@ -881,35 +1068,48 @@ export class CrmController implements OnModuleInit {
     @Query('createdTo') createdTo?: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<FeedbackListResponseDto, { tenantId: string; status?: string; category?: string; priority?: string; createdFrom?: string; createdTo?: string }>('crm.feedback.findAll', {
+      this.client.send<
+        NatsResponse<FeedbackListResponseDto>,
+        {
+          tenantId: string;
+          status?: string;
+          category?: string;
+          priority?: string;
+          createdFrom?: string;
+          createdTo?: string;
+        }
+      >('crm.feedback.findAll', {
         tenantId,
         status,
         category,
         priority,
         createdFrom,
         createdTo,
-      })
+      }),
     );
     return handleNatsResponse(result, 'Error getting feedback list', HttpStatus.BAD_REQUEST);
   }
 
-  @Patch('feedback/:feedbackId/respond')
-  @Permissions('crm.feedback.respond')
-  @ApiOperation({ summary: 'Respond to feedback' })
-  async respondToFeedback(
-    @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Param('feedbackId', ParseUUIDPipe) feedbackId: string,
-    @Body() responseDto: RespondToFeedbackDto,
-  ): Promise<CrmOperationResponseDto> {
-    const result = await firstValueFrom(
-      this.client.send<CrmOperationResponseDto, { tenantId: string; feedbackId: string } & RespondToFeedbackDto>('crm.feedback.respond', {
-        tenantId,
-        feedbackId,
-        ...responseDto,
-      })
-    );
-    return handleNatsResponse(result, 'Error responding to feedback', HttpStatus.BAD_REQUEST);
-  }
+  // @Patch('feedback/:feedbackId/respond')
+  // @Permissions('crm.feedback.respond')
+  // @ApiOperation({ summary: 'Respond to feedback' })
+  // async respondToFeedback(
+  //   @Param('tenantId', ParseUUIDPipe) tenantId: string,
+  //   @Param('feedbackId', ParseUUIDPipe) feedbackId: string,
+  //   @Body() responseDto: RespondToFeedbackDto,
+  // ): Promise<RespondToFeedbackDto> {
+  //   const result = await firstValueFrom(
+  //     this.client.send<
+  //       NatsResponse<RespondToFeedbackDto>,
+  //       { tenantId: string; feedbackId: string } & RespondToFeedbackDto
+  //     >('crm.feedback.respond', {
+  //       tenantId,
+  //       feedbackId,
+  //       ...responseDto,
+  //     }),
+  //   );
+  //   return handleNatsResponse(result, 'Error responding to feedback', HttpStatus.BAD_REQUEST);
+  // }
 
   @Get('nps-responses')
   @Permissions('crm.feedback.list_nps')
@@ -922,11 +1122,14 @@ export class CrmController implements OnModuleInit {
     @Query('createdTo') createdTo?: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<NPSResponsesListResponseDto, { tenantId: string; createdFrom?: string; createdTo?: string }>('crm.feedback.nps.findAll', {
+      this.client.send<
+        NatsResponse<NPSResponsesListResponseDto>,
+        { tenantId: string; createdFrom?: string; createdTo?: string }
+      >('crm.feedback.nps.findAll', {
         tenantId,
         createdFrom,
         createdTo,
-      })
+      }),
     );
     return handleNatsResponse(result, 'Error getting NPS responses', HttpStatus.BAD_REQUEST);
   }
@@ -938,7 +1141,9 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Get segmentation statistics' })
   async getSegmentationStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const result = await firstValueFrom(
-      this.client.send<CustomerSegmentationStatsDto, { tenantId: string }>('crm.segmentation.stats', { tenantId })
+      this.client.send<NatsResponse<CustomerSegmentationStatsDto>, { tenantId: string }>('crm.segmentation.stats', {
+        tenantId,
+      }),
     );
     return handleNatsResponse(result, 'Error getting segmentation statistics', HttpStatus.BAD_REQUEST);
   }
@@ -954,11 +1159,14 @@ export class CrmController implements OnModuleInit {
     @Query('status') status?: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<CustomerSegmentsListResponseDto, { tenantId: string; type?: string; status?: string }>('crm.segmentation.segments.findAll', {
+      this.client.send<
+        NatsResponse<CustomerSegmentsListResponseDto>,
+        { tenantId: string; type?: string; status?: string }
+      >('crm.segmentation.segments.findAll', {
         tenantId,
         type,
         status,
-      })
+      }),
     );
     return handleNatsResponse(result, 'Error getting customer segments', HttpStatus.BAD_REQUEST);
   }
@@ -969,12 +1177,15 @@ export class CrmController implements OnModuleInit {
   async createCustomerSegment(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateCustomerSegmentDto,
-  ): Promise<CrmOperationResponseDto> {
+  ): Promise<CustomerSegmentDto> {
     const result = await firstValueFrom(
-      this.client.send<CrmOperationResponseDto, { tenantId: string } & CreateCustomerSegmentDto>('crm.segmentation.segments.create', {
-        tenantId,
-        ...createDto,
-      })
+      this.client.send<NatsResponse<CustomerSegmentDto>, { tenantId: string } & CreateCustomerSegmentDto>(
+        'crm.segmentation.segments.create',
+        {
+          tenantId,
+          ...createDto,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Error creating customer segment', HttpStatus.BAD_REQUEST);
   }
@@ -986,13 +1197,16 @@ export class CrmController implements OnModuleInit {
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('segmentId', ParseUUIDPipe) segmentId: string,
     @Body() updateDto: UpdateCustomerSegmentDto,
-  ): Promise<CrmOperationResponseDto> {
+  ): Promise<CustomerSegmentDto> {
     const result = await firstValueFrom(
-      this.client.send<CrmOperationResponseDto, { tenantId: string; segmentId: string } & UpdateCustomerSegmentDto>('crm.segmentation.segments.update', {
+      this.client.send<
+        NatsResponse<CustomerSegmentDto>,
+        { tenantId: string; segmentId: string } & UpdateCustomerSegmentDto
+      >('crm.segmentation.segments.update', {
         tenantId,
         segmentId,
         ...updateDto,
-      })
+      }),
     );
     return handleNatsResponse(result, 'Error updating customer segment', HttpStatus.BAD_REQUEST);
   }
@@ -1000,15 +1214,21 @@ export class CrmController implements OnModuleInit {
   @Post('customer-segments/:segmentId/recalculate')
   @Permissions('crm.segmentation.recalculate_segment')
   @ApiOperation({ summary: 'Recalculate customer segment' })
+  @ApiParam({ name: 'tenantId', required: true })
+  @ApiParam({ name: 'segmentId', required: true })
+  @ApiResponse({ status: HttpStatus.OK })
   async recalculateSegment(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('segmentId', ParseUUIDPipe) segmentId: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<any, { tenantId: string; segmentId: string }>('crm.segmentation.segments.recalculate', {
-        tenantId,
-        segmentId,
-      })
+      this.client.send<NatsResponse<{ message: string }>, { tenantId: string; segmentId: string }>(
+        'crm.segmentation.segments.recalculate',
+        {
+          tenantId,
+          segmentId,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Error recalculating customer segment', HttpStatus.BAD_REQUEST);
   }
@@ -1019,12 +1239,19 @@ export class CrmController implements OnModuleInit {
   async getSegmentMembers(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('segmentId', ParseUUIDPipe) segmentId: string,
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
   ) {
     const result = await firstValueFrom(
-      this.client.send<SegmentMembersListResponseDto, { tenantId: string; segmentId: string }>('crm.segmentation.segments.members', {
+      this.client.send<
+        NatsResponse<SegmentMembersListResponseDto>,
+        { tenantId: string; segmentId: string; page?: number; limit?: number }
+      >('crm.segmentation.segments.members', {
         tenantId,
         segmentId,
-      })
+        page,
+        limit,
+      }),
     );
     return handleNatsResponse(result, 'Error getting segment members', HttpStatus.BAD_REQUEST);
   }
@@ -1037,9 +1264,19 @@ export class CrmController implements OnModuleInit {
   async getCustomerBookings(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
   ) {
     const result = await firstValueFrom(
-      this.client.send<CustomerBookingsResponseDto, { tenantId: string; customerId: string }>('crm.customer.bookings', { tenantId, customerId })
+      this.client.send<
+        NatsResponse<CustomerBookingsResponseDto>,
+        { tenantId: string; customerId: string; page?: number; limit?: number }
+      >('booking.customer.bookings', {
+        tenantId,
+        customerId,
+        page,
+        limit,
+      }),
     );
     return handleNatsResponse(result, 'Error getting customer bookings', HttpStatus.BAD_REQUEST);
   }
@@ -1052,7 +1289,10 @@ export class CrmController implements OnModuleInit {
     @Param('customerId', ParseUUIDPipe) customerId: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<CustomerInteractionsResponseDto, { tenantId: string; customerId: string }>('crm.customer.interactions', { tenantId, customerId })
+      this.client.send<NatsResponse<CustomerInteractionsResponseDto>, { tenantId: string; customerId: string }>(
+        'crm.customer.interactions',
+        { tenantId, customerId },
+      ),
     );
     return handleNatsResponse(result, 'Error getting customer interactions', HttpStatus.BAD_REQUEST);
   }
@@ -1072,12 +1312,15 @@ export class CrmController implements OnModuleInit {
     @Query('segment') segment?: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<CustomerAnalyticsDto, { tenantId: string; startDate?: string; endDate?: string; segment?: string }>('crm.analytics.customer_analytics', {
+      this.client.send<
+        NatsResponse<CustomerAnalyticsDto>,
+        { tenantId: string; startDate?: string; endDate?: string; segment?: string }
+      >('crm.analytics.customer_analytics', {
         tenantId,
         startDate,
         endDate,
         segment,
-      })
+      }),
     );
     return handleNatsResponse(result, 'Error getting customer analytics', HttpStatus.BAD_REQUEST);
   }
@@ -1095,12 +1338,15 @@ export class CrmController implements OnModuleInit {
     @Query('endDate') endDate?: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<any, { tenantId: string; format: string; startDate?: string; endDate?: string }>('crm.analytics.export_customer_analytics', {
+      this.client.send<
+        NatsResponse<CustomerAnalyticsResponseDto>,
+        { tenantId: string; format: string; startDate?: string; endDate?: string }
+      >('crm.analytics.export_customer_analytics', {
         tenantId,
         format,
         startDate,
         endDate,
-      })
+      }),
     );
     return handleNatsResponse(result, 'Error exporting customer analytics', HttpStatus.BAD_REQUEST);
   }
@@ -1113,10 +1359,13 @@ export class CrmController implements OnModuleInit {
   @ApiQuery({ name: 'status', required: false })
   async getLoyaltyCampaigns(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Query('status') status?: string) {
     const result = await firstValueFrom(
-      this.client.send<LoyaltyCampaignsListResponseDto, { tenantId: string; status?: string }>('crm.loyalty.campaigns.findAll', {
-        tenantId,
-        status,
-      })
+      this.client.send<NatsResponse<LoyaltyCampaignsListResponseDto>, { tenantId: string; status?: string }>(
+        'crm.loyalty.campaigns.findAll',
+        {
+          tenantId,
+          status,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Error getting loyalty campaigns', HttpStatus.BAD_REQUEST);
   }
@@ -1126,7 +1375,9 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Get loyalty campaign statistics' })
   async getLoyaltyCampaignStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const result = await firstValueFrom(
-      this.client.send<LoyaltyCampaignStatsDto, { tenantId: string }>('crm.loyalty.campaigns.stats', { tenantId })
+      this.client.send<NatsResponse<LoyaltyCampaignStatsDto>, { tenantId: string }>('crm.loyalty.campaigns.stats', {
+        tenantId,
+      }),
     );
     return handleNatsResponse(result, 'Error getting loyalty campaign statistics', HttpStatus.BAD_REQUEST);
   }
@@ -1137,12 +1388,15 @@ export class CrmController implements OnModuleInit {
   async createLoyaltyCampaign(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateLoyaltyCampaignDto,
-  ): Promise<CrmOperationResponseDto> {
+  ): Promise<LoyaltyCampaignDto> {
     const result = await firstValueFrom(
-      this.client.send<CrmOperationResponseDto, { tenantId: string } & CreateLoyaltyCampaignDto>('crm.loyalty.campaigns.create', {
-        tenantId,
-        ...createDto,
-      })
+      this.client.send<NatsResponse<LoyaltyCampaignDto>, { tenantId: string } & CreateLoyaltyCampaignDto>(
+        'crm.loyalty.campaigns.create',
+        {
+          tenantId,
+          ...createDto,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Error creating loyalty campaign', HttpStatus.BAD_REQUEST);
   }
@@ -1154,13 +1408,16 @@ export class CrmController implements OnModuleInit {
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('campaignId', ParseUUIDPipe) campaignId: string,
     @Body() updateDto: UpdateLoyaltyCampaignDto,
-  ): Promise<CrmOperationResponseDto> {
+  ): Promise<LoyaltyCampaignDto> {
     const result = await firstValueFrom(
-      this.client.send<CrmOperationResponseDto, { tenantId: string; campaignId: string } & UpdateLoyaltyCampaignDto>('crm.loyalty.campaigns.update', {
+      this.client.send<
+        NatsResponse<LoyaltyCampaignDto>,
+        { tenantId: string; campaignId: string } & UpdateLoyaltyCampaignDto
+      >('crm.loyalty.campaigns.update', {
         tenantId,
         campaignId,
         ...updateDto,
-      })
+      }),
     );
     return handleNatsResponse(result, 'Error updating loyalty campaign', HttpStatus.BAD_REQUEST);
   }
@@ -1175,11 +1432,14 @@ export class CrmController implements OnModuleInit {
     @Param('action') action: 'start' | 'pause' | 'stop',
   ) {
     const result = await firstValueFrom(
-      this.client.send<any, { tenantId: string; campaignId: string; action: string }>('crm.loyalty.campaigns.manage_status', {
-        tenantId,
-        campaignId,
-        action,
-      })
+      this.client.send<NatsResponse<LoyaltyCampaignDto>, { tenantId: string; campaignId: string; action: string }>(
+        'crm.loyalty.campaigns.manage_status',
+        {
+          tenantId,
+          campaignId,
+          action,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Error managing loyalty campaign status', HttpStatus.BAD_REQUEST);
   }
@@ -1197,12 +1457,15 @@ export class CrmController implements OnModuleInit {
     @Query('programId') programId?: string,
   ) {
     const result = await firstValueFrom(
-      this.client.send<LoyaltyAnalyticsDto, { tenantId: string; startDate?: string; endDate?: string; programId?: string }>('crm.loyalty.analytics', {
+      this.client.send<
+        NatsResponse<LoyaltyAnalyticsDto>,
+        { tenantId: string; startDate?: string; endDate?: string; programId?: string }
+      >('crm.loyalty.analytics', {
         tenantId,
         startDate,
         endDate,
         programId,
-      })
+      }),
     );
     return handleNatsResponse(result, 'Error getting loyalty analytics', HttpStatus.BAD_REQUEST);
   }
@@ -1219,7 +1482,12 @@ export class CrmController implements OnModuleInit {
   ) {
     // Legacy endpoint - redirect to comprehensive stats
     const result = await firstValueFrom(
-      this.client.send<PointsExpirationStatsDto, { tenantId: string }>('crm.loyalty.points_expiration.stats', { tenantId })
+      this.client.send<NatsResponse<PointsExpirationStatsDto>, { tenantId: string }>(
+        'crm.loyalty.points_expiration.stats',
+        {
+          tenantId,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Error getting points expiration overview', HttpStatus.BAD_REQUEST);
   }
@@ -1229,7 +1497,12 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Get points expiration statistics' })
   async getPointsExpirationStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const result = await firstValueFrom(
-      this.client.send<PointsExpirationStatsDto, { tenantId: string }>('crm.loyalty.points_expiration.stats', { tenantId })
+      this.client.send<NatsResponse<PointsExpirationStatsDto>, { tenantId: string }>(
+        'crm.loyalty.points_expiration.stats',
+        {
+          tenantId,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Error getting points expiration statistics', HttpStatus.BAD_REQUEST);
   }
@@ -1242,10 +1515,13 @@ export class CrmController implements OnModuleInit {
     @Body() notificationDto: SendPointsExpirationNotificationDto,
   ): Promise<PointsExpirationNotificationResponseDto> {
     const result = await firstValueFrom(
-      this.client.send<PointsExpirationNotificationResponseDto, { tenantId: string } & SendPointsExpirationNotificationDto>('crm.loyalty.points_expiration.notify', {
+      this.client.send<
+        PointsExpirationNotificationResponseDto,
+        { tenantId: string } & SendPointsExpirationNotificationDto
+      >('crm.loyalty.points_expiration.notify', {
         tenantId,
         ...notificationDto,
-      })
+      }),
     );
     return handleNatsResponse(result, 'Error sending points expiration notifications', HttpStatus.BAD_REQUEST);
   }
@@ -1268,7 +1544,6 @@ export class CrmGuestController implements OnModuleInit {
     }
   }
 
-
   @Get('guest-preferences')
   @Permissions('crm.guest.read_preferences')
   @ApiOperation({ summary: 'Get guest preferences by email' })
@@ -1286,11 +1561,14 @@ export class CrmGuestController implements OnModuleInit {
     }
 
     const result = await firstValueFrom(
-      this.client.send<GuestPreferencesResponseDto, { tenantId: string; hotelId?: string; email: string }>('crm.guest.preferences.find', {
-        tenantId,
-        hotelId,
-        email,
-      })
+      this.client.send<NatsResponse<GuestPreferencesDto>, { tenantId: string; hotelId?: string; email: string }>(
+        'crm.guest.preferences.find',
+        {
+          tenantId,
+          hotelId,
+          email,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Guest preferences not found', HttpStatus.NOT_FOUND);
   }
@@ -1299,13 +1577,16 @@ export class CrmGuestController implements OnModuleInit {
   @Permissions('crm.guest.create_preferences')
   @ApiOperation({ summary: 'Create or update guest preferences' })
   @ApiResponse({ status: 201, description: 'Guest preferences saved successfully' })
-  async saveGuestPreferences(@Body() preferencesData: SaveGuestPreferencesDto): Promise<GuestPreferencesResponseDto> {
+  async saveGuestPreferences(@Body() preferencesData: SaveGuestPreferencesDto): Promise<GuestPreferencesDto> {
     if (!preferencesData.tenantId || !preferencesData.email) {
       throw new BadRequestException('tenantId and email are required');
     }
 
     const result = await firstValueFrom(
-      this.client.send<GuestPreferencesResponseDto, SaveGuestPreferencesDto>('crm.guest.preferences.save', preferencesData)
+      this.client.send<NatsResponse<GuestPreferencesDto>, SaveGuestPreferencesDto>(
+        'crm.guest.preferences.save',
+        preferencesData,
+      ),
     );
     return handleNatsResponse(result, 'Error saving guest preferences', HttpStatus.BAD_REQUEST);
   }

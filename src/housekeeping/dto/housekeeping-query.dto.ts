@@ -327,15 +327,35 @@ export class GetTimerReportQueryDto extends BaseHousekeepingQueryDto {
 
 // Notification Query DTOs
 export class GetNotificationsQueryDto extends BaseHousekeepingQueryDto {
+  @ApiPropertyOptional({ 
+    description: 'Filter notifications by type', 
+    enum: ['all', 'unread', 'urgent'], 
+    example: 'all' 
+  })
+  @IsOptional()
+  @IsEnum(['all', 'unread', 'urgent'])
+  filter?: 'all' | 'unread' | 'urgent';
+
   @ApiPropertyOptional({ description: 'Filter by read status' })
   @IsOptional()
   @IsBoolean()
   isRead?: boolean;
 
-  @ApiPropertyOptional({ description: 'Filter by notification type' })
+  @ApiPropertyOptional({ 
+    description: 'Filter by notification type', 
+    enum: ['INFO', 'WARNING', 'ERROR', 'SUCCESS'] 
+  })
   @IsOptional()
-  @IsString()
-  notificationType?: string;
+  @IsEnum(['INFO', 'WARNING', 'ERROR', 'SUCCESS'])
+  type?: string;
+
+  @ApiPropertyOptional({ 
+    description: 'Filter by priority level',
+    enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT']
+  })
+  @IsOptional()
+  @IsEnum(['LOW', 'MEDIUM', 'HIGH', 'URGENT'])
+  priority?: string;
 
   @ApiPropertyOptional({ description: 'Start date filter' })
   @IsOptional()
@@ -360,7 +380,17 @@ export class GetNotificationsQueryDto extends BaseHousekeepingQueryDto {
 
 export class GetUnreadNotificationCountQueryDto extends BaseHousekeepingQueryDto {}
 
-export class GetNotificationStatsQueryDto extends BaseHousekeepingQueryDto {}
+export class GetNotificationStatsQueryDto extends BaseHousekeepingQueryDto {
+  @ApiPropertyOptional({ description: 'Start date for statistics period' })
+  @IsOptional()
+  @IsDateString()
+  startDate?: string;
+
+  @ApiPropertyOptional({ description: 'End date for statistics period' })
+  @IsOptional()
+  @IsDateString()
+  endDate?: string;
+}
 
 export class MarkAllNotificationsAsReadQueryDto extends BaseHousekeepingQueryDto {}
 

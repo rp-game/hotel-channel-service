@@ -202,6 +202,48 @@ export class UpdateBookingDto {
   paymentInfo?: Partial<PaymentInfoDto>;
 }
 
+// Primary guest information for check-in
+export class PrimaryGuestDto {
+  @ApiProperty({ description: 'Guest full name' })
+  @IsString()
+  fullName: string;
+
+  @ApiPropertyOptional({ description: 'Guest email' })
+  @IsOptional()
+  @IsString()
+  email?: string;
+
+  @ApiPropertyOptional({ description: 'Guest phone' })
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @ApiPropertyOptional({ description: 'Guest nationality' })
+  @IsOptional()
+  @IsString()
+  nationality?: string;
+
+  @ApiPropertyOptional({ description: 'Guest address' })
+  @IsOptional()
+  @IsString()
+  address?: string;
+
+  @ApiPropertyOptional({ description: 'ID type' })
+  @IsOptional()
+  @IsString()
+  idType?: string;
+
+  @ApiPropertyOptional({ description: 'ID number' })
+  @IsOptional()
+  @IsString()
+  idNumber?: string;
+
+  @ApiPropertyOptional({ description: 'Date of birth' })
+  @IsOptional()
+  @IsDateString()
+  dateOfBirth?: string;
+}
+
 export class CheckInBookingDto {
   @ApiPropertyOptional({ description: 'Tenant ID' })
   @IsOptional()
@@ -213,12 +255,33 @@ export class CheckInBookingDto {
   @IsUUID()
   hotelId?: string;
 
-  @ApiPropertyOptional({ description: 'Room ID for check-in' })
+  @ApiPropertyOptional({ description: 'Actual check-in time' })
   @IsOptional()
-  @IsUUID()
-  roomId?: string;
+  @IsDateString()
+  actualCheckInTime?: string;
 
-  @ApiPropertyOptional({ description: 'Special notes for check-in' })
+  @ApiPropertyOptional({ description: 'Primary guest information', type: PrimaryGuestDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PrimaryGuestDto)
+  primaryGuest?: PrimaryGuestDto;
+
+  @ApiPropertyOptional({ description: 'Additional guests', type: [Object] })
+  @IsOptional()
+  @IsArray()
+  additionalGuests?: any[];
+
+  @ApiPropertyOptional({ description: 'Key card numbers issued' })
+  @IsOptional()
+  @IsString()
+  keyCardNumbers?: string;
+
+  @ApiPropertyOptional({ description: 'Deposit amount collected' })
+  @IsOptional()
+  @IsNumber()
+  depositAmount?: number;
+
+  @ApiPropertyOptional({ description: 'Check-in notes' })
   @IsOptional()
   @IsString()
   notes?: string;
@@ -227,11 +290,6 @@ export class CheckInBookingDto {
   @IsOptional()
   @IsUUID()
   checkedInBy?: string;
-
-  @ApiPropertyOptional({ description: 'Actual check-in time' })
-  @IsOptional()
-  @IsDateString()
-  actualCheckInTime?: string;
 }
 
 export class CheckOutBookingDto {

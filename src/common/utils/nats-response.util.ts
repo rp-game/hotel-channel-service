@@ -2,8 +2,6 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 
 export interface NatsResponse<T = any> {
   data?: T;
-  status?: string;
-  message?: string;
   error?: string | { vi: string; en: string };
   success?: boolean;
 }
@@ -16,62 +14,31 @@ export interface NatsResponse<T = any> {
  * @returns The data from successful response
  */
 export function handleNatsResponse<T>(
-  natsResponse: NatsResponse<T> | T | null,
+  natsResponse: NatsResponse<T> | null,
   defaultErrorMessage: string = 'Operation failed',
   defaultStatusCode: HttpStatus = HttpStatus.INTERNAL_SERVER_ERROR,
 ): T {
   // Handle null responses
-  if (natsResponse === null || natsResponse === undefined) {
+  if (!natsResponse) {
     throw new HttpException(defaultErrorMessage, defaultStatusCode);
   }
 
-  // Handle direct data responses (not wrapped in NatsResponse)
-  if (
-    !natsResponse.hasOwnProperty('success') &&
-    !natsResponse.hasOwnProperty('data') &&
-    !natsResponse.hasOwnProperty('error')
-  ) {
-    return natsResponse as T;
-  }
-
-  const response = natsResponse as NatsResponse<T>;
-
   // Check if response indicates failure
-  if (response?.success === false || response?.error) {
-    let errorMessage: string;
+  if (natsResponse.success === false) {
+    let errorMessage: string = '';
 
     // Handle different error formats
-    if (typeof response.error === 'string') {
-      errorMessage = response.error;
-    } else if (typeof response.error === 'object' && response.error) {
+    if (typeof natsResponse.error === 'string') {
+      errorMessage = natsResponse.error;
+    } else if (typeof natsResponse.error === 'object' && natsResponse.error) {
       // Use English message if available, fallback to Vietnamese, then default
-      errorMessage =
-        response.error.en || response.error.vi || defaultErrorMessage;
-    } else {
-      errorMessage = response.message || defaultErrorMessage;
+      errorMessage = natsResponse.error.en || natsResponse.error.vi || defaultErrorMessage;
     }
 
-    // Map common error patterns to appropriate HTTP status codes
-    const statusCode = getHttpStatusFromError(errorMessage, defaultStatusCode);
-
-    throw new HttpException(errorMessage, statusCode);
+    throw new HttpException(errorMessage, defaultStatusCode);
   }
 
-  // Check if response has data
-  if (response?.data !== undefined && response.data !== null) {
-    return response.data;
-  }
-
-  // For responses without data but success status
-  if (response?.status === 'success' || response?.message) {
-    return response as any; // Return the entire response for success messages
-  }
-
-  // If no data and no clear success indicator, throw error
-  throw new HttpException(
-    response?.message || defaultErrorMessage,
-    HttpStatus.INTERNAL_SERVER_ERROR,
-  );
+  return natsResponse.data as T;
 }
 
 /**
@@ -169,32 +136,31 @@ function getHttpStatusFromError(
 }
 
 /**
- * Transform NATS response for API output (remove internal fields)
+ * Create standardized NATS error response
+ * @param error - Error object or string
+ * @param defaultMessage - Default error message
+ * @returns Standardized NatsResponse with error
  */
-export function transformNatsResponseForApi<T>(
-  natsResponse: NatsResponse<T>,
-): T | { message: string } {
-  if (natsResponse?.success === false || natsResponse?.error) {
-    let errorMessage: string;
-
-    // Handle different error formats
-    if (typeof natsResponse.error === 'string') {
-      errorMessage = natsResponse.error;
-    } else if (typeof natsResponse.error === 'object' && natsResponse.error) {
-      errorMessage =
-        natsResponse.error.en || natsResponse.error.vi || 'Operation failed';
-    } else {
-      errorMessage = natsResponse.message || 'Operation failed';
-    }
-
-    return { message: errorMessage };
-  }
-
-  if (natsResponse?.data !== undefined && natsResponse.data !== null) {
-    return natsResponse.data;
-  }
-
+export function natsMessageError<T>(
+  error: any,
+  defaultMessage: string = 'Operation failed'
+): NatsResponse<T> {
   return {
-    message: natsResponse?.message || 'Operation completed successfully',
+    success: false,
+    error: error?.message || defaultMessage,
+    data: undefined
+  };
+}
+
+/**
+ * Create standardized NATS success response
+ * @param data - Response data
+ * @returns Standardized NatsResponse with success
+ */
+export function natsMessageSuccess<T>(data: T): NatsResponse<T> {
+  return {
+    success: true,
+    data,
+    error: undefined
   };
 }

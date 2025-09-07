@@ -12,6 +12,7 @@ import {
   Put,
   HttpStatus,
 } from '@nestjs/common';
+import { ApiBody } from '@nestjs/swagger';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { HousekeepingService } from './housekeeping.service';
 import { firstValueFrom } from 'rxjs';
@@ -21,6 +22,25 @@ import { CreateCleaningTaskDto } from './dtos/create-cleaning-task.dto';
 import { UpdateCleaningTaskDto } from './dtos/update-cleaning-task.dto';
 import { CreateStaffDto } from './dtos/create-staff.dto';
 import { UpdateStaffDto } from './dtos/update-staff.dto';
+
+// Import notification DTOs
+import {
+  MarkNotificationAsReadDto,
+  MarkAllNotificationsAsReadDto,
+  CreateNotificationRequestDto,
+  SendBulkNotificationsDto,
+  SendNotificationFromTemplateDto,
+  NotificationEventDto,
+} from './dto/notification-request.dto';
+import {
+  GetNotificationsResponseDto,
+  NotificationResponseDto,
+  NotificationOperationResponseDto,
+  MarkAllAsReadResponseDto,
+  UnreadCountResponseDto,
+  NotificationStatsResponseDto,
+  DeleteNotificationResponseDto,
+} from './dto/notification-response.dto';
 
 // Import new Query DTOs
 // Local interfaces for proper type safety
@@ -119,9 +139,6 @@ import {
   UpdateQualityStandardDto,
   StopTaskTimerDto,
   ReviewTimerDto,
-  CreateNotificationDto,
-  SendNotificationFromTemplateDto,
-  SendBulkNotificationsDto,
   CalculateMetricDto,
   QueryMetricsDto,
 } from './dto/housekeeping-request.dto';
@@ -255,7 +272,7 @@ export class HousekeepingController {
       page,
       limit,
     });
-    return handleNatsResponse(response, 'Failed to get cleaning tasks', HttpStatus.INTERNAL_SERVER_ERROR);
+    return response;
   }
 
   @Get('cleaning-tasks/stats')
@@ -326,7 +343,7 @@ export class HousekeepingController {
   @Action(CasbinAction.CREATE)
   async createStaff(@Body() createStaffDto: CreateStaffDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, createStaffDto);
-    const response = await this.housekeepingService.createStaffViaUserService({ ...createStaffDto, tenantId, hotelId });
+    const response = await firstValueFrom(this.housekeepingService.createStaffViaUserService({ ...createStaffDto, tenantId, hotelId }));
     return handleNatsResponse(response, 'Failed to create staff member', HttpStatus.BAD_REQUEST);
   }
 
@@ -390,7 +407,7 @@ export class HousekeepingController {
   @Action(CasbinAction.DELETE)
   async removeStaff(@Param('id') id: string, @Query() query: GetStaffQueryDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.removeStaff(id, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.removeStaff(id, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to delete staff member', HttpStatus.BAD_REQUEST);
   }
 
@@ -407,13 +424,13 @@ export class HousekeepingController {
     @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, checkoutData);
-    const response = await this.housekeepingService.handleCheckoutAutomation(
+    const response = await firstValueFrom(this.housekeepingService.handleCheckoutAutomation(
       roomId,
       tenantId,
       hotelId,
       checkoutData.checkoutTime,
       checkoutData.config,
-    );
+    ));
     return handleNatsResponse(response, 'Failed to process checkout automation', HttpStatus.BAD_REQUEST);
   }
 
@@ -429,13 +446,13 @@ export class HousekeepingController {
     @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, checkinData);
-    const response = await this.housekeepingService.handleCheckinAutomation(
+    const response = await firstValueFrom(this.housekeepingService.handleCheckinAutomation(
       roomId,
       tenantId,
       hotelId,
       checkinData.checkinTime,
       checkinData.config,
-    );
+    ));
     return handleNatsResponse(response, 'Failed to process checkin automation', HttpStatus.BAD_REQUEST);
   }
 
@@ -451,7 +468,7 @@ export class HousekeepingController {
     @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, assignmentData);
-    const response = await this.housekeepingService.autoAssignTask(taskId, tenantId, hotelId, assignmentData.strategy);
+    const response = await firstValueFrom(this.housekeepingService.autoAssignTask(taskId, tenantId, hotelId, assignmentData.strategy));
     return handleNatsResponse(response, 'Failed to auto-assign task', HttpStatus.BAD_REQUEST);
   }
 
@@ -462,7 +479,7 @@ export class HousekeepingController {
   @Action(CasbinAction.UPDATE)
   async triggerAutoAssignment(@Body() data: TriggerAutoAssignmentDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
-    const response = await this.housekeepingService.triggerAutoAssignment(tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.triggerAutoAssignment(tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to trigger auto-assignment', HttpStatus.BAD_REQUEST);
   }
 
@@ -473,7 +490,7 @@ export class HousekeepingController {
   @Action(CasbinAction.CREATE)
   async triggerAutoTaskCreation(@Body() data: TriggerAutoTaskCreationDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
-    const response = await this.housekeepingService.triggerAutoTaskCreation(tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.triggerAutoTaskCreation(tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to trigger auto-task creation', HttpStatus.BAD_REQUEST);
   }
 
@@ -486,7 +503,7 @@ export class HousekeepingController {
   @Action(CasbinAction.READ)
   async getAutomationStatus(@Query() query: GetAutomationStatusQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getAutomationStatus(tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.getAutomationStatus(tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to get automation status', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -499,7 +516,7 @@ export class HousekeepingController {
   @Action(CasbinAction.READ)
   async getAutomationSettings(@Query() query: GetAutomationSettingsQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getAutomationSettings(tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.getAutomationSettings(tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to get automation settings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -525,7 +542,7 @@ export class HousekeepingController {
         maxTasksPerStaff: 10, // Default max tasks per staff
       },
     };
-    const response = await this.housekeepingService.updateAutomationSettings(tenantId, hotelId, automationSettings);
+    const response = await firstValueFrom(this.housekeepingService.updateAutomationSettings(tenantId, hotelId, automationSettings));
     return handleNatsResponse(response, 'Failed to update automation settings', HttpStatus.BAD_REQUEST);
   }
 
@@ -536,7 +553,7 @@ export class HousekeepingController {
   @Action(CasbinAction.UPDATE)
   async toggleAutomation(@Body() data: ToggleAutomationDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
-    const response = await this.housekeepingService.toggleAutomation(tenantId, hotelId, data.enabled);
+    const response = await firstValueFrom(this.housekeepingService.toggleAutomation(tenantId, hotelId, data.enabled));
     return handleNatsResponse(response, 'Failed to toggle automation', HttpStatus.BAD_REQUEST);
   }
 
@@ -547,7 +564,7 @@ export class HousekeepingController {
   @Action(CasbinAction.UPDATE)
   async toggleAutomationRule(@Body() data: ToggleAutomationRuleDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
-    const response = await this.housekeepingService.toggleAutomationRule(tenantId, hotelId, data.ruleId, data.enabled);
+    const response = await firstValueFrom(this.housekeepingService.toggleAutomationRule(tenantId, hotelId, data.ruleId, data.enabled));
     return handleNatsResponse(response, 'Failed to toggle automation rule', HttpStatus.BAD_REQUEST);
   }
 
@@ -562,12 +579,12 @@ export class HousekeepingController {
   @Action(CasbinAction.READ)
   async getAutomationStatistics(@Query() query: GetAutomationStatisticsQueryDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getAutomationStatistics(
+    const response = await firstValueFrom(this.housekeepingService.getAutomationStatistics(
       tenantId,
       hotelId,
       query.startDate,
       query.endDate,
-    );
+    ));
     return handleNatsResponse(response, 'Failed to get automation statistics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -608,7 +625,7 @@ export class HousekeepingController {
     @Body() updateData: { status: string; notes?: string; tenantId?: string; hotelId?: string },
     @Req() req: any,
   ): Promise<any> {
-    const response = await this.housekeepingService.updateTaskStatus(taskId, updateData.status, updateData.notes);
+    const response = await firstValueFrom(this.housekeepingService.updateTaskStatus(taskId, updateData.status, updateData.notes));
     return handleNatsResponse(response, 'Failed to update task status', HttpStatus.BAD_REQUEST);
   }
 
@@ -623,7 +640,7 @@ export class HousekeepingController {
     @Body() assignData: { staffId: string; tenantId?: string; hotelId?: string },
     @Req() req: any,
   ): Promise<any> {
-    const response = await this.housekeepingService.assignTask(taskId, assignData.staffId);
+    const response = await firstValueFrom(this.housekeepingService.assignTask(taskId, assignData.staffId));
     return handleNatsResponse(response, 'Failed to assign task', HttpStatus.BAD_REQUEST);
   }
 
@@ -639,7 +656,7 @@ export class HousekeepingController {
     @Req() req: any,
   ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, photoData);
-    const response = await this.housekeepingService.uploadTaskPhotos(taskId, photoData.photos, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.uploadTaskPhotos(taskId, photoData.photos, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to upload task photos', HttpStatus.BAD_REQUEST);
   }
 
@@ -655,7 +672,7 @@ export class HousekeepingController {
     @Query('category') category?: string,
   ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, {});
-    const response = await this.housekeepingService.getTaskPhotos(taskId, tenantId, hotelId, category);
+    const response = await firstValueFrom(this.housekeepingService.getTaskPhotos(taskId, tenantId, hotelId, category));
     return handleNatsResponse(response, 'Failed to get task photos', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -672,7 +689,7 @@ export class HousekeepingController {
     @Req() req: any,
   ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, {});
-    const response = await this.housekeepingService.getPhotoById(photoId, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.getPhotoById(photoId, tenantId, hotelId));
     return handleNatsResponse(response, 'Photo not found', HttpStatus.NOT_FOUND);
   }
 
@@ -690,7 +707,7 @@ export class HousekeepingController {
     @Req() req: any,
   ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, updateData);
-    const response = await this.housekeepingService.updatePhoto(photoId, updateData, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.updatePhoto(photoId, updateData, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to update photo', HttpStatus.BAD_REQUEST);
   }
 
@@ -720,7 +737,7 @@ export class HousekeepingController {
       reviewNotes: reviewData.reviewComments,
       reviewedBy: reviewData.reviewedBy,
     };
-    const response = await this.housekeepingService.reviewPhoto(photoId, mappedReviewData, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.reviewPhoto(photoId, mappedReviewData, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to review photo', HttpStatus.BAD_REQUEST);
   }
 
@@ -733,7 +750,7 @@ export class HousekeepingController {
   @Action(CasbinAction.DELETE)
   async deletePhoto(@Param('taskId') taskId: string, @Param('photoId') photoId: string, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, {});
-    const response = await this.housekeepingService.deletePhoto(photoId, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.deletePhoto(photoId, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to delete photo', HttpStatus.BAD_REQUEST);
   }
 
@@ -746,7 +763,7 @@ export class HousekeepingController {
   @Action(CasbinAction.READ)
   async getPerformanceMetrics(@Query() query: GetPerformanceMetricsQueryDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getPerformanceMetrics(hotelId, query.startDate || '');
+    const response = await firstValueFrom(this.housekeepingService.getPerformanceMetrics(hotelId, query.startDate || ''));
     return handleNatsResponse(response, 'Failed to get performance metrics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -757,7 +774,7 @@ export class HousekeepingController {
   @Action(CasbinAction.CREATE)
   async autoScheduleTasks(@Body() data: AutoScheduleTasksDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
-    const response = await this.housekeepingService.autoScheduleTasks(hotelId, data.date);
+    const response = await firstValueFrom(this.housekeepingService.autoScheduleTasks(hotelId, data.date));
     return handleNatsResponse(response, 'Failed to auto-schedule tasks', HttpStatus.BAD_REQUEST);
   }
 
@@ -771,19 +788,27 @@ export class HousekeepingController {
   @Action(CasbinAction.CREATE)
   async createQualityStandard(@Body() createData: CreateQualityStandardDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, createData);
-    // Map controller DTO to service DTO
+    
+    // Map API Gateway DTO to housekeeping service DTO structure
     const mappedData = {
       name: createData.name,
       description: createData.description,
       roomType: createData.roomType,
       version: 1, // Default version
-      isActive: true, // Default to active
-      items: [], // Default empty items, should be derived from requirements
-      createdBy: req.user?.id || 'system', // Get from request
-      tenantId,
-      hotelId,
+      isActive: createData.isActive !== false, // Required isActive property
+      passingScore: createData.minimumScore || 85, // Map minimumScore to passingScore with default
+      createdBy: req.user?.id || 'system', // Required by service
+      items: createData.requirements ? [createData.requirements] : [], // Map requirements to items array
+      tenantId, // Required tenantId
+      hotelId, // Required hotelId
+      configuration: {
+        isActive: createData.isActive !== false, // Map isActive to configuration
+        tags: createData.tags || [],
+        ...createData.requirements // Include requirements in configuration for backward compatibility
+      }
     };
-    const response = await this.housekeepingService.createQualityStandard(mappedData, tenantId, hotelId);
+    
+    const response = await firstValueFrom(this.housekeepingService.createQualityStandard(mappedData, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to create quality standard', HttpStatus.BAD_REQUEST);
   }
 
@@ -804,7 +829,7 @@ export class HousekeepingController {
   @Action(CasbinAction.READ)
   async getAllQualityStandards(@Query() query: GetAllQualityStandardsQueryDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getAllQualityStandards(tenantId, hotelId, query);
+    const response = await firstValueFrom(this.housekeepingService.getAllQualityStandards(tenantId, hotelId, query));
     return handleNatsResponse(response, 'Failed to get quality standards', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -822,7 +847,7 @@ export class HousekeepingController {
     @Req() req: any,
   ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getQualityStandardsStatistics(tenantId, hotelId, query);
+    const response = await firstValueFrom(this.housekeepingService.getQualityStandardsStatistics(tenantId, hotelId, query));
     return handleNatsResponse(response, 'Failed to get quality standards statistics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -841,7 +866,7 @@ export class HousekeepingController {
     @Req() req: any,
   ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getActiveQualityStandardByRoomType(roomType, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.getActiveQualityStandardByRoomType(roomType, tenantId, hotelId));
     return handleNatsResponse(response, 'No active quality standard found for room type', HttpStatus.NOT_FOUND);
   }
 
@@ -860,7 +885,7 @@ export class HousekeepingController {
     @Req() req: any,
   ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getQualityStandardById(id, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.getQualityStandardById(id, tenantId, hotelId));
     return handleNatsResponse(response, 'Quality standard not found', HttpStatus.NOT_FOUND);
   }
 
@@ -878,12 +903,27 @@ export class HousekeepingController {
     @Req() req: any,
   ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, updateData);
-    // Map controller DTO to service DTO
+    
+    // Map API Gateway DTO to housekeeping service DTO structure
     const mappedUpdateData = {
-      ...updateData,
+      ...(updateData.name && { name: updateData.name }),
+      ...(updateData.description && { description: updateData.description }),
+      ...(updateData.roomType && { roomType: updateData.roomType }),
+      ...(updateData.minimumScore && { passingScore: updateData.minimumScore }), // Map minimumScore to passingScore
       updatedBy: req.user?.id || 'system',
+      ...(updateData.requirements && { 
+        items: updateData.requirements ? [updateData.requirements] : undefined // Map requirements to items
+      }),
+      ...(updateData.isActive !== undefined || updateData.tags || updateData.requirements) && {
+        configuration: {
+          ...(updateData.isActive !== undefined && { isActive: updateData.isActive }),
+          ...(updateData.tags && { tags: updateData.tags }),
+          ...(updateData.requirements && updateData.requirements) // Include requirements in configuration
+        }
+      }
     };
-    const response = await this.housekeepingService.updateQualityStandard(id, mappedUpdateData, tenantId, hotelId);
+    
+    const response = await firstValueFrom(this.housekeepingService.updateQualityStandard(id, mappedUpdateData, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to update quality standard', HttpStatus.BAD_REQUEST);
   }
 
@@ -900,7 +940,7 @@ export class HousekeepingController {
     @Req() req: any,
   ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.deactivateQualityStandard(id, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.deactivateQualityStandard(id, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to deactivate quality standard', HttpStatus.BAD_REQUEST);
   }
 
@@ -917,7 +957,7 @@ export class HousekeepingController {
     @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.deleteQualityStandard(id, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.deleteQualityStandard(id, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to delete quality standard', HttpStatus.BAD_REQUEST);
   }
 
@@ -936,7 +976,7 @@ export class HousekeepingController {
     @Req() req: any,
   ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, startData);
-    const response = await this.housekeepingService.startTaskTimer(taskId, startData, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.startTaskTimer(taskId, startData, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to start task timer', HttpStatus.BAD_REQUEST);
   }
 
@@ -954,7 +994,7 @@ export class HousekeepingController {
     @Req() req: any,
   ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, pauseData);
-    const response = await this.housekeepingService.pauseTaskTimer(taskId, pauseData, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.pauseTaskTimer(taskId, pauseData, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to pause task timer', HttpStatus.BAD_REQUEST);
   }
 
@@ -972,7 +1012,7 @@ export class HousekeepingController {
     @Req() req: any,
   ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, resumeData);
-    const response = await this.housekeepingService.resumeTaskTimer(taskId, resumeData, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.resumeTaskTimer(taskId, resumeData, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to resume task timer', HttpStatus.BAD_REQUEST);
   }
 
@@ -990,7 +1030,7 @@ export class HousekeepingController {
     @Req() req: any,
   ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, stopData);
-    const response = await this.housekeepingService.stopTaskTimer(taskId, stopData, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.stopTaskTimer(taskId, stopData, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to stop task timer', HttpStatus.BAD_REQUEST);
   }
 
@@ -1010,7 +1050,7 @@ export class HousekeepingController {
     @Req() req: any,
   ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getTaskTimerStats(taskId, query.staffId || '', tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.getTaskTimerStats(taskId, query.staffId || '', tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to get task timer statistics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -1032,7 +1072,7 @@ export class HousekeepingController {
     @Req() req: any,
   ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getTaskTimers(taskId, tenantId, hotelId, query);
+    const response = await firstValueFrom(this.housekeepingService.getTaskTimers(taskId, tenantId, hotelId, query));
     return handleNatsResponse(response, 'Failed to get task timers', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -1057,7 +1097,7 @@ export class HousekeepingController {
       reviewNotes: data.reviewNotes,
       adjustedMinutes: data.adjustedMinutes,
     };
-    const response = await this.housekeepingService.reviewTimer(timerId, mappedReviewData, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.reviewTimer(timerId, mappedReviewData, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to review timer', HttpStatus.BAD_REQUEST);
   }
 
@@ -1074,21 +1114,49 @@ export class HousekeepingController {
   @Action(CasbinAction.READ)
   async getTimerReport(@Query() query: GetTimerReportQueryDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getTimerReport(tenantId, hotelId, query);
+    const response = await firstValueFrom(this.housekeepingService.getTimerReport(tenantId, hotelId, query));
     return handleNatsResponse(response, 'Failed to generate timer report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   // --- Notification Endpoints ---
   @Post('notifications')
-  @ApiOperation({ summary: 'Create a new notification' })
-  @ApiResponse({ status: 201, description: 'Notification created successfully' })
+  @ApiOperation({ summary: 'Create a new notification event' })
+  @ApiResponse({ status: 201, description: 'Notification event created successfully' })
   @ApiResponse({ status: 400, description: 'Bad request - validation failed' })
+  @ApiBody({ 
+    description: 'Notification event data',
+    type: NotificationEventDto,
+    examples: {
+      checkInEvent: {
+        summary: 'Check-in completed event',
+        value: {
+          type: 'check_in_completed',
+          roomNumber: '102',
+          guestName: 'John Doe',
+          message: 'Guest John Doe checked into room 102',
+          priority: 'normal',
+          metadata: {
+            checkInTime: '2025-09-02T04:53:21.007Z',
+            loyaltyTier: 'GOLD'
+          }
+        }
+      }
+    }
+  })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.CREATE)
-  async createNotification(@Body() createData: CreateNotificationDto, @Req() req: any): Promise<any> {
-    const { tenantId, hotelId } = this.getTenantAndHotelId(req, createData);
-    // Map controller DTO to service DTO with proper type constraint
-    const data = createData as NotificationRequestDto;
+  async createNotification(@Body() eventData: NotificationEventDto, @Req() req: any): Promise<any> {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, eventData);
+    
+    // Map event data to notification creation data using proper interface
+    const data: NotificationRequestDto = {
+      recipientId: req.user?.id || req.user?.sub || 'system', // Use current user as recipient
+      title: this.generateNotificationTitle(eventData.type, eventData),
+      message: eventData.message,
+      type: this.mapEventTypeToNotificationType(eventData.type),
+      priority: this.mapPriorityLevel(eventData.priority),
+    };
+
     const mappedCreateData = {
       recipientId: data.recipientId,
       title: data.title,
@@ -1098,8 +1166,59 @@ export class HousekeepingController {
       tenantId,
       hotelId,
     };
-    const response = await this.housekeepingService.createNotification(mappedCreateData, tenantId, hotelId);
+    
+    const response = await firstValueFrom(this.housekeepingService.createNotification(mappedCreateData, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to create notification', HttpStatus.BAD_REQUEST);
+  }
+
+  // Helper methods for notification event mapping
+  private generateNotificationTitle(eventType: string, eventData: NotificationEventDto): string {
+    switch (eventType) {
+      case 'check_in_completed':
+        return `Check-in Completed - Room ${eventData.roomNumber}`;
+      case 'check_out_completed':
+        return `Check-out Completed - Room ${eventData.roomNumber}`;
+      case 'maintenance_request':
+        return `Maintenance Request - Room ${eventData.roomNumber}`;
+      case 'housekeeping_required':
+        return `Housekeeping Required - Room ${eventData.roomNumber}`;
+      default:
+        return `Hotel Event - ${eventType}`;
+    }
+  }
+
+  private mapEventTypeToNotificationType(eventType: string): 'INFO' | 'WARNING' | 'ERROR' | 'SUCCESS' {
+    switch (eventType) {
+      case 'check_in_completed':
+      case 'check_out_completed':
+        return 'SUCCESS';
+      case 'maintenance_request':
+      case 'housekeeping_required':
+        return 'INFO';
+      case 'emergency':
+      case 'security_alert':
+        return 'ERROR';
+      case 'warning':
+        return 'WARNING';
+      default:
+        return 'INFO';
+    }
+  }
+
+  private mapPriorityLevel(priority?: string): 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT' {
+    switch (priority?.toLowerCase()) {
+      case 'low':
+        return 'LOW';
+      case 'normal':
+      case 'medium':
+        return 'MEDIUM';
+      case 'high':
+        return 'HIGH';
+      case 'urgent':
+        return 'URGENT';
+      default:
+        return 'MEDIUM';
+    }
   }
 
   @Post('notifications/send-from-template')
@@ -1120,7 +1239,7 @@ export class HousekeepingController {
       tenantId,
       hotelId,
     };
-    const response = await this.housekeepingService.sendNotificationFromTemplate(mappedSendData, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.sendNotificationFromTemplate(mappedSendData, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to send notification from template', HttpStatus.BAD_REQUEST);
   }
 
@@ -1143,138 +1262,355 @@ export class HousekeepingController {
       tenantId,
       hotelId,
     };
-    const response = await this.housekeepingService.sendBulkNotifications(mappedBulkData, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.sendBulkNotifications(mappedBulkData, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to send bulk notifications', HttpStatus.BAD_REQUEST);
   }
 
   @Get('notifications/recipient/:recipientId')
   @ApiOperation({ summary: 'Get notifications for a specific recipient' })
-  @ApiResponse({ status: 200, description: 'Notifications retrieved successfully' })
-  @ApiParam({ name: 'recipientId', description: 'Recipient User ID' })
-  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
-  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiQuery({ name: 'type', required: false, description: 'Filter by notification type' })
-  @ApiQuery({ name: 'isRead', required: false, type: Boolean, description: 'Filter by read status' })
-  @ApiQuery({ name: 'priority', required: false, description: 'Filter by priority' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of results to return' })
-  @ApiQuery({ name: 'offset', required: false, type: Number, description: 'Number of results to skip' })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Notifications retrieved successfully',
+    type: GetNotificationsResponseDto,
+    examples: {
+      success: {
+        summary: 'Successful response',
+        value: {
+          notifications: [
+            {
+              id: 'uuid-123',
+              recipientId: 'uuid-456',
+              title: 'Room cleaning required',
+              message: 'Room 101 requires cleaning before next guest arrival',
+              type: 'info',
+              priority: 'medium',
+              isRead: false,
+              createdAt: '2025-09-02T10:30:00.000Z',
+              relatedTask: {
+                id: 'task-uuid',
+                roomNumber: '101',
+                taskType: 'CLEANING'
+              }
+            }
+          ],
+          total: 1,
+          page: 1,
+          limit: 10,
+          totalPages: 1
+        }
+      }
+    }
+  })
+  @ApiParam({ name: 'recipientId', description: 'Recipient User ID', format: 'uuid' })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.READ)
   async getNotifications(
     @Param('recipientId') recipientId: string,
     @Query() query: GetNotificationsQueryDto,
     @Req() req: any,
-  ): Promise<any> {
+  ): Promise<GetNotificationsResponseDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getNotifications(recipientId, tenantId, hotelId, query);
-    return handleNatsResponse(response, 'Failed to get notifications', HttpStatus.INTERNAL_SERVER_ERROR);
+    
+    // Map filter parameter to appropriate service filters
+    const serviceFilters = {
+      ...query,
+      // Map frontend filter values to backend filters
+      ...(query.filter && {
+        isRead: query.filter === 'unread' ? false : undefined,
+        priority: query.filter === 'urgent' ? 'URGENT' : query.priority,
+      }),
+    };
+
+    const response = await firstValueFrom(this.housekeepingService.getNotifications(recipientId, tenantId, hotelId, serviceFilters));
+    const data = handleNatsResponse(response, 'Failed to get notifications', HttpStatus.INTERNAL_SERVER_ERROR);
+    
+    // Ensure response structure matches DTO
+    if (Array.isArray(data)) {
+      // If service returns just array, wrap it in proper structure
+      return {
+        notifications: data as any[], // Cast to bypass type checking since NATS might return different structure
+        total: data.length,
+        page: serviceFilters.page || 1,
+        limit: serviceFilters.limit || 10,
+        totalPages: Math.ceil(data.length / (serviceFilters.limit || 10))
+      };
+    }
+    
+    // If service returns proper structure, return as is
+    return data as GetNotificationsResponseDto;
   }
 
   @Get('notifications/recipient/:recipientId/unread-count')
   @ApiOperation({ summary: 'Get unread notification count for a recipient' })
-  @ApiResponse({ status: 200, description: 'Unread count retrieved successfully' })
-  @ApiParam({ name: 'recipientId', description: 'Recipient User ID' })
-  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
-  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Unread count retrieved successfully',
+    type: UnreadCountResponseDto,
+    examples: {
+      success: {
+        summary: 'Unread count response',
+        value: {
+          unreadCount: 3,
+          recipientId: 'uuid-456'
+        }
+      }
+    }
+  })
+  @ApiParam({ name: 'recipientId', description: 'Recipient User ID', format: 'uuid' })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.READ)
   async getUnreadNotificationCount(
     @Param('recipientId') recipientId: string,
     @Query() query: GetUnreadNotificationCountQueryDto,
     @Req() req: any,
-  ): Promise<any> {
+  ): Promise<UnreadCountResponseDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getUnreadNotificationCount(recipientId, tenantId, hotelId);
-    return handleNatsResponse(response, 'Failed to get unread notification count', HttpStatus.INTERNAL_SERVER_ERROR);
+    const response = await firstValueFrom(this.housekeepingService.getUnreadNotificationCount(recipientId, tenantId, hotelId));
+    const count = handleNatsResponse(response, 'Failed to get unread notification count', HttpStatus.INTERNAL_SERVER_ERROR);
+    
+    return {
+      unreadCount: typeof count === 'number' ? count : ((count as any)?.unreadCount || 0),
+      recipientId
+    };
   }
 
   @Get('notifications/recipient/:recipientId/stats')
   @ApiOperation({ summary: 'Get notification statistics for a recipient' })
-  @ApiResponse({ status: 200, description: 'Statistics retrieved successfully' })
-  @ApiParam({ name: 'recipientId', description: 'Recipient User ID' })
-  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
-  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiQuery({ name: 'startDate', required: false, type: Date, description: 'Statistics from date' })
-  @ApiQuery({ name: 'endDate', required: false, type: Date, description: 'Statistics to date' })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Statistics retrieved successfully',
+    type: NotificationStatsResponseDto,
+    examples: {
+      success: {
+        summary: 'Notification statistics',
+        value: {
+          total: 25,
+          unread: 5,
+          read: 20,
+          byType: {
+            info: 15,
+            warning: 8,
+            error: 1,
+            success: 1
+          },
+          byPriority: {
+            low: 10,
+            medium: 12,
+            high: 2,
+            urgent: 1
+          }
+        }
+      }
+    }
+  })
+  @ApiParam({ name: 'recipientId', description: 'Recipient User ID', format: 'uuid' })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.READ)
   async getNotificationStats(
     @Param('recipientId') recipientId: string,
     @Query() query: GetNotificationStatsQueryDto,
     @Req() req: any,
-  ): Promise<any> {
+  ): Promise<NotificationStatsResponseDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    // Map query to expected service parameter
-    const data = query as StatsQueryDto;
-    const mappedQuery = {
-      dateRange:
-        data.startDate && data.endDate
-          ? {
-              startDate: data.startDate,
-              endDate: data.endDate,
-            }
-          : undefined,
+    
+    const filters = {
+      dateRange: query.startDate && query.endDate ? {
+        startDate: query.startDate,
+        endDate: query.endDate,
+      } : undefined,
     };
-    const response = await this.housekeepingService.getNotificationStats(recipientId, tenantId, hotelId, mappedQuery);
-    return handleNatsResponse(response, 'Failed to get notification statistics', HttpStatus.INTERNAL_SERVER_ERROR);
+
+    const response = await firstValueFrom(this.housekeepingService.getNotificationStats(recipientId, tenantId, hotelId, filters));
+    const stats = handleNatsResponse(response, 'Failed to get notification statistics', HttpStatus.INTERNAL_SERVER_ERROR);
+    
+    // Map service response to DTO structure
+    const statsAny = stats as any;
+    return {
+      total: stats.totalSent || statsAny.total || 0,
+      unread: stats.totalUnread || statsAny.unread || 0,
+      read: stats.totalRead || statsAny.read || 0,
+      byType: {
+        info: stats.byType?.info || stats.byType?.INFO || 0,
+        warning: stats.byType?.warning || stats.byType?.WARNING || 0,
+        error: stats.byType?.error || stats.byType?.ERROR || 0,
+        success: stats.byType?.success || stats.byType?.SUCCESS || 0,
+      },
+      byPriority: {
+        low: stats.byPriority?.low || stats.byPriority?.LOW || 0,
+        medium: stats.byPriority?.medium || stats.byPriority?.MEDIUM || 0,
+        high: stats.byPriority?.high || stats.byPriority?.HIGH || 0,
+        urgent: stats.byPriority?.urgent || stats.byPriority?.URGENT || 0,
+      },
+      ...(query.startDate && query.endDate && {
+        dateRange: {
+          startDate: query.startDate,
+          endDate: query.endDate
+        }
+      })
+    };
   }
 
   @Patch('notifications/:id/read')
   @ApiOperation({ summary: 'Mark notification as read/unread' })
-  @ApiResponse({ status: 200, description: 'Notification read status updated successfully' })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Notification read status updated successfully',
+    type: NotificationOperationResponseDto,
+    examples: {
+      success: {
+        summary: 'Successfully marked as read',
+        value: {
+          success: true,
+          message: 'Notification marked as read successfully',
+          data: {
+            updatedAt: '2025-09-02T10:35:00.000Z'
+          }
+        }
+      }
+    }
+  })
   @ApiResponse({ status: 404, description: 'Notification not found' })
-  @ApiParam({ name: 'id', description: 'Notification ID' })
+  @ApiParam({ name: 'id', description: 'Notification ID', format: 'uuid' })
+  @ApiBody({ 
+    description: 'Mark as read data',
+    type: MarkNotificationAsReadDto,
+    examples: {
+      markAsRead: {
+        summary: 'Mark as read',
+        value: {
+          isRead: true
+        }
+      },
+      markAsUnread: {
+        summary: 'Mark as unread',
+        value: {
+          isRead: false
+        }
+      }
+    }
+  })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.UPDATE)
   async markNotificationAsRead(
     @Param('id') id: string,
-    @Body() readData: { isRead: boolean; tenantId?: string; hotelId?: string },
+    @Body() readData: MarkNotificationAsReadDto,
     @Req() req: any,
-  ): Promise<any> {
+  ): Promise<NotificationOperationResponseDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, readData);
-    const response = await this.housekeepingService.markNotificationAsRead(id, readData, tenantId, hotelId);
-    return handleNatsResponse(response, 'Failed to mark notification as read', HttpStatus.BAD_REQUEST);
+    const response = await firstValueFrom(this.housekeepingService.markNotificationAsRead(id, readData, tenantId, hotelId));
+    const result = handleNatsResponse(response, 'Failed to mark notification as read', HttpStatus.BAD_REQUEST);
+    
+    return {
+      success: result.success ?? true,
+      message: 'Notification marked as read successfully',
+      data: result
+    };
   }
 
   @Patch('notifications/recipient/:recipientId/mark-all-read')
   @ApiOperation({ summary: 'Mark all notifications as read for a recipient' })
-  @ApiResponse({ status: 200, description: 'All notifications marked as read' })
-  @ApiParam({ name: 'recipientId', description: 'Recipient User ID' })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'All notifications marked as read',
+    type: MarkAllAsReadResponseDto,
+    examples: {
+      success: {
+        summary: 'Successfully marked all as read',
+        value: {
+          success: true,
+          updatedCount: 5,
+          message: 'All notifications marked as read successfully'
+        }
+      }
+    }
+  })
+  @ApiParam({ name: 'recipientId', description: 'Recipient User ID', format: 'uuid' })
+  @ApiBody({ 
+    description: 'Mark all as read filters',
+    type: MarkAllNotificationsAsReadDto,
+    required: false,
+    examples: {
+      allNotifications: {
+        summary: 'Mark all notifications as read',
+        value: {}
+      },
+      filterByType: {
+        summary: 'Mark specific type notifications as read',
+        value: {
+          type: 'INFO'
+        }
+      },
+      filterByPriority: {
+        summary: 'Mark urgent notifications as read',
+        value: {
+          priority: 'URGENT'
+        }
+      }
+    }
+  })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.UPDATE)
   async markAllNotificationsAsRead(
     @Param('recipientId') recipientId: string,
-    @Query() query: MarkAllNotificationsAsReadQueryDto,
+    @Body() body: MarkAllNotificationsAsReadDto,
     @Req() req: any,
-  ): Promise<any> {
-    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    // Map query to expected service parameter
-    const data = query as ReadNotificationsQueryDto;
-    const mappedQuery = {
-      type: data.type,
-      priority: data.priority,
-      olderThan: data.olderThan,
+  ): Promise<MarkAllAsReadResponseDto> {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, body);
+    
+    const filters = {
+      type: body.type,
+      priority: body.priority,
+      olderThan: body.olderThan ? new Date(body.olderThan) : undefined,
     };
-    const response = await this.housekeepingService.markAllNotificationsAsRead(
+
+    const response = await firstValueFrom(this.housekeepingService.markAllNotificationsAsRead(
       recipientId,
       tenantId,
       hotelId,
-      mappedQuery,
-    );
-    return handleNatsResponse(response, 'Failed to mark all notifications as read', HttpStatus.BAD_REQUEST);
+      filters,
+    ));
+    const result = handleNatsResponse(response, 'Failed to mark all notifications as read', HttpStatus.BAD_REQUEST);
+    
+    return {
+      success: result.success ?? true,
+      updatedCount: result.updatedCount || 0,
+      message: 'All notifications marked as read successfully'
+    };
   }
 
   @Delete('notifications/:id')
   @ApiOperation({ summary: 'Delete a notification' })
-  @ApiResponse({ status: 204, description: 'Notification deleted successfully' })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Notification deleted successfully',
+    type: DeleteNotificationResponseDto,
+    examples: {
+      success: {
+        summary: 'Successfully deleted',
+        value: {
+          success: true,
+          message: 'Notification deleted successfully'
+        }
+      }
+    }
+  })
   @ApiResponse({ status: 404, description: 'Notification not found' })
-  @ApiParam({ name: 'id', description: 'Notification ID' })
+  @ApiParam({ name: 'id', description: 'Notification ID', format: 'uuid' })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.DELETE)
-  async deleteNotification(@Param('id') id: string, @Query() query: DeleteNotificationQueryDto, @Req() req: any) {
+  async deleteNotification(
+    @Param('id') id: string, 
+    @Query() query: DeleteNotificationQueryDto, 
+    @Req() req: any
+  ): Promise<DeleteNotificationResponseDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.deleteNotification(id, tenantId, hotelId);
-    return handleNatsResponse(response, 'Failed to delete notification', HttpStatus.BAD_REQUEST);
+    const response = await firstValueFrom(this.housekeepingService.deleteNotification(id, tenantId, hotelId));
+    const result = handleNatsResponse(response, 'Failed to delete notification', HttpStatus.BAD_REQUEST);
+    
+    return {
+      success: result.success ?? true,
+      message: result.message || 'Notification deleted successfully'
+    };
   }
 
   // --- Analytics Endpoints ---
@@ -1298,7 +1634,7 @@ export class HousekeepingController {
       tenantId,
       hotelId,
     };
-    const response = await this.housekeepingService.calculateMetric(mappedCalculateData, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.calculateMetric(mappedCalculateData, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to calculate metric', HttpStatus.BAD_REQUEST);
   }
 
@@ -1322,7 +1658,7 @@ export class HousekeepingController {
       hotelId,
     };
 
-    const response = await this.housekeepingService.queryMetrics(mappedQueryData, tenantId, hotelId);
+    const response = await firstValueFrom(this.housekeepingService.queryMetrics(mappedQueryData, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to query metrics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -1352,7 +1688,7 @@ export class HousekeepingController {
       staffIds: [],
     };
 
-    const response = await this.housekeepingService.getAnalyticsDashboardSummary(tenantId, hotelId, filters);
+    const response = await firstValueFrom(this.housekeepingService.getAnalyticsDashboardSummary(tenantId, hotelId, filters));
     return handleNatsResponse(response, 'Failed to get analytics dashboard summary', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -1381,7 +1717,7 @@ export class HousekeepingController {
       period: query.period,
     };
 
-    const response = await this.housekeepingService.getAnalyticsKPIs(tenantId, hotelId, filters);
+    const response = await firstValueFrom(this.housekeepingService.getAnalyticsKPIs(tenantId, hotelId, filters));
     return handleNatsResponse(response, 'Failed to get analytics KPIs', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -1428,7 +1764,7 @@ export class HousekeepingController {
       includeEfficiencyMetrics: query.includeEfficiencyMetrics,
     };
 
-    const response = await this.housekeepingService.generatePerformanceReport(tenantId, hotelId, filters);
+    const response = await firstValueFrom(this.housekeepingService.generatePerformanceReport(tenantId, hotelId, filters));
     return handleNatsResponse(response, 'Failed to generate performance report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -1465,7 +1801,7 @@ export class HousekeepingController {
       roomType: query.roomType,
     };
 
-    const response = await this.housekeepingService.getAnalyticsTrends(metricType, tenantId, hotelId, filters);
+    const response = await firstValueFrom(this.housekeepingService.getAnalyticsTrends(metricType, tenantId, hotelId, filters));
     return handleNatsResponse(response, 'Failed to get analytics trends', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -1498,7 +1834,7 @@ export class HousekeepingController {
       metrics: query.metrics,
     };
 
-    const response = await this.housekeepingService.getAnalyticsComparison(tenantId, hotelId, filters);
+    const response = await firstValueFrom(this.housekeepingService.getAnalyticsComparison(tenantId, hotelId, filters));
     return handleNatsResponse(response, 'Failed to get analytics comparison', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 

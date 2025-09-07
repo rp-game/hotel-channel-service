@@ -35,6 +35,12 @@ export class AmenityDto {
   @ApiPropertyOptional({ description: 'Is amenity available' })
   isAvailable?: boolean;
 
+  @ApiPropertyOptional({ description: 'Amenity cost' })
+  cost?: number;
+
+  @ApiPropertyOptional({ description: 'Estimated time in minutes' })
+  estimatedTime?: number;
+
   @ApiProperty({ description: 'Creation timestamp' })
   createdAt: string;
 
@@ -44,7 +50,7 @@ export class AmenityDto {
 
 export class AmenitiesListResponseDto {
   @ApiProperty({ description: 'List of amenities', type: [AmenityDto] })
-  amenities: AmenityDto[];
+  data: AmenityDto[];
 
   @ApiProperty({ description: 'Total number of amenities' })
   total: number;
@@ -54,18 +60,10 @@ export class AmenitiesListResponseDto {
 
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
-
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
 }
 
-export class AmenityResponseDto {
-  @ApiProperty({ description: 'Amenity details', type: AmenityDto })
-  amenity: AmenityDto;
-
-  @ApiPropertyOptional({ description: 'Success message' })
-  message?: string;
-}
+// Single amenity response matches AmenityDto structure
+export class AmenityResponseDto extends AmenityDto {}
 
 // Cleaning Task DTOs
 export class CleaningTaskDto {
@@ -138,7 +136,7 @@ export class CleaningTaskDto {
 
 export class CleaningTasksListResponseDto {
   @ApiProperty({ description: 'List of cleaning tasks', type: [CleaningTaskDto] })
-  tasks: CleaningTaskDto[];
+  data: CleaningTaskDto[];
 
   @ApiProperty({ description: 'Total number of tasks' })
   total: number;
@@ -148,9 +146,6 @@ export class CleaningTasksListResponseDto {
 
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
-
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
 }
 
 export class CleaningTaskResponseDto {
@@ -243,7 +238,7 @@ export class HousekeepingStaffDto {
 
 export class HousekeepingStaffListResponseDto {
   @ApiProperty({ description: 'List of housekeeping staff', type: [HousekeepingStaffDto] })
-  staff: HousekeepingStaffDto[];
+  data: HousekeepingStaffDto[];
 
   @ApiProperty({ description: 'Total number of staff members' })
   total: number;
@@ -253,9 +248,6 @@ export class HousekeepingStaffListResponseDto {
 
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
-
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
 }
 
 export class HousekeepingStaffResponseDto {
@@ -413,7 +405,7 @@ export class QualityStandardDto {
 
 export class QualityStandardsListResponseDto {
   @ApiProperty({ description: 'List of quality standards', type: [QualityStandardDto] })
-  standards: QualityStandardDto[];
+  data: QualityStandardDto[];
 
   @ApiProperty({ description: 'Total number of standards' })
   total: number;
@@ -424,8 +416,6 @@ export class QualityStandardsListResponseDto {
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
 }
 
 export class QualityStandardResponseDto {
@@ -695,7 +685,7 @@ export class StaffResponseDto {
 
 export class StaffListResponseDto {
   @ApiProperty({ description: 'List of staff members', type: [StaffDto] })
-  staff: StaffDto[];
+  data: StaffDto[];
 
   @ApiProperty({ description: 'Total number of staff members' })
   total: number;
@@ -706,8 +696,6 @@ export class StaffListResponseDto {
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
 }
 
 // Task Assignment Response DTOs
@@ -761,7 +749,7 @@ export class TaskPhotosResponseDto {
 
 export class TaskPhotosListResponseDto {
   @ApiProperty({ description: 'List of task photos', type: [TaskPhotoDto] })
-  photos: TaskPhotoDto[];
+  data: TaskPhotoDto[];
 
   @ApiProperty({ description: 'Total number of photos' })
   total: number;
@@ -787,7 +775,7 @@ export class HousekeepingTaskDto {
 
 export class HousekeepingTasksListResponseDto {
   @ApiProperty({ description: 'List of housekeeping tasks', type: [HousekeepingTaskDto] })
-  tasks: HousekeepingTaskDto[];
+  data: HousekeepingTaskDto[];
 
   @ApiProperty({ description: 'Total number of tasks' })
   total: number;
@@ -798,8 +786,6 @@ export class HousekeepingTasksListResponseDto {
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
 }
 
 // Timer Response DTOs
@@ -850,7 +836,7 @@ export class TaskTimerStatsResponseDto {
 
 export class TaskTimersListResponseDto {
   @ApiProperty({ description: 'List of task timers', type: [TaskTimerDto] })
-  timers: TaskTimerDto[];
+  data: TaskTimerDto[];
 
   @ApiProperty({ description: 'Total number of timers' })
   total: number;
@@ -904,7 +890,7 @@ export class NotificationResponseDto {
 
 export class NotificationsListResponseDto {
   @ApiProperty({ description: 'List of notifications', type: [NotificationDto] })
-  notifications: NotificationDto[];
+  data: NotificationDto[];
 
   @ApiProperty({ description: 'Total number of notifications' })
   total: number;
@@ -915,8 +901,6 @@ export class NotificationsListResponseDto {
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
 }
 
 export class BulkNotificationResponseDto {

@@ -1,16 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-
-// Base Response DTOs
-export class CrmOperationResponseDto {
-  @ApiProperty({ description: 'Operation success status' })
-  success: boolean;
-
-  @ApiProperty({ description: 'Operation result message' })
-  message: string;
-
-  @ApiPropertyOptional({ description: 'Additional operation data' })
-  data?: any;
-}
+import { BookingDto } from '../../booking/dto/booking-response.dto';
 
 // Customer DTOs
 export class CustomerDto {
@@ -78,30 +67,104 @@ export class CustomerDto {
   lastBookingDate?: string;
 }
 
-export class CustomerStatsDto {
+export interface CustomerStats {
+  overview: {
+    totalCustomers: number;
+    newCustomersLast30Days: number;
+    averageSpent: number;
+    totalRevenue: number;
+    averageBookings: number;
+  };
+  membershipDistribution: {
+    bronze: number;
+    silver: number;
+    gold: number;
+    platinum: number;
+  };
+  topCustomers: {
+    id: string;
+    name: string;
+    email: string;
+    totalSpent: number;
+    membershipLevel: string;
+  }[];
+  recentCustomers: {
+    id: string;
+    name: string;
+    email: string;
+    createdAt: Date;
+  }[];
+}
+
+class CustomerStatsOverviewDto {
   @ApiProperty({ description: 'Total number of customers' })
   totalCustomers: number;
 
-  @ApiProperty({ description: 'New customers this month' })
-  newCustomersThisMonth: number;
+  @ApiProperty({ description: 'New customers last 30 days' })
+  newCustomersLast30Days: number;
 
-  @ApiProperty({ description: 'Active customers (with bookings in last 12 months)' })
-  activeCustomers: number;
+  @ApiProperty({ description: 'Average spent per customer' })
+  averageSpent: number;
 
-  @ApiProperty({ description: 'Repeat customers percentage' })
-  repeatCustomersPercentage: number;
+  @ApiProperty({ description: 'Total revenue' })
+  totalRevenue: number;
 
-  @ApiProperty({ description: 'Average customer lifetime value' })
-  averageLifetimeValue: number;
+  @ApiProperty({ description: 'Average bookings per customer' })
+  averageBookings: number;
+}
 
-  @ApiProperty({ description: 'Top nationality' })
-  topNationality: string;
+export class CustomerStatsDto {
+  @ApiProperty({ description: 'Overview statistics' })
+  overview: CustomerStatsOverviewDto;
 
-  @ApiPropertyOptional({ description: 'Customer acquisition trends by month' })
-  acquisitionTrends?: any[];
+  @ApiProperty({ description: 'Membership distribution' })
+  membershipDistribution: {
+    bronze: number;
+    silver: number;
+    gold: number;
+    platinum: number;
+  };
 
-  @ApiPropertyOptional({ description: 'Customer segmentation breakdown' })
-  segmentationBreakdown?: any;
+  @ApiProperty({ description: 'Top customers' })
+  topCustomers: {
+    id: string;
+    name: string;
+    email: string;
+    totalSpent: number;
+    membershipLevel: string;
+  }[];
+
+  @ApiProperty({ description: 'Recent customers' })
+  recentCustomers: {
+    id: string;
+    name: string;
+    email: string;
+    createdAt: Date;
+  }[];
+
+  // @ApiProperty({ description: 'Total number of customers' })
+  // totalCustomers: number;
+
+  // @ApiProperty({ description: 'New customers this month' })
+  // newCustomersThisMonth: number;
+
+  // @ApiProperty({ description: 'Active customers (with bookings in last 12 months)' })
+  // activeCustomers: number;
+
+  // @ApiProperty({ description: 'Repeat customers percentage' })
+  // repeatCustomersPercentage: number;
+
+  // @ApiProperty({ description: 'Average customer lifetime value' })
+  // averageLifetimeValue: number;
+
+  // @ApiProperty({ description: 'Top nationality' })
+  // topNationality: string;
+
+  // @ApiPropertyOptional({ description: 'Customer acquisition trends by month' })
+  // acquisitionTrends?: any[];
+
+  // @ApiPropertyOptional({ description: 'Customer segmentation breakdown' })
+  // segmentationBreakdown?: any;
 }
 
 export class CustomersListResponseDto {
@@ -117,16 +180,8 @@ export class CustomersListResponseDto {
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
-}
-
-export class CustomerResponseDto {
-  @ApiProperty({ description: 'Customer details', type: CustomerDto })
-  customer: CustomerDto;
-
-  @ApiPropertyOptional({ description: 'Success message' })
-  message?: string;
+  // @ApiProperty({ description: 'Total number of pages' })
+  // totalPages: number;
 }
 
 // Interaction DTOs
@@ -187,16 +242,8 @@ export class InteractionsListResponseDto {
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
-}
-
-export class InteractionResponseDto {
-  @ApiProperty({ description: 'Interaction details', type: InteractionDto })
-  interaction: InteractionDto;
-
-  @ApiPropertyOptional({ description: 'Success message' })
-  message?: string;
+  // @ApiProperty({ description: 'Total number of pages' })
+  // totalPages: number;
 }
 
 // Loyalty Program DTOs
@@ -273,6 +320,23 @@ export class LoyaltyProgramDto {
   totalPointsIssued?: number;
 }
 
+class LoyaltyProgramStatsProgramDto {
+  @ApiProperty({ description: 'Program ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Program name' })
+  name: string;
+
+  @ApiProperty({ description: 'Active status' })
+  isActive: boolean;
+
+  @ApiProperty({ description: 'Total members enrolled' })
+  totalMembers: number;
+
+  @ApiProperty({ description: 'Total points issued' })
+  totalPointsIssued: number;
+}
+
 export class LoyaltyProgramStatsDto {
   @ApiProperty({ description: 'Total loyalty programs' })
   totalPrograms: number;
@@ -280,20 +344,20 @@ export class LoyaltyProgramStatsDto {
   @ApiProperty({ description: 'Active programs' })
   activePrograms: number;
 
-  @ApiProperty({ description: 'Total enrolled members across all programs' })
-  totalMembers: number;
+  // @ApiProperty({ description: 'Total enrolled members across all programs' })
+  // totalMembers: number;
 
-  @ApiProperty({ description: 'Total points issued' })
-  totalPointsIssued: number;
+  // @ApiProperty({ description: 'Total points issued' })
+  // totalPointsIssued: number;
 
-  @ApiProperty({ description: 'Total points redeemed' })
-  totalPointsRedeemed: number;
+  // @ApiProperty({ description: 'Total points redeemed' })
+  // totalPointsRedeemed: number;
 
-  @ApiProperty({ description: 'Average member lifetime value' })
-  averageMemberValue: number;
+  // @ApiProperty({ description: 'Average member lifetime value' })
+  // averageMemberValue: number;
 
-  @ApiPropertyOptional({ description: 'Program performance metrics' })
-  programMetrics?: any[];
+  @ApiPropertyOptional({ description: 'Program performance metrics', type: [LoyaltyProgramStatsProgramDto] })
+  programMetrics?: LoyaltyProgramStatsProgramDto[];
 }
 
 export class LoyaltyProgramsListResponseDto {
@@ -311,14 +375,6 @@ export class LoyaltyProgramsListResponseDto {
 
   @ApiProperty({ description: 'Total number of pages' })
   totalPages: number;
-}
-
-export class LoyaltyProgramResponseDto {
-  @ApiProperty({ description: 'Loyalty program details', type: LoyaltyProgramDto })
-  program: LoyaltyProgramDto;
-
-  @ApiPropertyOptional({ description: 'Success message' })
-  message?: string;
 }
 
 export class LoyaltyTiersListResponseDto {
@@ -383,6 +439,22 @@ export class LoyaltyMemberDto {
   totalPointsRedeemed?: number;
 }
 
+class MembersByTierDto {
+  @ApiProperty({ description: 'Tier ID' })
+  tierId: string;
+
+  @ApiProperty({ description: 'Number of members' })
+  count: number;
+}
+
+class MembersByProgramDto {
+  @ApiProperty({ description: 'Program ID' })
+  programId: string;
+
+  @ApiProperty({ description: 'Number of members' })
+  count: number;
+}
+
 export class LoyaltyMemberStatsDto {
   @ApiProperty({ description: 'Total loyalty members' })
   totalMembers: number;
@@ -390,20 +462,26 @@ export class LoyaltyMemberStatsDto {
   @ApiProperty({ description: 'Active members' })
   activeMembers: number;
 
-  @ApiProperty({ description: 'New members this month' })
-  newMembersThisMonth: number;
+  // @ApiProperty({ description: 'New members this month' })
+  // newMembersThisMonth: number;
 
-  @ApiProperty({ description: 'Members by tier breakdown' })
-  membersByTier: any;
+  @ApiProperty({ description: 'Inactive members' })
+  inactiveMembers: number;
 
   @ApiProperty({ description: 'Average points balance' })
   averagePointsBalance: number;
 
-  @ApiProperty({ description: 'Total points outstanding' })
-  totalPointsOutstanding: number;
+  @ApiProperty({ description: 'Members by tier breakdown', type: [MembersByTierDto] })
+  membersByTier: MembersByTierDto[];
 
-  @ApiPropertyOptional({ description: 'Member engagement metrics' })
-  engagementMetrics?: any;
+  @ApiProperty({ description: 'Members by program breakdown', type: [MembersByProgramDto] })
+  membersByProgram: MembersByProgramDto[];
+
+  // @ApiProperty({ description: 'Total points outstanding' })
+  // totalPointsOutstanding: number;
+
+  // @ApiPropertyOptional({ description: 'Member engagement metrics' })
+  // engagementMetrics?: any;
 }
 
 export class LoyaltyMembersListResponseDto {
@@ -419,16 +497,8 @@ export class LoyaltyMembersListResponseDto {
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
-}
-
-export class LoyaltyMemberResponseDto {
-  @ApiProperty({ description: 'Loyalty member details', type: LoyaltyMemberDto })
-  member: LoyaltyMemberDto;
-
-  @ApiPropertyOptional({ description: 'Success message' })
-  message?: string;
+  // @ApiProperty({ description: 'Total number of pages' })
+  // totalPages: number;
 }
 
 // Loyalty Transaction DTOs
@@ -486,16 +556,8 @@ export class LoyaltyTransactionsListResponseDto {
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
-}
-
-export class LoyaltyTransactionResponseDto {
-  @ApiProperty({ description: 'Loyalty transaction details', type: LoyaltyTransactionDto })
-  transaction: LoyaltyTransactionDto;
-
-  @ApiPropertyOptional({ description: 'Success message' })
-  message?: string;
+  // @ApiProperty({ description: 'Total number of pages' })
+  // totalPages: number;
 }
 
 // Marketing DTOs
@@ -579,8 +641,8 @@ export class EmailCampaignsListResponseDto {
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
+  // @ApiProperty({ description: 'Total number of pages' })
+  // totalPages: number;
 }
 
 export class SMSCampaignDto {
@@ -634,8 +696,8 @@ export class SMSCampaignsListResponseDto {
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
+  // @ApiProperty({ description: 'Total number of pages' })
+  // totalPages: number;
 }
 
 export class AutomationRuleDto {
@@ -689,8 +751,8 @@ export class AutomationRulesListResponseDto {
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
+  // @ApiProperty({ description: 'Total number of pages' })
+  // totalPages: number;
 }
 
 // Feedback DTOs
@@ -698,23 +760,32 @@ export class FeedbackStatsDto {
   @ApiProperty({ description: 'Total feedback received' })
   totalFeedback: number;
 
+  @ApiProperty({ description: 'Pending feedback count' })
+  pendingCount: number;
+
   @ApiProperty({ description: 'Average rating' })
   averageRating: number;
 
-  @ApiProperty({ description: 'Total responses sent' })
-  totalResponses: number;
+  @ApiProperty({ description: 'NPS Score' })
+  npsScore: number;
 
-  @ApiProperty({ description: 'Response rate percentage' })
-  responseRate: number;
+  @ApiProperty({ description: 'Response time' })
+  responseTime: number;
 
-  @ApiProperty({ description: 'Feedback by rating breakdown' })
-  ratingBreakdown: any;
+  @ApiProperty({ description: 'Satisfaction' })
+  satisfaction: Record<string, number>;
 
-  @ApiProperty({ description: 'Feedback trends by month' })
-  trendsbyMonth: any[];
+  // @ApiProperty({ description: 'Response rate percentage' })
+  // responseRate: number;
 
-  @ApiPropertyOptional({ description: 'Top feedback categories' })
-  topCategories?: any[];
+  // @ApiProperty({ description: 'Feedback by rating breakdown' })
+  // ratingBreakdown: any;
+
+  // @ApiProperty({ description: 'Feedback trends by month' })
+  // trendsbyMonth: any[];
+
+  // @ApiPropertyOptional({ description: 'Top feedback categories' })
+  // topCategories?: any[];
 }
 
 export class FeedbackDto {
@@ -757,7 +828,7 @@ export class FeedbackDto {
 
 export class FeedbackListResponseDto {
   @ApiProperty({ description: 'List of feedback', type: [FeedbackDto] })
-  feedback: FeedbackDto[];
+  data: FeedbackDto[];
 
   @ApiProperty({ description: 'Total number of feedback items' })
   total: number;
@@ -768,8 +839,8 @@ export class FeedbackListResponseDto {
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
+  // @ApiProperty({ description: 'Total number of pages' })
+  // totalPages: number;
 }
 
 export class NPSResponseDto {
@@ -803,7 +874,7 @@ export class NPSResponseDto {
 
 export class NPSResponsesListResponseDto {
   @ApiProperty({ description: 'List of NPS responses', type: [NPSResponseDto] })
-  responses: NPSResponseDto[];
+  data: NPSResponseDto[];
 
   @ApiProperty({ description: 'Total number of NPS responses' })
   total: number;
@@ -814,8 +885,8 @@ export class NPSResponsesListResponseDto {
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
+  // @ApiProperty({ description: 'Total number of pages' })
+  // totalPages: number;
 }
 
 // Segmentation DTOs
@@ -879,7 +950,7 @@ export class CustomerSegmentDto {
 
 export class CustomerSegmentsListResponseDto {
   @ApiProperty({ description: 'List of customer segments', type: [CustomerSegmentDto] })
-  segments: CustomerSegmentDto[];
+  data: CustomerSegmentDto[];
 
   @ApiProperty({ description: 'Total number of segments' })
   total: number;
@@ -890,13 +961,13 @@ export class CustomerSegmentsListResponseDto {
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
+  // @ApiProperty({ description: 'Total number of pages' })
+  // totalPages: number;
 }
 
 export class SegmentMembersListResponseDto {
   @ApiProperty({ description: 'List of segment members', type: [CustomerDto] })
-  members: CustomerDto[];
+  data: CustomerDto[];
 
   @ApiProperty({ description: 'Total number of members' })
   total: number;
@@ -907,14 +978,14 @@ export class SegmentMembersListResponseDto {
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
+  // @ApiProperty({ description: 'Total number of pages' })
+  // totalPages: number;
 }
 
 // Customer Relationship DTOs
 export class CustomerBookingsResponseDto {
-  @ApiProperty({ description: 'List of customer bookings' })
-  bookings: any[];
+  @ApiProperty({ description: 'List of customer bookings', type: [BookingDto] })
+  data: BookingDto[];
 
   @ApiProperty({ description: 'Total number of bookings' })
   total: number;
@@ -925,13 +996,13 @@ export class CustomerBookingsResponseDto {
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
+  // @ApiProperty({ description: 'Total number of pages' })
+  // totalPages: number;
 }
 
 export class CustomerInteractionsResponseDto {
   @ApiProperty({ description: 'List of customer interactions', type: [InteractionDto] })
-  interactions: InteractionDto[];
+  data: InteractionDto[];
 
   @ApiProperty({ description: 'Total number of interactions' })
   total: number;
@@ -942,8 +1013,8 @@ export class CustomerInteractionsResponseDto {
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
+  // @ApiProperty({ description: 'Total number of pages' })
+  // totalPages: number;
 }
 
 // Analytics DTOs
@@ -1044,7 +1115,7 @@ export class LoyaltyCampaignDto {
 
 export class LoyaltyCampaignsListResponseDto {
   @ApiProperty({ description: 'List of loyalty campaigns', type: [LoyaltyCampaignDto] })
-  campaigns: LoyaltyCampaignDto[];
+  data: LoyaltyCampaignDto[];
 
   @ApiProperty({ description: 'Total number of campaigns' })
   total: number;
@@ -1055,8 +1126,8 @@ export class LoyaltyCampaignsListResponseDto {
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
+  // @ApiProperty({ description: 'Total number of pages' })
+  // totalPages: number;
 }
 
 export class LoyaltyCampaignStatsDto {
@@ -1153,10 +1224,159 @@ export class GuestPreferencesDto {
   updatedAt: string;
 }
 
-export class GuestPreferencesResponseDto {
-  @ApiProperty({ description: 'Guest preferences data', type: GuestPreferencesDto })
-  preferences: GuestPreferencesDto;
+export class CustomerAnalyticsOverviewDto {
+  @ApiProperty({ description: 'Total customers' })
+  totalCustomers: number;
 
-  @ApiPropertyOptional({ description: 'Success message' })
-  message?: string;
+  @ApiProperty({ description: 'New customers' })
+  newCustomers: number;
+
+  @ApiProperty({ description: 'Active customers' })
+  activeCustomers: number;
+
+  @ApiProperty({ description: 'Churned customers' })
+  churnedCustomers: number;
+
+  @ApiProperty({ description: 'Customer growth rate' })
+  customerGrowthRate: number;
+
+  @ApiProperty({ description: 'Retention rate' })
+  retentionRate: number;
+
+  @ApiProperty({ description: 'Average lifetime value' })
+  averageLifetimeValue: number;
+
+  @ApiProperty({ description: 'Average booking value' })
+  averageBookingValue: number;
+}
+
+export class GroupDto {
+  @ApiProperty({ description: 'Group name' })
+  name: string;
+
+  @ApiProperty({ description: 'Group description' })
+  description: string;
+}
+
+export class CustomerAnalyticsDemographicsDto {
+  @ApiProperty({ description: 'Age groups', type: [GroupDto] })
+  ageGroups: GroupDto[];
+
+  @ApiProperty({ description: 'Gender distribution', type: [GroupDto] })
+  genderDistribution: GroupDto[];
+
+  @ApiProperty({ description: 'Location distribution', type: [GroupDto] })
+  locationDistribution: GroupDto[];
+}
+
+export class CustomerAnalyticsBehaviorAnalysisDto {
+  @ApiProperty({ description: 'Booking frequency', type: [GroupDto] })
+  bookingFrequency: GroupDto[];
+
+  @ApiProperty({ description: 'Preferred room types', type: [GroupDto] })
+  preferredRoomTypes: GroupDto[];
+
+  @ApiProperty({ description: 'Seasonal trends', type: [GroupDto] })
+  seasonalTrends: GroupDto[];
+}
+
+export class CustomerAnalyticsCustomerSegmentDto {
+  @ApiProperty({ description: 'Segment name' })
+  segmentName: string;
+
+  @ApiProperty({ description: 'Customer count' })
+  customerCount: number;
+
+  @ApiProperty({ description: 'Average spend' })
+  avgSpend: number;
+
+  @ApiProperty({ description: 'Average booking frequency' })
+  avgBookingFrequency: number;
+
+  @ApiProperty({ description: 'Loyalty score' })
+  loyaltyScore: number;
+
+  @ApiProperty({ description: 'Churn rate' })
+  churnRate: number;
+
+  @ApiProperty({ description: 'Description' })
+  description: string;
+}
+
+export class CustomerAnalyticsTopCustomerDto {
+  @ApiProperty({ description: 'Customer ID' })
+  customerId: string;
+
+  @ApiProperty({ description: 'Customer name' })
+  customerName: string;
+
+  @ApiProperty({ description: 'Email' })
+  email: string;
+
+  @ApiProperty({ description: 'Total bookings' })
+  totalBookings: number;
+
+  @ApiProperty({ description: 'Total spend' })
+  totalSpend: number;
+
+  @ApiProperty({ description: 'Last booking' })
+  lastBooking: string;
+
+  @ApiProperty({ description: 'Loyalty tier' })
+  loyaltyTier: string;
+
+  @ApiProperty({ description: 'Average booking value' })
+  avgBookingValue: number;
+
+  @ApiProperty({ description: 'Member since' })
+  memberSince: string;
+}
+
+export class CustomerAnalyticsChurnAnalysisDto {
+  @ApiProperty({ description: 'Churn rate' })
+  churnRate: number;
+
+  @ApiProperty({ description: 'Churn reasons', type: [GroupDto] })
+  churnReasons: GroupDto[];
+
+  @ApiProperty({ description: 'At risk customers' })
+  atRiskCustomers: number;
+
+  @ApiProperty({ description: 'Churn predictions', type: [GroupDto] })
+  churnPredictions: GroupDto[];
+}
+
+export class CustomerAnalyticsResponseDto {
+  @ApiProperty({ description: 'Overview', type: CustomerAnalyticsOverviewDto })
+  overview: CustomerAnalyticsOverviewDto;
+
+  @ApiProperty({ description: 'Demographics', type: CustomerAnalyticsDemographicsDto })
+  demographics: CustomerAnalyticsDemographicsDto;
+
+  @ApiProperty({ description: 'Behavior analysis', type: CustomerAnalyticsBehaviorAnalysisDto })
+  behaviorAnalysis: CustomerAnalyticsBehaviorAnalysisDto;
+
+  @ApiProperty({ description: 'Customer segments', type: [CustomerAnalyticsCustomerSegmentDto] })
+  customerSegments: CustomerAnalyticsCustomerSegmentDto[];
+
+  @ApiProperty({ description: 'Top customers', type: [CustomerAnalyticsTopCustomerDto] })
+  topCustomers: CustomerAnalyticsTopCustomerDto[];
+
+  @ApiProperty({ description: 'Churn analysis' })
+  churnAnalysis: {
+    churnRate: number;
+    churnReasons: {
+      reason: string;
+      count: number;
+      percentage: number;
+    }[];
+    atRiskCustomers: number;
+    churnPredictions: {
+      customerId: string;
+      customerName: string;
+      churnProbability: number;
+      lastActivity: string;
+      riskFactors: string[];
+    }[];
+  };
 }

@@ -87,7 +87,7 @@ export class GuestServicesController {
     @Query('hotelId') hotelId: string,
   ) {
     this.logger.log(`Getting amenity request stats for tenant: ${tenantId}, hotel: ${hotelId}`);
-    const response = await this.guestServicesService.getAmenityRequestStats(tenantId, hotelId);
+    const response = await firstValueFrom(this.guestServicesService.getAmenityRequestStats(tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to get amenity request stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -98,7 +98,7 @@ export class GuestServicesController {
     @Query('hotelId') hotelId: string,
   ) {
     this.logger.log(`Getting amenity request ${id} for tenant: ${tenantId}`);
-    const response = await this.guestServicesService.getAmenityRequestById(id, tenantId, hotelId);
+    const response = await firstValueFrom(this.guestServicesService.getAmenityRequestById(id, tenantId, hotelId));
     return handleNatsResponse(response, 'Amenity request not found', HttpStatus.NOT_FOUND);
   }
 
@@ -108,7 +108,7 @@ export class GuestServicesController {
   @ApiBody({ type: CreateAmenityRequestDto })
   async createAmenityRequest(@Body() createDto: CreateAmenityRequestDto) {
     this.logger.log(`Creating amenity request for tenant: ${createDto.tenantId}`);
-    const response = await this.guestServicesService.createAmenityRequest(createDto);
+    const response = await firstValueFrom(this.guestServicesService.createAmenityRequest(createDto));
     return handleNatsResponse(response, 'Failed to create amenity request', HttpStatus.BAD_REQUEST);
   }
 
@@ -124,7 +124,7 @@ export class GuestServicesController {
     @Body() updateDto: UpdateAmenityRequestDto,
   ) {
     this.logger.log(`Updating amenity request ${id} for tenant: ${tenantId}`);
-    const response = await this.guestServicesService.updateAmenityRequest(id, tenantId, hotelId, updateDto);
+    const response = await firstValueFrom(this.guestServicesService.updateAmenityRequest(id, tenantId, hotelId, updateDto));
     return handleNatsResponse(response, 'Failed to update amenity request', HttpStatus.BAD_REQUEST);
   }
 
@@ -135,7 +135,7 @@ export class GuestServicesController {
     @Query('hotelId') hotelId: string,
   ) {
     this.logger.log(`Deleting amenity request ${id} for tenant: ${tenantId}`);
-    const response = await this.guestServicesService.deleteAmenityRequest(id, tenantId, hotelId);
+    const response = await firstValueFrom(this.guestServicesService.deleteAmenityRequest(id, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to delete amenity request', HttpStatus.BAD_REQUEST);
   }
 
@@ -147,7 +147,7 @@ export class GuestServicesController {
     @Body() assignDto: AssignAmenityRequestDto,
   ) {
     this.logger.log(`Assigning amenity request ${id} to: ${assignDto.assignedTo}`);
-    const response = await this.guestServicesService.assignAmenityRequest(id, tenantId, hotelId, assignDto);
+    const response = await firstValueFrom(this.guestServicesService.assignAmenityRequest(id, tenantId, hotelId, assignDto));
     return handleNatsResponse(response, 'Failed to assign amenity request', HttpStatus.BAD_REQUEST);
   }
 
@@ -286,7 +286,7 @@ export class GuestServicesController {
   @Post('booking-services')
   async createBookingService(@Body() createDto: CreateBookingServiceDto) {
     this.logger.log(`Creating service for tenant: ${createDto.tenantId}`);
-    const response = await this.guestServicesService.createService(createDto);
+    const response = await firstValueFrom(this.guestServicesService.createService(createDto));
     return handleNatsResponse(response, 'Failed to create service', HttpStatus.BAD_REQUEST);
   }
 

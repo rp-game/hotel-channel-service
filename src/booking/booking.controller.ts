@@ -179,6 +179,14 @@ export class BookingController {
       query.tenantId = req.user.tenantId;
     }
 
+    // Ensure required fields are present for booking service
+    if (!query.tenantId) {
+      throw new BadRequestException('tenantId is required');
+    }
+    if (!query.hotelId) {
+      throw new BadRequestException('hotelId is required');
+    }
+
     const response = await firstValueFrom(this.bookingService.getPendingCheckIns(query));
     return handleNatsResponse(response, 'Failed to get pending check-ins', HttpStatus.INTERNAL_SERVER_ERROR);
   }
@@ -240,7 +248,7 @@ export class BookingController {
     const actualTenantId = query.tenantId || req.user?.tenantId;
     const actualHotelId = query.hotelId || req.user?.hotelId;
 
-    const response = await firstValueFrom(this.bookingService.findBookingById(id));
+    const response = await firstValueFrom(this.bookingService.findBookingById(id, actualTenantId, actualHotelId));
     return handleNatsResponse(response, 'Booking not found', HttpStatus.NOT_FOUND);
   }
 
@@ -317,8 +325,37 @@ export class BookingController {
   @Post(':id/check-in')
   @ApiOperation({ summary: 'Check in a booking' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
-  @ApiBody({ description: 'Check-in data' })
-  @ApiResponse({ status: 200, description: 'Booking checked in successfully' })
+  @ApiBody({ 
+    description: 'Check-in data',
+    type: CheckInBookingDto,
+    examples: {
+      example1: {
+        summary: 'Full check-in example',
+        value: {
+          primaryGuest: {
+            fullName: 'John Doe',
+            email: 'john@example.com',
+            phone: '+1234567890',
+            nationality: 'US',
+            idType: 'PASSPORT',
+            idNumber: 'P1234567'
+          },
+          additionalGuests: [],
+          actualCheckInTime: '2025-09-02T14:00:00.000Z',
+          keyCardNumbers: '101,102',
+          depositAmount: 100,
+          notes: 'Early check-in requested'
+        }
+      }
+    }
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Booking checked in successfully',
+    type: BookingResponseDto 
+  })
+  @ApiResponse({ status: 400, description: 'Invalid check-in data or booking not found' })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions to check in booking' })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CHECK_IN)
   async checkInBooking(@Param('id') id: string, @Body() checkInData: CheckInBookingDto, @Req() req: any) {
