@@ -32,6 +32,9 @@ p, PLATFORM_ADMIN, room, *, *, *
 p, PLATFORM_ADMIN, invoice, *, *, *
 p, PLATFORM_ADMIN, payment, *, *, *
 p, PLATFORM_ADMIN, report, *, *, *
+p, PLATFORM_ADMIN, cleaning_task, *, *, *
+p, PLATFORM_ADMIN, quality_standard, *, *, *
+p, PLATFORM_ADMIN, quality_standard_item, *, *, *
 
 # PLATFORM_OPERATIONS - Operations and support
 p, PLATFORM_OPERATIONS, platform, read, *, *
@@ -199,6 +202,8 @@ p, HOTEL_MANAGER, tenant, update, *, *
 p, HOTEL_MANAGER, amenity_definition, *, *, *
 p, HOTEL_MANAGER, cleaning_task, *, *, *
 p, HOTEL_MANAGER, housekeeping_staff, *, *, *
+p, HOTEL_MANAGER, quality_standard, *, *, *
+p, HOTEL_MANAGER, quality_standard_item, *, *, *
 
 # CRM permissions for HOTEL_MANAGER
 p, HOTEL_MANAGER, crm.customer, *, *, *
@@ -286,6 +291,8 @@ p, ASSISTANT_MANAGER, staff, *, *, *
 p, ASSISTANT_MANAGER, amenity_definition, *, *, *
 p, ASSISTANT_MANAGER, cleaning_task, *, *, *
 p, ASSISTANT_MANAGER, housekeeping_staff, *, *, *
+p, ASSISTANT_MANAGER, quality_standard, *, *, *
+p, ASSISTANT_MANAGER, quality_standard_item, *, *, *
 
 # CRM permissions for ASSISTANT_MANAGER
 p, ASSISTANT_MANAGER, crm.customer, *, *, *
@@ -369,6 +376,8 @@ p, FRONT_DESK_MANAGER, payment, *, *, *
 p, FRONT_DESK_MANAGER, user, *, *, *
 p, FRONT_DESK_MANAGER, staff, *, *, *
 p, FRONT_DESK_MANAGER, cleaning_task, *, *, *
+p, FRONT_DESK_MANAGER, quality_standard, read, *, *
+p, FRONT_DESK_MANAGER, quality_standard_item, read, *, *
 
 # Room Management permissions for FRONT_DESK_MANAGER
 p, FRONT_DESK_MANAGER, rooms.timeline, read, *, *
@@ -430,6 +439,8 @@ p, FRONT_DESK, payment, list, *, *
 p, FRONT_DESK, additional_service, read, *, *
 p, FRONT_DESK, additional_service, list, *, *
 p, FRONT_DESK, cleaning_task, *, *, *
+p, FRONT_DESK, quality_standard, read, *, *
+p, FRONT_DESK, quality_standard_item, read, *, *
 
 # Room Management permissions for FRONT_DESK
 p, FRONT_DESK, rooms.timeline, read, *, *
@@ -545,6 +556,8 @@ p, CRM_SPECIALIST, crm.loyalty_member, update, *, *
 p, HOUSEKEEPING_MANAGER, amenity_definition, *, *, *
 p, HOUSEKEEPING_MANAGER, cleaning_task, *, *, *
 p, HOUSEKEEPING_MANAGER, housekeeping_staff, *, *, *
+p, HOUSEKEEPING_MANAGER, quality_standard, *, *, *
+p, HOUSEKEEPING_MANAGER, quality_standard_item, *, *, *
 p, HOUSEKEEPING_MANAGER, room, read, *, *
 p, HOUSEKEEPING_MANAGER, room, list, *, *
 p, HOUSEKEEPING_MANAGER, room, update, *, *
@@ -558,6 +571,10 @@ p, HOUSEKEEPING_MANAGER, customer, read, *, *
 
 # HOUSEKEEPING_SUPERVISOR
 p, HOUSEKEEPING_SUPERVISOR, cleaning_task, *, *, *
+p, HOUSEKEEPING_SUPERVISOR, quality_standard, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, quality_standard, update, *, *
+p, HOUSEKEEPING_SUPERVISOR, quality_standard_item, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, quality_standard_item, update, *, *
 p, HOUSEKEEPING_SUPERVISOR, housekeeping_staff, read, *, *
 p, HOUSEKEEPING_SUPERVISOR, housekeeping_staff, update, *, *
 p, HOUSEKEEPING_SUPERVISOR, room, read, *, *
@@ -571,6 +588,8 @@ p, HOUSEKEEPING_SUPERVISOR, rooms.status, update, *, *
 # HOUSEKEEPING_STAFF - Limited permissions for staff level + mobile app access
 p, HOUSEKEEPING_STAFF, cleaning_task, read, *, *
 p, HOUSEKEEPING_STAFF, cleaning_task, update, *, *
+p, HOUSEKEEPING_STAFF, quality_standard, read, *, *
+p, HOUSEKEEPING_STAFF, quality_standard_item, read, *, *
 p, HOUSEKEEPING_STAFF, room, read, *, *
 p, HOUSEKEEPING_STAFF, housekeeping_staff, read, *, *
 # Personal operations for mobile app  
