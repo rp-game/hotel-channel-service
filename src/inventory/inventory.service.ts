@@ -66,12 +66,14 @@ export interface RoomAvailability {
 export interface BookingRequest {
   tenantId?: string;
   hotelId?: string;
-  roomId: string;
-  guestId: string;
+  roomIds: string[];
+  bookingId: string;
   checkInDate: string;
-  checkOutDate: string;
-  guestCount: number;
-  rate: number;
+  checkOutDate?: string;
+  checkInTime?: string;
+  checkOutTime?: string;
+  guestCount?: number;
+  rate?: number;
   notes?: string;
   bookedBy?: string;
 }
@@ -195,8 +197,10 @@ export interface GetAlternativeRoomsRequest {
 }
 
 export interface CancelBookingRequest {
-  tenantId?: string;
+  tenantId: string;
+  hotelId: string;
   bookingId: string;
+  roomIds?: string[];
   reason?: string;
   cancelledBy?: string;
 }
@@ -325,7 +329,7 @@ export class InventoryService {
         room: Room;
       }>,
       BookingRequest
-    >('inventory.rooms.book', bookingData);
+    >('room.book', bookingData);
   }
 
   cancelBooking(cancelData: CancelBookingRequest): Observable<
@@ -340,13 +344,13 @@ export class InventoryService {
         refundAmount: number;
       }>,
       CancelBookingRequest
-    >('inventory.booking.cancel', cancelData);
+    >('room.release', cancelData);
   }
 
   // Room Types Management
   getRoomTypes(params: FindRoomTypesRequest): Observable<
     NatsResponse<{
-      roomTypes: RoomType[];
+      data: RoomType[];
       total: number;
       page: number;
       limit: number;
@@ -354,7 +358,7 @@ export class InventoryService {
   > {
     return this.natsClient.send<
       NatsResponse<{
-        roomTypes: RoomType[];
+        data: RoomType[];
         total: number;
         page: number;
         limit: number;
