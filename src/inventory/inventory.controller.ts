@@ -5,6 +5,7 @@ import {
   FindAvailableRoomsRequest,
   CheckAvailabilityRequest,
   BookingRequest,
+  CancelBookingRequest,
   GetRoomStatusRequest,
   CreateRoomTypeRequest,
   GetAlternativeRoomsRequest,
@@ -17,6 +18,7 @@ import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { FindAvailableRoomsDto } from './dto/find-available-rooms.dto';
 import { CheckRoomAvailableDto } from './dto/check-room-available.dto';
 import { BookRoomDto } from './dto/book-room.dto';
+import { CancelRoomDto } from './dto/cancel-room.dto';
 import { GetRoomStatusDto } from './dto/get-room-status.dto';
 import { CreateRoomDto, UpdateRoomDto, CreateRoomTypeDto, UpdateRoomTypeDto } from './dto/inventory-request.dto';
 import {
@@ -24,8 +26,8 @@ import {
   RoomDetailsResponseDto,
   CreateRoomResponseDto,
   UpdateRoomResponseDto,
-  AvailableRoomsResponseDto,
-  RoomAvailabilityResponseDto,
+  InventoryAvailableRoomsResponseDto,
+  InventoryRoomAvailabilityResponseDto,
   BookingConfirmationResponseDto,
   CancellationResponseDto,
   RoomStatusResponseDto,
@@ -128,7 +130,7 @@ export class InventoryController {
 
   @Get('rooms/available')
   @ApiOperation({ summary: 'Find available rooms' })
-  @ApiResponse({ status: 200, description: 'Returns list of available rooms', type: AvailableRoomsResponseDto })
+  @ApiResponse({ status: 200, description: 'Returns list of available rooms', type: InventoryAvailableRoomsResponseDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
   async findAvailableRooms(@Query() query: FindAvailableRoomsDto, @Req() req: any) {
@@ -153,7 +155,7 @@ export class InventoryController {
   @ApiResponse({
     status: 200,
     description: 'Returns availability status of the room',
-    type: RoomAvailabilityResponseDto,
+    type: InventoryRoomAvailabilityResponseDto,
   })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
@@ -186,10 +188,11 @@ export class InventoryController {
     const bookingRequest: BookingRequest = {
       tenantId,
       hotelId: bookingData.hotelId,
-      roomId: bookingData.roomId,
-      guestId: bookingData.bookingId, // Using bookingId as guestId for now
-      checkInDate: bookingData.date.toISOString().split('T')[0] + ' ' + bookingData.startTime,
-      checkOutDate: bookingData.date.toISOString().split('T')[0] + ' ' + bookingData.endTime,
+      roomIds: [bookingData.roomId],
+      bookingId: bookingData.bookingId,
+      checkInDate: bookingData.date.toISOString().split('T')[0],
+      checkInTime: bookingData.startTime,
+      checkOutTime: bookingData.endTime,
       guestCount: 1, // Default guest count
       rate: 0, // Default rate
       bookedBy: req.user?.userId,
@@ -201,17 +204,23 @@ export class InventoryController {
 
   @Post('rooms/cancel')
   @ApiOperation({ summary: 'Cancel a room booking' })
-  @ApiBody({ type: BookRoomDto, description: 'Cancellation details' })
+  @ApiBody({ type: CancelRoomDto, description: 'Cancellation details' })
   @ApiResponse({ status: 200, description: 'Returns cancellation confirmation' })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CANCEL)
-  async cancelBooking(@Body() cancelData: BookRoomDto, @Req() req: any) {
+  async cancelBooking(@Body() cancelData: CancelRoomDto, @Req() req: any) {
     // Nếu tenantId không được cung cấp trong body, sử dụng từ token
-    if (!cancelData.tenantId && req.user?.tenantId) {
-      cancelData.tenantId = req.user.tenantId;
-    }
+    const tenantId = cancelData.tenantId || req.user?.tenantId;
 
-    const response = await firstValueFrom(this.inventoryService.cancelBooking(cancelData));
+    const cancelRequest: CancelBookingRequest = {
+      tenantId,
+      hotelId: cancelData.hotelId,
+      bookingId: cancelData.bookingId,
+      reason: cancelData.reason,
+      cancelledBy: req.user?.userId,
+    };
+
+    const response = await firstValueFrom(this.inventoryService.cancelBooking(cancelRequest));
     return handleNatsResponse(response, 'Failed to cancel booking', HttpStatus.BAD_REQUEST);
   }
 
