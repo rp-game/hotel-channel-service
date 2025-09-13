@@ -2,7 +2,7 @@ import { Injectable, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { Observable } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
-import { AuthUserDto, PolicyDto, UserRoleDto } from './dto/auth-user.dto';
+import { AuthUserDto, AuthPolicyDto, AuthUserRoleDto } from './dto/auth-user.dto';
 
 // NATS Response Interface
 export interface NatsResponse<T = any> {
@@ -124,23 +124,23 @@ export class AuthService {
   }
 
   // Add policy with proper NATS pattern
-  addPolicy(policyDto: PolicyDto): Observable<NatsResponse<PolicyResponse>> {
-    return this.natsClient.send<NatsResponse<PolicyResponse>, PolicyDto>('auth.policy.add', policyDto);
+  addPolicy(policyDto: AuthPolicyDto): Observable<NatsResponse<PolicyResponse>> {
+    return this.natsClient.send<NatsResponse<PolicyResponse>, AuthPolicyDto>('auth.policy.add', policyDto);
   }
 
   // Remove policy with proper NATS pattern
-  removePolicy(policyDto: PolicyDto): Observable<NatsResponse<PolicyResponse>> {
-    return this.natsClient.send<NatsResponse<PolicyResponse>, PolicyDto>('auth.policy.remove', policyDto);
+  removePolicy(policyDto: AuthPolicyDto): Observable<NatsResponse<PolicyResponse>> {
+    return this.natsClient.send<NatsResponse<PolicyResponse>, AuthPolicyDto>('auth.policy.remove', policyDto);
   }
 
   // Add role for user with proper NATS pattern
-  addRoleForUser(userRoleDto: UserRoleDto): Observable<NatsResponse<UserRoleResponse>> {
-    return this.natsClient.send<NatsResponse<UserRoleResponse>, UserRoleDto>('auth.role.add', userRoleDto);
+  addRoleForUser(userRoleDto: AuthUserRoleDto): Observable<NatsResponse<UserRoleResponse>> {
+    return this.natsClient.send<NatsResponse<UserRoleResponse>, AuthUserRoleDto>('auth.role.add', userRoleDto);
   }
 
   // Remove role for user with proper NATS pattern
-  removeRoleForUser(userRoleDto: UserRoleDto): Observable<NatsResponse<UserRoleResponse>> {
-    return this.natsClient.send<NatsResponse<UserRoleResponse>, UserRoleDto>('auth.role.remove', userRoleDto);
+  removeRoleForUser(userRoleDto: AuthUserRoleDto): Observable<NatsResponse<UserRoleResponse>> {
+    return this.natsClient.send<NatsResponse<UserRoleResponse>, AuthUserRoleDto>('auth.role.remove', userRoleDto);
   }
 
   // Get user policies with proper NATS pattern
@@ -169,8 +169,8 @@ export class AuthService {
   }
 
   // Get all policies
-  getAllPolicies(tenantId?: string): Observable<NatsResponse<{ policies: PolicyDto[] }>> {
-    return this.natsClient.send<NatsResponse<{ policies: PolicyDto[] }>, { tenantId?: string }>(
+  getAllPolicies(tenantId?: string): Observable<NatsResponse<{ policies: AuthPolicyDto[] }>> {
+    return this.natsClient.send<NatsResponse<{ policies: AuthPolicyDto[] }>, { tenantId?: string }>(
       'auth.policies.getAll',
       { tenantId },
     );

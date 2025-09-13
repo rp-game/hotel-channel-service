@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsEmail, IsEnum, IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
 import { StaffStatus } from '../enums/staff-status.enum';
 
-export class CreateStaffDto {
+export class CreateHousekeepingStaffDto {
   @ApiProperty({ example: 'John Doe', description: 'Full name of the staff member' })
   @IsNotEmpty()
   @IsString()

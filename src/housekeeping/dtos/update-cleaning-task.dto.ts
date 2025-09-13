@@ -2,7 +2,7 @@ import { PartialType } from '@nestjs/swagger';
 import { CreateCleaningTaskDto } from './create-cleaning-task.dto';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsOptional, IsString, IsDateString, IsEnum } from 'class-validator';
-import { CleaningTaskStatus } from '../enums/cleaning-task-status.enum';
+import { CleaningTaskStatus } from '../../shared-types/housekeeping';
 
 export class UpdateCleaningTaskDto extends PartialType(CreateCleaningTaskDto) {
     @ApiProperty({ example: '2024-07-16T10:30:00Z', nullable: true, description: 'Timestamp when the task was completed (ISO 8601 format)', required: false })

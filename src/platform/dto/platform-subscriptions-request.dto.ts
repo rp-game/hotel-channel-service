@@ -33,7 +33,7 @@ export enum BillingCycle {
 }
 
 // Create subscription DTO
-export class CreateSubscriptionDto {
+export class CreatePlatformSubscriptionDto {
   @ApiProperty({ description: 'Tenant ID' })
   @IsUUID()
   tenantId: string;
@@ -73,7 +73,7 @@ export class CreateSubscriptionDto {
 }
 
 // Update subscription DTO
-export class UpdateSubscriptionDto {
+export class UpdatePlatformSubscriptionDto {
   @ApiPropertyOptional({ description: 'Subscription plan', enum: SubscriptionPlan })
   @IsOptional()
   @IsEnum(SubscriptionPlan)

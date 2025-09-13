@@ -221,7 +221,7 @@ export class ServiceCategoriesResponseDto extends FinancialBaseResponseDto {
   }>;
 }
 
-export class ServiceStatsResponseDto extends FinancialBaseResponseDto {
+export class FinancialServiceStatsResponseDto extends FinancialBaseResponseDto {
   @ApiProperty({ description: 'Service statistics' })
   data: {
     totalServices: number;
@@ -278,12 +278,12 @@ export class ServiceBookingResponseDto {
   notes: string;
 }
 
-export class CreateServiceBookingResponseDto extends FinancialBaseResponseDto {
+export class CreateFinancialServiceBookingResponseDto extends FinancialBaseResponseDto {
   @ApiProperty({ type: ServiceBookingResponseDto, description: 'Created service booking data' })
   data: ServiceBookingResponseDto;
 }
 
-export class ServiceBookingListResponseDto extends FinancialBaseResponseDto {
+export class FinancialServiceBookingListResponseDto extends FinancialBaseResponseDto {
   @ApiProperty({ type: [ServiceBookingResponseDto], description: 'List of service bookings' })
   data: ServiceBookingResponseDto[];
 

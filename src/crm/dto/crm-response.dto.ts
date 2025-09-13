@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BookingDto } from '../../booking/dto/booking-response.dto';
+import { IsOptional, IsString, IsNumber, IsArray, ValidateNested, IsDateString, Matches, ArrayMaxSize, Min, Max } from 'class-validator';
+import { Type } from 'class-transformer';
 
 // Customer DTOs
 export class CustomerDto {
@@ -71,8 +73,8 @@ export interface CustomerStats {
   overview: {
     totalCustomers: number;
     newCustomersLast30Days: number;
-    averageSpent: number;
-    totalRevenue: number;
+    averageSpent: string;
+    totalRevenue: string;
     averageBookings: number;
   };
   membershipDistribution: {
@@ -85,7 +87,7 @@ export interface CustomerStats {
     id: string;
     name: string;
     email: string;
-    totalSpent: number;
+    totalSpent: string;
     membershipLevel: string;
   }[];
   recentCustomers: {
@@ -103,11 +105,11 @@ class CustomerStatsOverviewDto {
   @ApiProperty({ description: 'New customers last 30 days' })
   newCustomersLast30Days: number;
 
-  @ApiProperty({ description: 'Average spent per customer' })
-  averageSpent: number;
+  @ApiProperty({ description: 'Average spent per customer', example: '2500000.50' })
+  averageSpent: string;
 
-  @ApiProperty({ description: 'Total revenue' })
-  totalRevenue: number;
+  @ApiProperty({ description: 'Total revenue', example: '150000000.75' })
+  totalRevenue: string;
 
   @ApiProperty({ description: 'Average bookings per customer' })
   averageBookings: number;
@@ -130,7 +132,7 @@ export class CustomerStatsDto {
     id: string;
     name: string;
     email: string;
-    totalSpent: number;
+    totalSpent: string;
     membershipLevel: string;
   }[];
 
@@ -184,7 +186,31 @@ export class CustomersListResponseDto {
   // totalPages: number;
 }
 
-// Interaction DTOs
+// Attachment DTO
+export class AttachmentDto {
+  @ApiProperty({ description: 'Attachment ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Original filename' })
+  filename: string;
+
+  @ApiProperty({ description: 'File URL or path' })
+  url: string;
+
+  @ApiProperty({ description: 'File MIME type' })
+  mimeType: string;
+
+  @ApiProperty({ description: 'File size in bytes' })
+  size: number;
+
+  @ApiPropertyOptional({ description: 'File description' })
+  description?: string;
+
+  @ApiProperty({ description: 'Upload timestamp' })
+  uploadedAt: string;
+}
+
+// Enhanced Interaction DTO
 export class InteractionDto {
   @ApiProperty({ description: 'Interaction ID' })
   id: string;
@@ -192,41 +218,79 @@ export class InteractionDto {
   @ApiProperty({ description: 'Tenant ID' })
   tenantId: string;
 
+  @ApiProperty({ description: 'Hotel ID' })
+  hotelId: string;
+
   @ApiProperty({ description: 'Customer ID' })
   customerId: string;
 
-  @ApiProperty({ description: 'Interaction type' })
+  @ApiProperty({ 
+    description: 'Interaction type',
+    enum: ['INQUIRY', 'COMPLAINT', 'COMPLIMENT', 'BOOKING', 'CANCELLATION', 'SUPPORT', 'FEEDBACK', 'FOLLOW_UP']
+  })
   interactionType: string;
 
-  @ApiPropertyOptional({ description: 'Interaction channel' })
-  interactionChannel?: string;
+  @ApiProperty({ 
+    description: 'Interaction channel',
+    enum: ['EMAIL', 'PHONE', 'IN_PERSON', 'WEBSITE', 'SOCIAL_MEDIA', 'CHAT', 'MOBILE_APP']
+  })
+  channel: string;
 
-  @ApiProperty({ description: 'Interaction date' })
+  @ApiProperty({ description: 'Interaction date (ISO string)' })
   interactionDate: string;
 
-  @ApiPropertyOptional({ description: 'Interaction content' })
-  content?: string;
+  @ApiProperty({ description: 'Interaction subject' })
+  subject: string;
 
-  @ApiPropertyOptional({ description: 'Related entity ID' })
-  relatedEntityId?: string;
+  @ApiPropertyOptional({ description: 'Detailed notes about the interaction' })
+  notes?: string;
 
-  @ApiPropertyOptional({ description: 'Related entity type' })
-  relatedEntityType?: string;
-
-  @ApiPropertyOptional({ description: 'Staff member ID' })
+  @ApiPropertyOptional({ description: 'Staff member ID who handled the interaction' })
   staffId?: string;
 
-  @ApiPropertyOptional({ description: 'Sentiment score' })
-  sentimentScore?: number;
+  @ApiPropertyOptional({ description: 'Staff member name' })
+  staffName?: string;
 
-  @ApiPropertyOptional({ description: 'Tags' })
+  @ApiPropertyOptional({ 
+    description: 'Customer satisfaction rating (1-5 scale)',
+    minimum: 1,
+    maximum: 5
+  })
+  satisfactionRating?: number;
+
+  @ApiProperty({ description: 'Whether follow-up is required' })
+  followUpRequired: boolean;
+
+  @ApiPropertyOptional({ description: 'Follow-up date (ISO string)' })
+  followUpDate?: string;
+
+  @ApiProperty({ 
+    description: 'Resolution status',
+    enum: ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'],
+    default: 'OPEN'
+  })
+  resolutionStatus: string;
+
+  @ApiPropertyOptional({ description: 'Resolution notes' })
+  resolutionNotes?: string;
+
+  @ApiPropertyOptional({ description: 'Tags associated with the interaction', type: [String] })
   tags?: string[];
 
-  @ApiProperty({ description: 'Creation timestamp' })
+  @ApiPropertyOptional({ description: 'File attachments', type: [AttachmentDto] })
+  attachments?: AttachmentDto[];
+
+  @ApiProperty({ description: 'Creation timestamp (ISO string)' })
   createdAt: string;
 
-  @ApiProperty({ description: 'Last update timestamp' })
+  @ApiProperty({ description: 'Last update timestamp (ISO string)' })
   updatedAt: string;
+
+  @ApiPropertyOptional({ description: 'Created by user ID' })
+  createdBy?: string;
+
+  @ApiPropertyOptional({ description: 'Updated by user ID' })
+  updatedBy?: string;
 }
 
 export class InteractionsListResponseDto {
@@ -246,7 +310,67 @@ export class InteractionsListResponseDto {
   // totalPages: number;
 }
 
-// Loyalty Program DTOs
+// Loyalty Program DTOs - Benefits structure defined first to avoid circular reference
+export class TierBenefitsDto {
+  @ApiPropertyOptional({ description: 'Free room upgrades available', example: true })
+  @IsOptional()
+  roomUpgrade?: boolean;
+
+  @ApiPropertyOptional({ description: 'Late checkout privilege', example: true })
+  @IsOptional()
+  lateCheckout?: boolean;
+
+  @ApiPropertyOptional({ 
+    description: 'Discount percentage (decimal string for precision)', 
+    example: '10.50',
+    type: 'string',
+    pattern: '^\\d+(\\.\\d{1,2})?$',
+    minimum: 0,
+    maximum: 100
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^(0|[1-9]\d?)(\.\d{1,2})?$|^100(\.00)?$/, {
+    message: 'Discount percentage must be a valid decimal between 0.00 and 100.00'
+  })
+  discountPercentage?: string;
+
+  @ApiPropertyOptional({ 
+    description: 'Free services included', 
+    type: [String],
+    example: ['WIFI', 'BREAKFAST', 'PARKING', 'SPA_ACCESS']
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @ArrayMaxSize(50, { message: 'Maximum 50 free services allowed' })
+  freeServices?: string[];
+
+  @ApiPropertyOptional({ description: 'Priority support access', example: true })
+  @IsOptional()
+  prioritySupport?: boolean;
+
+  @ApiPropertyOptional({ description: 'Welcome gift included', example: true })
+  @IsOptional()
+  welcomeGift?: boolean;
+
+  @ApiPropertyOptional({ description: 'Complimentary airport transfer', example: false })
+  @IsOptional()
+  airportTransfer?: boolean;
+
+  @ApiPropertyOptional({ 
+    description: 'Maximum number of guests for complimentary services',
+    example: 2,
+    minimum: 1,
+    maximum: 10
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 0 })
+  @Min(1)
+  @Max(10)
+  maxGuests?: number;
+}
+
 export class LoyaltyTierDto {
   @ApiProperty({ description: 'Tier ID' })
   id: string;
@@ -260,10 +384,15 @@ export class LoyaltyTierDto {
   @ApiProperty({ description: 'Minimum points required' })
   minPoints: number;
 
-  @ApiPropertyOptional({ description: 'Tier benefits' })
-  benefits?: any;
+  @ApiPropertyOptional({ description: 'Tier benefits structure' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TierBenefitsDto)
+  benefits?: TierBenefitsDto;
 
-  @ApiPropertyOptional({ description: 'Points multiplier' })
+  @ApiPropertyOptional({ description: 'Points multiplier for earning in this tier', example: 1.5 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
   multiplier?: number;
 
   @ApiProperty({ description: 'Creation timestamp' })
@@ -271,6 +400,128 @@ export class LoyaltyTierDto {
 
   @ApiProperty({ description: 'Last update timestamp' })
   updatedAt: string;
+}
+
+export class EarningRulesDto {
+  @ApiPropertyOptional({ 
+    description: 'Points per dollar spent (decimal string for precision)', 
+    example: '2.50',
+    type: 'string',
+    pattern: '^\\d+(\\.\\d{1,2})?$'
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d+(\.\d{1,2})?$/, {
+    message: 'Points per dollar must be a valid decimal number with up to 2 decimal places'
+  })
+  pointsPerDollar?: string;
+
+  @ApiPropertyOptional({ description: 'Points per visit', example: 100 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 0 })
+  pointsPerVisit?: number;
+
+  @ApiPropertyOptional({ 
+    description: 'Minimum spend required for points (decimal string for precision)', 
+    example: '50.00',
+    type: 'string',
+    pattern: '^\\d+(\\.\\d{1,2})?$'
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d+(\.\d{1,2})?$/, {
+    message: 'Minimum spend must be a valid decimal number with up to 2 decimal places'
+  })
+  minimumSpendForPoints?: string;
+
+  @ApiPropertyOptional({ description: 'Referral bonus points', example: 500 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 0 })
+  referralBonus?: number;
+
+  @ApiPropertyOptional({ 
+    description: 'Bonus multiplier for special events (decimal string for precision)', 
+    example: '2.00',
+    type: 'string',
+    pattern: '^\\d+(\\.\\d{1,2})?$'
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d+(\.\d{1,2})?$/, {
+    message: 'Bonus multiplier must be a valid decimal number with up to 2 decimal places'
+  })
+  bonusMultiplier?: string;
+}
+
+export class RedemptionRulesDto {
+  @ApiPropertyOptional({ description: 'Minimum points required for redemption', example: 1000 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 0 })
+  minimumPointsForRedemption?: number;
+
+  @ApiPropertyOptional({ 
+    description: 'Point value in currency (decimal string for precision)', 
+    example: '0.0100',
+    type: 'string',
+    pattern: '^\\d+(\\.\\d{1,4})?$'
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d+(\.\d{1,4})?$/, {
+    message: 'Point value must be a valid decimal number with up to 4 decimal places'
+  })
+  pointValue?: string;
+
+  @ApiPropertyOptional({ 
+    description: 'Maximum percentage of bill that can be paid with points (decimal string for precision)', 
+    example: '75.00',
+    type: 'string',
+    pattern: '^\\d+(\\.\\d{1,2})?$'
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d+(\.\d{1,2})?$/, {
+    message: 'Max redemption percentage must be a valid decimal number with up to 2 decimal places'
+  })
+  maxRedemptionPercentage?: string;
+
+  @ApiPropertyOptional({ 
+    description: 'Available redemption categories', 
+    type: [String],
+    example: ['ROOM_DISCOUNT', 'SERVICE_CREDIT', 'GIFT_CARDS', 'EXPERIENCES']
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @ArrayMaxSize(20, { message: 'Maximum 20 redemption categories allowed' })
+  redemptionCategories?: string[];
+}
+
+export class LoyaltyProgramStatsOptionalDto {
+  @ApiPropertyOptional({ description: 'Total members enrolled in program', example: 1250 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 0 })
+  totalMembers?: number;
+
+  @ApiPropertyOptional({ description: 'Active members in last 90 days', example: 980 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 0 })
+  activeMembers?: number;
+
+  @ApiPropertyOptional({ description: 'Total points awarded to date', example: 2500000 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 0 })
+  totalPointsAwarded?: number;
+
+  @ApiPropertyOptional({ description: 'Total points redeemed to date', example: 750000 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 0 })
+  totalPointsRedeemed?: number;
+
+  @ApiPropertyOptional({ description: 'Average points per member', example: 2040.8 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  averagePointsPerMember?: number;
 }
 
 export class LoyaltyProgramDto {
@@ -286,20 +537,30 @@ export class LoyaltyProgramDto {
   @ApiPropertyOptional({ description: 'Program description' })
   description?: string;
 
-  @ApiPropertyOptional({ description: 'Start date' })
+  @ApiPropertyOptional({ description: 'Program start date (ISO date string)', example: '2024-01-01T00:00:00.000Z' })
+  @IsOptional()
+  @IsDateString()
   startDate?: string;
 
-  @ApiPropertyOptional({ description: 'End date' })
+  @ApiPropertyOptional({ description: 'Program end date (ISO date string)', example: '2024-12-31T23:59:59.999Z' })
+  @IsOptional()
+  @IsDateString()
   endDate?: string;
 
   @ApiProperty({ description: 'Active status' })
   isActive: boolean;
 
-  @ApiPropertyOptional({ description: 'Earning rules' })
-  earningRules?: any;
+  @ApiPropertyOptional({ description: 'Point earning rules configuration' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => EarningRulesDto)
+  earningRules?: EarningRulesDto;
 
-  @ApiPropertyOptional({ description: 'Redemption rules' })
-  redemptionRules?: any;
+  @ApiPropertyOptional({ description: 'Point redemption rules configuration' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => RedemptionRulesDto)
+  redemptionRules?: RedemptionRulesDto;
 
   @ApiPropertyOptional({ description: 'Points validity period' })
   pointsValidityPeriod?: number;
@@ -313,11 +574,11 @@ export class LoyaltyProgramDto {
   @ApiProperty({ description: 'Last update timestamp' })
   updatedAt: string;
 
-  @ApiPropertyOptional({ description: 'Total members enrolled' })
-  totalMembers?: number;
-
-  @ApiPropertyOptional({ description: 'Total points issued' })
-  totalPointsIssued?: number;
+  @ApiPropertyOptional({ description: 'Program statistics (null if not requested)' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => LoyaltyProgramStatsOptionalDto)
+  stats?: LoyaltyProgramStatsOptionalDto | null;
 }
 
 class LoyaltyProgramStatsProgramDto {
@@ -560,7 +821,69 @@ export class LoyaltyTransactionsListResponseDto {
   // totalPages: number;
 }
 
-// Marketing DTOs
+// Marketing Performance DTOs
+export class MarketingPerformanceMonthDto {
+  @ApiProperty({ description: 'Month (YYYY-MM format)' })
+  month: string;
+
+  @ApiProperty({ description: 'Email campaigns sent in this month' })
+  emailCampaigns: number;
+
+  @ApiProperty({ description: 'SMS campaigns sent in this month' })
+  smsCampaigns: number;
+
+  @ApiProperty({ 
+    description: 'Total revenue generated from marketing (decimal string for precision)',
+    example: '125000.75'
+  })
+  totalRevenue: string;
+
+  @ApiProperty({ 
+    description: 'Average open rate for the month (decimal string)',
+    example: '24.50'
+  })
+  avgOpenRate: string;
+
+  @ApiProperty({ description: 'Total customers reached in this month' })
+  customersReached: number;
+}
+
+export class TopPerformingCampaignDto {
+  @ApiProperty({ description: 'Campaign ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Campaign name' })
+  name: string;
+
+  @ApiProperty({ description: 'Campaign type' })
+  type: string;
+
+  @ApiProperty({ 
+    description: 'Open rate (decimal string for precision)',
+    example: '45.75'
+  })
+  openRate: string;
+
+  @ApiProperty({ 
+    description: 'Click rate (decimal string for precision)',
+    example: '12.30'
+  })
+  clickRate: string;
+
+  @ApiProperty({ 
+    description: 'Revenue generated (decimal string for precision)',
+    example: '25000.50'
+  })
+  revenueGenerated: string;
+
+  @ApiProperty({ description: 'Number of recipients' })
+  recipients: number;
+
+  @ApiProperty({ description: 'Campaign sent date' })
+  sentAt: string;
+}
+
+// Enhanced Marketing DTOs
 export class MarketingStatsDto {
   @ApiProperty({ description: 'Total email campaigns sent' })
   totalEmailCampaigns: number;
@@ -568,23 +891,64 @@ export class MarketingStatsDto {
   @ApiProperty({ description: 'Total SMS campaigns sent' })
   totalSmsCampaigns: number;
 
-  @ApiProperty({ description: 'Average email open rate' })
-  avgEmailOpenRate: number;
+  @ApiProperty({ description: 'Total automation rules configured' })
+  totalAutomationRules: number;
 
-  @ApiProperty({ description: 'Average email click rate' })
-  avgEmailClickRate: number;
+  @ApiProperty({ description: 'Number of active automation rules' })
+  activeAutomationRules: number;
 
-  @ApiProperty({ description: 'Average SMS delivery rate' })
-  avgSmsDeliveryRate: number;
+  @ApiProperty({ 
+    description: 'Average email open rate (decimal string for precision)', 
+    example: '23.45',
+    type: 'string',
+    pattern: '^\\d+(\\.\\d{1,2})?$'
+  })
+  avgEmailOpenRate: string;
 
-  @ApiProperty({ description: 'Total customers reached' })
+  @ApiProperty({ 
+    description: 'Average email click rate (decimal string for precision)', 
+    example: '8.75',
+    type: 'string',
+    pattern: '^\\d+(\\.\\d{1,2})?$'
+  })
+  avgEmailClickRate: string;
+
+  @ApiProperty({ 
+    description: 'Average SMS delivery rate (decimal string for precision)', 
+    example: '97.80',
+    type: 'string',
+    pattern: '^\\d+(\\.\\d{1,2})?$'
+  })
+  avgSmsDeliveryRate: string;
+
+  @ApiProperty({ 
+    description: 'Total revenue generated from marketing campaigns (decimal string for precision)',
+    example: '1250000.75',
+    type: 'string',
+    pattern: '^\\d+(\\.\\d{1,2})?$'
+  })
+  totalRevenue: string;
+
+  @ApiProperty({ description: 'Total customers reached across all campaigns' })
   totalCustomersReached: number;
 
-  @ApiPropertyOptional({ description: 'Campaign performance by month' })
-  performanceByMonth?: any[];
+  @ApiProperty({ description: 'Emails sent in current month' })
+  emailsSentThisMonth: number;
 
-  @ApiPropertyOptional({ description: 'Top performing campaigns' })
-  topPerformingCampaigns?: any[];
+  @ApiProperty({ description: 'SMS sent in current month' })
+  smseSentThisMonth: number;
+
+  @ApiPropertyOptional({ 
+    description: 'Campaign performance breakdown by month', 
+    type: [MarketingPerformanceMonthDto]
+  })
+  performanceByMonth?: MarketingPerformanceMonthDto[];
+
+  @ApiPropertyOptional({ 
+    description: 'Top performing campaigns with metrics', 
+    type: [TopPerformingCampaignDto]
+  })
+  topPerformingCampaigns?: TopPerformingCampaignDto[];
 }
 
 export class EmailCampaignDto {
@@ -606,26 +970,101 @@ export class EmailCampaignDto {
   @ApiProperty({ description: 'Email content' })
   content: string;
 
-  @ApiProperty({ description: 'Campaign status' })
+  @ApiProperty({ description: 'Campaign type', enum: ['promotional', 'transactional', 'loyalty', 'newsletter'] })
+  type: string;
+
+  @ApiProperty({ description: 'Campaign status', enum: ['draft', 'scheduled', 'active', 'paused', 'completed'] })
   status: string;
 
-  @ApiPropertyOptional({ description: 'Scheduled send time' })
+  @ApiPropertyOptional({ description: 'Template ID reference' })
+  templateId?: string;
+
+  @ApiPropertyOptional({ description: 'Target segment ID reference' })
+  targetSegmentId?: string;
+
+  @ApiPropertyOptional({ description: 'Scheduled send time (ISO string)' })
   scheduledAt?: string;
 
-  @ApiPropertyOptional({ description: 'Actual sent time' })
+  @ApiPropertyOptional({ description: 'Actual sent time (ISO string)' })
   sentAt?: string;
 
   @ApiProperty({ description: 'Recipients count' })
   recipientsCount: number;
 
-  @ApiPropertyOptional({ description: 'Delivery stats' })
-  deliveryStats?: any;
+  @ApiPropertyOptional({ description: 'Campaign statistics with decimal precision', type: 'object', additionalProperties: true })
+  stats?: {
+    totalRecipients: number;
+    delivered: number;
+    opened: number;
+    clicked: number;
+    unsubscribed: number;
+    bounced: number;
+    openRate: string; // Decimal string for precision
+    clickRate: string; // Decimal string for precision
+    unsubscribeRate: string; // Decimal string for precision
+    bounceRate: string; // Decimal string for precision
+  };
 
-  @ApiProperty({ description: 'Creation timestamp' })
+  @ApiProperty({ description: 'Creation timestamp (ISO string)' })
   createdAt: string;
 
-  @ApiProperty({ description: 'Last update timestamp' })
+  @ApiProperty({ description: 'Last update timestamp (ISO string)' })
   updatedAt: string;
+
+  @ApiPropertyOptional({ description: 'Created by user ID' })
+  createdBy?: string;
+}
+
+export class EmailCampaignStatsDto {
+  @ApiProperty({ description: 'Total recipients count' })
+  totalRecipients: number;
+
+  @ApiProperty({ description: 'Successfully delivered count' })
+  delivered: number;
+
+  @ApiProperty({ description: 'Email opens count' })
+  opened: number;
+
+  @ApiProperty({ description: 'Email clicks count' })
+  clicked: number;
+
+  @ApiProperty({ description: 'Unsubscribe count' })
+  unsubscribed: number;
+
+  @ApiProperty({ description: 'Bounce count' })
+  bounced: number;
+
+  @ApiProperty({ 
+    description: 'Open rate as decimal string for precision', 
+    example: '23.45',
+    type: 'string',
+    pattern: '^\\d+(\\.\\d{1,2})?$'
+  })
+  openRate: string;
+
+  @ApiProperty({ 
+    description: 'Click rate as decimal string for precision', 
+    example: '5.67',
+    type: 'string',
+    pattern: '^\\d+(\\.\\d{1,2})?$'
+  })
+  clickRate: string;
+
+  @ApiProperty({ 
+    description: 'Unsubscribe rate as decimal string for precision', 
+    example: '0.12',
+    type: 'string',
+    pattern: '^\\d+(\\.\\d{1,2})?$'
+  })
+  unsubscribeRate: string;
+
+  @ApiProperty({ 
+    description: 'Bounce rate as decimal string for precision', 
+    example: '1.23',
+    type: 'string',
+    pattern: '^\\d+(\\.\\d{1,2})?$'
+  })
+  bounceRate: string;
 }
 
 export class EmailCampaignsListResponseDto {
@@ -1379,4 +1818,90 @@ export class CustomerAnalyticsResponseDto {
       riskFactors: string[];
     }[];
   };
+}
+
+// Customer Analytics DTOs with decimal precision
+export class CustomerAnalyticsDecimalDto {
+  @ApiProperty({ description: 'Analytics period information' })
+  period: {
+    startDate: string;
+    endDate: string;
+    groupBy: string;
+  };
+
+  @ApiProperty({ description: 'Customer overview with decimal precision for monetary values' })
+  overview: {
+    totalCustomers: number;
+    newCustomers: number;
+    returningCustomers: number;
+    churnedCustomers: number;
+    averageLifetimeValue: string; // Decimal string for precision
+    customerAcquisitionCost: string; // Decimal string for precision
+    retentionRate: string; // Decimal string for precision
+  };
+
+  @ApiProperty({ description: 'Customer acquisition analytics' })
+  acquisition: {
+    timeline: {
+      date: string;
+      newCustomers: number;
+      acquisitionCost: string; // Decimal string for precision
+    }[];
+    bySource: {
+      source: string;
+      customers: number;
+      percentage: string; // Decimal string for precision
+    }[];
+  };
+
+  @ApiProperty({ description: 'Customer spending analytics with decimal precision' })
+  spending: {
+    timeline: {
+      date: string;
+      totalSpent: string; // Decimal string for precision
+      averageOrderValue: string; // Decimal string for precision
+      customersWhoSpent: number;
+    }[];
+    distribution: {
+      range: string;
+      customerCount: number;
+      percentage: string; // Decimal string for precision
+    }[];
+  };
+
+  @ApiProperty({ description: 'Loyalty program analytics' })
+  loyalty: {
+    tierDistribution: {
+      tier: string;
+      memberCount: number;
+      percentage: string; // Decimal string for precision
+    }[];
+    membershipGrowth: {
+      date: string;
+      totalMembers: number;
+      newEnrollments: number;
+    }[];
+  };
+
+  @ApiProperty({ description: 'Customer satisfaction metrics' })
+  satisfaction: {
+    averageRating: string; // Decimal string for precision
+    npsScore: string; // Decimal string for precision
+    feedbackTrend: {
+      date: string;
+      averageRating: string; // Decimal string for precision
+      responseCount: number;
+    }[];
+  };
+}
+
+export class CustomerAnalyticsDecimalResponseDto {
+  @ApiProperty({ description: 'Customer analytics data', type: CustomerAnalyticsDecimalDto })
+  data: CustomerAnalyticsDecimalDto;
+
+  @ApiProperty({ description: 'Success status' })
+  success: boolean;
+
+  @ApiProperty({ description: 'Response message' })
+  message: string;
 }

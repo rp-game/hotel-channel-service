@@ -1,7 +1,8 @@
 import { Controller, Inject, OnModuleInit, Get, Post, Patch, Delete, Param, Body, Query, UseGuards, HttpCode, HttpStatus, ParseUUIDPipe, BadRequestException, Request } from '@nestjs/common';
-import { IsString, IsUUID, IsOptional, IsNumber, IsEnum, IsArray, IsDateString } from 'class-validator';
+import { IsString, IsUUID, IsOptional, IsNumber, IsEnum, IsArray, IsDateString, IsEmail, IsNotEmpty, IsInt, Min, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
 import { ClientProxy } from '@nestjs/microservices';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody, ApiBearerAuth, ApiQuery, ApiProperty } from '@nestjs/swagger';
 import { firstValueFrom } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
@@ -11,6 +12,9 @@ import { Permissions } from '../casbin/decorators/permissions.decorator';
 import {
   RoomTimelineResponseDto,
   RoomStatusUpdateResponseDto,
+  RoomStatusOverviewResponseDto,
+  QuickBookingResponseDto,
+  RoomsAvailableRoomsResponseDto,
   OptimizedRoomAssignmentResponseDto,
   MaintenanceResponseDto,
   RoomAssignmentResponseDto,
@@ -18,7 +22,8 @@ import {
   RoomUnassignmentResponseDto,
   UpdateCleaningConfigurationResponseDto,
   RoomSettingsResponseDto,
-  UpdateRoomSettingsResponseDto
+  UpdateRoomSettingsResponseDto,
+  RoomsAvailabilityResponseDto
 } from './dto/rooms-response.dto';
 import {
   RoomAssignmentOptimizationDto,
@@ -32,46 +37,119 @@ import {
 // DTOs for room timeline
 class RoomTimelineQueryDto {
   @IsDateString()
+  @ApiProperty({ description: 'Date for timeline (YYYY-MM-DD)', example: '2024-01-15' })
   date: string;
 
   @IsEnum(['day', 'week', 'month'])
+  @ApiProperty({ description: 'Timeline view type', enum: ['day', 'week', 'month'] })
   viewType: 'day' | 'week' | 'month';
 
   @IsUUID()
+  @ApiProperty({ description: 'Hotel ID (UUID format)' })
   hotelId: string;
 
   @IsOptional()
   @IsArray()
+  @IsString({ each: true })
+  @ApiProperty({ description: 'Optional: Filter specific rooms', required: false, type: [String] })
   roomIds?: string[];
 
   @IsOptional()
   @IsArray()
+  @IsInt({ each: true })
+  @ApiProperty({ description: 'Optional: Filter by floor numbers', required: false, type: [Number] })
   floors?: number[];
+}
+
+// DTO classes moved here to fix circular dependency issues
+class GuestInfoDto {
+  @IsString()
+  @IsNotEmpty()
+  @ApiProperty({ description: 'Guest first name' })
+  firstName: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @ApiProperty({ description: 'Guest last name' })
+  lastName: string;
+
+  @IsEmail()
+  @ApiProperty({ description: 'Guest email address' })
+  email: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @ApiProperty({ description: 'Guest phone number' })
+  phone: string;
+}
+
+class BookingDetailsDto {
+  @IsDateString()
+  @ApiProperty({ description: 'Check-in date and time', format: 'date-time' })
+  checkIn: string;
+
+  @IsDateString()
+  @ApiProperty({ description: 'Check-out date and time', format: 'date-time' })
+  checkOut: string;
+
+  @IsInt()
+  @Min(1)
+  @ApiProperty({ description: 'Number of adults' })
+  adults: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @ApiProperty({ description: 'Number of children', required: false })
+  children?: number;
+
+  @IsOptional()
+  @IsString()
+  @ApiProperty({ description: 'Special requests', required: false })
+  specialRequests?: string;
+}
+
+class RateInfoDto {
+  @IsNumber()
+  @Min(0)
+  @ApiProperty({ description: 'Rate per night' })
+  ratePerNight: number;
+
+  @IsNumber()
+  @Min(0)
+  @ApiProperty({ description: 'Total booking amount' })
+  totalAmount: number;
+
+  @IsString()
+  @IsNotEmpty()
+  @ApiProperty({ description: 'Currency code', example: 'VND' })
+  currency: string;
 }
 
 class QuickBookingDto {
   @IsUUID()
+  @ApiProperty({ description: 'Room ID', format: 'uuid' })
   roomId: string;
 
-  @IsString()
-  guestName: string;
+  @IsUUID()
+  @ApiProperty({ description: 'Hotel ID', format: 'uuid' })
+  hotelId: string;
 
-  @IsNumber()
-  guestCount: number;
+  @ValidateNested()
+  @Type(() => GuestInfoDto)
+  @ApiProperty({ description: 'Guest information' })
+  guestInfo: GuestInfoDto;
 
-  @IsDateString()
-  checkIn: string;
-
-  @IsDateString()
-  checkOut: string;
-
-  @IsOptional()
-  @IsString()
-  notes?: string;
+  @ValidateNested()
+  @Type(() => BookingDetailsDto)
+  @ApiProperty({ description: 'Booking details' })
+  bookingDetails: BookingDetailsDto;
 
   @IsOptional()
-  @IsArray()
-  specialRequests?: string[];
+  @ValidateNested()
+  @Type(() => RateInfoDto)
+  @ApiProperty({ description: 'Rate information', required: false })
+  rateInfo?: RateInfoDto;
 }
 
 class UpdateRoomStatusDto {
@@ -135,26 +213,27 @@ export class RoomsController implements OnModuleInit {
   @Get('timeline')
   @Permissions('rooms.timeline.read')
   @ApiOperation({ summary: 'Get room timeline data for calendar view' })
-  @ApiQuery({ name: 'date', required: true, description: 'Date for timeline (YYYY-MM-DD)' })
-  @ApiQuery({ name: 'viewType', required: true, enum: ['day', 'week', 'month'] })
-  @ApiQuery({ name: 'hotelId', required: true })
-  @ApiQuery({ name: 'roomIds', required: false, type: [String] })
-  @ApiQuery({ name: 'floors', required: false, type: [Number] })
   @ApiResponse({ status: 200, description: 'Room timeline data retrieved successfully.', type: RoomTimelineResponseDto })
-  async getRoomTimeline(
-    @Query('date') date: string,
-    @Query('viewType') viewType: 'day' | 'week' | 'month',
-    @Query('hotelId', ParseUUIDPipe) hotelId: string,
-    @Query('roomIds') roomIds?: string | string[],
-    @Query('floors') floors?: string | string[],
-  ) {
-    return this.sendRequest('rooms.timeline.get', {
-      date,
-      viewType,
-      hotelId,
-      roomIds: roomIds ? (Array.isArray(roomIds) ? roomIds : [roomIds]) : undefined,
-      floors: floors ? (Array.isArray(floors) ? floors.map(f => parseInt(String(f))) : [parseInt(String(floors))]) : undefined,
-    });
+  async getRoomTimeline(@Query() query: RoomTimelineQueryDto): Promise<RoomTimelineResponseDto> {
+    // Validate and transform query parameters
+    const payload = {
+      date: query.date,
+      viewType: query.viewType,
+      hotelId: query.hotelId,
+      roomIds: query.roomIds,
+      floors: query.floors,
+    };
+
+    // Send NATS request with proper typing
+    const natsResponse = await this.sendRequest('rooms.timeline.get', payload) as any;
+    
+    // Return properly typed response that matches RoomTimelineResponseDto
+    return {
+      status: 'success',
+      data: natsResponse.data,
+      message: natsResponse.message,
+      error: natsResponse.error,
+    } as RoomTimelineResponseDto;
   }
 
   @Get('timeline/stats')
@@ -216,41 +295,7 @@ export class RoomsController implements OnModuleInit {
   @ApiResponse({
     status: 200,
     description: 'Room status overview retrieved successfully.',
-    schema: {
-      type: 'object',
-      properties: {
-        date: { type: 'string', format: 'date' },
-        hotelId: { type: 'string', format: 'uuid' },
-        summary: {
-          type: 'object',
-          properties: {
-            totalRooms: { type: 'number' },
-            available: { type: 'number' },
-            occupied: { type: 'number' },
-            outOfOrder: { type: 'number' },
-            cleaning: { type: 'number' },
-            maintenance: { type: 'number' }
-          }
-        },
-        roomsByStatus: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              roomId: { type: 'string', format: 'uuid' },
-              roomNumber: { type: 'string' },
-              floor: { type: 'number' },
-              roomType: { type: 'string' },
-              status: { type: 'string' },
-              currentBooking: { type: 'object' },
-              nextBooking: { type: 'object' },
-              cleaningStatus: { type: 'string' },
-              maintenanceScheduled: { type: 'boolean' }
-            }
-          }
-        }
-      }
-    }
+    type: RoomStatusOverviewResponseDto,
   })
   async getRoomStatusOverview(
     @Query('hotelId', ParseUUIDPipe) hotelId: string,
@@ -274,7 +319,11 @@ export class RoomsController implements OnModuleInit {
   @Permissions('bookings.create')
   @ApiOperation({ summary: 'Create quick booking from timeline' })
   @ApiBody({ type: QuickBookingDto })
-  @ApiResponse({ status: 201, description: 'Quick booking created successfully.' })
+  @ApiResponse({ 
+    status: 201, 
+    description: 'Quick booking created successfully.', 
+    type: QuickBookingResponseDto 
+  })
   async createQuickBooking(@Body() bookingDto: QuickBookingDto) {
     return this.sendRequest('bookings.quick.create', bookingDto);
   }
@@ -282,6 +331,11 @@ export class RoomsController implements OnModuleInit {
   @Get('availability/check')
   @Permissions('rooms.availability.check')
   @ApiOperation({ summary: 'Check room availability for specific time period' })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Successfully retrieved room availability information',
+    type: RoomsAvailabilityResponseDto 
+  })
   @ApiQuery({ name: 'roomId', required: true })
   @ApiQuery({ name: 'checkIn', required: true, description: 'Check-in datetime (ISO)' })
   @ApiQuery({ name: 'checkOut', required: true, description: 'Check-out datetime (ISO)' })
@@ -590,6 +644,11 @@ export class RoomsController implements OnModuleInit {
   @Get('assignment/available')
   @Permissions('rooms.assignment.view')
   @ApiOperation({ summary: 'Get available rooms for manual assignment' })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Successfully retrieved available rooms for assignment',
+    type: RoomsAvailableRoomsResponseDto 
+  })
   @ApiQuery({ name: 'roomTypeId', required: true })
   @ApiQuery({ name: 'hotelId', required: true })
   @ApiQuery({ name: 'checkIn', required: true, description: 'Check-in datetime (ISO)' })

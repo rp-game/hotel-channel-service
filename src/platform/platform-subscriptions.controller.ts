@@ -8,8 +8,8 @@ import {
   GetRevenueAnalyticsQueryDto
 } from './dto/platform-subscriptions-query.dto';
 import {
-  CreateSubscriptionDto,
-  UpdateSubscriptionDto,
+  CreatePlatformSubscriptionDto,
+  UpdatePlatformSubscriptionDto,
   ChangeSubscriptionPlanDto,
   CreatePlanTemplateDto,
   UpdatePlanTemplateDto
@@ -39,14 +39,14 @@ export class PlatformSubscriptionsController {
   @Post()
   @ApiOperation({ summary: 'Create a new subscription' })
   @ApiResponse({ status: 201, description: 'Subscription created successfully' })
-  async createSubscription(@Body() createSubscriptionDto: CreateSubscriptionDto) {
+  async createSubscription(@Body() createSubscriptionDto: CreatePlatformSubscriptionDto) {
     return this.subscriptionsService.createSubscription(createSubscriptionDto);
   }
 
   @Put(':id')
   @ApiOperation({ summary: 'Update subscription' })
   @ApiResponse({ status: 200, description: 'Subscription updated successfully' })
-  async updateSubscription(@Param('id') id: string, @Body() updateSubscriptionDto: UpdateSubscriptionDto) {
+  async updateSubscription(@Param('id') id: string, @Body() updateSubscriptionDto: UpdatePlatformSubscriptionDto) {
     return this.subscriptionsService.updateSubscription(id, updateSubscriptionDto);
   }
 

@@ -108,7 +108,7 @@ export class UpdateUserDto {
 }
 
 // Create staff DTO
-export class CreateStaffDto {
+export class CreateUserStaffDto {
   @ApiProperty({ description: 'Staff first name' })
   @IsString()
   firstName: string;

@@ -27,6 +27,28 @@ export class ListCustomersQueryDto {
   @IsOptional()
   @IsString()
   nationality?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by membership level', enum: ['BRONZE', 'SILVER', 'GOLD', 'PLATINUM'] })
+  @IsOptional()
+  @IsString()
+  membershipLevel?: string;
+}
+
+export class CustomerStatsQueryDto {
+  @ApiPropertyOptional({ description: 'Start date for stats calculation (ISO date string)' })
+  @IsOptional()
+  @IsDateString()
+  startDate?: string;
+
+  @ApiPropertyOptional({ description: 'End date for stats calculation (ISO date string)' })
+  @IsOptional()
+  @IsDateString()
+  endDate?: string;
+
+  @ApiPropertyOptional({ description: 'Include detailed breakdowns', default: false })
+  @IsOptional()
+  @Type(() => Boolean)
+  includeDetails?: boolean;
 }
 
 export class SearchCustomersQueryDto {

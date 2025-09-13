@@ -1,14 +1,22 @@
-import { Body, Controller, Post, HttpCode, HttpStatus, Get, Query, Delete, UseGuards, Req, Param, HttpException } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
-import { AuthService, LoginResponse, RefreshTokenResponse, ValidationResponse, PolicyResponse, UserRoleResponse, UserPoliciesResponse } from './auth.service';
+import { Body, Controller, Post, HttpCode, HttpStatus, Get, Query, Delete, UseGuards, Req } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiBearerAuth } from '@nestjs/swagger';
+import { AuthService, LoginResponse, RefreshTokenResponse, PolicyResponse, UserRoleResponse } from './auth.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
-import { Public } from './decorators/public.decorator';
 import { Resource } from '../casbin/decorators/resource.decorator';
 import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource } from '../casbin/interfaces/casbin.constants';
 import { CasbinAction } from '../casbin/interfaces/casbin.constants';
-import { AuthUserDto, PolicyDto, UserRoleDto, LoginResponseDto, RefreshTokenResponseDto, PolicyResponseDto, UserRoleResponseDto, RefreshTokenRequestDto } from './dto/auth-user.dto';
+import {
+  AuthUserDto,
+  AuthPolicyDto,
+  AuthUserRoleDto,
+  LoginResponseDto,
+  RefreshTokenResponseDto,
+  PolicyResponseDto,
+  UserRoleResponseDto,
+  RefreshTokenRequestDto,
+} from './dto/auth-user.dto';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { firstValueFrom } from 'rxjs';
 
@@ -24,14 +32,14 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Authenticate a user and get access token' })
-  @ApiResponse({ 
-    status: HttpStatus.OK, 
+  @ApiResponse({
+    status: HttpStatus.OK,
     description: 'User authenticated successfully',
-    type: LoginResponseDto
+    type: LoginResponseDto,
   })
-  @ApiResponse({ 
-    status: HttpStatus.UNAUTHORIZED, 
-    description: 'Invalid credentials' 
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'Invalid credentials',
   })
   async login(@Body() authUserDto: AuthUserDto): Promise<LoginResponse> {
     const response = await firstValueFrom(this.authService.login(authUserDto));
@@ -43,14 +51,14 @@ export class AuthController {
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh access token using refresh token' })
-  @ApiResponse({ 
-    status: HttpStatus.OK, 
+  @ApiResponse({
+    status: HttpStatus.OK,
     description: 'Token refreshed successfully',
-    type: RefreshTokenResponseDto
+    type: RefreshTokenResponseDto,
   })
-  @ApiResponse({ 
-    status: HttpStatus.UNAUTHORIZED, 
-    description: 'Invalid or expired refresh token' 
+  @ApiResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description: 'Invalid or expired refresh token',
   })
   async refreshToken(@Body() refreshTokenRequest: RefreshTokenRequestDto): Promise<RefreshTokenResponse> {
     const { refreshToken } = refreshTokenRequest;
@@ -67,9 +75,9 @@ export class AuthController {
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
   @Resource(CasbinResource.PERMISSION)
   @Action(CasbinAction.READ)
-  @ApiResponse({ 
-    status: HttpStatus.OK, 
-    description: 'Permission validated successfully'
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Permission validated successfully',
   })
   async validatePermission(
     @Query('userId') userId: string,
@@ -86,12 +94,12 @@ export class AuthController {
   @ApiOperation({ summary: 'Add a new policy' })
   @Resource(CasbinResource.POLICY)
   @Action(CasbinAction.CREATE)
-  @ApiResponse({ 
-    status: HttpStatus.CREATED, 
+  @ApiResponse({
+    status: HttpStatus.CREATED,
     description: 'Policy added successfully',
-    type: PolicyResponseDto
+    type: PolicyResponseDto,
   })
-  async addPolicy(@Body() policyDto: PolicyDto): Promise<PolicyResponse> {
+  async addPolicy(@Body() policyDto: AuthPolicyDto): Promise<PolicyResponse> {
     const response = await firstValueFrom(this.authService.addPolicy(policyDto));
     return handleNatsResponse(response, 'Failed to add policy', HttpStatus.BAD_REQUEST);
   }
@@ -101,12 +109,12 @@ export class AuthController {
   @ApiOperation({ summary: 'Remove a policy' })
   @Resource(CasbinResource.POLICY)
   @Action(CasbinAction.DELETE)
-  @ApiResponse({ 
-    status: HttpStatus.OK, 
+  @ApiResponse({
+    status: HttpStatus.OK,
     description: 'Policy removed successfully',
-    type: PolicyResponseDto
+    type: PolicyResponseDto,
   })
-  async removePolicy(@Body() policyDto: PolicyDto): Promise<PolicyResponse> {
+  async removePolicy(@Body() policyDto: AuthPolicyDto): Promise<PolicyResponse> {
     const response = await firstValueFrom(this.authService.removePolicy(policyDto));
     return handleNatsResponse(response, 'Failed to remove policy', HttpStatus.BAD_REQUEST);
   }
@@ -116,12 +124,12 @@ export class AuthController {
   @ApiOperation({ summary: 'Add a role for a user' })
   @Resource(CasbinResource.ROLE)
   @Action(CasbinAction.ASSIGN)
-  @ApiResponse({ 
-    status: HttpStatus.CREATED, 
+  @ApiResponse({
+    status: HttpStatus.CREATED,
     description: 'Role added successfully',
-    type: UserRoleResponseDto
+    type: UserRoleResponseDto,
   })
-  async addRoleForUser(@Body() userRoleDto: UserRoleDto): Promise<UserRoleResponse> {
+  async addRoleForUser(@Body() userRoleDto: AuthUserRoleDto): Promise<UserRoleResponse> {
     const response = await firstValueFrom(this.authService.addRoleForUser(userRoleDto));
     return handleNatsResponse(response, 'Failed to add role for user', HttpStatus.BAD_REQUEST);
   }
@@ -131,12 +139,12 @@ export class AuthController {
   @ApiOperation({ summary: 'Remove a role from a user' })
   @Resource(CasbinResource.ROLE)
   @Action(CasbinAction.UNASSIGN)
-  @ApiResponse({ 
-    status: HttpStatus.OK, 
+  @ApiResponse({
+    status: HttpStatus.OK,
     description: 'Role removed successfully',
-    type: UserRoleResponseDto
+    type: UserRoleResponseDto,
   })
-  async removeRoleForUser(@Body() userRoleDto: UserRoleDto): Promise<UserRoleResponse> {
+  async removeRoleForUser(@Body() userRoleDto: AuthUserRoleDto): Promise<UserRoleResponse> {
     const response = await firstValueFrom(this.authService.removeRoleForUser(userRoleDto));
     return handleNatsResponse(response, 'Failed to remove role for user', HttpStatus.BAD_REQUEST);
   }
@@ -147,20 +155,20 @@ export class AuthController {
   @ApiQuery({ name: 'format', required: false, description: 'Response format (json or csv)', enum: ['json', 'csv'] })
   @Resource(CasbinResource.POLICY)
   @Action(CasbinAction.READ)
-  @ApiResponse({ 
-    status: HttpStatus.OK, 
-    description: 'User policies Retrieved successfully'
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'User policies Retrieved successfully',
   })
   async getUserPolicies(@Req() req: any, @Query('format') format?: string) {
     const userId = req.user?.sub || req.user?.id;
     const userRoles = req.user?.roles || [];
-    
+
     if (!userId) {
       throw new Error('User ID not found in token');
     }
-    
+
     console.log(`Auth Controller: Getting policies for user ${userId} with roles:`, userRoles);
-    
+
     const response = await firstValueFrom(this.authService.getUserPolicies(userId, userRoles, format));
     return handleNatsResponse(response, 'Failed to get user policies', HttpStatus.INTERNAL_SERVER_ERROR);
   }

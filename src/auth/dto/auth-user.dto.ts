@@ -22,7 +22,7 @@ export class AuthUserDto {
   password: string;
 }
 
-export class PolicyDto {
+export class AuthPolicyDto {
   @ApiProperty({ description: 'Subject (user/role)' })
   @IsNotEmpty()
   @IsString()
@@ -49,7 +49,7 @@ export class PolicyDto {
   hotelId?: string;
 }
 
-export class UserRoleDto {
+export class AuthUserRoleDto {
   @ApiProperty({ description: 'User ID' })
   @IsNotEmpty()
   @IsUUID()
@@ -80,7 +80,7 @@ export class LoginResponseDto {
     firstName: string;
     lastName: string;
     role: string;
-    tenantId?: string;
+    tenantId: string;
     hotelId?: string;
   };
 
@@ -89,6 +89,9 @@ export class LoginResponseDto {
 
   @ApiProperty({ description: 'Refresh token' })
   refreshToken: string;
+
+  @ApiProperty({ description: 'Token type', example: 'Bearer' })
+  tokenType: string;
 
   @ApiProperty({ description: 'Token expiration time in seconds' })
   expiresIn: number;
@@ -100,6 +103,9 @@ export class RefreshTokenResponseDto {
 
   @ApiProperty({ description: 'New refresh token' })
   refreshToken: string;
+
+  @ApiProperty({ description: 'Token type', example: 'Bearer' })
+  tokenType: string;
 
   @ApiProperty({ description: 'Token expiration time in seconds' })
   expiresIn: number;

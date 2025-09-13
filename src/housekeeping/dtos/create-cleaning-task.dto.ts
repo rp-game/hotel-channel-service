@@ -1,9 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, IsString, IsEnum, IsOptional, IsDateString, IsNumber } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { CleaningTaskType } from '../enums/cleaning-task-type.enum';
-import { CleaningTaskStatus } from '../enums/cleaning-task-status.enum';
-import { Priority } from '../enums/priority.enum';
+import { CleaningTaskType, CleaningTaskStatus, CleaningTaskPriority } from '../../shared-types/housekeeping';
 
 export class CreateCleaningTaskDto {
   @ApiProperty({ example: 'room-uuid-789', description: 'ID of the room requiring cleaning' })
@@ -16,7 +14,7 @@ export class CreateCleaningTaskDto {
   @IsString()
   assignedToId?: string;
 
-  @ApiProperty({ enum: CleaningTaskType, example: CleaningTaskType.REGULAR, description: 'Type of cleaning task' })
+  @ApiProperty({ enum: CleaningTaskType, example: CleaningTaskType.CLEANING, description: 'Type of cleaning task' })
   @IsNotEmpty()
   @IsEnum(CleaningTaskType)
   taskType: CleaningTaskType;
@@ -26,10 +24,10 @@ export class CreateCleaningTaskDto {
   @IsEnum(CleaningTaskStatus)
   status?: CleaningTaskStatus;
 
-  @ApiProperty({ enum: Priority, example: Priority.MEDIUM, description: 'Priority of the task' })
+  @ApiProperty({ enum: CleaningTaskPriority, example: CleaningTaskPriority.MEDIUM, description: 'Priority of the task' })
   @IsNotEmpty()
-  @IsEnum(Priority)
-  priority: Priority;
+  @IsEnum(CleaningTaskPriority)
+  priority: CleaningTaskPriority;
 
   @ApiProperty({ example: 'Clean the windows and dust the furniture.', description: 'Description/instructions for the task' })
   @IsNotEmpty()

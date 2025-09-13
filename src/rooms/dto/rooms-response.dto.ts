@@ -9,45 +9,63 @@ export class RoomsBaseResponseDto {
 }
 
 export class RoomTimelineDto {
-  @ApiProperty({ description: 'Room ID' })
-  roomId: string;
-
-  @ApiProperty({ description: 'Room number' })
-  roomNumber: string;
-
-  @ApiProperty({ description: 'Room type' })
-  roomType: string;
-
-  @ApiProperty({ description: 'Current status' })
-  currentStatus: 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE' | 'OUT_OF_ORDER' | 'BLOCKED';
-
-  @ApiProperty({ description: 'Timeline events' })
-  events: Array<{
-    id: string;
-    eventType: 'CHECK_IN' | 'CHECK_OUT' | 'CLEANING' | 'MAINTENANCE' | 'INSPECTION';
-    startTime: string;
-    endTime?: string;
-    duration?: number;
-    status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
-    assignedStaff?: {
+  @ApiProperty({ description: 'Array of room timeline items' })
+  rooms: Array<{
+    roomId: string;
+    roomNumber: string;
+    floor: number;
+    roomType: {
       id: string;
       name: string;
-      role: string;
+      capacity: number;
     };
-    booking?: {
+    status: 'AVAILABLE' | 'OCCUPIED' | 'CLEANING' | 'MAINTENANCE' | 'OUT_OF_ORDER';
+    events: Array<{
       id: string;
-      guestName: string;
-      checkIn: string;
-      checkOut: string;
-    };
+      type: 'booking' | 'maintenance' | 'cleaning' | 'block';
+      startTime: string;      // ISO datetime string
+      endTime: string;        // ISO datetime string
+      title: string;
+      description?: string;
+      guestName?: string;
+      bookingId?: string;
+    }>;
   }>;
 
-  @ApiProperty({ description: 'Utilization metrics' })
-  utilization: {
-    occupancyRate: number;
-    cleaningTime: number;
-    maintenanceTime: number;
-    availabilityRate: number;
+  @ApiProperty({ description: 'Array of booking timeline items' })
+  bookings: Array<{
+    id: string;
+    bookingCode: string;
+    guestName: string;
+    guestEmail?: string;
+    roomId: string;
+    roomNumber: string;
+    checkIn: string;        // ISO datetime string
+    checkOut: string;       // ISO datetime string
+    status: 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED';
+    adultCount: number;
+    childCount: number;
+    specialRequests?: string;
+    totalAmount: number;
+  }>;
+
+  @ApiProperty({ description: 'Array of maintenance events' })
+  maintenanceEvents: Array<{
+    id: string;
+    roomId: string;
+    type: 'ROUTINE' | 'REPAIR' | 'DEEP_CLEAN' | 'INSPECTION';
+    scheduledDate: string;  // ISO datetime string
+    estimatedDuration: number; // Minutes
+    description: string;
+    priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+    status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+    assignedTechnician?: string;
+  }>;
+
+  @ApiProperty({ description: 'Date range for the timeline view' })
+  dateRange: {
+    startDate: string;    // ISO date string
+    endDate: string;      // ISO date string
   };
 }
 
@@ -68,6 +86,144 @@ export class RoomStatusUpdateResponseDto extends RoomsBaseResponseDto {
     reason?: string;
     estimatedAvailability?: string;
   };
+}
+
+export class RoomStatusDetailDto {
+  @ApiProperty({ description: 'Room ID' })
+  roomId: string;
+
+  @ApiProperty({ description: 'Room number' })
+  roomNumber: string;
+
+  @ApiProperty({ description: 'Floor number' })
+  floor: number;
+
+  @ApiProperty({ description: 'Room type name' })
+  roomType: string;
+
+  @ApiProperty({ description: 'Current room status', enum: ['AVAILABLE', 'OCCUPIED', 'CLEANING', 'MAINTENANCE', 'OUT_OF_ORDER'] })
+  status: 'AVAILABLE' | 'OCCUPIED' | 'CLEANING' | 'MAINTENANCE' | 'OUT_OF_ORDER';
+
+  @ApiProperty({ description: 'Current booking information', required: false })
+  currentBooking?: {
+    bookingId: string;
+    guestName: string;
+    checkIn: string;
+    checkOut: string;
+  };
+
+  @ApiProperty({ description: 'Next booking information', required: false })
+  nextBooking?: {
+    bookingId: string;
+    guestName: string;
+    checkIn: string;
+    checkOut: string;
+  };
+
+  @ApiProperty({ description: 'Cleaning status', enum: ['CLEAN', 'DIRTY', 'IN_PROGRESS'], required: false })
+  cleaningStatus?: 'CLEAN' | 'DIRTY' | 'IN_PROGRESS';
+
+  @ApiProperty({ description: 'Whether maintenance is scheduled' })
+  maintenanceScheduled: boolean;
+}
+
+export class RoomStatusOverviewDto {
+  @ApiProperty({ description: 'Date for the overview' })
+  date: string;
+
+  @ApiProperty({ description: 'Hotel ID' })
+  hotelId: string;
+
+  @ApiProperty({ description: 'Room status summary' })
+  summary: {
+    totalRooms: number;
+    available: number;
+    occupied: number;
+    outOfOrder: number;
+    cleaning: number;
+    maintenance: number;
+  };
+
+  @ApiProperty({ type: [RoomStatusDetailDto], description: 'Detailed room status information' })
+  roomsByStatus: RoomStatusDetailDto[];
+}
+
+export class RoomStatusOverviewResponseDto extends RoomsBaseResponseDto {
+  @ApiProperty({ type: RoomStatusOverviewDto, description: 'Room status overview data' })
+  data: RoomStatusOverviewDto;
+}
+
+export class QuickBookingDataDto {
+  @ApiProperty({ description: 'Booking ID' })
+  bookingId: string;
+
+  @ApiProperty({ description: 'Booking number' })
+  bookingNumber: string;
+
+  @ApiProperty({ description: 'Booking status', enum: ['CONFIRMED', 'PENDING'] })
+  status: 'CONFIRMED' | 'PENDING';
+
+  @ApiProperty({ description: 'Room assignment information' })
+  roomAssignment: {
+    roomId: string;
+    roomNumber: string;
+  };
+
+  @ApiProperty({ description: 'Total booking amount' })
+  totalAmount: number;
+
+  @ApiProperty({ description: 'Booking creation timestamp' })
+  createdAt: string;
+}
+
+export class QuickBookingResponseDto extends RoomsBaseResponseDto {
+  @ApiProperty({ type: QuickBookingDataDto, description: 'Quick booking result data' })
+  data: QuickBookingDataDto;
+}
+
+export class RoomTypeDetailsDto {
+  @ApiProperty({ description: 'Room type ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Room type name' })
+  name: string;
+
+  @ApiProperty({ description: 'Room type capacity' })
+  capacity: number;
+
+  @ApiProperty({ description: 'Room type amenities', type: [String] })
+  amenities: string[];
+}
+
+export class AvailableRoomDto {
+  @ApiProperty({ description: 'Room ID' })
+  roomId: string;
+
+  @ApiProperty({ description: 'Room number' })
+  roomNumber: string;
+
+  @ApiProperty({ description: 'Floor number' })
+  floor: number;
+
+  @ApiProperty({ description: 'Room type details', type: RoomTypeDetailsDto })
+  roomType: RoomTypeDetailsDto;
+
+  @ApiProperty({ description: 'Room status', enum: ['AVAILABLE'] })
+  status: 'AVAILABLE';
+
+  @ApiProperty({ description: 'Last cleaned timestamp' })
+  lastCleaned: string;
+
+  @ApiProperty({ description: 'Assignment optimization score (0-100)' })
+  score: number;
+
+  @ApiProperty({ description: 'Reasons for recommendation', type: [String] })
+  reasons: string[];
+}
+
+export class RoomsAvailableRoomsResponseDto extends RoomsBaseResponseDto {
+  @ApiProperty({ type: [AvailableRoomDto], description: 'Available rooms for assignment' })
+  data: AvailableRoomDto[];
 }
 
 export class OptimizedRoomAssignmentResponseDto extends RoomsBaseResponseDto {
@@ -239,4 +395,37 @@ export class RoomSettingsResponseDto extends RoomsBaseResponseDto {
 export class UpdateRoomSettingsResponseDto extends RoomsBaseResponseDto {
   @ApiProperty({ type: RoomSettingsDto, description: 'Updated room settings' })
   data: RoomSettingsDto;
+}
+
+export class RoomConflictDto {
+  @ApiProperty({ description: 'Conflict type', enum: ['booking', 'maintenance', 'cleaning', 'block'] })
+  type: 'booking' | 'maintenance' | 'cleaning' | 'block';
+
+  @ApiProperty({ description: 'Conflict start date (ISO datetime)' })
+  startDate: string;
+
+  @ApiProperty({ description: 'Conflict end date (ISO datetime)' })
+  endDate: string;
+
+  @ApiProperty({ description: 'Conflict description' })
+  description: string;
+
+  @ApiProperty({ description: 'Related booking ID', required: false })
+  bookingId?: string;
+}
+
+export class RoomAvailabilityDto {
+  @ApiProperty({ description: 'Room ID' })
+  roomId: string;
+
+  @ApiProperty({ description: 'Whether room is available' })
+  available: boolean;
+
+  @ApiProperty({ type: [RoomConflictDto], description: 'List of conflicts preventing availability' })
+  conflicts: RoomConflictDto[];
+}
+
+export class RoomsAvailabilityResponseDto extends RoomsBaseResponseDto {
+  @ApiProperty({ type: RoomAvailabilityDto, description: 'Room availability data' })
+  data: RoomAvailabilityDto;
 }

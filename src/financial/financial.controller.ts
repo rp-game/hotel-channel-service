@@ -55,19 +55,19 @@ import {
   CreateServiceResponseDto,
   ServiceListResponseDto,
   ServiceCategoriesResponseDto,
-  ServiceStatsResponseDto,
+  FinancialServiceStatsResponseDto,
   ServiceDashboardResponseDto,
   AdditionalServiceResponseDto,
-  CreateServiceBookingResponseDto,
-  ServiceBookingListResponseDto,
+  CreateFinancialServiceBookingResponseDto,
+  FinancialServiceBookingListResponseDto,
   ServiceBookingResponseDto,
 } from './dto/financial-response.dto';
 import {
-  CreateInvoiceDto,
+  CreateFinancialInvoiceDto,
   UpdateInvoiceDto,
   CreateServiceDto,
   UpdateServiceDto,
-  CreateServiceBookingDto,
+  CreateFinancialServiceBookingDto,
   UpdateServiceBookingDto,
 } from './dto/financial-request.dto';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
@@ -91,14 +91,14 @@ export class FinancialController {
   @ApiResponse({ status: 201, description: 'Invoice created successfully', type: CreateInvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.CREATE)
-  async createInvoice(@Body() invoiceData: CreateInvoiceDto, @Req() req: any) {
+  async createInvoice(@Body() invoiceData: CreateFinancialInvoiceDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, invoiceData);
 
     // Map DTO to FinancialInvoice format
     const mappedInvoiceData = {
       tenantId,
       hotelId,
-      customerId: (invoiceData as CreateInvoiceDto & { customerId?: string }).customerId,
+      customerId: (invoiceData as CreateFinancialInvoiceDto & { customerId?: string }).customerId,
       bookingId: invoiceData.bookingId,
       invoiceNumber: invoiceData.invoiceNumber,
       amount: invoiceData.totalAmount, // Map totalAmount to amount
@@ -350,7 +350,7 @@ export class FinancialController {
   @ApiOperation({ summary: 'Get additional services statistics' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'Additional services statistics', type: ServiceStatsResponseDto })
+  @ApiResponse({ status: 200, description: 'Additional services statistics', type: FinancialServiceStatsResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
   async getAdditionalServicesStats(@Query() query: GetAdditionalServicesStatsQueryDto, @Req() req: any) {
@@ -479,11 +479,11 @@ export class FinancialController {
   @ApiResponse({
     status: 201,
     description: 'Service booking created successfully',
-    type: CreateServiceBookingResponseDto,
+    type: CreateFinancialServiceBookingResponseDto,
   })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.CREATE)
-  async createServiceBooking(@Body() bookingData: CreateServiceBookingDto, @Req() req: any) {
+  async createServiceBooking(@Body() bookingData: CreateFinancialServiceBookingDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, bookingData);
 
     // Map DTO to ServiceBooking format
@@ -515,7 +515,7 @@ export class FinancialController {
   @ApiQuery({ name: 'status', required: false, description: 'Filter by booking status' })
   @ApiQuery({ name: 'serviceDateFrom', required: false, description: 'Filter from service date (YYYY-MM-DD)' })
   @ApiQuery({ name: 'serviceDateTo', required: false, description: 'Filter to service date (YYYY-MM-DD)' })
-  @ApiResponse({ status: 200, description: 'List of service bookings', type: ServiceBookingListResponseDto })
+  @ApiResponse({ status: 200, description: 'List of service bookings', type: FinancialServiceBookingListResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
   async getServiceBookings(@Query() query: GetServiceBookingsQueryDto, @Req() req: any) {

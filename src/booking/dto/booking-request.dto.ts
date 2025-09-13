@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsUUID, IsString, IsNumber, IsDateString, IsOptional, IsEnum, IsArray, ValidateNested, Min, IsNumberString } from 'class-validator';
+import { IsUUID, IsString, IsNumber, IsDateString, IsOptional, IsEnum, IsArray, ValidateNested, Min, IsNumberString, IsNotEmpty } from 'class-validator';
 import { Type } from 'class-transformer';
 import { BookingStatus } from './booking-query.dto';
 
@@ -122,15 +122,15 @@ export class PaymentInfoDto {
 }
 
 export class CreateBookingDto {
-  @ApiPropertyOptional({ description: 'Tenant ID' })
-  @IsOptional()
+  @ApiProperty({ description: 'Tenant ID' })
+  @IsNotEmpty()
   @IsUUID()
-  tenantId?: string;
+  tenantId: string;
 
-  @ApiPropertyOptional({ description: 'Hotel ID' })
-  @IsOptional()
+  @ApiProperty({ description: 'Hotel ID' })
+  @IsNotEmpty()
   @IsUUID()
-  hotelId?: string;
+  hotelId: string;
 
   @ApiPropertyOptional({ description: 'Guest ID if existing guest' })
   @IsOptional()

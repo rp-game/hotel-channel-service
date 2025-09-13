@@ -4,8 +4,8 @@ import { CasbinService } from './casbin.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Resource } from '../auth/decorators/resource.decorator';
 import { Action } from '../auth/decorators/action.decorator';
-import { PolicyDto } from './dto/policy.dto';
-import { UserRoleDto } from './dto/user-role.dto';
+import { CasbinPolicyDto } from './dto/policy.dto';
+import { CasbinUserRoleDto } from './dto/user-role.dto';
 
 @ApiTags('casbin')
 @ApiBearerAuth('JWT-auth')
@@ -18,7 +18,7 @@ export class CasbinController {
   @Resource('policy')
   @Action('create')
   @ApiOperation({ summary: 'Add a new policy' })
-  async addPolicy(@Body() policyDto: PolicyDto) {
+  async addPolicy(@Body() policyDto: CasbinPolicyDto) {
     const { sub, obj, act, tenant } = policyDto;
     const result = await this.casbinService.addPolicy(sub, obj, act, tenant);
     return { success: result };
@@ -28,7 +28,7 @@ export class CasbinController {
   @Resource('policy')
   @Action('delete')
   @ApiOperation({ summary: 'Remove a policy' })
-  async removePolicy(@Body() policyDto: PolicyDto) {
+  async removePolicy(@Body() policyDto: CasbinPolicyDto) {
     const { sub, obj, act, tenant } = policyDto;
     const result = await this.casbinService.removePolicy(sub, obj, act, tenant);
     return { success: result };
@@ -38,7 +38,7 @@ export class CasbinController {
   @Resource('role')
   @Action('create')
   @ApiOperation({ summary: 'Add a role to a user' })
-  async addRoleForUser(@Body() userRoleDto: UserRoleDto) {
+  async addRoleForUser(@Body() userRoleDto: CasbinUserRoleDto) {
     const { user, role } = userRoleDto;
     const result = await this.casbinService.addRoleForUser(user, role);
     return { success: result };
@@ -48,7 +48,7 @@ export class CasbinController {
   @Resource('role')
   @Action('delete')
   @ApiOperation({ summary: 'Remove a role from a user' })
-  async removeRoleForUser(@Body() userRoleDto: UserRoleDto) {
+  async removeRoleForUser(@Body() userRoleDto: CasbinUserRoleDto) {
     const { user, role } = userRoleDto;
     const result = await this.casbinService.removeRoleForUser(user, role);
     return { success: result };

@@ -13,6 +13,10 @@ import {
   Min,
   Max,
   ValidateNested,
+  IsDecimal,
+  IsPositive,
+  Matches,
+  Length,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -34,6 +38,11 @@ export class CreateEmailCampaignDto {
   @ApiProperty({ description: 'Email content/template' })
   @IsString()
   content: string;
+
+  @ApiPropertyOptional({ description: 'Template ID reference - must be valid UUID if provided' })
+  @IsOptional()
+  @IsUUID()
+  templateId?: string;
 
   @ApiPropertyOptional({ description: 'Target customer segment ID' })
   @IsOptional()
@@ -437,4 +446,152 @@ export class SaveGuestPreferencesDto {
   @IsArray()
   @IsString({ each: true })
   accessibilityRequirements?: string[];
+}
+
+// Customer Stats Update DTO
+export class UpdateCustomerStatsRequestDto {
+  @ApiProperty({ 
+    description: 'Booking amount to add to customer total spent (decimal as string)',
+    example: '2500000.50',
+    type: 'string'
+  })
+  @IsString()
+  @Matches(/^\d+(\.\d{1,2})?$/, {
+    message: 'Booking amount must be a valid decimal number with up to 2 decimal places'
+  })
+  @IsPositive({ message: 'Booking amount must be positive' })
+  bookingAmount: string;
+
+  @ApiPropertyOptional({ 
+    description: 'Last booking date (ISO date string)',
+    example: '2024-09-09T10:30:00.000Z',
+    type: 'string'
+  })
+  @IsOptional()
+  @IsDateString({}, { message: 'Last booking date must be a valid ISO date string' })
+  lastBookingDate?: string;
+
+  @ApiPropertyOptional({ 
+    description: 'Reason for stats update (for audit purposes)',
+    example: 'Manual adjustment after booking completion',
+    maxLength: 500
+  })
+  @IsOptional()
+  @IsString()
+  @Length(1, 500, { message: 'Reason must be between 1 and 500 characters' })
+  reason?: string;
+
+  @ApiPropertyOptional({ 
+    description: 'Additional notes for the stats update',
+    example: 'Booking #12345 - Premium suite upgrade included',
+    maxLength: 1000
+  })
+  @IsOptional()
+  @IsString()
+  @Length(1, 1000, { message: 'Notes must be between 1 and 1000 characters' })
+  notes?: string;
+}
+
+// Customer Interactions Query DTO
+export class GetCustomerInteractionsQueryDto {
+  @ApiPropertyOptional({
+    description: 'Filter by interaction type',
+    enum: ['email', 'phone', 'chat', 'meeting', 'booking', 'complaint', 'feedback'],
+    example: 'email'
+  })
+  @IsOptional()
+  @IsEnum(['email', 'phone', 'chat', 'meeting', 'booking', 'complaint', 'feedback'], {
+    message: 'Type must be one of: email, phone, chat, meeting, booking, complaint, feedback'
+  })
+  type?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter by resolution status',
+    enum: ['open', 'in_progress', 'resolved', 'closed'],
+    example: 'open'
+  })
+  @IsOptional()
+  @IsEnum(['open', 'in_progress', 'resolved', 'closed'], {
+    message: 'Status must be one of: open, in_progress, resolved, closed'
+  })
+  status?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter by priority level',
+    enum: ['low', 'medium', 'high', 'urgent'],
+    example: 'high'
+  })
+  @IsOptional()
+  @IsEnum(['low', 'medium', 'high', 'urgent'], {
+    message: 'Priority must be one of: low, medium, high, urgent'
+  })
+  priority?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter by assigned staff member ID',
+    example: 'staff-uuid-123'
+  })
+  @IsOptional()
+  @IsUUID(4, { message: 'AssignedTo must be a valid UUID' })
+  assignedTo?: string;
+
+  @ApiPropertyOptional({
+    description: 'Start date for filtering interactions (ISO date string)',
+    example: '2024-01-01T00:00:00.000Z'
+  })
+  @IsOptional()
+  @IsDateString({}, { message: 'Start date must be a valid ISO date string' })
+  startDate?: string;
+
+  @ApiPropertyOptional({
+    description: 'End date for filtering interactions (ISO date string)',
+    example: '2024-12-31T23:59:59.999Z'
+  })
+  @IsOptional()
+  @IsDateString({}, { message: 'End date must be a valid ISO date string' })
+  endDate?: string;
+
+  @ApiPropertyOptional({
+    description: 'Page number for pagination',
+    example: 1,
+    minimum: 1
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Page must be a number' })
+  @Min(1, { message: 'Page must be at least 1' })
+  page?: number = 1;
+
+  @ApiPropertyOptional({
+    description: 'Number of items per page',
+    example: 10,
+    minimum: 1,
+    maximum: 100
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Limit must be a number' })
+  @Min(1, { message: 'Limit must be at least 1' })
+  @Max(100, { message: 'Limit must be at most 100' })
+  limit?: number = 10;
+
+  @ApiPropertyOptional({
+    description: 'Sort field for ordering results',
+    enum: ['createdAt', 'updatedAt', 'interactionDate', 'priority'],
+    example: 'createdAt'
+  })
+  @IsOptional()
+  @IsEnum(['createdAt', 'updatedAt', 'interactionDate', 'priority'], {
+    message: 'Sort field must be one of: createdAt, updatedAt, interactionDate, priority'
+  })
+  sortBy?: string = 'createdAt';
+
+  @ApiPropertyOptional({
+    description: 'Sort order',
+    enum: ['ASC', 'DESC'],
+    example: 'DESC'
+  })
+  @IsOptional()
+  @IsEnum(['ASC', 'DESC'], { message: 'Sort order must be ASC or DESC' })
+  sortOrder?: string = 'DESC';
 }

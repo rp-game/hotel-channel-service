@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsUUID, IsOptional, IsEnum, IsNumber, IsArray, IsBoolean, IsDateString, IsEmail, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
-export class CreateSubscriptionDto {
+export class CreateBillingSubscriptionDto {
   @ApiProperty({ description: 'Tenant ID' })
   @IsUUID()
   tenantId: string;
@@ -42,7 +42,7 @@ export class CreateSubscriptionDto {
   trialEnd?: string;
 }
 
-export class UpdateSubscriptionDto {
+export class UpdateBillingSubscriptionDto {
   @ApiPropertyOptional({ description: 'Plan ID' })
   @IsOptional()
   @IsUUID()
@@ -167,7 +167,7 @@ export class CreatePaymentMethodDto {
   isDefault: boolean;
 }
 
-export class CreateInvoiceDto {
+export class CreateBillingInvoiceDto {
   @ApiProperty({ description: 'Tenant ID' })
   @IsUUID()
   tenantId: string;

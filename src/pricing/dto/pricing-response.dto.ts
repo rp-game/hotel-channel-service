@@ -187,17 +187,17 @@ export class PromotionResponseDto {
   usageLimit?: number;
 }
 
-export class GetPromotionsResponseDto extends PricingBaseResponseDto {
+export class GetPromotionsResponseDto {
   @ApiProperty({ type: [PromotionResponseDto], description: 'List of promotions' })
   data: PromotionResponseDto[];
 
-  @ApiProperty({ description: 'Total count' })
-  totalCount: number;
+  @ApiProperty({ description: 'Total number of promotions' })
+  total: number;
 
-  @ApiProperty({ description: 'Current page' })
-  currentPage: number;
+  @ApiProperty({ description: 'Current page number' })
+  page: number;
 
-  @ApiProperty({ description: 'Items per page' })
+  @ApiProperty({ description: 'Number of items per page' })
   limit: number;
 }
 

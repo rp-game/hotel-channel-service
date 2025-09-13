@@ -481,11 +481,14 @@ export class GuestServicesService {
   }
 
   // TH4.2 Special Request Processing methods
-  async getSpecialRequestCategories() {
+  async getSpecialRequestCategories(tenantId: string, hotelId?: string) {
     try {
-      this.logger.log('Getting special request categories');
+      this.logger.log(`Getting special request categories for tenant: ${tenantId}${hotelId ? `, hotel: ${hotelId}` : ''}`);
       return await firstValueFrom(
-        this.bookingClient.send<NatsResponse<string[]>, object>('amenity_requests.special_categories', {}),
+        this.bookingClient.send<NatsResponse<object>, object>('amenity_requests.special_categories', {
+          tenantId,
+          hotelId,
+        }),
       );
     } catch (error) {
       this.logger.error(
