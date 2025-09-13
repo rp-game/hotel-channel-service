@@ -1,8 +1,10 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { Observable, firstValueFrom } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { NATS_SERVICE } from '../config/services';
 import { CreateUserDto } from './dto/users-request.dto';
+import { UserDto } from './dto/users-response.dto';
 
 // Types from user-service
 export interface NatsResponse<T = any> {
@@ -20,7 +22,7 @@ export class UsersService {
 
   findAll(params: { tenantId?: string; page?: number; limit?: number }): Observable<
     NatsResponse<{
-      users: any[];
+      data: any[];
       total: number;
       page: number;
       limit: number;
@@ -28,7 +30,7 @@ export class UsersService {
   > {
     return this.natsClient.send<
       NatsResponse<{
-        users: any[];
+        data: any[];
         total: number;
         page: number;
         limit: number;
@@ -91,35 +93,25 @@ export class UsersService {
     }
   }
 
-  async getStaff(params: {
+  getStaff(params: {
     hotelId?: string;
     roles?: string;
     status?: string;
-  }) {
-    try {
-      const payload = {
-        hotelId: params.hotelId,
-        roles: params.roles ? params.roles.split(',') : undefined,
-        staffStatus: params.status,
-      };
+    page?: number;
+    limit?: number;
+  }): Observable<NatsResponse<{ data: UserDto[]; total: number; page: number; limit: number }>> {
+    const payload = {
+      hotelId: params.hotelId,
+      roles: params.roles ? params.roles.split(',') : undefined,
+      staffStatus: params.status,
+      page: params.page || 1,
+      limit: params.limit || 10,
+    };
 
-      const response = await firstValueFrom(
-        this.natsClient.send<
-          NatsResponse<{ staff: any[]; total: number }>,
-          { hotelId?: string; roles?: string[]; staffStatus?: string }
-        >('user.staff.findAll', payload),
-      );
-
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: (error as Error).message || 'Internal Server Error',
-      };
-    }
+    return this.natsClient.send<
+      NatsResponse<{ data: UserDto[]; total: number; page: number; limit: number }>,
+      { hotelId?: string; roles?: string[]; staffStatus?: string; page: number; limit: number }
+    >('user.staff.findAll', payload);
   }
 
   async getUserStats(params: { tenantId?: string; hotelId?: string }) {

@@ -8,7 +8,7 @@ import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource } from '../casbin/interfaces/casbin.constants';
 import { CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { Public } from '../auth/decorators/public.decorator';
-import { CreateUserDto, UpdateUserDto, CreateStaffDto } from './dto/users-request.dto';
+import { CreateUserDto, UpdateUserDto, CreateUserStaffDto } from './dto/users-request.dto';
 import {
   CreateUserResponseDto,
   UpdateUserResponseDto,
@@ -34,15 +34,20 @@ export class UsersController {
   @ApiQuery({ name: 'hotelId', required: false, description: 'Filter staff by hotel ID' })
   @ApiQuery({ name: 'roles', required: false, description: 'Filter staff by roles (comma-separated)' })
   @ApiQuery({ name: 'status', required: false, description: 'Filter staff by status' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.LIST)
   @ApiResponse({ status: 200, description: 'Return staff members' })
   async getStaff(
     @Query('hotelId') hotelId?: string,
     @Query('roles') roles?: string,
-    @Query('status') status?: string
+    @Query('status') status?: string,
+    @Query('page') page?: number,
+    @Query('limit') limit?: number
   ) {
-    return this.usersService.getStaff({ hotelId, roles, status });
+    const response = await firstValueFrom(this.usersService.getStaff({ hotelId, roles, status, page, limit }));
+    return handleNatsResponse(response, 'Failed to get staff', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get()
@@ -181,7 +186,7 @@ export class UsersController {
   @Resource(CasbinResource.STAFF)
   @Action(CasbinAction.CREATE)
   @ApiResponse({ status: 201, description: 'Staff member created successfully', type: CreateStaffResponseDto })
-  async createStaff(@Body() createStaffDto: CreateStaffDto) {
+  async createStaff(@Body() createStaffDto: CreateUserStaffDto) {
     return this.usersService.createStaff(createStaffDto);
   }
 
