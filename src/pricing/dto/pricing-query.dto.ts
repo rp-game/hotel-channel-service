@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsEnum, IsUUID, IsBoolean, IsNumber, IsDateString } from 'class-validator';
+import { IsOptional, IsString, IsEnum, IsUUID, IsBoolean, IsNumber, IsDateString, IsInt, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class BasePricingQueryDto {
@@ -90,4 +90,46 @@ export class GetPricingAnalyticsQueryDto extends BasePricingQueryDto {
   @IsOptional()
   @IsBoolean()
   includeCompetitive?: boolean;
+}
+
+export class GetPromotionsPaginatedQueryDto extends BasePricingQueryDto {
+  @ApiPropertyOptional({ description: 'Room type ID' })
+  @IsOptional()
+  @IsUUID()
+  roomTypeId?: string;
+
+  @ApiPropertyOptional({ description: 'Check-in date (YYYY-MM-DD)' })
+  @IsOptional()
+  @IsDateString()
+  checkIn?: string;
+
+  @ApiPropertyOptional({ description: 'Check-out date (YYYY-MM-DD)' })
+  @IsOptional()
+  @IsDateString()
+  checkOut?: string;
+
+  @ApiPropertyOptional({ description: 'Promotion code' })
+  @IsOptional()
+  @IsString()
+  promoCode?: string;
+
+  @ApiPropertyOptional({ description: 'Promotion status' })
+  @IsOptional()
+  @IsString()
+  status?: string;
+
+  @ApiPropertyOptional({ description: 'Page number for pagination', example: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @ApiPropertyOptional({ description: 'Number of items per page', example: 10 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
 }
