@@ -1,7 +1,7 @@
 import { IsString } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
-export class UserRoleDto {
+export class CasbinUserRoleDto {
   @ApiProperty({
     description: 'User ID',
     example: 'user-123',

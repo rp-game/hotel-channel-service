@@ -21,13 +21,13 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { BillingService, Subscription, PaymentMethod, Invoice, UsageRecord } from './billing.service';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import {
-  CreateSubscriptionDto,
-  UpdateSubscriptionDto,
+  CreateBillingSubscriptionDto,
+  UpdateBillingSubscriptionDto,
   ChangePlanDto,
   CancelSubscriptionDto,
   TrackUsageDto,
   CreatePaymentMethodDto,
-  CreateInvoiceDto,
+  CreateBillingInvoiceDto,
   PayInvoiceDto
 } from './dto/billing-request.dto';
 import {
@@ -64,7 +64,7 @@ export class BillingController {
   @ApiOperation({ summary: 'Create a new subscription for tenant' })
   @ApiResponse({ status: 201, description: 'Subscription created successfully', type: CreateSubscriptionResponseDto })
   @Roles('PLATFORM_ADMIN', 'TENANT_ADMIN')
-  async createSubscription(@Body() createDto: CreateSubscriptionDto): Promise<any> {
+  async createSubscription(@Body() createDto: CreateBillingSubscriptionDto): Promise<any> {
     const response = await firstValueFrom(this.billingService.createSubscription(createDto));
     return handleNatsResponse(response, 'Failed to create subscription', HttpStatus.BAD_REQUEST);
   }
@@ -94,7 +94,7 @@ export class BillingController {
   @ApiParam({ name: 'id', description: 'Subscription ID' })
   @ApiResponse({ status: 200, description: 'Subscription updated successfully', type: UpdateSubscriptionResponseDto })
   @Roles('PLATFORM_ADMIN', 'TENANT_ADMIN')
-  async updateSubscription(@Param('id', ParseUUIDPipe) id: string, @Body() updateDto: UpdateSubscriptionDto): Promise<any> {
+  async updateSubscription(@Param('id', ParseUUIDPipe) id: string, @Body() updateDto: UpdateBillingSubscriptionDto): Promise<any> {
     const response = await firstValueFrom(this.billingService.updateSubscription(id, updateDto));
     return handleNatsResponse(response, 'Failed to update subscription', HttpStatus.BAD_REQUEST);
   }
@@ -239,7 +239,7 @@ export class BillingController {
   @ApiParam({ name: 'id', description: 'Subscription ID' })
   @ApiResponse({ status: 201, description: 'Invoice created successfully' })
   @Roles('PLATFORM_ADMIN')
-  async createInvoice(@Param('id', ParseUUIDPipe) subscriptionId: string, @Body() invoiceDto: CreateInvoiceDto): Promise<any> {
+  async createInvoice(@Param('id', ParseUUIDPipe) subscriptionId: string, @Body() invoiceDto: CreateBillingInvoiceDto): Promise<any> {
     const response = await firstValueFrom(this.billingService.createInvoice({
       subscriptionId,
       ...invoiceDto,

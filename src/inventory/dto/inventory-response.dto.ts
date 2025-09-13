@@ -54,7 +54,7 @@ export class RoomListResponseDto extends InventoryBaseResponseDto {
   data: RoomDto[];
 
   @ApiProperty({ description: 'Total count' })
-  totalCount: number;
+  total: number;
 }
 
 export class RoomDetailsResponseDto extends InventoryBaseResponseDto {
@@ -72,7 +72,7 @@ export class UpdateRoomResponseDto extends InventoryBaseResponseDto {
   data: RoomDto;
 }
 
-export class AvailableRoomsResponseDto extends InventoryBaseResponseDto {
+export class InventoryAvailableRoomsResponseDto extends InventoryBaseResponseDto {
   @ApiProperty({ description: 'Available rooms data' })
   data: {
     availableRooms: RoomDto[];
@@ -89,7 +89,7 @@ export class AvailableRoomsResponseDto extends InventoryBaseResponseDto {
   };
 }
 
-export class RoomAvailabilityResponseDto extends InventoryBaseResponseDto {
+export class InventoryRoomAvailabilityResponseDto extends InventoryBaseResponseDto {
   @ApiProperty({ description: 'Room availability data' })
   data: {
     roomId: string;
@@ -206,7 +206,7 @@ export class RoomTypeListResponseDto extends InventoryBaseResponseDto {
   data: RoomTypeDto[];
 
   @ApiProperty({ description: 'Total count' })
-  totalCount: number;
+  total: number;
 }
 
 export class CreateRoomTypeResponseDto extends InventoryBaseResponseDto {

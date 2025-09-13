@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsUUID, IsString, IsNumber, IsOptional, IsEnum, IsBoolean, IsObject, IsArray, IsDateString, Min } from 'class-validator';
 
-export class CreateInvoiceDto {
+export class CreateFinancialInvoiceDto {
   @ApiPropertyOptional({ description: 'Tenant ID' })
   @IsOptional()
   @IsUUID()
@@ -284,7 +284,7 @@ export class UpdateServiceDto {
   updatedBy?: string;
 }
 
-export class CreateServiceBookingDto {
+export class CreateFinancialServiceBookingDto {
   @ApiPropertyOptional({ description: 'Tenant ID' })
   @IsOptional()
   @IsUUID()

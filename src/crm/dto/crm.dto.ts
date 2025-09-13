@@ -18,8 +18,50 @@ import {
   IsNumber,
   ValidateNested,
   ArrayMaxSize,
+  Matches,
+  Validate,
+  ValidatorConstraint,
+  ValidatorConstraintInterface,
+  ValidationArguments,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { EarningRulesDto, RedemptionRulesDto } from './crm-response.dto';
+
+// Custom validator for future dates
+@ValidatorConstraint({ name: 'futureDate', async: false })
+export class FutureDateValidator implements ValidatorConstraintInterface {
+  validate(value: any, args: ValidationArguments) {
+    if (!value) return true; // Optional field
+    const inputDate = new Date(value);
+    const now = new Date();
+    now.setHours(0, 0, 0, 0); // Start of today
+    return inputDate > now;
+  }
+
+  defaultMessage(args: ValidationArguments) {
+    return 'Follow-up date must be in the future';
+  }
+}
+
+// Custom validator for date ranges (start date < end date)
+@ValidatorConstraint({ name: 'dateRange', async: false })
+export class DateRangeValidator implements ValidatorConstraintInterface {
+  validate(value: any, args: ValidationArguments) {
+    const [relatedPropertyName] = args.constraints;
+    const relatedValue = (args.object as any)[relatedPropertyName];
+    
+    if (!value || !relatedValue) return true; // Both dates must be provided for validation
+    
+    const startDate = new Date(relatedPropertyName === 'startDate' ? relatedValue : value);
+    const endDate = new Date(relatedPropertyName === 'startDate' ? value : relatedValue);
+    
+    return startDate < endDate;
+  }
+
+  defaultMessage(args: ValidationArguments) {
+    return 'End date must be after start date';
+  }
+}
 
 // Address DTO
 export class AddressDto {
@@ -39,13 +81,13 @@ export class AddressDto {
   @IsOptional()
   @IsString()
   @MaxLength(100)
-  state?: string;
+  stateProvince?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   @MaxLength(20)
-  zipCode?: string;
+  postalCode?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -59,17 +101,12 @@ export class CommunicationPreferencesDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
-  emailMarketing?: boolean;
+  allowEmailMarketing?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
-  smsMarketing?: boolean;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsBoolean()
-  phoneMarketing?: boolean;
+  allowSmsMarketing?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -243,54 +280,110 @@ export class CreateInteractionDto {
   @IsUUID()
   customerId: string;
 
-  @ApiProperty({ description: 'Type of interaction', enum: ['STAY', 'BOOKING', 'COMPLAINT', 'INQUIRY', 'FEEDBACK', 'SERVICE_REQUEST', 'CANCELLATION'] })
+  @ApiProperty({ 
+    description: 'Type of interaction', 
+    enum: ['INQUIRY', 'COMPLAINT', 'COMPLIMENT', 'BOOKING', 'CANCELLATION', 'SUPPORT', 'FEEDBACK', 'FOLLOW_UP'],
+    example: 'INQUIRY'
+  })
   @IsNotEmpty()
-  @IsEnum(['STAY', 'BOOKING', 'COMPLAINT', 'INQUIRY', 'FEEDBACK', 'SERVICE_REQUEST', 'CANCELLATION'])
+  @IsEnum(['INQUIRY', 'COMPLAINT', 'COMPLIMENT', 'BOOKING', 'CANCELLATION', 'SUPPORT', 'FEEDBACK', 'FOLLOW_UP'])
   interactionType: string;
 
-  @ApiPropertyOptional({ description: 'Channel through which the interaction occurred', enum: ['WEBSITE_BOOKING', 'PHONE_CALL', 'EMAIL', 'IN_PERSON', 'MOBILE_APP', 'SOCIAL_MEDIA'] })
-  @IsOptional()
-  @IsEnum(['WEBSITE_BOOKING', 'PHONE_CALL', 'EMAIL', 'IN_PERSON', 'MOBILE_APP', 'SOCIAL_MEDIA'])
-  interactionChannel?: string;
+  @ApiProperty({ 
+    description: 'Channel through which the interaction occurred', 
+    enum: ['EMAIL', 'PHONE', 'IN_PERSON', 'WEBSITE', 'SOCIAL_MEDIA', 'CHAT', 'MOBILE_APP'],
+    example: 'EMAIL'
+  })
+  @IsNotEmpty()
+  @IsEnum(['EMAIL', 'PHONE', 'IN_PERSON', 'WEBSITE', 'SOCIAL_MEDIA', 'CHAT', 'MOBILE_APP'])
+  channel: string;
 
   @ApiProperty({ description: 'Date and time of the interaction', type: 'string', format: 'date-time' })
   @IsNotEmpty()
   @IsDateString()
-  interactionDate: Date;
+  interactionDate: string;
 
-  @ApiPropertyOptional({ description: 'Detailed content of the interaction' })
+  @ApiProperty({ description: 'Subject/title of the interaction', maxLength: 200 })
+  @IsNotEmpty()
+  @IsString()
+  @MaxLength(200)
+  subject: string;
+
+  @ApiPropertyOptional({ description: 'Detailed notes about the interaction', maxLength: 2000 })
   @IsOptional()
   @IsString()
-  content?: string;
+  @MaxLength(2000)
+  notes?: string;
 
-  @ApiPropertyOptional({ description: 'ID of a related entity (e.g., Booking ID, Service ID)' })
+  @ApiPropertyOptional({ description: 'ID of the staff member assigned to handle this interaction' })
   @IsOptional()
   @IsUUID()
-  relatedEntityId?: string;
+  assignedTo?: string;
 
-  @ApiPropertyOptional({ description: 'Type of the related entity', maxLength: 100 })
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  relatedEntityType?: string;
-
-  @ApiPropertyOptional({ description: 'ID of the staff member involved' })
+  @ApiPropertyOptional({ description: 'ID of the staff member who logged this interaction' })
   @IsOptional()
   @IsUUID()
   staffId?: string;
 
-  @ApiPropertyOptional({ description: 'Sentiment score for feedback/complaints (-1.00 to 1.00)', minimum: -1, maximum: 1 })
+  @ApiPropertyOptional({ 
+    description: 'Customer satisfaction rating (1-5 scale)', 
+    minimum: 1, 
+    maximum: 5,
+    example: 4 
+  })
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(-1)
-  @Max(1)
-  sentimentScore?: number;
+  @IsNumber({ maxDecimalPlaces: 0 })
+  @Min(1)
+  @Max(5)
+  satisfactionRating?: number;
 
-  @ApiPropertyOptional({ description: 'Tags for custom categorization', type: [String] })
+  @ApiProperty({ 
+    description: 'Resolution status of the interaction', 
+    enum: ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'],
+    example: 'OPEN'
+  })
+  @IsNotEmpty()
+  @IsEnum(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'])
+  resolutionStatus: string;
+
+  @ApiPropertyOptional({ description: 'Notes about how the interaction was resolved', maxLength: 1000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  resolutionNotes?: string;
+
+  @ApiPropertyOptional({ description: 'Whether this interaction requires follow-up' })
+  @IsOptional()
+  @IsBoolean()
+  followUpRequired?: boolean;
+
+  @ApiPropertyOptional({ 
+    description: 'Date when follow-up is required (must be future date)', 
+    type: 'string', 
+    format: 'date' 
+  })
+  @IsOptional()
+  @IsDateString()
+  @Validate(FutureDateValidator, { message: 'Follow-up date must be in the future' })
+  followUpDate?: string;
+
+  @ApiPropertyOptional({ 
+    description: 'Tags for categorization (max 10 tags, each max 50 chars)', 
+    type: [String],
+    example: ['urgent', 'vip-customer']
+  })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(10)
   @IsString({ each: true })
+  @MaxLength(50, { each: true })
+  @Matches(/^[a-zA-Z0-9\-_\s]+$/, { each: true, message: 'Tags can only contain letters, numbers, hyphens, underscores, and spaces' })
   tags?: string[];
+
+  @ApiPropertyOptional({ description: 'Priority level based on satisfaction rating', enum: ['low', 'medium', 'high', 'urgent'] })
+  @IsOptional()
+  @IsEnum(['low', 'medium', 'high', 'urgent'])
+  priority?: string;
 }
 
 export class UpdateInteractionDto {
@@ -406,30 +499,43 @@ export class CreateLoyaltyProgramDto {
   @IsString()
   description?: string;
 
-  @ApiPropertyOptional({ description: 'Start date of the program (YYYY-MM-DD)' })
+  @ApiPropertyOptional({ 
+    description: 'Start date of the program (ISO date string)', 
+    example: '2024-01-01T00:00:00.000Z',
+    format: 'date-time'
+  })
   @IsOptional()
-  @IsDateString()
-  startDate?: Date;
+  @IsDateString({}, { message: 'Start date must be a valid ISO date string' })
+  startDate?: string;
 
-  @ApiPropertyOptional({ description: 'End date of the program (YYYY-MM-DD)' })
+  @ApiPropertyOptional({ 
+    description: 'End date of the program (ISO date string)', 
+    example: '2024-12-31T23:59:59.999Z',
+    format: 'date-time'
+  })
   @IsOptional()
-  @IsDateString()
-  endDate?: Date;
+  @IsDateString({}, { message: 'End date must be a valid ISO date string' })
+  @Validate(DateRangeValidator, ['startDate'], {
+    message: 'End date must be after start date'
+  })
+  endDate?: string;
 
   @ApiPropertyOptional({ description: 'Whether the program is active', default: true })
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
 
-  @ApiPropertyOptional({ description: 'Rules for earning points' })
+  @ApiPropertyOptional({ description: 'Point earning rules configuration' })
   @IsOptional()
-  @IsObject()
-  earningRules?: any;
+  @ValidateNested()
+  @Type(() => EarningRulesDto)
+  earningRules?: EarningRulesDto;
 
-  @ApiPropertyOptional({ description: 'Rules for redeeming points' })
+  @ApiPropertyOptional({ description: 'Point redemption rules configuration' })
   @IsOptional()
-  @IsObject()
-  redemptionRules?: any;
+  @ValidateNested()
+  @Type(() => RedemptionRulesDto)
+  redemptionRules?: RedemptionRulesDto;
 
   @ApiPropertyOptional({ description: 'Points validity period in months' })
   @IsOptional()
@@ -462,30 +568,43 @@ export class UpdateLoyaltyProgramDto {
   @IsString()
   description?: string;
 
-  @ApiPropertyOptional({ description: 'Start date of the program (YYYY-MM-DD)' })
+  @ApiPropertyOptional({ 
+    description: 'Start date of the program (ISO date string)', 
+    example: '2024-01-01T00:00:00.000Z',
+    format: 'date-time'
+  })
   @IsOptional()
-  @IsDateString()
-  startDate?: Date;
+  @IsDateString({}, { message: 'Start date must be a valid ISO date string' })
+  startDate?: string;
 
-  @ApiPropertyOptional({ description: 'End date of the program (YYYY-MM-DD)' })
+  @ApiPropertyOptional({ 
+    description: 'End date of the program (ISO date string)', 
+    example: '2024-12-31T23:59:59.999Z',
+    format: 'date-time'
+  })
   @IsOptional()
-  @IsDateString()
-  endDate?: Date;
+  @IsDateString({}, { message: 'End date must be a valid ISO date string' })
+  @Validate(DateRangeValidator, ['startDate'], {
+    message: 'End date must be after start date'
+  })
+  endDate?: string;
 
   @ApiPropertyOptional({ description: 'Whether the program is active' })
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
 
-  @ApiPropertyOptional({ description: 'Rules for earning points' })
+  @ApiPropertyOptional({ description: 'Point earning rules configuration' })
   @IsOptional()
-  @IsObject()
-  earningRules?: any;
+  @ValidateNested()
+  @Type(() => EarningRulesDto)
+  earningRules?: EarningRulesDto;
 
-  @ApiPropertyOptional({ description: 'Rules for redeeming points' })
+  @ApiPropertyOptional({ description: 'Point redemption rules configuration' })
   @IsOptional()
-  @IsObject()
-  redemptionRules?: any;
+  @ValidateNested()
+  @Type(() => RedemptionRulesDto)
+  redemptionRules?: RedemptionRulesDto;
 
   @ApiPropertyOptional({ description: 'Points validity period in months' })
   @IsOptional()

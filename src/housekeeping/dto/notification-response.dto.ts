@@ -105,6 +105,18 @@ export class GetNotificationsResponseDto {
     example: 3
   })
   totalPages: number;
+
+  @ApiProperty({ 
+    description: 'Total count (alias for total - frontend compatibility)',
+    example: 25
+  })
+  totalCount: number;
+
+  @ApiProperty({ 
+    description: 'Current page (alias for page - frontend compatibility)',
+    example: 1
+  })
+  currentPage: number;
 }
 
 // Single notification response DTO

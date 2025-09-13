@@ -242,7 +242,7 @@ export class TestGatewayResponseDto extends PaymentBaseResponseDto {
   };
 }
 
-export class PaymentSettingsDto {
+export class PaymentSettingsResponseDto {
   @ApiProperty({ description: 'Auto-charge enabled' })
   autoChargeEnabled: boolean;
 
@@ -265,14 +265,14 @@ export class PaymentSettingsDto {
   allowedPaymentMethods: string[];
 }
 
-export class PaymentSettingsResponseDto extends PaymentBaseResponseDto {
-  @ApiProperty({ type: PaymentSettingsDto, description: 'Payment settings' })
-  data: PaymentSettingsDto;
+export class GetPaymentSettingsResponseDto extends PaymentBaseResponseDto {
+  @ApiProperty({ type: PaymentSettingsResponseDto, description: 'Payment settings' })
+  data: PaymentSettingsResponseDto;
 }
 
 export class UpdateSettingsResponseDto extends PaymentBaseResponseDto {
-  @ApiProperty({ type: PaymentSettingsDto, description: 'Updated payment settings' })
-  data: PaymentSettingsDto;
+  @ApiProperty({ type: PaymentSettingsResponseDto, description: 'Updated payment settings' })
+  data: PaymentSettingsResponseDto;
 }
 
 export class CreateManualInvoiceResponseDto extends PaymentBaseResponseDto {

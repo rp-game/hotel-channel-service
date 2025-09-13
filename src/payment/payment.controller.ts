@@ -13,10 +13,10 @@ import {
 } from '@nestjs/common';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import {
-  CreateInvoiceDto,
+  CreatePaymentInvoiceDto,
   CreateManualInvoiceDto,
   UpdateGatewayDto,
-  PaymentSettingsDto,
+  PaymentSettingsRequestDto,
 } from './dto/payment-request.dto';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { PaymentService } from './payment.service';
@@ -75,7 +75,7 @@ export class PaymentController {
   @ApiResponse({ status: 201, description: 'Invoice created successfully', type: CreatePaymentInvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.CREATE)
-  async createInvoice(@Body() invoiceData: CreateInvoiceDto, @Req() req: any) {
+  async createInvoice(@Body() invoiceData: CreatePaymentInvoiceDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, invoiceData);
     const response = await this.paymentService.createInvoice({ ...invoiceData, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to create invoice', HttpStatus.BAD_REQUEST);
@@ -377,7 +377,7 @@ export class PaymentController {
   @ApiResponse({ status: 200, description: 'Settings updated successfully', type: UpdateSettingsResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.UPDATE)
-  async updatePaymentSettings(@Body() settingsData: PaymentSettingsDto, @Req() req: any) {
+  async updatePaymentSettings(@Body() settingsData: PaymentSettingsRequestDto, @Req() req: any) {
     const { tenantId } = this.getTenantAndHotelId(req, settingsData);
     const response = await this.paymentService.updatePaymentSettings({ ...settingsData, tenantId });
     return handleNatsResponse(response, 'Failed to update payment settings', HttpStatus.BAD_REQUEST);

@@ -10,12 +10,16 @@ import {
   Body,
   Query,
   Req,
+  Res,
   UseGuards,
   HttpCode,
   HttpStatus,
   ParseUUIDPipe,
   BadRequestException,
+  InternalServerErrorException,
+  Logger,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { handleNatsResponse, NatsResponse } from '../common/utils/nats-response.util';
 import { ClientProxy } from '@nestjs/microservices';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
@@ -44,6 +48,7 @@ import {
 // Import new Query DTOs
 import {
   ListCustomersQueryDto,
+  CustomerStatsQueryDto,
   SearchCustomersQueryDto,
   ListInteractionsQueryDto,
   ListLoyaltyMembersQueryDto,
@@ -61,6 +66,8 @@ import {
   UpdateLoyaltyCampaignDto,
   SendPointsExpirationNotificationDto,
   SaveGuestPreferencesDto,
+  UpdateCustomerStatsRequestDto,
+  GetCustomerInteractionsQueryDto,
 } from './dto/crm-request.dto';
 
 // Import new Response DTOs
@@ -107,11 +114,20 @@ import {
   GuestPreferencesDto,
 } from './dto/crm-response.dto';
 
+// Import export DTOs
+import {
+  ExportCustomersRequestDto,
+  ExportCustomersResponseDto,
+  ExportJobStatusDto,
+} from './dto/export.dto';
+
 @ApiTags('CRM')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
 @Controller('crm/tenants/:tenantId')
 export class CrmController implements OnModuleInit {
+  private readonly logger = new Logger(CrmController.name);
+
   constructor(@Inject(NATS_SERVICE) private readonly client: ClientProxy) {}
 
   async onModuleInit() {
@@ -143,9 +159,17 @@ export class CrmController implements OnModuleInit {
   @Permissions('crm.customer.read_stats')
   @ApiOperation({ summary: 'Get customer statistics for the tenant' })
   @ApiResponse({ status: 200, description: 'Customer statistics.', type: CustomerStatsDto })
-  async getCustomerStats(@Param('tenantId', ParseUUIDPipe) tenantId: string): Promise<CustomerStatsDto> {
+  async getCustomerStats(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query() query: CustomerStatsQueryDto,
+  ): Promise<CustomerStatsDto> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<CustomerStatsDto>, { tenantId: string }>('crm.customer.stats', { tenantId }),
+      this.client.send<NatsResponse<CustomerStatsDto>, { tenantId: string; startDate?: string; endDate?: string; includeDetails?: boolean }>('crm.customer.stats', { 
+        tenantId,
+        startDate: query.startDate,
+        endDate: query.endDate,
+        includeDetails: query.includeDetails,
+      }),
     );
     return handleNatsResponse(result, 'Error getting customer statistics', HttpStatus.BAD_REQUEST);
   }
@@ -279,6 +303,152 @@ export class CrmController implements OnModuleInit {
       }),
     );
     return handleNatsResponse(result, 'Error deleting customer', HttpStatus.BAD_REQUEST);
+  }
+
+  @Patch('customers/:customerId/stats')
+  @Permissions('crm.customer.update_stats')
+  @ApiOperation({ summary: 'Update customer statistics (Admin only)' })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Customer statistics updated successfully',
+    schema: {
+      properties: {
+        success: { type: 'boolean' },
+        message: { type: 'string' },
+        updatedAt: { type: 'string', format: 'date-time' },
+        auditId: { type: 'string' }
+      }
+    }
+  })
+  @ApiResponse({ status: 400, description: 'Bad request - validation failed' })
+  @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
+  @ApiResponse({ status: 404, description: 'Customer not found' })
+  async updateCustomerStats(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Body() updateStatsDto: UpdateCustomerStatsRequestDto,
+    @Req() request: any,
+  ): Promise<{ success: boolean; message: string; updatedAt: string; auditId: string }> {
+    // Extract user context for audit logging
+    const userId = request.user?.id || 'system';
+    const userAgent = request.headers['user-agent'] || '';
+    const ipAddress = request.ip || request.connection?.remoteAddress || '';
+
+    const result = await firstValueFrom(
+      this.client.send<
+        NatsResponse<{ success: boolean; auditId: string }>,
+        {
+          tenantId: string;
+          customerId: string;
+          bookingAmount: string;
+          lastBookingDate?: string;
+          reason?: string;
+          notes?: string;
+          auditContext: {
+            userId: string;
+            ipAddress: string;
+            userAgent: string;
+            timestamp: string;
+          };
+        }
+      >('crm.customer.updateStats', {
+        tenantId,
+        customerId,
+        bookingAmount: updateStatsDto.bookingAmount,
+        lastBookingDate: updateStatsDto.lastBookingDate,
+        reason: updateStatsDto.reason,
+        notes: updateStatsDto.notes,
+        auditContext: {
+          userId,
+          ipAddress,
+          userAgent,
+          timestamp: new Date().toISOString(),
+        },
+      }),
+    );
+
+    const responseData = handleNatsResponse(result, 'Error updating customer statistics', HttpStatus.BAD_REQUEST);
+    
+    return {
+      success: true,
+      message: 'Customer statistics updated successfully',
+      updatedAt: new Date().toISOString(),
+      auditId: responseData.auditId,
+    };
+  }
+
+  // --- Customer Export ---
+  @Post('customers/export')
+  @Permissions('crm.customer.export')
+  @ApiOperation({ summary: 'Export customers data with streaming support' })
+  @ApiResponse({ 
+    status: 202, 
+    description: 'Export job created successfully. Use jobId to track progress.', 
+    type: ExportCustomersResponseDto 
+  })
+  async exportCustomers(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Body() exportRequest: ExportCustomersRequestDto,
+  ): Promise<ExportCustomersResponseDto> {
+    // Validate chunk size limits
+    if (exportRequest.chunkSize && (exportRequest.chunkSize > 10000 || exportRequest.chunkSize < 100)) {
+      throw new BadRequestException('Chunk size must be between 100 and 10000');
+    }
+
+    const result = await firstValueFrom(
+      this.client.send<
+        NatsResponse<ExportCustomersResponseDto>,
+        { tenantId: string } & ExportCustomersRequestDto
+      >('crm.customer.export', {
+        tenantId,
+        ...exportRequest,
+      }),
+    );
+    return handleNatsResponse(result, 'Error initiating customer export', HttpStatus.BAD_REQUEST);
+  }
+
+  @Get('customers/export/:jobId/status')
+  @Permissions('crm.customer.export')
+  @ApiOperation({ summary: 'Get export job status and progress' })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Export job status retrieved successfully.', 
+    type: ExportJobStatusDto 
+  })
+  async getExportJobStatus(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('jobId') jobId: string,
+  ): Promise<ExportJobStatusDto> {
+    const result = await firstValueFrom(
+      this.client.send<NatsResponse<ExportJobStatusDto>, { tenantId: string; jobId: string }>(
+        'crm.customer.export.status',
+        { tenantId, jobId },
+      ),
+    );
+    return handleNatsResponse(result, 'Error getting export job status', HttpStatus.NOT_FOUND);
+  }
+
+  @Get('customers/export/:jobId/download')
+  @Permissions('crm.customer.export')
+  @ApiOperation({ summary: 'Download completed export file' })
+  async downloadExportFile(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('jobId') jobId: string,
+  ) {
+    const result = await firstValueFrom(
+      this.client.send<NatsResponse<{ buffer: Buffer; filename: string; mimeType: string }>, { tenantId: string; jobId: string }>(
+        'crm.customer.export.download',
+        { tenantId, jobId },
+      ),
+    );
+    const fileData = handleNatsResponse(result, 'Error downloading export file', HttpStatus.NOT_FOUND);
+    
+    // Return file as response with proper headers
+    return {
+      buffer: fileData.buffer,
+      filename: fileData.filename,
+      mimeType: fileData.mimeType,
+    };
   }
 
   // --- Interactions --- (Example, expand for all entities)
@@ -904,11 +1074,29 @@ export class CrmController implements OnModuleInit {
   // Email Marketing
   @Get('marketing/stats')
   @Permissions('crm.marketing.read_stats')
-  @ApiOperation({ summary: 'Get marketing statistics' })
+  @ApiOperation({ summary: 'Get marketing statistics with optional date filtering' })
   @ApiResponse({ status: 200, description: 'Marketing statistics.', type: MarketingStatsDto })
-  async getMarketingStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
+  @ApiQuery({ name: 'startDate', required: false, type: String, description: 'Start date for filtering (ISO string)' })
+  @ApiQuery({ name: 'endDate', required: false, type: String, description: 'End date for filtering (ISO string)' })
+  @ApiQuery({ name: 'campaignType', required: false, enum: ['email', 'sms', 'all'], description: 'Filter by campaign type' })
+  @ApiQuery({ name: 'includeHistorical', required: false, type: Boolean, description: 'Include historical performance data' })
+  async getMarketingStats(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('campaignType') campaignType?: 'email' | 'sms' | 'all',
+    @Query('includeHistorical') includeHistorical?: boolean,
+  ) {
+    const queryParams = {
+      tenantId,
+      ...(startDate && { startDate }),
+      ...(endDate && { endDate }),
+      ...(campaignType && { campaignType }),
+      ...(includeHistorical !== undefined && { includeHistorical }),
+    };
+    
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<MarketingStatsDto>, { tenantId: string }>('crm.marketing.stats', { tenantId }),
+      this.client.send<NatsResponse<MarketingStatsDto>, typeof queryParams>('crm.marketing.stats', queryParams),
     );
     return handleNatsResponse(result, 'Error getting marketing statistics', HttpStatus.BAD_REQUEST);
   }
@@ -1283,15 +1471,30 @@ export class CrmController implements OnModuleInit {
 
   @Get('customers/:customerId/interactions')
   @Permissions('crm.customer.read_interactions')
-  @ApiOperation({ summary: 'Get customer interactions' })
+  @ApiOperation({ 
+    summary: 'Get customer interactions with filtering and pagination',
+    description: 'Retrieve customer interactions with support for filtering by type, status, priority, date range, and pagination'
+  })
+  @ApiResponse({ 
+    status: 200, 
+    description: 'Customer interactions retrieved successfully.', 
+    type: CustomerInteractionsResponseDto 
+  })
+  @ApiResponse({ status: 400, description: 'Bad Request - Invalid parameters' })
+  @ApiResponse({ status: 404, description: 'Customer not found' })
   async getCustomerInteractions(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('customerId', ParseUUIDPipe) customerId: string,
-  ) {
+    @Query() query: GetCustomerInteractionsQueryDto,
+  ): Promise<CustomerInteractionsResponseDto> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<CustomerInteractionsResponseDto>, { tenantId: string; customerId: string }>(
+      this.client.send<NatsResponse<CustomerInteractionsResponseDto>, { 
+        tenantId: string; 
+        customerId: string; 
+        filters: GetCustomerInteractionsQueryDto 
+      }>(
         'crm.customer.interactions',
-        { tenantId, customerId },
+        { tenantId, customerId, filters: query },
       ),
     );
     return handleNatsResponse(result, 'Error getting customer interactions', HttpStatus.BAD_REQUEST);
@@ -1331,24 +1534,80 @@ export class CrmController implements OnModuleInit {
   @ApiQuery({ name: 'format', required: true, enum: ['csv', 'excel', 'pdf'] })
   @ApiQuery({ name: 'startDate', required: false })
   @ApiQuery({ name: 'endDate', required: false })
+  @ApiQuery({ name: 'segment', required: false })
+  @ApiQuery({ name: 'preserveDecimals', required: false, type: Boolean })
+  @ApiQuery({ name: 'dateFormat', required: false, enum: ['iso', 'display'] })
+  @ApiQuery({ name: 'includeCharts', required: false, type: Boolean })
+  @ApiQuery({ name: 'maxRows', required: false, type: Number })
   async exportCustomerAnalytics(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('format') format: 'csv' | 'excel' | 'pdf',
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
+    @Query('segment') segment?: string,
+    @Query('preserveDecimals') preserveDecimals?: boolean,
+    @Query('dateFormat') dateFormat?: 'iso' | 'display',
+    @Query('includeCharts') includeCharts?: boolean,
+    @Query('maxRows') maxRows?: number,
+    @Res() res?: Response,
   ) {
-    const result = await firstValueFrom(
-      this.client.send<
-        NatsResponse<CustomerAnalyticsResponseDto>,
-        { tenantId: string; format: string; startDate?: string; endDate?: string }
-      >('crm.analytics.export_customer_analytics', {
-        tenantId,
-        format,
-        startDate,
-        endDate,
-      }),
-    );
-    return handleNatsResponse(result, 'Error exporting customer analytics', HttpStatus.BAD_REQUEST);
+    try {
+      const result = await firstValueFrom(
+        this.client.send<
+          NatsResponse<{
+            buffer: string;
+            filename: string;
+            mimeType: string;
+            size: number;
+          }>,
+          {
+            tenantId: string;
+            format: string;
+            startDate?: string;
+            endDate?: string;
+            segment?: string;
+            preserveDecimals?: boolean;
+            dateFormat?: string;
+            includeCharts?: boolean;
+            maxRows?: number;
+          }
+        >('crm.analytics.export_customer_analytics', {
+          tenantId,
+          format,
+          startDate,
+          endDate,
+          segment,
+          preserveDecimals: preserveDecimals ?? true,
+          dateFormat: dateFormat ?? 'iso',
+          includeCharts: includeCharts ?? false,
+          maxRows: maxRows ? parseInt(maxRows.toString()) : undefined,
+        }),
+      );
+
+      const response = handleNatsResponse(result, 'Error exporting customer analytics', HttpStatus.BAD_REQUEST);
+      
+      if (!response.buffer) {
+        throw new BadRequestException('Export failed: No file generated');
+      }
+
+      // Convert base64 buffer back to Buffer
+      const fileBuffer = Buffer.from(response.buffer, 'base64');
+
+      // Set response headers for file download
+      if (res) {
+        res.setHeader('Content-Type', response.mimeType);
+        res.setHeader('Content-Disposition', `attachment; filename="${response.filename}"`);
+        res.setHeader('Content-Length', response.size.toString());
+        res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('Pragma', 'no-cache');
+
+        // Send the file buffer
+        res.send(fileBuffer);
+      }
+    } catch (error) {
+      this.logger.error('Export customer analytics failed:', error);
+      throw new InternalServerErrorException(`Export failed: ${error.message}`);
+    }
   }
 
   // === LOYALTY CAMPAIGN ENDPOINTS ===

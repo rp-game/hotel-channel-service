@@ -51,31 +51,21 @@ export async function handleNatsResponseAsync<T>(
 ): Promise<T> {
   try {
     const natsResponse = await natsResponsePromise;
-    return handleNatsResponse(
-      natsResponse,
-      defaultErrorMessage,
-      defaultStatusCode,
-    );
+    return handleNatsResponse(natsResponse, defaultErrorMessage, defaultStatusCode);
   } catch (error) {
     // If the promise itself failed, handle the error
     if (error instanceof HttpException) {
       throw error;
     }
 
-    throw new HttpException(
-      error?.message || defaultErrorMessage,
-      defaultStatusCode,
-    );
+    throw new HttpException(error?.message || defaultErrorMessage, defaultStatusCode);
   }
 }
 
 /**
  * Map error messages to appropriate HTTP status codes
  */
-function getHttpStatusFromError(
-  errorMessage: string,
-  defaultStatus: HttpStatus,
-): HttpStatus {
+function getHttpStatusFromError(errorMessage: string, defaultStatus: HttpStatus): HttpStatus {
   const lowerError = errorMessage.toLowerCase();
 
   // Authentication/Authorization errors
@@ -96,11 +86,7 @@ function getHttpStatusFromError(
   }
 
   // Not found errors
-  if (
-    lowerError.includes('not found') ||
-    lowerError.includes('does not exist') ||
-    lowerError.includes('cannot find')
-  ) {
+  if (lowerError.includes('not found') || lowerError.includes('does not exist') || lowerError.includes('cannot find')) {
     return HttpStatus.NOT_FOUND;
   }
 
@@ -115,11 +101,7 @@ function getHttpStatusFromError(
   }
 
   // Conflict errors
-  if (
-    lowerError.includes('already exists') ||
-    lowerError.includes('conflict') ||
-    lowerError.includes('duplicate')
-  ) {
+  if (lowerError.includes('already exists') || lowerError.includes('conflict') || lowerError.includes('duplicate')) {
     return HttpStatus.CONFLICT;
   }
 
@@ -141,14 +123,11 @@ function getHttpStatusFromError(
  * @param defaultMessage - Default error message
  * @returns Standardized NatsResponse with error
  */
-export function natsMessageError<T>(
-  error: any,
-  defaultMessage: string = 'Operation failed'
-): NatsResponse<T> {
+export function natsMessageError<T>(error: any, defaultMessage: string = 'Operation failed'): NatsResponse<T> {
   return {
     success: false,
     error: error?.message || defaultMessage,
-    data: undefined
+    data: undefined,
   };
 }
 
@@ -161,6 +140,6 @@ export function natsMessageSuccess<T>(data: T): NatsResponse<T> {
   return {
     success: true,
     data,
-    error: undefined
+    error: undefined,
   };
 }

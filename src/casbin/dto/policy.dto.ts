@@ -1,7 +1,7 @@
 import { IsString, IsOptional } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
-export class PolicyDto {
+export class CasbinPolicyDto {
   @ApiProperty({
     description: 'Subject (user or role)',
     example: 'HOTEL_MANAGER',

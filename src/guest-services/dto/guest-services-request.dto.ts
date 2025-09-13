@@ -301,7 +301,7 @@ export class UpdateBookingServiceDto {
   isActive?: boolean;
 }
 
-export class CreateServiceBookingDto {
+export class CreateGuestServiceBookingDto {
   @ApiProperty({ description: 'Tenant ID' })
   @IsUUID()
   tenantId: string;

@@ -65,16 +65,24 @@ export class AmenitiesListResponseDto {
 // Single amenity response matches AmenityDto structure
 export class AmenityResponseDto extends AmenityDto {}
 
-// Cleaning Task DTOs
+// Import shared types for consistency
+import { CleaningTaskType, CleaningTaskStatus, CleaningTaskPriority, AssignedStaff } from '../../shared-types/housekeeping';
+
+// Cleaning Task DTOs - Updated to match shared types
+export class AssignedStaffDto {
+  @ApiProperty({ description: 'Staff ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Staff full name' })
+  fullName: string;
+
+  @ApiPropertyOptional({ description: 'Staff avatar URL' })
+  avatar?: string;
+}
+
 export class CleaningTaskDto {
   @ApiProperty({ description: 'Task ID' })
   id: string;
-
-  @ApiProperty({ description: 'Tenant ID' })
-  tenantId: string;
-
-  @ApiProperty({ description: 'Hotel ID' })
-  hotelId: string;
 
   @ApiProperty({ description: 'Room ID' })
   roomId: string;
@@ -82,56 +90,44 @@ export class CleaningTaskDto {
   @ApiPropertyOptional({ description: 'Room number' })
   roomNumber?: string;
 
-  @ApiProperty({ description: 'Task type' })
-  type: string;
+  @ApiProperty({ description: 'Task type', enum: ['CLEANING', 'MAINTENANCE', 'INSPECTION', 'DEEP_CLEAN'] })
+  taskType: CleaningTaskType;
 
-  @ApiProperty({ description: 'Task status' })
-  status: string;
+  @ApiProperty({ description: 'Task status', enum: ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] })
+  status: CleaningTaskStatus;
 
-  @ApiProperty({ description: 'Task priority' })
-  priority: string;
+  @ApiProperty({ description: 'Task priority', enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] })
+  priority: CleaningTaskPriority;
 
-  @ApiPropertyOptional({ description: 'Task description' })
-  description?: string;
-
-  @ApiPropertyOptional({ description: 'Assigned staff ID' })
-  assignedTo?: string;
-
-  @ApiPropertyOptional({ description: 'Assigned staff name' })
-  assignedToName?: string;
-
-  @ApiPropertyOptional({ description: 'Estimated duration in minutes' })
-  estimatedDuration?: number;
-
-  @ApiPropertyOptional({ description: 'Actual duration in minutes' })
-  actualDuration?: number;
-
-  @ApiPropertyOptional({ description: 'Scheduled start time' })
-  scheduledStartTime?: string;
-
-  @ApiPropertyOptional({ description: 'Actual start time' })
-  actualStartTime?: string;
-
-  @ApiPropertyOptional({ description: 'Actual end time' })
-  actualEndTime?: string;
+  @ApiProperty({ description: 'Task description' })
+  description: string;
 
   @ApiPropertyOptional({ description: 'Task completion notes' })
   notes?: string;
 
-  @ApiPropertyOptional({ description: 'Quality score' })
-  qualityScore?: number;
+  @ApiProperty({ description: 'Estimated duration in minutes' })
+  estimatedDuration: number;
 
-  @ApiProperty({ description: 'Creation timestamp' })
+  @ApiProperty({ description: 'Scheduled start time (ISO datetime)' })
+  scheduledFor: string;
+
+  @ApiPropertyOptional({ description: 'Assigned staff ID' })
+  assignedToId?: string;
+
+  @ApiPropertyOptional({ description: 'Assigned staff details', type: AssignedStaffDto })
+  assignedStaff?: AssignedStaffDto;
+
+  @ApiProperty({ description: 'Creation timestamp (ISO datetime)' })
   createdAt: string;
 
-  @ApiProperty({ description: 'Last update timestamp' })
+  @ApiProperty({ description: 'Last update timestamp (ISO datetime)' })
   updatedAt: string;
 
-  @ApiPropertyOptional({ description: 'Created by user ID' })
-  createdBy?: string;
+  @ApiPropertyOptional({ description: 'Completion timestamp (ISO datetime)' })
+  completedAt?: string;
 
-  @ApiPropertyOptional({ description: 'Last updated by user ID' })
-  updatedBy?: string;
+  @ApiPropertyOptional({ description: 'Actual duration in minutes' })
+  actualDuration?: number;
 }
 
 export class CleaningTasksListResponseDto {
