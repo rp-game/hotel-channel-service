@@ -110,8 +110,13 @@ export class UpdateRoomDto {
 
   @ApiPropertyOptional({ description: 'Room status' })
   @IsOptional()
-  @IsEnum(['AVAILABLE', 'OCCUPIED', 'MAINTENANCE', 'OUT_OF_ORDER', 'BLOCKED'])
+  @IsEnum(['AVAILABLE', 'OCCUPIED', 'CLEANING', 'MAINTENANCE', 'OUT_OF_ORDER', 'INACTIVE', 'BLOCKED'])
   status?: string;
+
+  @ApiPropertyOptional({ description: 'Room notes' })
+  @IsOptional()
+  @IsString()
+  notes?: string;
 }
 
 export class CreateRoomTypeDto {
