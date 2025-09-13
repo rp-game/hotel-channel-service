@@ -12,7 +12,113 @@ interface NatsResponse<T = any> {
   };
 }
 
-// Pricing DTOs matching pricing service handlers
+// Pagination response interface
+export interface PaginatedResponse<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+// Promotion related interfaces
+export interface PromotionDto {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  discountType: 'PERCENTAGE' | 'FIXED_AMOUNT';
+  discountValue: number;
+  validFrom: string;
+  validTo: string;
+  minStay?: number;
+  maxStay?: number;
+  advanceBookingDays?: number;
+  roomTypeIds: string[];
+  maxUses: number;
+  currentUses: number;
+  isActive: boolean;
+  createdAt: string;
+}
+
+// Query interfaces  
+export interface GetPromotionsQuery {
+  tenantId?: string;
+  hotelId?: string;
+  roomTypeId?: string;
+  checkIn?: string;
+  checkOut?: string;
+  promoCode?: string;
+  status?: string;
+  page?: number;
+  limit?: number;
+}
+
+interface GetPromotionByIdQuery {
+  id: string;
+  tenantId: string;
+}
+
+interface CreatePromotionRequest {
+  tenantId: string;
+  hotelId: string;
+  name: string;
+  code: string;
+  description?: string;
+  discountType: 'percentage' | 'fixed' | 'nights';
+  discountValue: number;
+  startDate: string;
+  endDate: string;
+  minNights?: number;
+  maxNights?: number;
+  applicableRoomTypes?: string[];
+  isActive?: boolean;
+}
+
+interface UpdatePromotionRequest {
+  tenantId: string;
+  name?: string;
+  description?: string;
+  discountType?: 'percentage' | 'fixed' | 'nights';
+  discountValue?: number;
+  startDate?: string;
+  endDate?: string;
+  isActive?: boolean;
+}
+
+interface ValidatePromotionRequest {
+  tenantId: string;
+  hotelId: string;
+  promotionCode: string;
+  roomTypeId: string;
+  checkIn: string;
+  checkOut: string;
+  totalAmount?: number;
+}
+
+export interface ValidatePromotionResponse {
+  isValid: boolean;
+  promotion?: {
+    id: string;
+    name: string;
+    discountType: string;
+    discountValue: number;
+    calculatedDiscount: number;
+  };
+  error?: string;
+}
+
+// Rate related interfaces
+interface RateDto {
+  id: string;
+  hotelId: string;
+  roomTypeId: string;
+  baseRate: number;
+  currency: string;
+  validFrom: Date;
+  validTo: Date;
+  restrictions?: any;
+}
+
 interface RateQueryDto {
   tenantId: string;
   hotelId: string;
@@ -25,7 +131,63 @@ interface RateQueryDto {
   limit?: number;
 }
 
-interface RateResponse {
+interface CalculateRateRequestDto {
+  tenantId: string;
+  hotelId: string;
+  roomTypeId: string;
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+  childCount?: number;
+  channel?: string;
+  promoCode?: string;
+  corporateId?: string;
+  loyaltyId?: string;
+  customerType?: string;
+}
+
+interface UpdateRateRequestDto {
+  tenantId: string;
+  hotelId: string;
+  baseRate: number;
+  startDate?: string;
+  endDate?: string;
+}
+
+interface SyncRatesRequestDto {
+  tenantId: string;
+  hotelId: string;
+  roomTypeIds?: string[];
+  source?: string;
+  forceSync?: boolean;
+}
+
+interface CreateRateRequestDto {
+  tenantId: string;
+  hotelId: string;
+  roomTypeId: string;
+  baseRate: number;
+  startDate?: string;
+  endDate?: string;
+  isActive?: boolean;
+}
+
+interface BulkCreateRatesRequestDto {
+  tenantId: string;
+  hotelId: string;
+  rates: CreateRateRequestDto[];
+}
+
+interface BulkUpdateRatesRequestDto {
+  tenantId: string;
+  hotelId: string;
+  updates: Array<{
+    id: string;
+    data: UpdateRateRequestDto;
+  }>;
+}
+
+export interface RateResponse {
   id: string;
   hotelId: string;
   roomTypeId: string;
@@ -70,7 +232,7 @@ export class PricingService {
   /**
    * Get room rates based on criteria
    */
-  async getRates(tenantId: string, query: RateQueryDto) {
+  async getRates(tenantId: string, query: RateQueryDto): Promise<NatsResponse<RateResponse[]>> {
     this.logger.log(`Getting rates for tenant ${tenantId} via NATS`);
     
     try {
@@ -143,12 +305,12 @@ export class PricingService {
   /**
    * Get available promotions based on criteria
    */
-  async getPromotions(tenantId: string, query: any) {
+  async getPromotions(tenantId: string, query: GetPromotionsQuery): Promise<NatsResponse<PaginatedResponse<PromotionDto>>> {
     this.logger.log(`Getting promotions for tenant ${tenantId} with query: ${JSON.stringify(query)}`);
     
     const { hotelId, roomTypeId, checkIn, checkOut, promoCode, status, page, limit } = query;
     
-    const queryData = {
+    const queryData: GetPromotionsQuery = {
       tenantId,
       hotelId,
       roomTypeId,
@@ -161,8 +323,11 @@ export class PricingService {
     };
     
     try {
-      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.promotions.get', queryData).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
-      return response.data;
+      const response = await firstValueFrom(
+        this.pricingClient.send<NatsResponse<PaginatedResponse<PromotionDto>>, GetPromotionsQuery>('pricing.promotions.get', queryData)
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+      return response;
     } catch (error) {
       this.logger.error(`Error getting promotions: ${error.message}`, error.stack);
       throw error;
@@ -172,12 +337,17 @@ export class PricingService {
   /**
    * Get promotion by ID
    */
-  async getPromotionById(tenantId: string, id: string) {
+  async getPromotionById(tenantId: string, id: string): Promise<NatsResponse<PromotionDto>> {
     this.logger.log(`Getting promotion ${id} for tenant ${tenantId}`);
     
+    const queryData: GetPromotionByIdQuery = { id, tenantId };
+    
     try {
-      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.promotions.findOne', { id, tenantId }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
-      return response.data;
+      const response = await firstValueFrom(
+        this.pricingClient.send<NatsResponse<PromotionDto>, GetPromotionByIdQuery>('pricing.promotions.findOne', queryData)
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+      return response;
     } catch (error) {
       this.logger.error(`Error getting promotion: ${error.message}`, error.stack);
       throw error;
@@ -187,14 +357,17 @@ export class PricingService {
   /**
    * Create a new promotion
    */
-  async createPromotion(tenantId: string, createPromotionDto: any) {
+  async createPromotion(tenantId: string, createPromotionDto: CreatePromotionRequest): Promise<NatsResponse<PromotionDto>> {
     this.logger.log(`Creating promotion for tenant ${tenantId}`);
+    
+    const requestData = { ...createPromotionDto, tenantId };
     
     try {
       const response = await firstValueFrom(
-        this.pricingClient.send<any, any>('pricing.promotions.create', { tenantId, ...createPromotionDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.pricingClient.send<NatsResponse<PromotionDto>, CreatePromotionRequest>('pricing.promotions.create', requestData)
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
-      return response.data;
+      return response;
     } catch (error) {
       this.logger.error(`Error creating promotion: ${error.message}`, error.stack);
       throw error;
@@ -204,14 +377,17 @@ export class PricingService {
   /**
    * Update a promotion
    */
-  async updatePromotion(tenantId: string, id: string, updatePromotionDto: any) {
+  async updatePromotion(tenantId: string, id: string, updatePromotionDto: UpdatePromotionRequest): Promise<NatsResponse<PromotionDto>> {
     this.logger.log(`Updating promotion ${id} for tenant ${tenantId}`);
+    
+    const requestData = { id, ...updatePromotionDto, tenantId };
     
     try {
       const response = await firstValueFrom(
-        this.pricingClient.send<any, any>('pricing.promotions.update', { id, tenantId, ...updatePromotionDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.pricingClient.send<NatsResponse<PromotionDto>, UpdatePromotionRequest & { id: string }>('pricing.promotions.update', requestData)
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
-      return response.data;
+      return response;
     } catch (error) {
       this.logger.error(`Error updating promotion: ${error.message}`, error.stack);
       throw error;
@@ -221,12 +397,17 @@ export class PricingService {
   /**
    * Delete (deactivate) a promotion
    */
-  async deletePromotion(tenantId: string, id: string) {
+  async deletePromotion(tenantId: string, id: string): Promise<NatsResponse<{ success: boolean }>> {
     this.logger.log(`Deleting promotion ${id} for tenant ${tenantId}`);
     
+    const requestData = { tenantId, id };
+    
     try {
-      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.promotions.delete', { tenantId, id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
-      return response.data;
+      const response = await firstValueFrom(
+        this.pricingClient.send<NatsResponse<{ success: boolean }>, { tenantId: string; id: string }>('pricing.promotions.delete', requestData)
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+      return response;
     } catch (error) {
       this.logger.error(`Error deleting promotion: ${error.message}`, error.stack);
       throw error;
@@ -236,14 +417,17 @@ export class PricingService {
   /**
    * Validate a promotion code
    */
-  async validatePromotion(tenantId: string, validatePromotionDto: any) {
+  async validatePromotion(tenantId: string, validatePromotionDto: ValidatePromotionRequest): Promise<NatsResponse<ValidatePromotionResponse>> {
     this.logger.log(`Validating promotion for tenant ${tenantId}`);
+    
+    const requestData = { ...validatePromotionDto, tenantId };
     
     try {
       const response = await firstValueFrom(
-        this.pricingClient.send<any, any>('pricing.promotions.validate', { tenantId, ...validatePromotionDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.pricingClient.send<NatsResponse<ValidatePromotionResponse>, ValidatePromotionRequest>('pricing.promotions.validate', requestData)
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
-      return response.data;
+      return response;
     } catch (error) {
       this.logger.error(`Error validating promotion: ${error.message}`, error.stack);
       throw error;

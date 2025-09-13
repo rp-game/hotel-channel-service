@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query, UseGuards, HttpStatus } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, UseGuards, HttpStatus, HttpException } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { PricingService } from './pricing.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -6,7 +6,8 @@ import { CasbinAuthorizationGuard as CasbinGuard } from '../casbin/guards/casbin
 import {
   GetPricingRulesQueryDto,
   GetRateCalendarQueryDto,
-  GetPricingAnalyticsQueryDto
+  GetPricingAnalyticsQueryDto,
+  GetPromotionsPaginatedQueryDto
 } from './dto/pricing-query.dto';
 import {
   GetRatesResponseDto,
@@ -213,10 +214,13 @@ export class PricingController {
   @ApiQuery({ name: 'limit', required: false, description: 'Items per page' })
   @ApiResponse({ status: 200, description: 'Returns a list of available promotions', type: GetPromotionsResponseDto })
   async getPromotions(
-    @Query() query: GetPricingAnalyticsQueryDto,
+    @Query() query: GetPromotionsPaginatedQueryDto,
   ) {
     const tenantId = query.tenantId;
     const response = await this.pricingService.getPromotions(tenantId!, query);
+    
+    // For pagination endpoints, we want to return the full pagination structure
+    // handleNatsResponse extracts .data field, but .data already contains {data: [], total, page, limit}
     return handleNatsResponse(response, 'Failed to get promotions', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
