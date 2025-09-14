@@ -19,5 +19,6 @@ import { PricingService } from './pricing.service';
   ],
   controllers: [PricingController],
   providers: [PricingService],
+  exports: [PricingService], // Export PricingService for use in other modules
 })
 export class PricingModule {}

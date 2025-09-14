@@ -13,7 +13,8 @@ import {
   HttpStatus,
   BadRequestException,
 } from '@nestjs/common';
-import { BookingService, Booking, BookingConflict } from './booking.service';
+import { BookingService, Booking, BookingConflict, CreateBookingRequest } from './booking.service';
+import { PricingService } from '../pricing/pricing.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ApiTags, ApiOperation, ApiQuery, ApiBody, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
@@ -62,7 +63,10 @@ import * as BookingResponseTypes from './dto/booking-response.dto';
 @UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
 @Controller('bookings')
 export class BookingController {
-  constructor(private readonly bookingService: BookingService) {}
+  constructor(
+    private readonly bookingService: BookingService,
+    private readonly pricingService: PricingService,
+  ) {}
 
   @Post()
   @ApiOperation({ summary: 'Create a new booking' })
@@ -87,7 +91,37 @@ export class BookingController {
       bookingData.bookingDetails.createdBy = req.user.id;
     }
 
-    const response = await firstValueFrom(this.bookingService.createBooking(bookingData));
+    // Auto-calculate pricePerNight for rooms that don't have pricing
+    for (const room of bookingData.bookingDetails.rooms) {
+      if (room.pricePerNight == null || room.pricePerNight === undefined) {
+        try {
+          // Calculate rate using pricing service
+          const calculateRateDto = {
+            hotelId: bookingData.hotelId,
+            roomTypeId: room.roomTypeId,
+            checkIn: bookingData.bookingDetails.checkInDate,
+            checkOut: bookingData.bookingDetails.checkOutDate,
+            guests: room.adultCount + room.childCount,
+          };
+
+          const calculatedRate = await this.pricingService.calculateRate(
+            bookingData.tenantId,
+            calculateRateDto
+          );
+
+          // Use calculated rate or fallback to a default base rate
+          room.pricePerNight = calculatedRate?.baseRate || calculatedRate?.totalRate || 100000; // Default 100k VND if pricing fails
+        } catch (error) {
+          // If pricing calculation fails, use a default rate based on room type
+          console.warn(`Failed to calculate price for room type ${room.roomTypeId}:`, error.message);
+          room.pricePerNight = this.getDefaultRateByRoomType(room.roomTypeName);
+        }
+      }
+    }
+
+    // Convert DTO to proper CreateBookingRequest format
+    const bookingRequest: CreateBookingRequest = this.transformToCreateBookingRequest(bookingData);
+    const response = await firstValueFrom(this.bookingService.createBooking(bookingRequest));
     return handleNatsResponse(response, 'Failed to create booking', HttpStatus.BAD_REQUEST);
   }
 
@@ -560,7 +594,8 @@ export class BookingController {
     if (!bookingData.bookingDetails.createdBy && req.user?.id) {
       bookingData.bookingDetails.createdBy = req.user.id;
     }
-    const response = await firstValueFrom(this.bookingService.createQuickBooking(bookingData));
+    const bookingRequest: CreateBookingRequest = this.transformToCreateBookingRequest(bookingData);
+    const response = await firstValueFrom(this.bookingService.createQuickBooking(bookingRequest));
     return handleNatsResponse(response, 'Failed to create quick booking', HttpStatus.BAD_REQUEST);
   }
 
@@ -669,7 +704,8 @@ export class BookingController {
     if (!bookingData.bookingDetails.createdBy && req.user?.id) {
       bookingData.bookingDetails.createdBy = req.user.id;
     }
-    const response = await firstValueFrom(this.bookingService.createSmartBooking(bookingData));
+    const bookingRequest: CreateBookingRequest = this.transformToCreateBookingRequest(bookingData);
+    const response = await firstValueFrom(this.bookingService.createSmartBooking(bookingRequest));
     return handleNatsResponse(response, 'Failed to create smart booking', HttpStatus.BAD_REQUEST);
   }
 
@@ -726,5 +762,61 @@ export class BookingController {
     );
     const result = handleNatsResponse(response, 'Failed to search guests', HttpStatus.INTERNAL_SERVER_ERROR);
     return result;
+  }
+
+  /**
+   * Get default rate by room type name as fallback when pricing service fails
+   */
+  private getDefaultRateByRoomType(roomTypeName: string): number {
+    // Default rates in VND based on room type
+    const defaultRates: Record<string, number> = {
+      'Standard': 120000,
+      'Standard Room': 120000,
+      'Deluxe': 180000,
+      'Deluxe Room': 180000,
+      'Suite': 300000,
+      'Junior Suite': 250000,
+      'Family Room': 220000,
+      'Presidential Suite': 500000,
+      'Executive': 200000,
+      'Economy': 80000,
+      'Single': 100000,
+      'Double': 120000,
+      'Twin': 120000,
+      'Triple': 150000,
+    };
+
+    // Try exact match first, then partial match, then default
+    if (defaultRates[roomTypeName]) {
+      return defaultRates[roomTypeName];
+    }
+
+    const partialMatch = Object.keys(defaultRates).find(key =>
+      roomTypeName.toLowerCase().includes(key.toLowerCase())
+    );
+
+    return partialMatch ? defaultRates[partialMatch] : 120000; // Default 120k VND
+  }
+
+  /**
+   * Transform CreateBookingDto to CreateBookingRequest format
+   * Ensures all required fields are properly typed
+   */
+  private transformToCreateBookingRequest(dto: CreateBookingDto): CreateBookingRequest {
+    return {
+      tenantId: dto.tenantId,
+      hotelId: dto.hotelId,
+      guestId: dto.guestId,
+      guestInfo: dto.guestInfo,
+      bookingDetails: {
+        ...dto.bookingDetails,
+        rooms: dto.bookingDetails.rooms.map(room => ({
+          ...room,
+          // Ensure pricePerNight is always a number (should be set by pricing logic above)
+          pricePerNight: room.pricePerNight || 0,
+        })),
+      },
+      paymentInfo: dto.paymentInfo,
+    };
   }
 }
