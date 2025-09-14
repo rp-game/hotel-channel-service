@@ -4,6 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { BookingController } from './booking.controller';
 import { BookingService } from './booking.service';
 import { NATS_SERVICE } from '../config/services';
+import { PricingModule } from '../pricing/pricing.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { NATS_SERVICE } from '../config/services';
         inject: [ConfigService],
       },
     ]),
+    PricingModule, // Add PricingModule to access PricingService
   ],
   controllers: [BookingController],
   providers: [BookingService],

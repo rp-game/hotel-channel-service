@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsUUID, IsString, IsNumber, IsDateString, IsOptional, IsEnum, IsArray, ValidateNested, Min, IsNumberString, IsNotEmpty } from 'class-validator';
+import { IsUUID, IsString, IsNumber, IsDateString, IsOptional, IsEnum, IsArray, ValidateNested, Min, IsNumberString, IsNotEmpty, ValidateIf } from 'class-validator';
 import { Type } from 'class-transformer';
 import { BookingStatus } from './booking-query.dto';
 
@@ -50,9 +50,9 @@ export class BookingRoomDto {
   @IsNumber()
   quantity: number;
 
-  @ApiProperty({ description: 'Price per night' })
-  @IsNumber()
-  pricePerNight: number;
+  @ApiPropertyOptional({ description: 'Price per night (auto-calculated if not provided)' })
+  @IsOptional()
+  pricePerNight?: number;
 
   @ApiProperty({ description: 'Number of adults' })
   @IsNumber()
