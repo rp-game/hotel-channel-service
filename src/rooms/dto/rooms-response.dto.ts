@@ -14,13 +14,11 @@ export class RoomTimelineDto {
     roomId: string;
     roomNumber: string;
     floor: number;
-    roomType: {
-      id: string;
-      name: string;
-      capacity: number;
-    };
+    // OLD STRUCTURE: roomType as string (not object)
+    roomType: string;
     status: 'AVAILABLE' | 'OCCUPIED' | 'CLEANING' | 'MAINTENANCE' | 'OUT_OF_ORDER';
-    events: Array<{
+    // OLD STRUCTURE: timeBlocks instead of events
+    timeBlocks: Array<{
       id: string;
       type: 'booking' | 'maintenance' | 'cleaning' | 'block';
       startTime: string;      // ISO datetime string
@@ -30,6 +28,11 @@ export class RoomTimelineDto {
       guestName?: string;
       bookingId?: string;
     }>;
+    // OLD STRUCTURE: Additional fields that were in the old structure
+    cleaningTime: number;
+    lastCleaned: string | null;
+    nextMaintenance: string | null;
+    notes: string | null;
   }>;
 
   @ApiProperty({ description: 'Array of booking timeline items' })
@@ -67,6 +70,49 @@ export class RoomTimelineDto {
     startDate: string;    // ISO date string
     endDate: string;      // ISO date string
   };
+
+  @ApiProperty({ description: 'Timeline summary statistics' })
+  summary: {
+    totalRooms: number;
+    assignedBookings: number;
+    unassignedBookings: number;
+    occupancyRate: number;
+    availableRooms: number;
+  };
+
+  @ApiProperty({ description: 'Timeline settings and configuration' })
+  settings: {
+    defaultCleaningTime: number;
+    workingHours: { start: string; end: string; };
+    statusColors: Record<string, string>;
+    viewPreferences: {
+      defaultView: string;
+      showGuestNames: boolean;
+      showCleaningTimes: boolean;
+      showUnassignedBookings: boolean;
+      showRoomTypeCapacity: boolean;
+    };
+    autoStatusTransitions?: {
+      enabled: boolean;
+      checkoutToCleaningDelay: number;
+      cleaningToAvailableAuto: boolean;
+    };
+  };
+
+  @ApiProperty({ description: 'Room type capacity information' })
+  roomTypeCapacities: Array<{
+    roomTypeId: string;
+    roomTypeName: string;
+    totalRooms: number;
+    timeSlots: Array<{
+      startTime: string;
+      endTime: string;
+      totalRooms: number;
+      assignedRooms: number;
+      reservedUnassigned: number;
+      availableRooms: number;
+    }>;
+  }>;
 }
 
 export class RoomTimelineResponseDto extends RoomsBaseResponseDto {

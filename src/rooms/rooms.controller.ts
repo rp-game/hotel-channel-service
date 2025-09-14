@@ -225,15 +225,10 @@ export class RoomsController implements OnModuleInit {
     };
 
     // Send NATS request with proper typing
-    const natsResponse = await this.sendRequest('rooms.timeline.get', payload) as any;
-    
-    // Return properly typed response that matches RoomTimelineResponseDto
-    return {
-      status: 'success',
-      data: natsResponse.data,
-      message: natsResponse.message,
-      error: natsResponse.error,
-    } as RoomTimelineResponseDto;
+    const timelineData = await this.sendRequest('rooms.timeline.get', payload) as any;
+
+    // OLD STRUCTURE: Return data directly without wrapper (no {status: "success", data: {...}})
+    return timelineData;
   }
 
   @Get('timeline/stats')
