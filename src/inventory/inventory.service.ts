@@ -20,7 +20,7 @@ export interface Room {
   roomNumber: string;
   roomTypeId: string;
   floor: number;
-  status: 'available' | 'occupied' | 'maintenance' | 'out_of_order' | 'cleaning';
+  status: 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE' | 'OUT_OF_ORDER' | 'CLEANING';
   amenities: string[];
   features: Record<string, any>;
   maxOccupancy: number;
@@ -56,7 +56,7 @@ export interface RoomAvailability {
   roomNumber: string;
   roomTypeId: string;
   date: string;
-  status: 'available' | 'occupied' | 'maintenance' | 'blocked';
+  status: 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE' | 'BLOCKED';
   checkInTime?: string;
   checkOutTime?: string;
   guestName?: string;
@@ -100,7 +100,7 @@ export interface CreateRoomRequest {
   roomNumber: string;
   roomTypeId: string;
   floor: number;
-  status?: 'available' | 'occupied' | 'maintenance' | 'out_of_order' | 'cleaning';
+  status?: 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE' | 'OUT_OF_ORDER' | 'CLEANING';
   amenities?: string[];
   features?: Record<string, any>;
   maxOccupancy: number;
@@ -114,7 +114,7 @@ export interface UpdateRoomRequest {
   roomNumber?: string;
   roomTypeId?: string;
   floor?: number;
-  status?: 'available' | 'occupied' | 'maintenance' | 'out_of_order' | 'cleaning';
+  status?: 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE' | 'OUT_OF_ORDER' | 'CLEANING';
   amenities?: string[];
   features?: Record<string, any>;
   maxOccupancy?: number;
@@ -214,7 +214,7 @@ export class InventoryService {
   // Room Management
   getAllRooms(params: FindRoomsRequest): Observable<
     NatsResponse<{
-      rooms: Room[];
+      data: Room[];
       total: number;
       page: number;
       limit: number;
@@ -222,7 +222,7 @@ export class InventoryService {
   > {
     return this.natsClient.send<
       NatsResponse<{
-        rooms: Room[];
+        data: Room[];
         total: number;
         page: number;
         limit: number;
@@ -240,9 +240,9 @@ export class InventoryService {
   }
 
   updateRoom(id: string, roomData: UpdateRoomRequest): Observable<NatsResponse<Room>> {
-    return this.natsClient.send<NatsResponse<Room>, { id: string; updateData: UpdateRoomRequest }>(
+    return this.natsClient.send<NatsResponse<Room>, UpdateRoomRequest & { id: string }>(
       'inventory.rooms.update',
-      { id, updateData: roomData },
+      { id, ...roomData },
     );
   }
 
