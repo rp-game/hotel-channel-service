@@ -173,6 +173,21 @@ export class UpdateBookingDto {
   @IsEnum(['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED', 'COMPLETED'])
   status?: string;
 
+  @ApiPropertyOptional({ description: 'Check-in date', example: '2025-09-02' })
+  @IsOptional()
+  @IsDateString()
+  checkInDate?: string;
+
+  @ApiPropertyOptional({ description: 'Check-out date', example: '2025-09-04' })
+  @IsOptional()
+  @IsDateString()
+  checkOutDate?: string;
+
+  @ApiPropertyOptional({ description: 'Special requests from guest' })
+  @IsOptional()
+  @IsString()
+  specialRequests?: string;
+
   @ApiPropertyOptional({ description: 'Notes or additional information' })
   @IsOptional()
   @IsString()
@@ -183,23 +198,15 @@ export class UpdateBookingDto {
   @IsUUID()
   updatedBy?: string;
 
-  @ApiPropertyOptional({ description: 'Guest information updates' })
+  @ApiPropertyOptional({ description: 'Adult count' })
   @IsOptional()
-  @ValidateNested()
-  @Type(() => GuestInfoDto)
-  guestInfo?: Partial<GuestInfoDto>;
+  @IsNumber()
+  adultCount?: number;
 
-  @ApiPropertyOptional({ description: 'Booking details updates' })
+  @ApiPropertyOptional({ description: 'Child count' })
   @IsOptional()
-  @ValidateNested()
-  @Type(() => BookingDetailsDto)
-  bookingDetails?: Partial<BookingDetailsDto>;
-
-  @ApiPropertyOptional({ description: 'Payment information updates' })
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => PaymentInfoDto)
-  paymentInfo?: Partial<PaymentInfoDto>;
+  @IsNumber()
+  childCount?: number;
 }
 
 // Primary guest information for check-in

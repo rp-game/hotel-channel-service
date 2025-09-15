@@ -121,8 +121,16 @@ export interface CreateBookingRequest {
 }
 
 export interface UpdateBookingRequest {
+  tenantId?: string;
+  hotelId?: string;
   status?: 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
+  checkInDate?: string;
+  checkOutDate?: string;
+  specialRequests?: string;
+  notes?: string;
   updatedBy?: string;
+  adultCount?: number;
+  childCount?: number;
   guestInfo?: {
     firstName?: string;
     lastName?: string;
@@ -131,23 +139,6 @@ export interface UpdateBookingRequest {
     nationality?: string;
     idType?: string;
     idNumber?: string;
-  };
-  bookingDetails?: {
-    checkInDate?: string;
-    checkOutDate?: string;
-    totalAmount?: number;
-    currency?: string;
-    source?: string;
-    specialRequests?: string;
-    rooms?: Array<{
-      roomTypeId?: string;
-      roomTypeName?: string;
-      quantity?: number;
-      pricePerNight?: number;
-      adultCount?: number;
-      childCount?: number;
-      totalNights?: number;
-    }>;
   };
   paymentInfo?: {
     paymentMethodId?: string;
