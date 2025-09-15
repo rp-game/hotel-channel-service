@@ -107,7 +107,7 @@ export class InventoryController {
     const updateRoomRequest: UpdateRoomRequest = {
       ...roomData,
       tenantId: tenantId || req.user?.tenantId,
-      status: roomData.status?.toLowerCase() as 'available' | 'occupied' | 'maintenance' | 'out_of_order' | 'cleaning',
+      status: roomData.status as 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE' | 'OUT_OF_ORDER' | 'CLEANING',
     };
 
     const response = await firstValueFrom(this.inventoryService.updateRoom(id, updateRoomRequest));
