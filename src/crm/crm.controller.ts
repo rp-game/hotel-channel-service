@@ -12,6 +12,7 @@ import {
   Req,
   Res,
   UseGuards,
+  UsePipes,
   HttpCode,
   HttpStatus,
   ParseUUIDPipe,
@@ -141,13 +142,17 @@ export class CrmController implements OnModuleInit {
 
   // --- Customers --- (Example, expand for all entities)
   @Post('customers')
+  @UsePipes()
   @Permissions('crm.customer.create')
   @ApiOperation({ summary: 'Create a new customer' })
   @ApiResponse({ status: 201, description: 'Customer created successfully.', type: CustomerDto })
   async createCustomer(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Body() createCustomerDto: CreateCustomerDto,
+    @Body() createCustomerDto: any,
   ): Promise<CustomerDto> {
+    // Auto-inject tenantId from URL param into DTO
+    createCustomerDto.tenantId = tenantId;
+
     if (createCustomerDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
     const result = await firstValueFrom(
       this.client.send<NatsResponse<CustomerDto>, CreateCustomerDto>('crm.customer.create', createCustomerDto),
