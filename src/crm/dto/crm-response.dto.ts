@@ -747,7 +747,7 @@ export class LoyaltyMemberStatsDto {
 
 export class LoyaltyMembersListResponseDto {
   @ApiProperty({ description: 'List of loyalty members', type: [LoyaltyMemberDto] })
-  members: LoyaltyMemberDto[];
+  data: LoyaltyMemberDto[];
 
   @ApiProperty({ description: 'Total number of members' })
   total: number;
