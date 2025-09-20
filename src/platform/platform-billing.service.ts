@@ -1,13 +1,14 @@
 import { Injectable, Logger, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom, timeout, catchError, throwError } from 'rxjs';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
 
 @Injectable()
 export class PlatformBillingService {
   private readonly logger = new Logger(PlatformBillingService.name);
 
   constructor(
-    @Inject('USER_SERVICE') private readonly userClient: ClientProxy,
+    @Inject('FINANCIAL_SERVICE') private readonly financialClient: ClientProxy,
   ) {}
 
   private handleNatsError(error: any) {
@@ -19,7 +20,7 @@ export class PlatformBillingService {
     try {
       const params = tenantId ? { tenantId } : {};
       const response = await firstValueFrom(
-        this.userClient.send('billing.invoice.list', params).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.financialClient.send('billing.invoice.list', params).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -31,7 +32,7 @@ export class PlatformBillingService {
   async getTenantBilling(tenantId: string) {
     try {
       const response = await firstValueFrom(
-        this.userClient.send('billing.tenant.get', { tenantId }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.financialClient.send('billing.tenant.get', { tenantId }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -41,21 +42,17 @@ export class PlatformBillingService {
   }
 
   async getInvoices(query: any) {
-    try {
-      const response = await firstValueFrom(
-        this.userClient.send('billing.invoices.list', query).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
-      );
-      return response.data;
-    } catch (error) {
-      this.logger.error('Failed to get invoices', error.message);
-      throw error;
-    }
+    const response = await firstValueFrom(
+      this.financialClient.send('billing.invoices.list', query).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+    );
+
+    return handleNatsResponse(response, 'Failed to get invoices');
   }
 
   async getInvoiceById(id: string) {
     try {
       const response = await firstValueFrom(
-        this.userClient.send('billing.invoices.findOne', { id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.financialClient.send('billing.invoices.findOne', { id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -67,7 +64,7 @@ export class PlatformBillingService {
   async createInvoice(createInvoiceDto: any) {
     try {
       const response = await firstValueFrom(
-        this.userClient.send('billing.invoices.create', createInvoiceDto).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.financialClient.send('billing.invoices.create', createInvoiceDto).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -77,21 +74,17 @@ export class PlatformBillingService {
   }
 
   async getPayments(query: any) {
-    try {
-      const response = await firstValueFrom(
-        this.userClient.send('billing.payments.list', query).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
-      );
-      return response.data;
-    } catch (error) {
-      this.logger.error('Failed to get payments', error.message);
-      throw error;
-    }
+    const response = await firstValueFrom(
+      this.financialClient.send('billing.payments.list', query).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+    );
+
+    return handleNatsResponse(response, 'Failed to get payments');
   }
 
   async createPayment(createPaymentDto: any) {
     try {
       const response = await firstValueFrom(
-        this.userClient.send('billing.payments.create', createPaymentDto).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.financialClient.send('billing.payments.create', createPaymentDto).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -103,7 +96,7 @@ export class PlatformBillingService {
   async getRevenueStats(query: any) {
     try {
       const response = await firstValueFrom(
-        this.userClient.send('billing.revenue.stats', query).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.financialClient.send('billing.revenue.stats', query).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
