@@ -117,6 +117,9 @@ export class GuestServicesController {
     return handleNatsResponse(response, 'Failed to get amenity requests', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  @Get('amenity-requests/stats')
+  @ApiOperation({ summary: 'Get amenity request statistics' })
+  @ApiResponse({ status: 200, description: 'Amenity request statistics retrieved successfully', type: GetAmenityRequestStatsResponseDto })
   async getAmenityRequestStats(
     @Query() query: BaseGuestServicesQueryDto,
   ): Promise<GetAmenityRequestStatsResponseDto> {
