@@ -36,6 +36,16 @@ export class GetInvoicesQueryDto extends BasePlatformBillingQueryDto {
   @Type(() => Number)
   @IsNumber()
   limit?: number;
+
+  @ApiPropertyOptional({ description: 'Sort field', default: 'createdAt' })
+  @IsOptional()
+  @IsString()
+  sortBy?: string;
+
+  @ApiPropertyOptional({ description: 'Sort order', default: 'DESC' })
+  @IsOptional()
+  @IsEnum(['ASC', 'DESC'])
+  sortOrder?: 'ASC' | 'DESC';
 }
 
 export class GetPaymentsQueryDto extends BasePlatformBillingQueryDto {
@@ -70,6 +80,16 @@ export class GetPaymentsQueryDto extends BasePlatformBillingQueryDto {
   @Type(() => Number)
   @IsNumber()
   limit?: number;
+
+  @ApiPropertyOptional({ description: 'Sort field', default: 'paymentDate' })
+  @IsOptional()
+  @IsString()
+  sortBy?: string;
+
+  @ApiPropertyOptional({ description: 'Sort order', default: 'DESC' })
+  @IsOptional()
+  @IsEnum(['ASC', 'DESC'])
+  sortOrder?: 'ASC' | 'DESC';
 }
 
 export class GetRevenueStatsQueryDto extends BasePlatformBillingQueryDto {
