@@ -416,4 +416,16 @@ export class InventoryService {
       GetAlternativeRoomsRequest
     >('inventory.rooms.alternatives', params);
   }
+
+  generateAvailabilityRecords(generateRequest: {
+    startDate: string;
+    endDate: string;
+    tenantId: string;
+  }): Observable<NatsResponse<{ success: boolean }>> {
+    this.logger.log(`Generating availability records from ${generateRequest.startDate} to ${generateRequest.endDate} for tenant ${generateRequest.tenantId}`);
+    return this.natsClient.send<NatsResponse<{ success: boolean }>>(
+      'inventory.availability.generate',
+      generateRequest,
+    );
+  }
 }

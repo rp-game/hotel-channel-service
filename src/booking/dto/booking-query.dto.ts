@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsUUID, IsString, IsNumber, IsDateString, IsEnum, IsBoolean, Min, Max } from 'class-validator';
+import { IsOptional, IsUUID, IsString, IsNumber, IsDateString, IsEnum, IsBoolean, IsNotEmpty, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export enum BookingStatus {
@@ -55,6 +55,11 @@ export class FindBookingsQueryDto {
   @Min(1)
   @Max(100)
   limit?: number;
+
+  @ApiPropertyOptional({ description: 'Filter by customer ID' })
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
 
   @ApiPropertyOptional({ description: 'Search by guest name' })
   @IsOptional()
@@ -323,4 +328,28 @@ export class UpdateBookingStatusQueryDto {
   @IsOptional()
   @IsString()
   reason?: string;
+}
+
+export class GuestEmailQueryDto {
+  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+
+  @ApiProperty({ description: 'Guest name' })
+  @IsString()
+  guestName: string;
+
+  @ApiProperty({ description: 'Room number' })
+  @IsString()
+  roomNumber: string;
+
+  @ApiProperty({ description: 'Check-in date' })
+  @IsDateString()
+  checkInDate: string;
 }

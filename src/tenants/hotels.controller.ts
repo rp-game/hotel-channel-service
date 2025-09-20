@@ -164,4 +164,15 @@ export class HotelsController {
     const response = await this.hotelsService.getSettings(id);
     return response;
   }
+
+  @Get(':id/configuration')
+  @Resource(CasbinResource.HOTEL)
+  @Action(CasbinAction.READ)
+  @ApiOperation({ summary: 'Get hotel configuration' })
+  @ApiParam({ name: 'id', description: 'Hotel ID' })
+  @ApiResponse({ status: 200, description: 'Return hotel configuration' })
+  async getConfiguration(@Param('id') id: string) {
+    const response = await this.hotelsService.getConfiguration(id);
+    return response;
+  }
 }

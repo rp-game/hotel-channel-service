@@ -613,6 +613,25 @@ export class BookingService {
     >('booking.guests.search', params);
   }
 
+  // Get booking by room and guest
+  findBookingByRoomAndGuest(params: {
+    tenantId: string;
+    hotelId: string;
+    roomNumber?: string;
+    guestName?: string;
+    checkInDate?: string;
+    checkOutDate?: string;
+  }): Observable<NatsResponse<any>> {
+    return this.natsClient.send<NatsResponse<any>, {
+      tenantId: string;
+      hotelId: string;
+      roomNumber?: string;
+      guestName?: string;
+      checkInDate?: string;
+      checkOutDate?: string;
+    }>('booking.get_by_room_and_guest', params);
+  }
+
   // Booking Statistics
   getBookingStats(params: {
     tenantId?: string;

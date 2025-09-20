@@ -294,6 +294,21 @@ export class HotelsService {
     }
   }
 
+  async getConfiguration(hotelId: string) {
+    try {
+      this.logger.log(`Fetching configuration for hotel ${hotelId}`);
+
+      const configuration = await firstValueFrom(
+        this.userClient.send<NatsResponse<any>, { hotelId: string }>('tenants.configuration.get', { hotelId }),
+      );
+
+      return configuration?.data || null;
+    } catch (error) {
+      this.logger.error(`Failed to fetch configuration for hotel ${hotelId}:`, error);
+      throw error;
+    }
+  }
+
   private async checkActiveBookings(hotelId: string): Promise<boolean> {
     try {
       // This would typically call booking service

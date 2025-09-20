@@ -363,4 +363,31 @@ export class InventoryController {
     const response = await firstValueFrom(this.inventoryService.getAlternativeRooms(params));
     return handleNatsResponse(response, 'Failed to get alternative rooms', HttpStatus.INTERNAL_SERVER_ERROR);
   }
+
+  @Post('availability/generate')
+  @ApiOperation({ summary: 'Generate room availability records for date range' })
+  @ApiResponse({ status: 200, description: 'Availability records generated successfully' })
+  @Resource(CasbinResource.ROOM)
+  @Action(CasbinAction.CREATE)
+  async generateAvailabilityRecords(
+    @Body() generateDto: {
+      startDate: string;
+      endDate: string;
+      tenantId?: string;
+    },
+    @Req() req: any,
+  ) {
+    const tenantId = generateDto.tenantId || req.user?.tenantId;
+
+    const generateRequest = {
+      startDate: generateDto.startDate,
+      endDate: generateDto.endDate,
+      tenantId,
+    };
+
+    const response = await firstValueFrom(
+      this.inventoryService.generateAvailabilityRecords(generateRequest),
+    );
+    return handleNatsResponse(response, 'Failed to generate availability records', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
 }

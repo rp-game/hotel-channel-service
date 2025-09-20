@@ -12,6 +12,9 @@ import {
   Patch,
   HttpStatus,
   BadRequestException,
+  HttpException,
+  UsePipes,
+  ValidationPipe,
 } from '@nestjs/common';
 import { BookingService, Booking, BookingConflict, CreateBookingRequest } from './booking.service';
 import { PricingService } from '../pricing/pricing.service';
@@ -34,6 +37,7 @@ import {
   RoomAssignmentHistoryQueryDto,
   RecentActivitiesQueryDto,
   CancelBookingQueryDto,
+  GuestEmailQueryDto,
 } from './dto/booking-query.dto';
 import {
   CreateBookingDto,
@@ -707,6 +711,61 @@ export class BookingController {
     const bookingRequest: CreateBookingRequest = this.transformToCreateBookingRequest(bookingData);
     const response = await firstValueFrom(this.bookingService.createSmartBooking(bookingRequest));
     return handleNatsResponse(response, 'Failed to create smart booking', HttpStatus.BAD_REQUEST);
+  }
+
+  @Get('guest-email')
+  @ApiOperation({ summary: 'Get guest email by booking details' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
+  @ApiQuery({ name: 'guestName', required: true, description: 'Guest name' })
+  @ApiQuery({ name: 'roomNumber', required: true, description: 'Room number' })
+  @ApiQuery({ name: 'checkInDate', required: true, description: 'Check-in date' })
+  @ApiResponse({
+    status: 200,
+    description: 'Guest email retrieved successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        email: { type: 'string', description: 'Guest email address' },
+        guestName: { type: 'string', description: 'Guest full name' },
+        bookingId: { type: 'string', description: 'Booking ID' },
+      },
+    },
+  })
+  @ApiResponse({ status: 404, description: 'Guest or booking not found' })
+  @ApiResponse({ status: 400, description: 'Bad request - missing required parameters' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.READ)
+  async getGuestEmail(
+    @Query() query: GuestEmailQueryDto,
+  ): Promise<{
+    email: string;
+    guestName: string;
+    bookingId: string;
+  }> {
+    const response = await firstValueFrom(
+      this.bookingService.findBookingByRoomAndGuest({
+        tenantId: query.tenantId || '',
+        hotelId: query.hotelId || '',
+        roomNumber: query.roomNumber || '',
+        guestName: query.guestName || '',
+        checkInDate: query.checkInDate || '',
+      }),
+    );
+
+    const booking: any = handleNatsResponse(response, 'Failed to get booking', HttpStatus.NOT_FOUND);
+    
+    // Extract email from the main guest
+    const mainGuest = booking.guests?.find(guest => guest.isMainGuest);
+    if (!mainGuest || !mainGuest.email) {
+      throw new HttpException('Guest email not found', HttpStatus.NOT_FOUND);
+    }
+    
+    return {
+      email: mainGuest.email,
+      guestName: mainGuest.fullName,
+      bookingId: booking.id,
+    };
   }
 
   @Get('guests/search')

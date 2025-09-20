@@ -48,8 +48,8 @@ export interface CreateNotificationDto {
   recipientId: string;
   title: string;
   message: string;
-  type: 'INFO' | 'WARNING' | 'ERROR' | 'SUCCESS';
-  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  type: string; // Allow any string for database enum values
+  priority: string; // Allow any string for database enum values
   data?: Record<string, unknown>;
   scheduledFor?: Date;
   tenantId: string;
@@ -69,7 +69,7 @@ export interface SendBulkNotificationsDto {
   title: string;
   message: string;
   type: 'INFO' | 'WARNING' | 'ERROR' | 'SUCCESS';
-  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  priority: string; // Allow any string for database enum values
   tenantId: string;
   hotelId: string;
 }

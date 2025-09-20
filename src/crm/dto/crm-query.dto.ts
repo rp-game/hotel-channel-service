@@ -148,6 +148,11 @@ export class ListLoyaltyProgramsQueryDto {
 }
 
 export class ListLoyaltyMembersQueryDto {
+  @ApiPropertyOptional({ description: 'Search by customer name, email, or membership ID' })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
   @ApiPropertyOptional({ description: 'Filter by program ID' })
   @IsOptional()
   @IsUUID()
