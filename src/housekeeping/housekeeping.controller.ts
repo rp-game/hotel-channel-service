@@ -56,8 +56,8 @@ interface NotificationRequestDto {
   recipientId: string;
   title: string;
   message: string;
-  type?: 'INFO' | 'WARNING' | 'ERROR' | 'SUCCESS';
-  priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  type?: string; // Allow any string for database enum values
+  priority?: string; // Allow any string for database enum values
 }
 
 interface TemplateRequestDto {
@@ -1274,7 +1274,8 @@ export class HousekeepingController {
       title: data.title,
       message: data.message,
       type: data.type || 'INFO',
-      priority: data.priority || 'MEDIUM',
+      priority: data.priority || 'NORMAL',
+      channels: ['IN_APP'], // Default notification channel
       tenantId,
       hotelId,
     };
@@ -1301,37 +1302,40 @@ export class HousekeepingController {
     }
   }
 
-  private mapEventTypeToNotificationType(eventType: string): 'INFO' | 'WARNING' | 'ERROR' | 'SUCCESS' {
+  private mapEventTypeToNotificationType(eventType: string): string {
     switch (eventType) {
       case 'check_in_completed':
       case 'check_out_completed':
-        return 'SUCCESS';
+        return 'TASK_COMPLETED';
       case 'maintenance_request':
+        return 'MAINTENANCE_REQUIRED';
       case 'housekeeping_required':
-        return 'INFO';
+        return 'TASK_ASSIGNED';
       case 'emergency':
       case 'security_alert':
-        return 'ERROR';
+        return 'SYSTEM_ALERT';
       case 'warning':
-        return 'WARNING';
+        return 'PERFORMANCE_ALERT';
       default:
-        return 'INFO';
+        return 'SYSTEM_ALERT';
     }
   }
 
-  private mapPriorityLevel(priority?: string): 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT' {
+  private mapPriorityLevel(priority?: string): string {
     switch (priority?.toLowerCase()) {
       case 'low':
         return 'LOW';
       case 'normal':
       case 'medium':
-        return 'MEDIUM';
+        return 'NORMAL';
       case 'high':
         return 'HIGH';
       case 'urgent':
         return 'URGENT';
+      case 'critical':
+        return 'CRITICAL';
       default:
-        return 'MEDIUM';
+        return 'NORMAL';
     }
   }
 
