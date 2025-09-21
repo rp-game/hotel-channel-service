@@ -1,4 +1,4 @@
-import { Body, Controller, Post, HttpCode, HttpStatus, Get, Query, Delete, UseGuards, Req } from '@nestjs/common';
+import { Body, Controller, Post, HttpCode, HttpStatus, Get, Query, Delete, UseGuards, Req, HttpException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService, LoginResponse, RefreshTokenResponse, PolicyResponse, UserRoleResponse } from './auth.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
@@ -169,7 +169,33 @@ export class AuthController {
 
     console.log(`Auth Controller: Getting policies for user ${userId} with roles:`, userRoles);
 
-    const response = await firstValueFrom(this.authService.getUserPolicies(userId, userRoles, format));
-    return handleNatsResponse(response, 'Failed to get user policies', HttpStatus.INTERNAL_SERVER_ERROR);
+    if (format === 'csv') {
+      try {
+        // Read policy.csv file directly from the API Gateway
+        const fs = await import('fs');
+        const path = await import('path');
+        const policyPath = path.join(process.cwd(), 'src/casbin/model/policy.csv');
+        const csvContent = fs.readFileSync(policyPath, 'utf8');
+        
+        console.log(`Auth Controller: Returning CSV policies, length: ${csvContent.length}`);
+        
+        // Return the CSV content directly as data
+        return {
+          userId,
+          data: csvContent,
+          roles: userRoles,
+        };
+      } catch (error) {
+        console.error('Auth Controller: Failed to read policy.csv:', error);
+        throw new HttpException('Failed to read policies', HttpStatus.INTERNAL_SERVER_ERROR);
+      }
+    }
+
+    // For non-CSV format, return empty policies (JSON format)
+    return {
+      userId,
+      policies: [],
+      roles: userRoles,
+    };
   }
 }

@@ -27,6 +27,7 @@ export enum CasbinResource {
   // Hotel management
   HOTEL = 'hotel',
   HOTEL_CHAIN = 'hotel_chain',
+  HOTEL_SETTINGS = 'hotel_settings',
   ROOM = 'room',
   ROOM_TYPE = 'room_type',
   
@@ -37,16 +38,22 @@ export enum CasbinResource {
   // Service management
   SERVICE = 'service',
   SERVICE_CATEGORY = 'service_category',
+  ADDITIONAL_SERVICE = 'additional_service',
   
   // Customer management
   CUSTOMER = 'customer',
   CUSTOMER_GROUP = 'customer_group',
+  LOYALTY_PROGRAM = 'loyalty_program',
   
   // Finance management
   INVOICE = 'invoice',
   PAYMENT = 'payment',
+  PRICING = 'pricing',
+  PROMOTION = 'promotion',
   REPORT = 'report',
-  ADDITIONAL_SERVICE = 'additional_service',
+
+  // Analytics
+  ANALYTICS = 'analytics',
 
   // Housekeeping management
   AMENITY_DEFINITION = 'amenity_definition',
@@ -57,6 +64,35 @@ export enum CasbinResource {
   
   // Notification management
   NOTIFICATION = 'notification',
+
+  // CRM resources
+  CRM_CUSTOMER = 'crm.customer',
+  CRM_ANALYTICS = 'crm.customer_analytics',
+  CRM_SEGMENTS = 'crm.customer_segments',
+  CRM_MARKETING = 'crm.marketing',
+  CRM_FEEDBACK = 'crm.feedback',
+  CRM_LOYALTY_ANALYTICS = 'crm.loyalty_analytics',
+  CRM_LOYALTY_CAMPAIGNS = 'crm.loyalty_campaigns',
+  CRM_POINTS_EXPIRATION = 'crm.points_expiration',
+
+  // Room management resources
+  ROOMS_STATUS = 'rooms.status',
+  ROOMS_BOOKING_CONFLICT = 'rooms.booking_conflict',
+  ROOMS_SMART_BOOKING = 'rooms.smart_booking',
+  ROOMS_HOUSEKEEPING_SCHEDULER = 'rooms.housekeeping_scheduler',
+  ROOMS_CHECKIN_INTERFACE = 'rooms.checkin_interface',
+  ROOMS_TIMELINE_SETTINGS = 'rooms.timeline_settings',
+  ROOMS_ANALYTICS = 'rooms.analytics',
+
+  // Pricing resources
+  PRICING_ROOM_RATES = 'pricing.room_rates',
+
+  // Guest Services resources
+  GUEST_SERVICES_FEASIBILITY = 'guest_services.feasibility_assessment',
+  GUEST_SERVICES_QUALITY = 'guest_services.quality_check',
+  GUEST_SERVICES_GUEST_APPROVAL = 'guest_services.guest_approval',
+  GUEST_SERVICES_COORDINATION = 'guest_services.department_coordination',
+  GUEST_SERVICES_PREFERENCES = 'guest_services.customer_preferences',
 }
 
 export enum CasbinAction {
@@ -78,4 +114,10 @@ export enum CasbinAction {
   // Personal operations
   PROFILE = 'profile',
   PUBLIC_READ = 'public_read',
+  // Guest Services actions
+  ASSESS_FEASIBILITY = 'assess_feasibility',
+  PERFORM_QUALITY_CHECK = 'perform_quality_check',
+  REQUEST_GUEST_APPROVAL = 'request_guest_approval',
+  COORDINATE_DEPARTMENTS = 'coordinate_departments',
+  VIEW_PREFERENCES = 'view_preferences',
 }
