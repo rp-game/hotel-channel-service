@@ -31,7 +31,8 @@ import {
   RoomAssignmentDto,
   AutoAssignmentDto,
   RoomUnassignmentDto,
-  RoomSettingsDto
+  RoomSettingsDto,
+  HotelTimelineSettingsDto
 } from './dto/rooms-request.dto';
 
 // DTOs for room timeline
@@ -714,52 +715,16 @@ export class RoomsController implements OnModuleInit {
 
   @Post('settings')
   @Permissions('rooms.settings.update')
-  @ApiOperation({ summary: 'Update room management settings for a hotel' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        hotelId: { type: 'string', format: 'uuid' },
-        defaultCleaningTime: { type: 'number', description: 'Default cleaning time in minutes' },
-        checkoutCleanTime: { type: 'number', description: 'Checkout cleaning time in minutes' },
-        maintenanceCleanTime: { type: 'number', description: 'Maintenance cleaning time in minutes' },
-        deepCleanTime: { type: 'number', description: 'Deep cleaning time in minutes' },
-        workingHours: {
-          type: 'object',
-          properties: {
-            start: { type: 'string', example: '06:00' },
-            end: { type: 'string', example: '23:00' }
-          }
-        },
-        statusColors: {
-          type: 'object',
-          description: 'Custom status colors configuration'
-        },
-        viewPreferences: {
-          type: 'object',
-          properties: {
-            defaultView: { type: 'string', enum: ['day', 'week', 'month'] },
-            showGuestNames: { type: 'boolean' },
-            showCleaningTimes: { type: 'boolean' },
-            showUnassignedBookings: { type: 'boolean' },
-            showRoomTypeCapacity: { type: 'boolean' }
-          }
-        },
-        notificationSettings: {
-          type: 'object',
-          properties: {
-            enableRealTime: { type: 'boolean' },
-            occupancyThreshold: { type: 'number' },
-            maintenanceAlerts: { type: 'boolean' },
-            checkoutReminders: { type: 'boolean' }
-          }
-        }
-      },
-      required: ['hotelId']
-    }
-  })
-  @ApiResponse({ status: 200, description: 'Room settings updated successfully.', type: UpdateRoomSettingsResponseDto })
-  async updateRoomSettings(@Body() settingsData: RoomSettingsDto) {
-    return this.sendRequest('rooms.settings.update', settingsData);
+  @ApiOperation({ summary: 'Update hotel timeline settings' })
+  @ApiBody({ type: HotelTimelineSettingsDto })
+  @ApiResponse({ status: 200, description: 'Timeline settings updated successfully.', type: UpdateRoomSettingsResponseDto })
+  async updateRoomSettings(@Body() settingsData: HotelTimelineSettingsDto) {
+    // Restructure data for NATS payload - extract hotelId and put everything else in settings object
+    const { hotelId, ...settings } = settingsData;
+    const natsPayload = {
+      hotelId,
+      settings
+    };
+    return this.sendRequest('rooms.settings.update', natsPayload);
   }
 }

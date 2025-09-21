@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsUUID, IsOptional, IsNumber, IsDateString, IsBoolean, IsEnum, IsArray, IsObject, Min } from 'class-validator';
+import { IsString, IsUUID, IsOptional, IsNumber, IsDateString, IsBoolean, IsEnum, IsArray, IsObject, Min, Max } from 'class-validator';
 
 // Base room request DTO
 export class RoomRequestBaseDto {
@@ -245,4 +245,85 @@ export class RoomSettingsDto extends RoomRequestBaseDto {
   @IsOptional()
   @IsString()
   housekeepingInstructions?: string;
+}
+
+export class HotelTimelineSettingsDto {
+  @ApiProperty({ description: 'Hotel ID' })
+  @IsUUID()
+  hotelId: string;
+
+  @ApiPropertyOptional({ description: 'Default cleaning time in minutes' })
+  @IsOptional()
+  @IsNumber()
+  @Min(5)
+  @Max(480)
+  defaultCleaningTime?: number;
+
+  @ApiPropertyOptional({ description: 'Checkout cleaning time in minutes' })
+  @IsOptional()
+  @IsNumber()
+  @Min(5)
+  @Max(480)
+  checkoutCleanTime?: number;
+
+  @ApiPropertyOptional({ description: 'Maintenance cleaning time in minutes' })
+  @IsOptional()
+  @IsNumber()
+  @Min(5)
+  @Max(480)
+  maintenanceCleanTime?: number;
+
+  @ApiPropertyOptional({ description: 'Deep cleaning time in minutes' })
+  @IsOptional()
+  @IsNumber()
+  @Min(15)
+  @Max(480)
+  deepCleanTime?: number;
+
+  @ApiPropertyOptional({ description: 'Inspection time in minutes' })
+  @IsOptional()
+  @IsNumber()
+  @Min(5)
+  @Max(120)
+  inspectionTime?: number;
+
+  @ApiPropertyOptional({ description: 'Buffer time between bookings in minutes' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(240)
+  bufferTime?: number;
+
+  @ApiPropertyOptional({ description: 'Working hours configuration' })
+  @IsOptional()
+  @IsObject()
+  workingHours?: {
+    start: string;
+    end: string;
+  };
+
+  @ApiPropertyOptional({ description: 'Status colors configuration' })
+  @IsOptional()
+  @IsObject()
+  statusColors?: Record<string, string>;
+
+  @ApiPropertyOptional({ description: 'View preferences' })
+  @IsOptional()
+  @IsObject()
+  viewPreferences?: Record<string, any>;
+
+  @ApiPropertyOptional({ description: 'Notification settings' })
+  @IsOptional()
+  @IsObject()
+  notificationSettings?: Record<string, any>;
+
+  @ApiPropertyOptional({ description: 'Auto status transitions settings' })
+  @IsOptional()
+  @IsObject()
+  autoStatusTransitions?: Record<string, any>;
+
+  @ApiPropertyOptional({ description: 'Working hours by department' })
+  @IsOptional()
+  @IsObject()
+  workingHoursByDepartment?: Record<string, any>;
 }
