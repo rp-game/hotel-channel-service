@@ -695,3 +695,32 @@ p, MARKETING_MANAGER, crm.customer, *, *, *
 p, MARKETING_MANAGER, crm.marketing, *, *, *
 p, MARKETING_MANAGER, crm.customer_segments, *, *, *
 p, MARKETING_MANAGER, crm.loyalty_campaigns, *, *, *
+
+# === CHANNEL MANAGEMENT PERMISSIONS ===
+
+# SYSTEM_ADMIN already has * permissions, but adding explicit ones for clarity
+p, SYSTEM_ADMIN, channel_management, *, *, *
+p, SYSTEM_ADMIN, channel_management.provider, *, *, *
+p, SYSTEM_ADMIN, channel_management.room_mapping, *, *, *
+p, SYSTEM_ADMIN, channel_management.rate_mapping, *, *, *
+p, SYSTEM_ADMIN, channel_management.sync_operations, *, *, *
+p, SYSTEM_ADMIN, channel_management.analytics, *, *, *
+p, SYSTEM_ADMIN, channel_management.error_management, *, *, *
+
+# HOTEL_MANAGER - Full Channel Management access
+p, HOTEL_MANAGER, channel_management, *, *, *
+p, HOTEL_MANAGER, channel_management.provider, *, *, *
+p, HOTEL_MANAGER, channel_management.room_mapping, *, *, *
+p, HOTEL_MANAGER, channel_management.rate_mapping, *, *, *
+p, HOTEL_MANAGER, channel_management.sync_operations, *, *, *
+p, HOTEL_MANAGER, channel_management.analytics, *, *, *
+p, HOTEL_MANAGER, channel_management.error_management, *, *, *
+
+# ASSISTANT_MANAGER - Limited Channel Management access
+p, ASSISTANT_MANAGER, channel_management, read, *, *
+p, ASSISTANT_MANAGER, channel_management.provider, read, *, *
+p, ASSISTANT_MANAGER, channel_management.room_mapping, *, *, *
+p, ASSISTANT_MANAGER, channel_management.rate_mapping, *, *, *
+p, ASSISTANT_MANAGER, channel_management.sync_operations, read, *, *
+p, ASSISTANT_MANAGER, channel_management.analytics, read, *, *
+p, ASSISTANT_MANAGER, channel_management.error_management, read, *, *

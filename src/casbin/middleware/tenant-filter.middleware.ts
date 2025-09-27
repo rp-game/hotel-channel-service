@@ -24,6 +24,9 @@ export class TenantFilterMiddleware implements NestMiddleware {
       // Finance management
       { resource: CasbinResource.INVOICE, filterField: 'tenantId', required: true },
       { resource: CasbinResource.PAYMENT, filterField: 'tenantId', required: true },
+
+      // Channel Management
+      { resource: CasbinResource.CHANNEL_MANAGEMENT, filterField: 'tenantId', required: true },
     ],
     defaultTenantField: 'tenantId',
     defaultHotelField: 'hotelId',

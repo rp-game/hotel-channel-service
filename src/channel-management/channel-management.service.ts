@@ -1,0 +1,479 @@
+import { Injectable, Logger, HttpStatus } from '@nestjs/common';
+import { ClientProxy, ClientProxyFactory, Transport } from '@nestjs/microservices';
+import { ConfigService } from '@nestjs/config';
+import { firstValueFrom } from 'rxjs';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
+import {
+  // Provider Configuration DTOs
+  ProviderConfigurationDto,
+  ProviderStatusDto,
+  CreateProviderConfigDto,
+  UpdateProviderConfigDto,
+
+  // Mapping DTOs
+  RoomMappingDto,
+  RateMappingDto,
+  CreateRoomMappingDto,
+  CreateRateMappingDto,
+  UpdateRoomMappingDto,
+  UpdateRateMappingDto,
+  GetMappingsQueryDto,
+
+  // Sync Operations DTOs
+  InventoryUpdateDto,
+  BulkInventoryUpdateDto,
+  RateUpdateDto,
+  SyncRequestDto,
+  SyncResponseDto,
+  SyncFromProviderDto,
+  SyncStatusDto,
+  PromotionSyncDto,
+
+  // Analytics DTOs
+  ProviderPerformanceDto,
+  AnalyticsDashboardDto,
+  GetAnalyticsQueryDto,
+  GetSyncHistoryQueryDto,
+  SyncHistoryListResponseDto,
+  AlertDto,
+  RealTimeMetricsDto,
+
+  // Error Recovery DTOs
+  RetryFailedOperationsDto,
+  RetryResponseDto,
+  MappingErrorDto,
+  ResolveErrorDto,
+  ErrorResolutionResponseDto,
+  GetErrorsQueryDto,
+  ErrorListResponseDto,
+
+  // Multi-Provider DTOs
+  ProviderFailoverDto,
+  ExecuteFailoverDto,
+  ABTestConfigurationDto,
+  CreateABTestDto,
+  ProviderComparisonDto,
+  GetProviderComparisonQueryDto
+} from './dto';
+
+@Injectable()
+export class ChannelManagementService {
+  private readonly logger = new Logger(ChannelManagementService.name);
+  private channelServiceClient: ClientProxy;
+
+  constructor(private configService: ConfigService) {
+    this.channelServiceClient = ClientProxyFactory.create({
+      transport: Transport.NATS,
+      options: {
+        servers: [this.configService.get<string>('NATS_URL', 'nats://localhost:4222')],
+      },
+    });
+  }
+
+  // =====================================
+  // Provider Configuration Management
+  // =====================================
+
+  async getProviders(query: any): Promise<ProviderConfigurationDto[]> {
+    this.logger.log(`Getting providers with query: ${JSON.stringify(query)}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.providers.list', query)
+    );
+
+    return handleNatsResponse(response, 'Failed to get providers', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  async createProvider(createProviderDto: CreateProviderConfigDto): Promise<ProviderConfigurationDto> {
+    this.logger.log(`Creating provider: ${createProviderDto.providerName}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.providers.create', createProviderDto)
+    );
+
+    return handleNatsResponse(response, 'Failed to create provider', HttpStatus.BAD_REQUEST);
+  }
+
+  async updateProvider(providerId: string, updateProviderDto: UpdateProviderConfigDto): Promise<ProviderConfigurationDto> {
+    this.logger.log(`Updating provider: ${providerId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.providers.update', {
+        providerId,
+        ...updateProviderDto
+      })
+    );
+
+    return handleNatsResponse(response, 'Failed to update provider', HttpStatus.BAD_REQUEST);
+  }
+
+  async removeProvider(providerId: string): Promise<{ message: string }> {
+    this.logger.log(`Removing provider: ${providerId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.providers.delete', { providerId })
+    );
+
+    return handleNatsResponse(response, 'Failed to remove provider', HttpStatus.BAD_REQUEST);
+  }
+
+  async getProviderStatus(providerId: string): Promise<ProviderStatusDto> {
+    this.logger.log(`Getting status for provider: ${providerId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.providers.status', { providerId })
+    );
+
+    return handleNatsResponse(response, 'Failed to get provider status', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  async testProviderConnection(providerId: string): Promise<{ success: boolean; message: string; responseTime: number }> {
+    this.logger.log(`Testing connection for provider: ${providerId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.providers.test', { providerId })
+    );
+
+    return handleNatsResponse(response, 'Failed to test provider connection', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  // =====================================
+  // Room & Rate Mapping Management
+  // =====================================
+
+  async getRoomMappings(query: GetMappingsQueryDto): Promise<RoomMappingDto[]> {
+    this.logger.log(`Getting room mappings with query: ${JSON.stringify(query)}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('inventory.mappings.get', query)
+    );
+
+    return handleNatsResponse(response, 'Failed to get room mappings', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  async createRoomMapping(createMappingDto: CreateRoomMappingDto): Promise<RoomMappingDto> {
+    this.logger.log(`Creating room mapping for room: ${createMappingDto.internalRoomId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('inventory.mapping.upsert', { mapping: createMappingDto })
+    );
+
+    return handleNatsResponse(response, 'Failed to create room mapping', HttpStatus.BAD_REQUEST);
+  }
+
+  async updateRoomMapping(mappingId: string, updateMappingDto: UpdateRoomMappingDto): Promise<RoomMappingDto> {
+    this.logger.log(`Updating room mapping: ${mappingId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('inventory.mapping.update', {
+        mappingId,
+        ...updateMappingDto
+      })
+    );
+
+    return handleNatsResponse(response, 'Failed to update room mapping', HttpStatus.BAD_REQUEST);
+  }
+
+  async deleteRoomMapping(mappingId: string): Promise<{ message: string }> {
+    this.logger.log(`Deleting room mapping: ${mappingId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('inventory.mapping.delete', { mappingId })
+    );
+
+    return handleNatsResponse(response, 'Failed to delete room mapping', HttpStatus.BAD_REQUEST);
+  }
+
+  async getRateMappings(query: GetMappingsQueryDto): Promise<RateMappingDto[]> {
+    this.logger.log(`Getting rate mappings with query: ${JSON.stringify(query)}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('inventory.rate_mappings.get', query)
+    );
+
+    return handleNatsResponse(response, 'Failed to get rate mappings', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  async createRateMapping(createMappingDto: CreateRateMappingDto): Promise<RateMappingDto> {
+    this.logger.log(`Creating rate mapping for rate: ${createMappingDto.internalRateId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('inventory.rate_mapping.upsert', { mapping: createMappingDto })
+    );
+
+    return handleNatsResponse(response, 'Failed to create rate mapping', HttpStatus.BAD_REQUEST);
+  }
+
+  async updateRateMapping(mappingId: string, updateMappingDto: UpdateRateMappingDto): Promise<RateMappingDto> {
+    this.logger.log(`Updating rate mapping: ${mappingId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('inventory.rate_mapping.update', {
+        mappingId,
+        ...updateMappingDto
+      })
+    );
+
+    return handleNatsResponse(response, 'Failed to update rate mapping', HttpStatus.BAD_REQUEST);
+  }
+
+  async deleteRateMapping(mappingId: string): Promise<{ message: string }> {
+    this.logger.log(`Deleting rate mapping: ${mappingId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('inventory.rate_mapping.delete', { mappingId })
+    );
+
+    return handleNatsResponse(response, 'Failed to delete rate mapping', HttpStatus.BAD_REQUEST);
+  }
+
+  // =====================================
+  // Real-time Inventory Sync
+  // =====================================
+
+  async syncInventory(inventoryUpdateDto: InventoryUpdateDto): Promise<SyncResponseDto> {
+    this.logger.log(`Syncing inventory for room: ${inventoryUpdateDto.roomId} on ${inventoryUpdateDto.date}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('inventory.sync.trigger', inventoryUpdateDto)
+    );
+
+    return handleNatsResponse(response, 'Failed to trigger inventory sync', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  async syncBulkInventory(bulkInventoryDto: BulkInventoryUpdateDto): Promise<SyncResponseDto> {
+    this.logger.log(`Syncing bulk inventory from ${bulkInventoryDto.startDate} to ${bulkInventoryDto.endDate}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('inventory.sync.bulk', bulkInventoryDto)
+    );
+
+    return handleNatsResponse(response, 'Failed to trigger bulk inventory sync', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  async getSyncStatus(syncId: string): Promise<SyncStatusDto> {
+    this.logger.log(`Getting sync status for: ${syncId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('inventory.sync.status', { syncId })
+    );
+
+    return handleNatsResponse(response, 'Failed to get sync status', HttpStatus.NOT_FOUND);
+  }
+
+  async syncFromProvider(syncFromProviderDto: SyncFromProviderDto): Promise<SyncResponseDto> {
+    this.logger.log(`Syncing from provider: ${syncFromProviderDto.providerId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('inventory.sync.from_provider', syncFromProviderDto)
+    );
+
+    return handleNatsResponse(response, 'Failed to sync from provider', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  // =====================================
+  // Rate Management Sync
+  // =====================================
+
+  async syncRates(rateUpdateDto: RateUpdateDto): Promise<SyncResponseDto> {
+    this.logger.log(`Syncing rates for room: ${rateUpdateDto.roomId} on ${rateUpdateDto.date}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('rates.sync.trigger', rateUpdateDto)
+    );
+
+    return handleNatsResponse(response, 'Failed to trigger rate sync', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  async syncPromotions(promotionSyncDto: PromotionSyncDto): Promise<SyncResponseDto> {
+    this.logger.log(`Syncing promotion: ${promotionSyncDto.promotionCode}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('rates.promotions.sync', promotionSyncDto)
+    );
+
+    return handleNatsResponse(response, 'Failed to sync promotion', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  async syncDynamicRates(syncRequestDto: SyncRequestDto): Promise<SyncResponseDto> {
+    this.logger.log(`Syncing dynamic rates for hotel: ${syncRequestDto.hotelId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('rates.dynamic.sync', syncRequestDto)
+    );
+
+    return handleNatsResponse(response, 'Failed to sync dynamic rates', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  // =====================================
+  // Multi-Provider Operations
+  // =====================================
+
+  async executeFailover(executeFailoverDto: ExecuteFailoverDto): Promise<ProviderFailoverDto> {
+    this.logger.log(`Executing failover from provider: ${executeFailoverDto.sourceProviderId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.failover.execute', executeFailoverDto)
+    );
+
+    return handleNatsResponse(response, 'Failed to execute provider failover', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  async getProviderPerformance(query: GetProviderComparisonQueryDto): Promise<ProviderComparisonDto> {
+    this.logger.log(`Getting provider performance comparison`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.providers.performance', query)
+    );
+
+    return handleNatsResponse(response, 'Failed to get provider performance', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  async configureABTest(createABTestDto: CreateABTestDto): Promise<ABTestConfigurationDto> {
+    this.logger.log(`Configuring A/B test: ${createABTestDto.testName}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.abtest.create', createABTestDto)
+    );
+
+    return handleNatsResponse(response, 'Failed to configure A/B test', HttpStatus.BAD_REQUEST);
+  }
+
+  async getABTests(): Promise<ABTestConfigurationDto[]> {
+    this.logger.log(`Getting active A/B tests`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.abtest.list', {})
+    );
+
+    return handleNatsResponse(response, 'Failed to get A/B tests', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  async updateABTestStatus(testId: string, status: string): Promise<ABTestConfigurationDto> {
+    this.logger.log(`Updating A/B test status: ${testId} -> ${status}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.abtest.status', { testId, status })
+    );
+
+    return handleNatsResponse(response, 'Failed to update A/B test status', HttpStatus.BAD_REQUEST);
+  }
+
+  // =====================================
+  // Monitoring & Analytics
+  // =====================================
+
+  async getAnalyticsDashboard(query: GetAnalyticsQueryDto): Promise<AnalyticsDashboardDto> {
+    this.logger.log(`Getting analytics dashboard`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.analytics.dashboard', query)
+    );
+
+    return handleNatsResponse(response, 'Failed to get analytics dashboard', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  async getSyncHistory(query: GetSyncHistoryQueryDto): Promise<SyncHistoryListResponseDto> {
+    this.logger.log(`Getting sync history with query: ${JSON.stringify(query)}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('inventory.sync_history.get', query)
+    );
+
+    return handleNatsResponse(response, 'Failed to get sync history', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  async getAlerts(alertQuery: any): Promise<AlertDto[]> {
+    this.logger.log(`Getting alerts with query: ${JSON.stringify(alertQuery)}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.alerts.list', alertQuery)
+    );
+
+    return handleNatsResponse(response, 'Failed to get alerts', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  async acknowledgeAlert(alertId: string): Promise<AlertDto> {
+    this.logger.log(`Acknowledging alert: ${alertId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.alerts.acknowledge', { alertId })
+    );
+
+    return handleNatsResponse(response, 'Failed to acknowledge alert', HttpStatus.BAD_REQUEST);
+  }
+
+  async getRealTimeMetrics(metricsQuery: any): Promise<RealTimeMetricsDto> {
+    this.logger.log(`Getting real-time metrics`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.metrics.realtime', metricsQuery)
+    );
+
+    return handleNatsResponse(response, 'Failed to get real-time metrics', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  // =====================================
+  // Error Handling & Recovery
+  // =====================================
+
+  async retryFailedOperations(retryDto: RetryFailedOperationsDto): Promise<RetryResponseDto> {
+    this.logger.log(`Retrying ${retryDto.syncIds.length} failed operations`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.recovery.retry', retryDto)
+    );
+
+    return handleNatsResponse(response, 'Failed to queue retry operations', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  async getSyncErrors(query: GetErrorsQueryDto): Promise<ErrorListResponseDto> {
+    this.logger.log(`Getting sync errors with query: ${JSON.stringify(query)}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.errors.sync', query)
+    );
+
+    return handleNatsResponse(response, 'Failed to get sync errors', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  async getMappingErrors(errorQuery: any): Promise<MappingErrorDto[]> {
+    this.logger.log(`Getting mapping errors with query: ${JSON.stringify(errorQuery)}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.errors.mapping', errorQuery)
+    );
+
+    return handleNatsResponse(response, 'Failed to get mapping errors', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  async resolveError(resolveErrorDto: ResolveErrorDto): Promise<ErrorResolutionResponseDto> {
+    this.logger.log(`Resolving error: ${resolveErrorDto.errorId} with action: ${resolveErrorDto.action}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.errors.resolve', resolveErrorDto)
+    );
+
+    return handleNatsResponse(response, 'Failed to resolve error', HttpStatus.BAD_REQUEST);
+  }
+
+  async onModuleDestroy() {
+    await this.channelServiceClient.close();
+  }
+
+  /**
+   * Map channel service provider types to frontend-expected types
+   */
+  private mapProviderType(channelServiceType: string): string {
+    const typeMapping = {
+      'beds24': 'BEDS24',
+      'sirvoy': 'SITEMINDER', // Map Sirvoy to SiteMinder for frontend compatibility
+      'ezee_absolute': 'RATEGAIN', // Map eZee to RateGain for frontend compatibility
+      'cloudbeds': 'STAAH', // Map CloudBeds to STAAH for frontend compatibility
+      'booking_com_direct': 'BEDS24', // Map Booking.com to BEDS24 as fallback
+      'expedia_direct': 'BEDS24' // Map Expedia to BEDS24 as fallback
+    };
+
+    return typeMapping[channelServiceType] || 'BEDS24';
+  }
+}
