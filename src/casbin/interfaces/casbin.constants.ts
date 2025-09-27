@@ -93,6 +93,9 @@ export enum CasbinResource {
   GUEST_SERVICES_GUEST_APPROVAL = 'guest_services.guest_approval',
   GUEST_SERVICES_COORDINATION = 'guest_services.department_coordination',
   GUEST_SERVICES_PREFERENCES = 'guest_services.customer_preferences',
+
+  // Channel Management resources
+  CHANNEL_MANAGEMENT = 'channel_management',
 }
 
 export enum CasbinAction {
@@ -120,4 +123,6 @@ export enum CasbinAction {
   REQUEST_GUEST_APPROVAL = 'request_guest_approval',
   COORDINATE_DEPARTMENTS = 'coordinate_departments',
   VIEW_PREFERENCES = 'view_preferences',
+  // Channel Management actions
+  EXECUTE = 'execute',
 }
