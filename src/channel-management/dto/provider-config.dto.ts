@@ -16,6 +16,65 @@ export enum ProviderStatus {
   ERROR = 'ERROR'
 }
 
+// Provider Settings Configuration
+export class ProviderSettingsDto {
+  @IsEnum(['real-time', 'hourly', 'daily'])
+  @ApiProperty({
+    description: 'Sync frequency',
+    enum: ['real-time', 'hourly', 'daily'],
+    example: 'real-time'
+  })
+  syncFrequency: 'real-time' | 'hourly' | 'daily';
+
+  @IsBoolean()
+  @ApiProperty({ description: 'Enable automatic sync' })
+  autoSyncEnabled: boolean;
+
+  @IsBoolean()
+  @ApiProperty({ description: 'Enable rate sync' })
+  rateSyncEnabled: boolean;
+
+  @IsBoolean()
+  @ApiProperty({ description: 'Enable availability sync' })
+  availabilitySyncEnabled: boolean;
+
+  @IsBoolean()
+  @ApiProperty({ description: 'Enable booking sync' })
+  bookingSyncEnabled: boolean;
+
+  @IsBoolean()
+  @ApiProperty({ description: 'Enable webhook support' })
+  webhookEnabled: boolean;
+
+  @IsString()
+  @ApiProperty({ description: 'Timezone', example: 'Asia/Ho_Chi_Minh' })
+  timezone: string;
+
+  @IsString()
+  @ApiProperty({ description: 'Currency code', example: 'VND' })
+  currency: string;
+
+  @IsNumber()
+  @ApiProperty({ description: 'Default availability count', example: 50 })
+  defaultAvailability: number;
+
+  @IsEnum(['full', 'delta'])
+  @ApiProperty({
+    description: 'Rate update method',
+    enum: ['full', 'delta'],
+    example: 'delta'
+  })
+  rateUpdateMethod: 'full' | 'delta';
+
+  @IsEnum(['full', 'delta'])
+  @ApiProperty({
+    description: 'Availability update method',
+    enum: ['full', 'delta'],
+    example: 'delta'
+  })
+  availabilityUpdateMethod: 'full' | 'delta';
+}
+
 // Base provider credentials interface
 export class ProviderCredentialsDto {
   @IsString()
@@ -153,6 +212,10 @@ export class BookingComAccountDto {
   @ApiProperty({ description: 'Enable this OTA account' })
   enabled: boolean;
 
+  @IsEnum(['test', 'production'])
+  @ApiProperty({ description: 'Environment type', enum: ['test', 'production'] })
+  environment: 'test' | 'production';
+
   @IsOptional()
   @ApiPropertyOptional({ description: 'Last verification timestamp' })
   lastVerified?: Date;
@@ -180,6 +243,10 @@ export class ExpediaAccountDto {
   @ApiProperty({ description: 'Enable this OTA account' })
   enabled: boolean;
 
+  @IsEnum(['test', 'production'])
+  @ApiProperty({ description: 'Environment type', enum: ['test', 'production'] })
+  environment: 'test' | 'production';
+
   @IsOptional()
   @ApiPropertyOptional({ description: 'Last verification timestamp' })
   lastVerified?: Date;
@@ -203,6 +270,10 @@ export class AgodaAccountDto {
   @ApiProperty({ description: 'Enable this OTA account' })
   enabled: boolean;
 
+  @IsEnum(['test', 'production'])
+  @ApiProperty({ description: 'Environment type', enum: ['test', 'production'] })
+  environment: 'test' | 'production';
+
   @IsOptional()
   @ApiPropertyOptional({ description: 'Last verification timestamp' })
   lastVerified?: Date;
@@ -225,6 +296,10 @@ export class AirbnbAccountDto {
   @IsBoolean()
   @ApiProperty({ description: 'Enable this OTA account' })
   enabled: boolean;
+
+  @IsEnum(['test', 'production'])
+  @ApiProperty({ description: 'Environment type', enum: ['test', 'production'] })
+  environment: 'test' | 'production';
 
   @IsOptional()
   @ApiPropertyOptional({ description: 'Last verification timestamp' })
@@ -253,6 +328,10 @@ export class HotelsComAccountDto {
   @ApiProperty({ description: 'Enable this OTA account' })
   enabled: boolean;
 
+  @IsEnum(['test', 'production'])
+  @ApiProperty({ description: 'Environment type', enum: ['test', 'production'] })
+  environment: 'test' | 'production';
+
   @IsOptional()
   @ApiPropertyOptional({ description: 'Last verification timestamp' })
   lastVerified?: Date;
@@ -275,6 +354,10 @@ export class TripAdvisorAccountDto {
   @IsBoolean()
   @ApiProperty({ description: 'Enable this OTA account' })
   enabled: boolean;
+
+  @IsEnum(['test', 'production'])
+  @ApiProperty({ description: 'Environment type', enum: ['test', 'production'] })
+  environment: 'test' | 'production';
 
   @IsOptional()
   @ApiPropertyOptional({ description: 'Last verification timestamp' })
@@ -350,65 +433,6 @@ export class ChainConfigurationDto {
   @Type(() => OTAAccountsConfigDto)
   @ApiPropertyOptional({ description: 'Hotel-specific OTA account overrides' })
   hotelSpecificOtaAccounts?: OTAAccountsConfigDto;
-}
-
-// Provider Settings Configuration
-export class ProviderSettingsDto {
-  @IsEnum(['real-time', 'hourly', 'daily'])
-  @ApiProperty({
-    description: 'Sync frequency',
-    enum: ['real-time', 'hourly', 'daily'],
-    example: 'real-time'
-  })
-  syncFrequency: 'real-time' | 'hourly' | 'daily';
-
-  @IsBoolean()
-  @ApiProperty({ description: 'Enable automatic sync' })
-  autoSyncEnabled: boolean;
-
-  @IsBoolean()
-  @ApiProperty({ description: 'Enable rate sync' })
-  rateSyncEnabled: boolean;
-
-  @IsBoolean()
-  @ApiProperty({ description: 'Enable availability sync' })
-  availabilitySyncEnabled: boolean;
-
-  @IsBoolean()
-  @ApiProperty({ description: 'Enable booking sync' })
-  bookingSyncEnabled: boolean;
-
-  @IsBoolean()
-  @ApiProperty({ description: 'Enable webhook support' })
-  webhookEnabled: boolean;
-
-  @IsString()
-  @ApiProperty({ description: 'Timezone', example: 'Asia/Ho_Chi_Minh' })
-  timezone: string;
-
-  @IsString()
-  @ApiProperty({ description: 'Currency code', example: 'VND' })
-  currency: string;
-
-  @IsNumber()
-  @ApiProperty({ description: 'Default availability count', example: 50 })
-  defaultAvailability: number;
-
-  @IsEnum(['full', 'delta'])
-  @ApiProperty({
-    description: 'Rate update method',
-    enum: ['full', 'delta'],
-    example: 'delta'
-  })
-  rateUpdateMethod: 'full' | 'delta';
-
-  @IsEnum(['full', 'delta'])
-  @ApiProperty({
-    description: 'Availability update method',
-    enum: ['full', 'delta'],
-    example: 'delta'
-  })
-  availabilityUpdateMethod: 'full' | 'delta';
 }
 
 // Provider Endpoints Configuration
