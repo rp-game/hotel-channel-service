@@ -151,7 +151,7 @@ export class HotelChainsService {
       this.logger.log('Fetching all hotel chains with filters:', filters);
       
       const chains = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<HotelChain[]>, { [key: string]: string | number | boolean }>('hotel-chains.findAll', filters)
+        this.userClient.send<NatsResponse<HotelChain[]>, { [key: string]: string | number | boolean }>('hotel-chains.findAll', filters)
       );
 
       // Enrich with hotel count and basic stats
@@ -184,7 +184,7 @@ export class HotelChainsService {
       this.logger.log(`Fetching hotel chain with ID: ${id}`);
       
       const chain = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<HotelChain>, { id: string }>('hotel-chains.findOne', { id })
+        this.userClient.send<NatsResponse<HotelChain>, { id: string }>('hotel-chains.findOne', { id })
       );
 
       if (!chain?.data) {
@@ -227,7 +227,7 @@ export class HotelChainsService {
       }
 
       const chain = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<HotelChain>, any>('hotel-chains.create', createHotelChainDto)
+        this.userClient.send<NatsResponse<HotelChain>, any>('hotel-chains.create', createHotelChainDto)
       );
 
       // Initialize default brand standards
@@ -248,7 +248,7 @@ export class HotelChainsService {
       this.logger.log(`Updating hotel chain ${id}:`, updateHotelChainDto);
 
       const chain = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<HotelChain>, { id: string; [key: string]: any }>('hotel-chains.update', { id, ...updateHotelChainDto })
+        this.userClient.send<NatsResponse<HotelChain>, { id: string; updateDto: any }>('hotel-chains.update', { id, updateDto: updateHotelChainDto })
       );
 
       this.logger.log(`Hotel chain ${id} updated successfully`);
@@ -270,7 +270,7 @@ export class HotelChainsService {
       }
 
       const result = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<{ success: boolean; message: string }>, { id: string }>('hotel-chains.delete', { id })
+        this.userClient.send<NatsResponse<{ success: boolean; message: string }>, { id: string }>('hotel-chains.remove', { id })
       );
 
       this.logger.log(`Hotel chain ${id} deleted successfully`);
@@ -460,7 +460,7 @@ export class HotelChainsService {
       this.logger.log(`Setting brand standards for chain ${chainId}:`, standards);
 
       const updatedStandards = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<BrandStandards>, { chainId: string; standards: any }>('hotel-chains.standards.update', { chainId, standards })
+        this.userClient.send<NatsResponse<BrandStandards>, { chainId: string; standards: any }>('hotel-chains.setBrandStandards', { chainId, standards })
       );
 
       // Apply standards to all hotels in chain
@@ -479,7 +479,7 @@ export class HotelChainsService {
       this.logger.log(`Fetching brand standards for chain ${chainId}`);
 
       const standards = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<BrandStandards>, { chainId: string }>('hotel-chains.standards.get', { chainId })
+        this.userClient.send<NatsResponse<BrandStandards>, { chainId: string }>('hotel-chains.getBrandStandards', { chainId })
       );
 
       return standards?.data || null;
@@ -495,7 +495,7 @@ export class HotelChainsService {
 
       // Get chain information to determine tenant
       const chain = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<HotelChain>, { id: string }>('hotel-chains.findOne', { id: chainId })
+        this.userClient.send<NatsResponse<HotelChain>, { id: string }>('hotel-chains.findOne', { id: chainId })
       );
 
       if (!chain?.data || !chain.data.tenantId) {
@@ -609,7 +609,7 @@ export class HotelChainsService {
       
       // Get chain information to determine tenant
       const chain = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<HotelChain>, { id: string }>('hotel-chains.findOne', { id: chainId })
+        this.userClient.send<NatsResponse<HotelChain>, { id: string }>('hotel-chains.findOne', { id: chainId })
       );
 
       if (!chain?.data || !chain.data.tenantId) {
