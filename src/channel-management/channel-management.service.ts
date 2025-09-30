@@ -1,4 +1,4 @@
-import { Injectable, Logger, HttpStatus } from '@nestjs/common';
+import { Injectable, Logger, HttpStatus, HttpException } from '@nestjs/common';
 import { ClientProxy, ClientProxyFactory, Transport } from '@nestjs/microservices';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
@@ -100,7 +100,7 @@ export class ChannelManagementService {
     const response = await firstValueFrom(
       this.channelServiceClient.send('channel.providers.update', {
         providerId,
-        ...updateProviderDto
+        updates: updateProviderDto
       })
     );
 
@@ -475,5 +475,124 @@ export class ChannelManagementService {
     };
 
     return typeMapping[channelServiceType] || 'BEDS24';
+  }
+
+  // ========== OTA ACCOUNT MANAGEMENT ==========
+
+  async getOTAAccounts(query: any): Promise<any[]> {
+    try {
+      const response = await firstValueFrom(
+        this.channelServiceClient.send('channel.ota.accounts.list', query)
+      );
+      return handleNatsResponse(response);
+    } catch (error) {
+      this.logger.error('Failed to get OTA accounts', error);
+      throw new HttpException('Failed to get OTA accounts', HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+  }
+
+  async configureOTAAccount(otaName: string, config: any): Promise<any> {
+    try {
+      const payload = { otaName, ...config };
+      const response = await firstValueFrom(
+        this.channelServiceClient.send('channel.ota.accounts.configure', payload)
+      );
+      return handleNatsResponse(response);
+    } catch (error) {
+      this.logger.error('Failed to configure OTA account', error);
+      throw new HttpException('Failed to configure OTA account', HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+  }
+
+  async testOTAConnection(otaName: string, config: any): Promise<any> {
+    try {
+      const payload = { otaName, ...config };
+      const response = await firstValueFrom(
+        this.channelServiceClient.send('channel.ota.accounts.test', payload)
+      );
+      return handleNatsResponse(response);
+    } catch (error) {
+      this.logger.error('Failed to test OTA connection', error);
+      throw new HttpException('Failed to test OTA connection', HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+  }
+
+  async disableOTAAccount(otaName: string, query: any): Promise<any> {
+    try {
+      const payload = { otaName, ...query };
+      const response = await firstValueFrom(
+        this.channelServiceClient.send('channel.ota.accounts.disable', payload)
+      );
+      return handleNatsResponse(response);
+    } catch (error) {
+      this.logger.error('Failed to disable OTA account', error);
+      throw new HttpException('Failed to disable OTA account', HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+  }
+
+  // ========== CHAIN CONFIGURATION MANAGEMENT ==========
+
+  async getChainConfiguration(chainId: string): Promise<any> {
+    try {
+      const response = await firstValueFrom(
+        this.channelServiceClient.send('channel.chains.config.get', { chainId })
+      );
+      return handleNatsResponse(response);
+    } catch (error) {
+      this.logger.error('Failed to get chain configuration', error);
+      throw new HttpException('Failed to get chain configuration', HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+  }
+
+  async updateChainConfiguration(chainId: string, configuration: any): Promise<any> {
+    try {
+      const payload = { chainId, configuration };
+      const response = await firstValueFrom(
+        this.channelServiceClient.send('channel.chains.config.update', payload)
+      );
+      return handleNatsResponse(response);
+    } catch (error) {
+      this.logger.error('Failed to update chain configuration', error);
+      throw new HttpException('Failed to update chain configuration', HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+  }
+
+  async applyChainToHotel(chainId: string, config: any): Promise<any> {
+    try {
+      const payload = { chainId, ...config };
+      const response = await firstValueFrom(
+        this.channelServiceClient.send('channel.chains.apply', payload)
+      );
+      return handleNatsResponse(response);
+    } catch (error) {
+      this.logger.error('Failed to apply chain to hotel', error);
+      throw new HttpException('Failed to apply chain to hotel', HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+  }
+
+  async getChainHotelsConfiguration(chainId: string, options: any = {}): Promise<any[]> {
+    try {
+      const payload = { chainId, ...options };
+      const response = await firstValueFrom(
+        this.channelServiceClient.send('channel.chains.hotels.list', payload)
+      );
+      return handleNatsResponse(response);
+    } catch (error) {
+      this.logger.error('Failed to get chain hotels configuration', error);
+      throw new HttpException('Failed to get chain hotels configuration', HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+  }
+
+  async syncChainToHotels(chainId: string, config: any): Promise<any> {
+    try {
+      const payload = { chainId, ...config };
+      const response = await firstValueFrom(
+        this.channelServiceClient.send('channel.chains.sync', payload)
+      );
+      return handleNatsResponse(response);
+    } catch (error) {
+      this.logger.error('Failed to sync chain to hotels', error);
+      throw new HttpException('Failed to sync chain to hotels', HttpStatus.INTERNAL_SERVER_ERROR);
+    }
   }
 }

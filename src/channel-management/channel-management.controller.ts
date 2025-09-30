@@ -80,7 +80,21 @@ import {
   CreateABTestDto,
   ProviderComparisonDto,
   GetProviderComparisonQueryDto,
-  LoadBalancingConfigDto
+  LoadBalancingConfigDto,
+
+  // OTA Management DTOs
+  OTAAccountConfigurationDto,
+  ConfigureOTAAccountDto,
+  TestOTAConnectionDto,
+  OTAConnectionTestDto,
+
+  // Chain Management DTOs
+  ChainChannelConfigurationDto,
+  UpdateChainConfigurationDto,
+  ApplyChainConfigDto,
+  ChainHotelConfigurationDto,
+  SyncChainConfigDto,
+  ChainSyncResponseDto
 } from './dto';
 
 @ApiTags('channel-management')
@@ -898,5 +912,226 @@ export class ChannelManagementController {
     @Body() resolveErrorDto: ResolveErrorDto
   ): Promise<ErrorResolutionResponseDto> {
     return this.channelManagementService.resolveError(resolveErrorDto);
+  }
+
+  // =====================================
+  // OTA Account Management
+  // =====================================
+
+  @Get('ota-accounts')
+  @ApiOperation({
+    summary: 'Get all OTA account configurations',
+    description: 'Retrieve OTA account configurations for all providers or specific provider'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns OTA account configurations',
+    type: [OTAAccountConfigurationDto]
+  })
+  @ApiQuery({ name: 'providerId', required: false, description: 'Filter by provider ID' })
+  @ApiQuery({ name: 'otaName', required: false, description: 'Filter by OTA name' })
+  @ApiQuery({ name: 'enabled', required: false, description: 'Filter by enabled status' })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.READ)
+  async getOTAAccounts(
+    @Query('providerId') providerId?: string,
+    @Query('otaName') otaName?: string,
+    @Query('enabled') enabled?: boolean,
+    @Req() req?: any
+  ): Promise<OTAAccountConfigurationDto[]> {
+    const query = {
+      providerId,
+      otaName,
+      enabled,
+      tenantId: req.user?.tenantId,
+      hotelId: req.user?.hotelId
+    };
+    return this.channelManagementService.getOTAAccounts(query);
+  }
+
+  @Put('ota-accounts/:otaName')
+  @ApiOperation({
+    summary: 'Configure OTA account for a provider',
+    description: 'Configure or update OTA account settings for a specific provider and OTA'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'OTA account configured successfully',
+    type: OTAAccountConfigurationDto
+  })
+  @ApiParam({ name: 'otaName', description: 'OTA name (booking_com, expedia, agoda, etc.)' })
+  @ApiBody({ type: ConfigureOTAAccountDto })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.UPDATE)
+  async configureOTAAccount(
+    @Param('otaName') otaName: string,
+    @Body() configureOTADto: ConfigureOTAAccountDto,
+    @Req() req: any
+  ): Promise<OTAAccountConfigurationDto> {
+    if (!configureOTADto.tenant_id && req.user?.tenantId) {
+      configureOTADto.tenant_id = req.user.tenantId;
+    }
+    if (!configureOTADto.hotel_id && req.user?.hotelId) {
+      configureOTADto.hotel_id = req.user.hotelId;
+    }
+    return this.channelManagementService.configureOTAAccount(otaName, configureOTADto);
+  }
+
+  @Post('ota-accounts/:otaName/test')
+  @ApiOperation({
+    summary: 'Test OTA account connection',
+    description: 'Test connectivity and credentials for a specific OTA account'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns OTA connection test results',
+    type: OTAConnectionTestDto
+  })
+  @ApiParam({ name: 'otaName', description: 'OTA name' })
+  @ApiBody({ type: TestOTAConnectionDto })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.EXECUTE)
+  async testOTAConnection(
+    @Param('otaName') otaName: string,
+    @Body() testOTADto: TestOTAConnectionDto,
+    @Req() req: any
+  ): Promise<OTAConnectionTestDto> {
+    if (!testOTADto.tenant_id && req.user?.tenantId) {
+      testOTADto.tenant_id = req.user.tenantId;
+    }
+    if (!testOTADto.hotel_id && req.user?.hotelId) {
+      testOTADto.hotel_id = req.user.hotelId;
+    }
+    return this.channelManagementService.testOTAConnection(otaName, testOTADto);
+  }
+
+  @Delete('ota-accounts/:otaName')
+  @ApiOperation({
+    summary: 'Disable OTA account',
+    description: 'Disable and remove OTA account configuration'
+  })
+  @ApiResponse({ status: 200, description: 'OTA account disabled successfully' })
+  @ApiParam({ name: 'otaName', description: 'OTA name' })
+  @ApiQuery({ name: 'providerId', required: true, description: 'Provider ID' })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.DELETE)
+  async disableOTAAccount(
+    @Param('otaName') otaName: string,
+    @Query('providerId', ParseUUIDPipe) providerId: string,
+    @Req() req: any
+  ): Promise<{ message: string }> {
+    const query = {
+      providerId,
+      tenantId: req.user?.tenantId,
+      hotelId: req.user?.hotelId
+    };
+    return this.channelManagementService.disableOTAAccount(otaName, query);
+  }
+
+  // =====================================
+  // Hotel Chain Configuration
+  // =====================================
+
+  @Get('chains/:chainId/configuration')
+  @ApiOperation({
+    summary: 'Get chain-level channel configuration',
+    description: 'Retrieve channel provider configuration templates for a hotel chain'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns chain channel configuration',
+    type: ChainChannelConfigurationDto
+  })
+  @ApiParam({ name: 'chainId', description: 'Hotel Chain ID' })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.READ)
+  async getChainConfiguration(
+    @Param('chainId', ParseUUIDPipe) chainId: string
+  ): Promise<ChainChannelConfigurationDto> {
+    return this.channelManagementService.getChainConfiguration(chainId);
+  }
+
+  @Put('chains/:chainId/configuration')
+  @ApiOperation({
+    summary: 'Update chain-level channel configuration',
+    description: 'Update channel provider configuration templates for a hotel chain'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Chain configuration updated successfully',
+    type: ChainChannelConfigurationDto
+  })
+  @ApiParam({ name: 'chainId', description: 'Hotel Chain ID' })
+  @ApiBody({ type: UpdateChainConfigurationDto })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.UPDATE)
+  async updateChainConfiguration(
+    @Param('chainId', ParseUUIDPipe) chainId: string,
+    @Body() updateChainDto: UpdateChainConfigurationDto
+  ): Promise<ChainChannelConfigurationDto> {
+    return this.channelManagementService.updateChainConfiguration(chainId, updateChainDto);
+  }
+
+  @Post('chains/:chainId/apply-to-hotel')
+  @ApiOperation({
+    summary: 'Apply chain configuration to hotel',
+    description: 'Apply chain-level channel configuration template to a specific hotel'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Chain configuration applied to hotel successfully',
+    type: ProviderConfigurationDto
+  })
+  @ApiParam({ name: 'chainId', description: 'Hotel Chain ID' })
+  @ApiBody({ type: ApplyChainConfigDto })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.CREATE)
+  async applyChainToHotel(
+    @Param('chainId', ParseUUIDPipe) chainId: string,
+    @Body() applyChainDto: ApplyChainConfigDto
+  ): Promise<ProviderConfigurationDto> {
+    return this.channelManagementService.applyChainToHotel(chainId, applyChainDto);
+  }
+
+  @Get('chains/:chainId/hotels')
+  @ApiOperation({
+    summary: 'Get chain hotels with channel configurations',
+    description: 'Get all hotels in a chain with their channel provider configurations'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns chain hotels with configurations',
+    type: [ChainHotelConfigurationDto]
+  })
+  @ApiParam({ name: 'chainId', description: 'Hotel Chain ID' })
+  @ApiQuery({ name: 'includeInactive', required: false, description: 'Include inactive hotels' })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.READ)
+  async getChainHotelsConfiguration(
+    @Param('chainId', ParseUUIDPipe) chainId: string,
+    @Query('includeInactive') includeInactive?: boolean
+  ): Promise<ChainHotelConfigurationDto[]> {
+    return this.channelManagementService.getChainHotelsConfiguration(chainId, { includeInactive });
+  }
+
+  @Post('chains/:chainId/sync-to-hotels')
+  @ApiOperation({
+    summary: 'Sync chain configuration to all hotels',
+    description: 'Apply updated chain configuration to all hotels in the chain'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Chain configuration synced to hotels successfully',
+    type: ChainSyncResponseDto
+  })
+  @ApiParam({ name: 'chainId', description: 'Hotel Chain ID' })
+  @ApiBody({ type: SyncChainConfigDto })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.EXECUTE)
+  async syncChainToHotels(
+    @Param('chainId', ParseUUIDPipe) chainId: string,
+    @Body() syncChainDto: SyncChainConfigDto
+  ): Promise<ChainSyncResponseDto> {
+    return this.channelManagementService.syncChainToHotels(chainId, syncChainDto);
   }
 }
