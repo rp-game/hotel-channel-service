@@ -163,3 +163,18 @@ export class GetChainPaymentGatewaysQueryDto extends BasePaymentQueryDto {
 }
 
 export class GetPaymentSettingsQueryDto extends BasePaymentQueryDto {}
+
+// Offline Payment Query DTOs
+export class GetOfflinePaymentsQueryDto extends BasePaymentQueryDto {
+  @ApiPropertyOptional({ description: 'Filter by booking ID' })
+  @IsOptional()
+  @IsUUID()
+  bookingId?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by payment status' })
+  @IsOptional()
+  @IsEnum(['PENDING', 'CONFIRMED', 'REJECTED'])
+  status?: string;
+}
+
+export class GetOfflinePaymentQueryDto extends BasePaymentQueryDto {}

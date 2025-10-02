@@ -221,3 +221,63 @@ export class PaymentSettingsRequestDto {
   @Min(0)
   minimumPaymentAmount?: number;
 }
+
+// Offline Payment DTOs
+export enum OfflinePaymentMethod {
+  CASH = 'CASH',
+  BANK_TRANSFER = 'BANK_TRANSFER',
+}
+
+export class CreateOfflinePaymentDto {
+  @ApiPropertyOptional({ description: 'Payment ID (optional - will be created if not provided)' })
+  @IsOptional()
+  @IsUUID()
+  paymentId?: string;
+
+  @ApiProperty({ description: 'Booking ID' })
+  @IsUUID()
+  bookingId: string;
+
+  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @IsOptional()
+  @IsUUID()
+  tenantId?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+
+  @ApiProperty({ description: 'Payment method', enum: OfflinePaymentMethod })
+  @IsEnum(OfflinePaymentMethod)
+  method: OfflinePaymentMethod;
+
+  @ApiProperty({ description: 'Payment amount' })
+  @IsNumber()
+  @Min(0.01)
+  amount: number;
+
+  @ApiProperty({ description: 'Currency code' })
+  @IsString()
+  currency: string;
+
+  @ApiPropertyOptional({ description: 'Bank transaction reference number (for BANK_TRANSFER)' })
+  @IsOptional()
+  @IsString()
+  referenceNumber?: string;
+
+  @ApiPropertyOptional({ description: 'Receipt number' })
+  @IsOptional()
+  @IsString()
+  receiptNumber?: string;
+
+  @ApiPropertyOptional({ description: 'Additional notes' })
+  @IsOptional()
+  @IsString()
+  notes?: string;
+
+  @ApiPropertyOptional({ description: 'Staff ID who recorded the payment' })
+  @IsOptional()
+  @IsUUID()
+  receivedBy?: string;
+}
