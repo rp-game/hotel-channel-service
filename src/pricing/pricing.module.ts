@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { CasbinModule } from '../casbin/casbin.module';
 import { PricingController } from './pricing.controller';
+import { RatePlansController } from './rate-plans.controller';
 import { PricingService } from './pricing.service';
 
 @Module({
@@ -17,7 +18,7 @@ import { PricingService } from './pricing.service';
     ]),
     CasbinModule.register()
   ],
-  controllers: [PricingController],
+  controllers: [PricingController, RatePlansController],
   providers: [PricingService],
   exports: [PricingService], // Export PricingService for use in other modules
 })
