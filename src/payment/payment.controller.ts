@@ -17,6 +17,7 @@ import {
   CreateManualInvoiceDto,
   UpdateGatewayDto,
   PaymentSettingsRequestDto,
+  CreateOfflinePaymentDto,
 } from './dto/payment-request.dto';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { PaymentService } from './payment.service';
@@ -37,6 +38,8 @@ import {
   GetHotelPaymentGatewaysQueryDto,
   GetChainPaymentGatewaysQueryDto,
   GetPaymentSettingsQueryDto,
+  GetOfflinePaymentsQueryDto,
+  GetOfflinePaymentQueryDto,
 } from './dto/payment-query.dto';
 import {
   CreatePaymentInvoiceResponseDto,
@@ -54,6 +57,8 @@ import {
   TestGatewayResponseDto,
   PaymentSettingsResponseDto,
   UpdateSettingsResponseDto,
+  OfflinePaymentResponseDto,
+  OfflinePaymentListResponseDto,
 } from './dto/payment-response.dto';
 
 @ApiTags('Payment')
@@ -381,6 +386,44 @@ export class PaymentController {
     const { tenantId } = this.getTenantAndHotelId(req, settingsData);
     const response = await this.paymentService.updatePaymentSettings({ ...settingsData, tenantId });
     return handleNatsResponse(response, 'Failed to update payment settings', HttpStatus.BAD_REQUEST);
+  }
+
+  // Offline Payments (Manual Payment Recording)
+  @Post('offline-payments')
+  @ApiOperation({ summary: 'Create offline payment (cash/bank transfer)' })
+  @ApiResponse({ status: 201, description: 'Offline payment recorded successfully', type: OfflinePaymentResponseDto })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.CREATE)
+  async createOfflinePayment(@Body() paymentData: CreateOfflinePaymentDto, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, paymentData);
+    const response = await this.paymentService.createOfflinePayment({ ...paymentData, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to create offline payment', HttpStatus.BAD_REQUEST);
+  }
+
+  @Get('offline-payments')
+  @ApiOperation({ summary: 'Get offline payments' })
+  @ApiQuery({ name: 'bookingId', required: false })
+  @ApiQuery({ name: 'tenantId', required: false })
+  @ApiQuery({ name: 'hotelId', required: false })
+  @ApiQuery({ name: 'status', required: false })
+  @ApiResponse({ status: 200, description: 'List of offline payments', type: OfflinePaymentListResponseDto })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.READ)
+  async getOfflinePayments(@Query() query: GetOfflinePaymentsQueryDto, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    const response = await this.paymentService.getOfflinePayments({ ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get offline payments', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  @Get('offline-payments/:id')
+  @ApiOperation({ summary: 'Get offline payment by ID' })
+  @ApiParam({ name: 'id', description: 'Offline payment ID' })
+  @ApiResponse({ status: 200, description: 'Offline payment details', type: OfflinePaymentResponseDto })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.READ)
+  async getOfflinePaymentById(@Param('id', ParseUUIDPipe) id: string, @Query() query: GetOfflinePaymentQueryDto, @Req() req: any) {
+    const response = await this.paymentService.getOfflinePaymentById(id);
+    return handleNatsResponse(response, 'Offline payment not found', HttpStatus.NOT_FOUND);
   }
 }
 

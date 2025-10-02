@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class PaymentBaseResponseDto {
   @ApiProperty({ description: 'Response status' })
@@ -278,4 +278,71 @@ export class UpdateSettingsResponseDto extends PaymentBaseResponseDto {
 export class CreateManualInvoiceResponseDto extends PaymentBaseResponseDto {
   @ApiProperty({ type: PaymentInvoiceDto, description: 'Created manual invoice data' })
   data: PaymentInvoiceDto;
+}
+
+// Offline Payment Response DTOs
+export enum OfflinePaymentStatus {
+  PENDING = 'PENDING',
+  CONFIRMED = 'CONFIRMED',
+  REJECTED = 'REJECTED',
+}
+
+export class OfflinePaymentDto {
+  @ApiProperty({ description: 'Offline payment ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Payment ID' })
+  paymentId: string;
+
+  @ApiProperty({ description: 'Booking ID' })
+  bookingId: string;
+
+  @ApiProperty({ description: 'Payment method', enum: ['CASH', 'BANK_TRANSFER'] })
+  method: string;
+
+  @ApiProperty({ description: 'Payment amount' })
+  amount: number;
+
+  @ApiProperty({ description: 'Currency code' })
+  currency: string;
+
+  @ApiProperty({ description: 'Payment status', enum: OfflinePaymentStatus })
+  status: OfflinePaymentStatus;
+
+  @ApiPropertyOptional({ description: 'Bank transaction reference' })
+  referenceNumber?: string;
+
+  @ApiPropertyOptional({ description: 'Receipt number' })
+  receiptNumber?: string;
+
+  @ApiPropertyOptional({ description: 'Date received' })
+  receivedAt?: string;
+
+  @ApiPropertyOptional({ description: 'Received by user ID' })
+  receivedBy?: string;
+
+  @ApiPropertyOptional({ description: 'Date confirmed' })
+  confirmedAt?: string;
+
+  @ApiPropertyOptional({ description: 'Confirmed by user ID' })
+  confirmedBy?: string;
+
+  @ApiPropertyOptional({ description: 'Notes' })
+  notes?: string;
+
+  @ApiProperty({ description: 'Created date' })
+  createdAt: string;
+
+  @ApiProperty({ description: 'Updated date' })
+  updatedAt: string;
+}
+
+export class OfflinePaymentResponseDto extends PaymentBaseResponseDto {
+  @ApiProperty({ type: OfflinePaymentDto, description: 'Offline payment data' })
+  data: OfflinePaymentDto;
+}
+
+export class OfflinePaymentListResponseDto extends PaymentBaseResponseDto {
+  @ApiProperty({ type: [OfflinePaymentDto], description: 'List of offline payments' })
+  data: OfflinePaymentDto[];
 }

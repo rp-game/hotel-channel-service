@@ -404,4 +404,73 @@ export class PaymentService {
       throw error;
     }
   }
+
+  // Offline Payments
+  async createOfflinePayment(paymentData: {
+    paymentId?: string; // Optional - will be created if not provided
+    bookingId: string;
+    tenantId: string;
+    hotelId: string;
+    method: string;
+    amount: number;
+    currency: string;
+    referenceNumber?: string;
+    receiptNumber?: string;
+    notes?: string;
+    receivedBy?: string;
+  }) {
+    try {
+      const result = await firstValueFrom(
+        this.paymentClient.send<NatsResponse<OfflinePayment>, typeof paymentData>('offline-payment.create', paymentData),
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to create offline payment: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
+  async getOfflinePayments(params: { bookingId?: string; tenantId: string; hotelId: string; status?: string }) {
+    try {
+      const result = await firstValueFrom(
+        this.paymentClient.send<NatsResponse<OfflinePayment[]>, typeof params>('offline-payment.find', params),
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to get offline payments: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
+  async getOfflinePaymentById(id: string) {
+    try {
+      const result = await firstValueFrom(
+        this.paymentClient.send<NatsResponse<OfflinePayment>, { id: string }>('offline-payment.findById', { id }),
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to get offline payment by ID: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+}
+
+// Offline Payment Interface
+export interface OfflinePayment {
+  id: string;
+  paymentId: string;
+  bookingId: string;
+  method: string;
+  amount: number;
+  currency: string;
+  status: string;
+  referenceNumber?: string;
+  receiptNumber?: string;
+  receivedAt?: string;
+  receivedBy?: string;
+  confirmedAt?: string;
+  confirmedBy?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
 }
