@@ -1,0 +1,231 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  HttpStatus,
+  HttpException,
+  Inject
+} from '@nestjs/common';
+import { ClientProxy } from '@nestjs/microservices';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam } from '@nestjs/swagger';
+import { firstValueFrom } from 'rxjs';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { CasbinAuthorizationGuard as CasbinGuard } from '../casbin/guards/casbin-authorization.guard';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
+import {
+  RatePlanResponseDto,
+  ChannelRateMappingResponseDto,
+  CalculatePriceResponseDto,
+  CreateRatePlanDto,
+  UpdateRatePlanDto,
+  CreateChannelMappingDto,
+} from './dto';
+
+@ApiTags('Pricing - Rate Plans')
+@Controller('pricing/rate-plans')
+@UseGuards(JwtAuthGuard, CasbinGuard)
+export class RatePlansController {
+  private readonly logger = new (require('@nestjs/common').Logger)(RatePlansController.name);
+
+  constructor(
+    @Inject('PRICING_SERVICE') private readonly pricingClient: ClientProxy,
+  ) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Get all rate plans for a hotel' })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Rate plans retrieved successfully',
+    type: [RatePlanResponseDto],
+  })
+  @ApiResponse({ status: 400, description: 'Invalid request parameters' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
+  async findAll(
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+  ): Promise<RatePlanResponseDto[]> {
+    this.logger.log(`Getting rate plans for hotel: ${hotelId}`);
+
+    if (!tenantId || !hotelId) {
+      throw new HttpException('tenantId and hotelId are required', HttpStatus.BAD_REQUEST);
+    }
+
+    const response = await firstValueFrom(
+      this.pricingClient.send('pricing.rate-plan.list', { tenantId, hotelId }),
+    );
+
+    return handleNatsResponse(response, 'Failed to get rate plans', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  @Post()
+  @ApiOperation({ summary: 'Create a new rate plan' })
+  @ApiResponse({
+    status: 201,
+    description: 'Rate plan created successfully',
+    type: RatePlanResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Invalid input data or validation failed' })
+  async create(@Body() dto: CreateRatePlanDto): Promise<RatePlanResponseDto> {
+    this.logger.log(`Creating rate plan: ${dto.name}`);
+
+    const response = await firstValueFrom(
+      this.pricingClient.send('pricing.rate-plan.create', dto),
+    );
+
+    return handleNatsResponse(response, 'Failed to create rate plan', HttpStatus.BAD_REQUEST);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get rate plan by ID with details' })
+  @ApiParam({ name: 'id', description: 'Rate plan ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Rate plan retrieved successfully',
+    type: RatePlanResponseDto,
+  })
+  @ApiResponse({ status: 404, description: 'Rate plan not found' })
+  async findById(@Param('id') id: string): Promise<RatePlanResponseDto> {
+    this.logger.log(`Getting rate plan: ${id}`);
+
+    const response = await firstValueFrom(
+      this.pricingClient.send('pricing.rate-plan.get', { id }),
+    );
+
+    return handleNatsResponse(response, 'Failed to get rate plan', HttpStatus.NOT_FOUND);
+  }
+
+  @Put(':id')
+  @ApiOperation({ summary: 'Update a rate plan' })
+  @ApiParam({ name: 'id', description: 'Rate plan ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Rate plan updated successfully',
+    type: RatePlanResponseDto,
+  })
+  @ApiResponse({ status: 404, description: 'Rate plan not found' })
+  @ApiResponse({ status: 400, description: 'Invalid input data' })
+  async update(
+    @Param('id') id: string,
+    @Body() dto: UpdateRatePlanDto,
+  ): Promise<RatePlanResponseDto> {
+    this.logger.log(`Updating rate plan: ${id}`);
+
+    const response = await firstValueFrom(
+      this.pricingClient.send('pricing.rate-plan.update', { id, dto }),
+    );
+
+    return handleNatsResponse(response, 'Failed to update rate plan', HttpStatus.BAD_REQUEST);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete rate plan (soft delete)' })
+  @ApiParam({ name: 'id', description: 'Rate plan ID' })
+  @ApiResponse({ status: 200, description: 'Rate plan deleted successfully' })
+  @ApiResponse({ status: 400, description: 'Cannot delete rate plan - in use' })
+  @ApiResponse({ status: 404, description: 'Rate plan not found' })
+  async delete(@Param('id') id: string): Promise<{ message: string }> {
+    this.logger.log(`Deleting rate plan: ${id}`);
+
+    const response = await firstValueFrom(
+      this.pricingClient.send('pricing.rate-plan.delete', { id }),
+    );
+
+    handleNatsResponse(response, 'Failed to delete rate plan', HttpStatus.BAD_REQUEST);
+
+    return { message: 'Rate plan deleted successfully' };
+  }
+
+  @Get(':id/channel-mappings')
+  @ApiOperation({ summary: 'Get all channel mappings for a rate plan' })
+  @ApiParam({ name: 'id', description: 'Rate plan ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Channel mappings retrieved successfully',
+    type: [ChannelRateMappingResponseDto],
+  })
+  async getChannelMappings(@Param('id') id: string): Promise<ChannelRateMappingResponseDto[]> {
+    this.logger.log(`Getting channel mappings for rate plan: ${id}`);
+
+    const response = await firstValueFrom(
+      this.pricingClient.send('pricing.rate-plan.get-channel-mappings', { ratePlanId: id }),
+    );
+
+    return handleNatsResponse(response, 'Failed to get channel mappings', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  @Post(':id/channel-mappings')
+  @ApiOperation({ summary: 'Add channel mapping to rate plan' })
+  @ApiParam({ name: 'id', description: 'Rate plan ID' })
+  @ApiResponse({
+    status: 201,
+    description: 'Channel mapping created successfully',
+    type: ChannelRateMappingResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Mapping already exists or invalid data' })
+  async addChannelMapping(
+    @Param('id') id: string,
+    @Body() dto: CreateChannelMappingDto,
+  ): Promise<ChannelRateMappingResponseDto> {
+    this.logger.log(`Adding channel mapping to rate plan: ${id}`);
+
+    const response = await firstValueFrom(
+      this.pricingClient.send('pricing.rate-plan.add-channel-mapping', { ratePlanId: id, dto }),
+    );
+
+    return handleNatsResponse(response, 'Failed to add channel mapping', HttpStatus.BAD_REQUEST);
+  }
+
+  @Delete('channel-mappings/:mappingId')
+  @ApiOperation({ summary: 'Remove channel mapping' })
+  @ApiParam({ name: 'mappingId', description: 'Channel mapping ID' })
+  @ApiResponse({ status: 200, description: 'Channel mapping removed successfully' })
+  @ApiResponse({ status: 404, description: 'Channel mapping not found' })
+  async removeChannelMapping(@Param('mappingId') mappingId: string): Promise<{ message: string }> {
+    this.logger.log(`Removing channel mapping: ${mappingId}`);
+
+    const response = await firstValueFrom(
+      this.pricingClient.send('pricing.rate-plan.remove-channel-mapping', { mappingId }),
+    );
+
+    handleNatsResponse(response, 'Failed to remove channel mapping', HttpStatus.NOT_FOUND);
+
+    return { message: 'Channel mapping removed successfully' };
+  }
+
+  @Get(':id/calculate-price')
+  @ApiOperation({ summary: 'Calculate derived price for a rate plan' })
+  @ApiParam({ name: 'id', description: 'Rate plan ID' })
+  @ApiQuery({ name: 'basePrice', required: true, type: Number, description: 'Base price to calculate from' })
+  @ApiResponse({
+    status: 200,
+    description: 'Price calculated successfully',
+    type: CalculatePriceResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Invalid basePrice parameter' })
+  @ApiResponse({ status: 404, description: 'Rate plan not found' })
+  async calculatePrice(
+    @Param('id') id: string,
+    @Query('basePrice') basePrice: string,
+  ): Promise<CalculatePriceResponseDto> {
+    this.logger.log(`Calculating price for rate plan: ${id}, basePrice: ${basePrice}`);
+
+    const basePriceNum = parseFloat(basePrice);
+    if (isNaN(basePriceNum) || basePriceNum <= 0) {
+      throw new HttpException('Invalid basePrice parameter - must be a positive number', HttpStatus.BAD_REQUEST);
+    }
+
+    const response = await firstValueFrom(
+      this.pricingClient.send('pricing.rate-plan.calculate-price', { ratePlanId: id, basePrice: basePriceNum }),
+    );
+
+    return handleNatsResponse(response, 'Failed to calculate price', HttpStatus.BAD_REQUEST);
+  }
+}
