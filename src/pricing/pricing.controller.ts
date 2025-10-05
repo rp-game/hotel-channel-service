@@ -112,7 +112,25 @@ export class PricingController {
 
   @Post('rates/calculate')
   @ApiOperation({ summary: 'Calculate real-time rates based on input parameters' })
-  @ApiResponse({ status: 200, description: 'Returns calculated rates', type: CalculatedRateResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns calculated rates',
+    type: CalculatedRateResponseDto,
+    schema: {
+      example: {
+        roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+        baseRate: 100,
+        calculatedRate: 120,
+        breakdown: {
+          basePrice: 100,
+          seasonalAdjustment: 10,
+          weekendSurcharge: 10,
+          totalBeforeTax: 120,
+        },
+        currency: 'USD',
+      },
+    },
+  })
   async calculateRate(
     @Body() calculateRateDto: CalculateRateRequestDto,
   ) {
@@ -246,7 +264,48 @@ export class PricingController {
   @ApiQuery({ name: 'status', required: false, description: 'Promotion status' })
   @ApiQuery({ name: 'page', required: false, description: 'Page number' })
   @ApiQuery({ name: 'limit', required: false, description: 'Items per page' })
-  @ApiResponse({ status: 200, description: 'Returns a list of available promotions', type: GetPromotionsResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns a list of available promotions',
+    type: GetPromotionsResponseDto,
+    schema: {
+      example: {
+        data: [
+          {
+            id: '550e8400-e29b-41d4-a716-446655440040',
+            tenantId: '550e8400-e29b-41d4-a716-446655440000',
+            hotelId: '550e8400-e29b-41d4-a716-446655440002',
+            name: 'Early Bird Discount',
+            promoCode: 'EARLYBIRD2025',
+            discountType: 'PERCENTAGE',
+            discountValue: 15,
+            startDate: '2025-01-01',
+            endDate: '2025-03-31',
+            isActive: true,
+            createdAt: '2025-01-01T00:00:00.000Z',
+            updatedAt: '2025-01-01T00:00:00.000Z',
+          },
+          {
+            id: '550e8400-e29b-41d4-a716-446655440041',
+            tenantId: '550e8400-e29b-41d4-a716-446655440000',
+            hotelId: '550e8400-e29b-41d4-a716-446655440002',
+            name: 'Weekend Special',
+            promoCode: 'WEEKEND50',
+            discountType: 'FIXED',
+            discountValue: 50,
+            startDate: '2025-01-01',
+            endDate: '2025-12-31',
+            isActive: true,
+            createdAt: '2025-01-01T00:00:00.000Z',
+            updatedAt: '2025-01-01T00:00:00.000Z',
+          },
+        ],
+        total: 2,
+        page: 1,
+        limit: 10,
+      },
+    },
+  })
   async getPromotions(
     @Query() query: GetPromotionsPaginatedQueryDto,
   ) {
@@ -274,7 +333,30 @@ export class PricingController {
 
   @Post('promotions')
   @ApiOperation({ summary: 'Create a new promotion' })
-  @ApiResponse({ status: 201, description: 'Promotion created successfully', type: CreatePromotionResponseDto })
+  @ApiResponse({
+    status: 201,
+    description: 'Promotion created successfully',
+    type: CreatePromotionResponseDto,
+    schema: {
+      example: {
+        id: '550e8400-e29b-41d4-a716-446655440040',
+        tenantId: '550e8400-e29b-41d4-a716-446655440000',
+        hotelId: '550e8400-e29b-41d4-a716-446655440002',
+        name: 'Early Bird Discount',
+        promoCode: 'EARLYBIRD2025',
+        discountType: 'PERCENTAGE',
+        discountValue: 15,
+        startDate: '2025-01-01',
+        endDate: '2025-03-31',
+        minNights: 2,
+        maxNights: null,
+        applicableRoomTypes: [],
+        isActive: true,
+        createdAt: '2025-01-01T00:00:00.000Z',
+        updatedAt: '2025-01-01T00:00:00.000Z',
+      },
+    },
+  })
   async createPromotion(
     @Body() createPromotionDto: CreatePromotionRequestDto,
   ) {
@@ -312,7 +394,23 @@ export class PricingController {
 
   @Post('promotions/validate')
   @ApiOperation({ summary: 'Validate a promotion code' })
-  @ApiResponse({ status: 200, description: 'Returns validation result and applicable discount', type: ValidatePromotionResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns validation result and applicable discount',
+    type: ValidatePromotionResponseDto,
+    schema: {
+      example: {
+        isValid: true,
+        promotionId: '550e8400-e29b-41d4-a716-446655440040',
+        promoCode: 'EARLYBIRD2025',
+        discountType: 'PERCENTAGE',
+        discountValue: 15,
+        message: 'Promotion code is valid',
+        applicableAmount: 150,
+        finalAmount: 127.5,
+      },
+    },
+  })
   async validatePromotion(
     @Body() validatePromotionDto: ValidatePromotionRequestDto,
   ) {
@@ -334,6 +432,36 @@ export class PricingController {
     status: 200,
     description: 'Successfully retrieved room type base rates',
     type: GetRoomTypeBaseRatesResponseDto,
+    schema: {
+      example: {
+        data: [
+          {
+            id: '550e8400-e29b-41d4-a716-446655440030',
+            tenantId: '550e8400-e29b-41d4-a716-446655440000',
+            hotelId: '550e8400-e29b-41d4-a716-446655440002',
+            roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+            roomTypeName: 'Deluxe Room',
+            baseRate: 150,
+            currency: 'USD',
+            isActive: true,
+            createdAt: '2025-01-01T00:00:00.000Z',
+            updatedAt: '2025-01-01T00:00:00.000Z',
+          },
+          {
+            id: '550e8400-e29b-41d4-a716-446655440031',
+            tenantId: '550e8400-e29b-41d4-a716-446655440000',
+            hotelId: '550e8400-e29b-41d4-a716-446655440002',
+            roomTypeId: '550e8400-e29b-41d4-a716-446655440003',
+            roomTypeName: 'Suite',
+            baseRate: 300,
+            currency: 'USD',
+            isActive: true,
+            createdAt: '2025-01-01T00:00:00.000Z',
+            updatedAt: '2025-01-01T00:00:00.000Z',
+          },
+        ],
+      },
+    },
   })
   async getRoomTypeBaseRates(
     @Query('tenantId') tenantId: string,
@@ -356,6 +484,20 @@ export class PricingController {
     status: 200,
     description: 'Successfully upserted room type base rate',
     type: UpsertRoomTypeBaseRateResponseDto,
+    schema: {
+      example: {
+        id: '550e8400-e29b-41d4-a716-446655440030',
+        tenantId: '550e8400-e29b-41d4-a716-446655440000',
+        hotelId: '550e8400-e29b-41d4-a716-446655440002',
+        roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+        roomTypeName: 'Deluxe Room',
+        baseRate: 150,
+        currency: 'USD',
+        isActive: true,
+        createdAt: '2025-01-01T00:00:00.000Z',
+        updatedAt: '2025-01-02T10:30:00.000Z',
+      },
+    },
   })
   async upsertRoomTypeBaseRate(
     @Param('roomTypeId') roomTypeId: string,
@@ -383,6 +525,50 @@ export class PricingController {
     status: 200,
     description: 'Successfully bulk upserted room type base rates',
     type: BulkUpsertRoomTypeBaseRatesResponseDto,
+    schema: {
+      example: {
+        success: true,
+        upsertedCount: 3,
+        rates: [
+          {
+            id: '550e8400-e29b-41d4-a716-446655440030',
+            tenantId: '550e8400-e29b-41d4-a716-446655440000',
+            hotelId: '550e8400-e29b-41d4-a716-446655440002',
+            roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+            roomTypeName: 'Deluxe Room',
+            baseRate: 150,
+            currency: 'USD',
+            isActive: true,
+            createdAt: '2025-01-01T00:00:00.000Z',
+            updatedAt: '2025-01-02T10:30:00.000Z',
+          },
+          {
+            id: '550e8400-e29b-41d4-a716-446655440031',
+            tenantId: '550e8400-e29b-41d4-a716-446655440000',
+            hotelId: '550e8400-e29b-41d4-a716-446655440002',
+            roomTypeId: '550e8400-e29b-41d4-a716-446655440003',
+            roomTypeName: 'Suite',
+            baseRate: 300,
+            currency: 'USD',
+            isActive: true,
+            createdAt: '2025-01-01T00:00:00.000Z',
+            updatedAt: '2025-01-02T10:30:00.000Z',
+          },
+          {
+            id: '550e8400-e29b-41d4-a716-446655440032',
+            tenantId: '550e8400-e29b-41d4-a716-446655440000',
+            hotelId: '550e8400-e29b-41d4-a716-446655440002',
+            roomTypeId: '550e8400-e29b-41d4-a716-446655440005',
+            roomTypeName: 'Standard Room',
+            baseRate: 100,
+            currency: 'USD',
+            isActive: true,
+            createdAt: '2025-01-01T00:00:00.000Z',
+            updatedAt: '2025-01-02T10:30:00.000Z',
+          },
+        ],
+      },
+    },
   })
   async bulkUpsertRoomTypeBaseRates(
     @Query('tenantId') tenantId: string,
@@ -395,5 +581,38 @@ export class PricingController {
       bulkUpsertDto.rates,
     );
     return handleNatsResponse(response, 'Failed to bulk upsert room type base rates', HttpStatus.BAD_REQUEST);
+  }
+
+
+  @Delete('room-type-base-rates/:roomTypeId')
+  @ApiOperation({
+    summary: 'Delete room type base rate',
+    description: 'Delete the base rate for a specific room type'
+  })
+  @ApiParam({ name: 'roomTypeId', description: 'Room type ID' })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Successfully deleted room type base rate',
+    schema: {
+      example: {
+        message: 'Room type base rate deleted successfully',
+      },
+    },
+  })
+  @ApiResponse({ status: 404, description: 'Room type base rate not found' })
+  async deleteRoomTypeBaseRate(
+    @Param('roomTypeId') roomTypeId: string,
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+  ): Promise<{ message: string }> {
+    const response = await this.pricingService.deleteRoomTypeBaseRate(
+      tenantId,
+      hotelId,
+      roomTypeId,
+    );
+    handleNatsResponse(response, 'Failed to delete room type base rate', HttpStatus.NOT_FOUND);
+    return { message: 'Room type base rate deleted successfully' };
   }
 }
