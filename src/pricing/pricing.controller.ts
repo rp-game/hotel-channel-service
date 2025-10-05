@@ -46,17 +46,46 @@ export class PricingController {
   constructor(private readonly pricingService: PricingService) {}
 
   @Get('rates')
-  @ApiOperation({ summary: 'Get room rates based on criteria' })
+  @ApiOperation({
+    summary: 'Get room rates for all room types',
+    description: 'Returns room types from inventory service with their associated base rates. If no base rate exists for a room type, it will return with baseRate=0 and id=null.'
+  })
   @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
-  @ApiQuery({ name: 'roomTypeId', required: false, description: 'Room type ID' })
-  @ApiQuery({ name: 'checkIn', required: false, description: 'Check-in date (YYYY-MM-DD)' })
-  @ApiQuery({ name: 'checkOut', required: false, description: 'Check-out date (YYYY-MM-DD)' })
-  @ApiQuery({ name: 'guests', required: false, description: 'Number of guests' })
-  @ApiQuery({ name: 'channel', required: false, description: 'Distribution channel' })
-  @ApiQuery({ name: 'page', required: false, description: 'Page number' })
-  @ApiQuery({ name: 'limit', required: false, description: 'Items per page' })
-  @ApiResponse({ status: 200, description: 'Returns room rates based on the provided criteria', type: GetRatesResponseDto })
+  @ApiQuery({ name: 'roomTypeId', required: false, description: 'Optional: Filter by specific room type ID' })
+  @ApiQuery({ name: 'checkIn', required: false, description: 'Optional: Check-in date for dynamic rate calculation (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'checkOut', required: false, description: 'Optional: Check-out date for dynamic rate calculation (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'guests', required: false, description: 'Number of guests (not currently used)' })
+  @ApiQuery({ name: 'channel', required: false, description: 'Distribution channel (not currently used)' })
+  @ApiQuery({ name: 'page', required: false, description: 'Page number (not currently used)' })
+  @ApiQuery({ name: 'limit', required: false, description: 'Items per page (not currently used)' })
+  @ApiResponse({
+    status: 200,
+    description: 'Successfully retrieved room types with rates. Returns room types from inventory with their base rate configuration.',
+    type: GetRatesResponseDto,
+    schema: {
+      example: {
+        tenantId: '550e8400-e29b-41d4-a716-446655440000',
+        hotelId: '550e8400-e29b-41d4-a716-446655440002',
+        roomTypes: [
+          {
+            id: null,
+            roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+            roomTypeName: 'Standard',
+            baseRate: 0,
+            currentRate: 0,
+            currency: 'VND',
+            availableRooms: 0,
+            rateDetails: {
+              weekdayRate: 0,
+              weekendRate: 0,
+              extraPersonCharge: 0
+            }
+          }
+        ]
+      }
+    }
+  })
   async getRates(
     @Query() query: GetRateCalendarQueryDto,
   ) {

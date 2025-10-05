@@ -23,7 +23,8 @@ import {
   UpdateCleaningConfigurationResponseDto,
   RoomSettingsResponseDto,
   UpdateRoomSettingsResponseDto,
-  RoomsAvailabilityResponseDto
+  RoomsAvailabilityResponseDto,
+  AvailableRoomDto
 } from './dto/rooms-response.dto';
 import {
   RoomAssignmentOptimizationDto,
@@ -640,10 +641,10 @@ export class RoomsController implements OnModuleInit {
   @Get('assignment/available')
   @Permissions('rooms.assignment.view')
   @ApiOperation({ summary: 'Get available rooms for manual assignment' })
-  @ApiResponse({ 
-    status: 200, 
-    description: 'Successfully retrieved available rooms for assignment',
-    type: RoomsAvailableRoomsResponseDto 
+  @ApiResponse({
+    status: 200,
+    description: 'Successfully retrieved available rooms for assignment (returns array directly)',
+    type: [AvailableRoomDto]
   })
   @ApiQuery({ name: 'roomTypeId', required: true })
   @ApiQuery({ name: 'hotelId', required: true })

@@ -159,6 +159,11 @@ export class UpdateRateByIdRequestDto extends PricingRequestBaseDto {
   @IsNumber()
   baseRate?: number;
 
+  @ApiProperty({ description: 'Currency code', required: false })
+  @IsOptional()
+  @IsString()
+  currency?: string;
+
   @ApiProperty({ description: 'Updated minimum rate', required: false })
   @IsOptional()
   @IsNumber()
