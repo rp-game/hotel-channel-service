@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsUUID, IsOptional, IsNumber, IsDateString, IsArray, IsBoolean, IsEnum } from 'class-validator';
+import { IsString, IsUUID, IsOptional, IsNumber, IsDateString, IsArray, IsBoolean, IsEnum, ValidateNested, Min } from 'class-validator';
+import { Type } from 'class-transformer';
 
 // Base request DTO for pricing operations
 export class PricingRequestBaseDto {
@@ -346,4 +347,46 @@ export class ValidatePromotionRequestDto extends PricingRequestBaseDto {
   @IsOptional()
   @IsNumber()
   guests?: number;
+}
+
+// Room Type Base Rate Request DTOs
+export class UpsertRoomTypeBaseRateRequestDto {
+  @ApiProperty({ description: 'Base rate price' })
+  @IsNumber()
+  @Min(0)
+  baseRate: number;
+
+  @ApiProperty({ description: 'Currency code', required: false, default: 'VND' })
+  @IsOptional()
+  @IsString()
+  currency?: string;
+
+  @ApiProperty({ description: 'Whether this rate is active', required: false, default: true })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+}
+
+export class RoomTypeBaseRateItemDto {
+  @ApiProperty({ description: 'Room type ID' })
+  @IsUUID()
+  roomTypeId: string;
+
+  @ApiProperty({ description: 'Base rate price' })
+  @IsNumber()
+  @Min(0)
+  baseRate: number;
+
+  @ApiProperty({ description: 'Currency code', required: false })
+  @IsOptional()
+  @IsString()
+  currency?: string;
+}
+
+export class BulkUpsertRoomTypeBaseRatesRequestDto {
+  @ApiProperty({ type: [RoomTypeBaseRateItemDto], description: 'Array of room type base rates to upsert' })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => RoomTypeBaseRateItemDto)
+  rates: RoomTypeBaseRateItemDto[];
 }
