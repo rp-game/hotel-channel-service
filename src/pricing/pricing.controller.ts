@@ -22,7 +22,10 @@ import {
   CreatePromotionResponseDto,
   UpdatePromotionResponseDto,
   DeletePromotionResponseDto,
-  ValidatePromotionResponseDto
+  ValidatePromotionResponseDto,
+  GetRoomTypeBaseRatesResponseDto,
+  UpsertRoomTypeBaseRateResponseDto,
+  BulkUpsertRoomTypeBaseRatesResponseDto
 } from './dto/pricing-response.dto';
 import {
   CalculateRateRequestDto,
@@ -34,7 +37,9 @@ import {
   BulkUpdateRatesRequestDto,
   CreatePromotionRequestDto,
   UpdatePromotionRequestDto,
-  ValidatePromotionRequestDto
+  ValidatePromotionRequestDto,
+  UpsertRoomTypeBaseRateRequestDto,
+  BulkUpsertRoomTypeBaseRatesRequestDto
 } from './dto/pricing-request.dto';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { firstValueFrom } from 'rxjs';
@@ -314,5 +319,81 @@ export class PricingController {
     const tenantId = validatePromotionDto.tenantId;
     const response = await this.pricingService.validatePromotion(tenantId, validatePromotionDto);
     return handleNatsResponse(response, 'Failed to validate promotion', HttpStatus.BAD_REQUEST);
+  }
+
+  // ==================== Room Type Base Rates Endpoints ====================
+
+  @Get('room-type-base-rates')
+  @ApiOperation({
+    summary: 'Get all room type base rates',
+    description: 'Returns simple base rates for all room types (Layer 1 - Foundation pricing)'
+  })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Successfully retrieved room type base rates',
+    type: GetRoomTypeBaseRatesResponseDto,
+  })
+  async getRoomTypeBaseRates(
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+  ) {
+    const response = await this.pricingService.getRoomTypeBaseRates(tenantId, hotelId);
+    const data = handleNatsResponse(response, 'Failed to get room type base rates', HttpStatus.BAD_REQUEST);
+    return { data };
+  }
+
+  @Put('room-type-base-rates/:roomTypeId')
+  @ApiOperation({
+    summary: 'Upsert room type base rate',
+    description: 'Create or update the base rate for a specific room type'
+  })
+  @ApiParam({ name: 'roomTypeId', description: 'Room type ID' })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Successfully upserted room type base rate',
+    type: UpsertRoomTypeBaseRateResponseDto,
+  })
+  async upsertRoomTypeBaseRate(
+    @Param('roomTypeId') roomTypeId: string,
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+    @Body() upsertDto: UpsertRoomTypeBaseRateRequestDto,
+  ) {
+    const response = await this.pricingService.upsertRoomTypeBaseRate(
+      tenantId,
+      hotelId,
+      roomTypeId,
+      upsertDto,
+    );
+    return handleNatsResponse(response, 'Failed to upsert room type base rate', HttpStatus.BAD_REQUEST);
+  }
+
+  @Post('room-type-base-rates/bulk')
+  @ApiOperation({
+    summary: 'Bulk upsert room type base rates',
+    description: 'Create or update base rates for multiple room types at once'
+  })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Successfully bulk upserted room type base rates',
+    type: BulkUpsertRoomTypeBaseRatesResponseDto,
+  })
+  async bulkUpsertRoomTypeBaseRates(
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+    @Body() bulkUpsertDto: BulkUpsertRoomTypeBaseRatesRequestDto,
+  ) {
+    const response = await this.pricingService.bulkUpsertRoomTypeBaseRates(
+      tenantId,
+      hotelId,
+      bulkUpsertDto.rates,
+    );
+    return handleNatsResponse(response, 'Failed to bulk upsert room type base rates', HttpStatus.BAD_REQUEST);
   }
 }

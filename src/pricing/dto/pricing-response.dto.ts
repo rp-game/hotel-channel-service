@@ -263,3 +263,60 @@ export class DeletePromotionResponseDto extends PricingBaseResponseDto {
     promotionId: string;
   };
 }
+
+// Room Type Base Rates DTOs
+export class RoomTypeBaseRateDto {
+  @ApiProperty({ description: 'Room type base rate ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Tenant ID' })
+  tenantId: string;
+
+  @ApiProperty({ description: 'Hotel ID' })
+  hotelId: string;
+
+  @ApiProperty({ description: 'Room type ID' })
+  roomTypeId: string;
+
+  @ApiProperty({ description: 'Base rate price' })
+  baseRate: number;
+
+  @ApiProperty({ description: 'Currency code', example: 'VND' })
+  currency: string;
+
+  @ApiProperty({ description: 'Whether this rate is active' })
+  isActive: boolean;
+
+  @ApiProperty({ description: 'Created timestamp' })
+  createdAt: string;
+
+  @ApiProperty({ description: 'Updated timestamp' })
+  updatedAt: string;
+}
+
+export class GetRoomTypeBaseRatesResponseDto {
+  @ApiProperty({ type: [RoomTypeBaseRateDto], description: 'List of room type base rates' })
+  data: RoomTypeBaseRateDto[];
+}
+
+export class UpsertRoomTypeBaseRateResponseDto {
+  @ApiProperty({ description: 'Success status' })
+  success: boolean;
+
+  @ApiProperty({ description: 'Response message' })
+  message: string;
+
+  @ApiProperty({ type: RoomTypeBaseRateDto, description: 'Upserted room type base rate' })
+  data: RoomTypeBaseRateDto;
+}
+
+export class BulkUpsertRoomTypeBaseRatesResponseDto {
+  @ApiProperty({ description: 'Success status' })
+  success: boolean;
+
+  @ApiProperty({ description: 'Response message' })
+  message: string;
+
+  @ApiProperty({ type: [RoomTypeBaseRateDto], description: 'Upserted room type base rates' })
+  data: RoomTypeBaseRateDto[];
+}

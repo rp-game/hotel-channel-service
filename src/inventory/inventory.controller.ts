@@ -31,7 +31,7 @@ import {
   BookingConfirmationResponseDto,
   CancellationResponseDto,
   RoomStatusResponseDto,
-  RoomTypeListResponseDto,
+  GetRoomTypesResponseDto,
   CreateRoomTypeResponseDto,
   UpdateRoomTypeResponseDto,
   AlternativeRoomsResponseDto,
@@ -263,7 +263,7 @@ export class InventoryController {
   @ApiOperation({ summary: 'Get all room types' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'Returns list of room types' })
+  @ApiResponse({ status: 200, description: 'Returns list of room types', type: GetRoomTypesResponseDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
   async getRoomTypes(@Query('tenantId') tenantId?: string, @Query('hotelId') hotelId?: string, @Req() req?: any) {

@@ -167,6 +167,9 @@ export class RoomTypeDto {
   @ApiProperty({ description: 'Room type ID' })
   id: string;
 
+  @ApiProperty({ description: 'Hotel ID' })
+  hotelId: string;
+
   @ApiProperty({ description: 'Room type name' })
   name: string;
 
@@ -176,37 +179,58 @@ export class RoomTypeDto {
   @ApiProperty({ description: 'Base rate per night' })
   baseRate: number;
 
-  @ApiProperty({ description: 'Maximum occupancy' })
-  maxOccupancy: number;
+  @ApiProperty({ description: 'Currency code', example: 'VND' })
+  currency: string;
+
+  @ApiProperty({ description: 'Maximum adults' })
+  maxAdults: number;
+
+  @ApiProperty({ description: 'Maximum children' })
+  maxChildren: number;
+
+  @ApiProperty({ description: 'Total capacity' })
+  totalCapacity: number;
 
   @ApiProperty({ description: 'Room size in square meters' })
-  size: number;
+  roomSize: number;
 
-  @ApiProperty({ description: 'Standard amenities' })
+  @ApiProperty({ description: 'Bed type' })
+  bedType: string;
+
+  @ApiProperty({ description: 'Bed count' })
+  bedCount: number;
+
+  @ApiProperty({ description: 'Standard amenities', type: [String] })
   amenities: string[];
 
-  @ApiProperty({ description: 'Room type images' })
+  @ApiProperty({ description: 'Room features' })
+  features: any;
+
+  @ApiProperty({ description: 'Room type images', type: [String] })
   images: string[];
 
-  @ApiProperty({ description: 'Category' })
-  category: string;
-
-  @ApiProperty({ description: 'Number of rooms of this type' })
-  roomCount: number;
-
-  @ApiProperty({ description: 'Available rooms of this type' })
-  availableRooms: number;
-
   @ApiProperty({ description: 'Is active' })
-  isActive: boolean;
+  active: boolean;
+
+  @ApiProperty({ description: 'Created date' })
+  createdAt: string;
+
+  @ApiProperty({ description: 'Updated date' })
+  updatedAt: string;
 }
 
-export class RoomTypeListResponseDto extends InventoryBaseResponseDto {
+export class GetRoomTypesResponseDto {
   @ApiProperty({ type: [RoomTypeDto], description: 'List of room types' })
   data: RoomTypeDto[];
 
-  @ApiProperty({ description: 'Total count' })
+  @ApiProperty({ description: 'Total number of room types' })
   total: number;
+
+  @ApiProperty({ description: 'Current page number' })
+  page: number;
+
+  @ApiProperty({ description: 'Number of items per page' })
+  limit: number;
 }
 
 export class CreateRoomTypeResponseDto extends InventoryBaseResponseDto {

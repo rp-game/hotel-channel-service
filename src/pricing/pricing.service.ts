@@ -545,7 +545,7 @@ export class PricingService {
    */
   async updateBulkRates(tenantId: string, bulkUpdateDto: any) {
     this.logger.log(`Updating bulk rates for tenant ${tenantId}`);
-    
+
     try {
       const response = await firstValueFrom(
         this.pricingClient.send<any, any>('pricing.rates.bulk.update', { tenantId, ...bulkUpdateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
@@ -553,6 +553,75 @@ export class PricingService {
       return response.data;
     } catch (error) {
       this.logger.error(`Error updating bulk rates: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  // ==================== Room Type Base Rates Methods ====================
+
+  /**
+   * Get all room type base rates
+   */
+  async getRoomTypeBaseRates(tenantId: string, hotelId: string) {
+    this.logger.log(`Getting room type base rates for hotel ${hotelId}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.room-type-base-rates.findAll', { tenantId, hotelId })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error getting room type base rates: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Upsert room type base rate
+   */
+  async upsertRoomTypeBaseRate(
+    tenantId: string,
+    hotelId: string,
+    roomTypeId: string,
+    upsertDto: any,
+  ) {
+    this.logger.log(`Upserting room type base rate for room type ${roomTypeId}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.room-type-base-rates.upsert', {
+          tenantId,
+          hotelId,
+          roomTypeId,
+          ...upsertDto,
+        }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error upserting room type base rate: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Bulk upsert room type base rates
+   */
+  async bulkUpsertRoomTypeBaseRates(
+    tenantId: string,
+    hotelId: string,
+    rates: Array<{ roomTypeId: string; baseRate: number; currency?: string }>,
+  ) {
+    this.logger.log(`Bulk upserting ${rates.length} room type base rates`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.room-type-base-rates.bulkUpsert', {
+          tenantId,
+          hotelId,
+          rates,
+        }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error bulk upserting room type base rates: ${error.message}`, error.stack);
       throw error;
     }
   }
