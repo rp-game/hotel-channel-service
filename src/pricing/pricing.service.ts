@@ -625,4 +625,17 @@ export class PricingService {
       throw error;
     }
   }
+
+
+  async deleteRoomTypeBaseRate(tenantId: string, hotelId: string, roomTypeId: string) {
+    this.logger.log(`Deleting room type base rate for roomType: ${roomTypeId}`);
+
+    return await firstValueFrom(
+      this.pricingClient.send('pricing.room-type-base-rates.remove', {
+        tenantId,
+        hotelId,
+        roomTypeId,
+      })
+    );
+  }
 }
