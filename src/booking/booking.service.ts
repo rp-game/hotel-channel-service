@@ -456,7 +456,7 @@ export class BookingService {
         page?: number;
         limit?: number;
       }
-    >('booking.assignment.history', params);
+    >('booking.room_assignment_history.get', params);
   }
 
   updateRoomAssignment(

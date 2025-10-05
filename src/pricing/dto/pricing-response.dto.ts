@@ -8,53 +8,52 @@ export class PricingBaseResponseDto {
   message: string;
 }
 
+export class RateDetailsDto {
+  @ApiProperty({ description: 'Weekday rate' })
+  weekdayRate: number;
+
+  @ApiProperty({ description: 'Weekend rate' })
+  weekendRate: number;
+
+  @ApiProperty({ description: 'Extra person charge' })
+  extraPersonCharge: number;
+}
+
 export class RoomRateResponseDto {
-  @ApiProperty({ description: 'Rate ID' })
-  id: string;
+  @ApiProperty({ description: 'Rate ID (null if no base rate configured)', nullable: true })
+  id: string | null;
 
   @ApiProperty({ description: 'Room type ID' })
   roomTypeId: string;
 
-  @ApiProperty({ description: 'Room type name' })
+  @ApiProperty({ description: 'Room type name from inventory service' })
   roomTypeName: string;
 
-  @ApiProperty({ description: 'Base rate' })
+  @ApiProperty({ description: 'Base rate price' })
   baseRate: number;
 
-  @ApiProperty({ description: 'Discounted rate' })
-  discountedRate?: number;
+  @ApiProperty({ description: 'Current calculated rate' })
+  currentRate: number;
 
-  @ApiProperty({ description: 'Currency' })
+  @ApiProperty({ description: 'Currency code (e.g., VND, USD)' })
   currency: string;
 
-  @ApiProperty({ description: 'Date' })
-  date: string;
-
-  @ApiProperty({ description: 'Available rooms' })
+  @ApiProperty({ description: 'Number of available rooms' })
   availableRooms: number;
 
-  @ApiProperty({ description: 'Rate restrictions' })
-  restrictions: {
-    minStay?: number;
-    maxStay?: number;
-    closedToArrival?: boolean;
-    closedToDeparture?: boolean;
-    stopSell?: boolean;
-  };
+  @ApiProperty({ description: 'Detailed rate breakdown', type: RateDetailsDto })
+  rateDetails: RateDetailsDto;
 }
 
-export class GetRatesResponseDto extends PricingBaseResponseDto {
-  @ApiProperty({ type: [RoomRateResponseDto], description: 'Room rates data' })
-  data: RoomRateResponseDto[];
+export class GetRatesResponseDto {
+  @ApiProperty({ description: 'Tenant ID' })
+  tenantId: string;
 
-  @ApiProperty({ description: 'Total count' })
-  totalCount: number;
+  @ApiProperty({ description: 'Hotel ID' })
+  hotelId: string;
 
-  @ApiProperty({ description: 'Current page' })
-  currentPage: number;
-
-  @ApiProperty({ description: 'Items per page' })
-  limit: number;
+  @ApiProperty({ type: [RoomRateResponseDto], description: 'List of room types with their rates' })
+  roomTypes: RoomRateResponseDto[];
 }
 
 export class CalculatedRateResponseDto extends PricingBaseResponseDto {

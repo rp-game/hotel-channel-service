@@ -267,9 +267,11 @@ export class AvailableRoomDto {
   reasons: string[];
 }
 
-export class RoomsAvailableRoomsResponseDto extends RoomsBaseResponseDto {
-  @ApiProperty({ type: [AvailableRoomDto], description: 'Available rooms for assignment' })
-  data: AvailableRoomDto[];
+// NOTE: This endpoint currently returns array directly, not wrapped in {status, message, data}
+// Keeping this as array type to match actual implementation
+export class RoomsAvailableRoomsResponseDto {
+  @ApiProperty({ type: [AvailableRoomDto], description: 'Available rooms for assignment (returned as direct array)' })
+  rooms: AvailableRoomDto[];
 }
 
 export class OptimizedRoomAssignmentResponseDto extends RoomsBaseResponseDto {
