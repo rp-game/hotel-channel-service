@@ -356,6 +356,23 @@ export class UpsertRoomTypeBaseRateRequestDto {
   @Min(0)
   baseRate: number;
 
+  @ApiProperty({ description: 'Weekday rate (Mon-Thu)', required: false })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  weekdayRate?: number;
+
+  @ApiProperty({ description: 'Weekend rate (Fri-Sun)', required: false })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  weekendRate?: number;
+
+  @ApiProperty({ description: 'Enable weekday/weekend pricing', required: false, default: false })
+  @IsOptional()
+  @IsBoolean()
+  useWeekdayWeekend?: boolean;
+
   @ApiProperty({ description: 'Currency code', required: false, default: 'VND' })
   @IsOptional()
   @IsString()
