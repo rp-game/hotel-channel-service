@@ -638,4 +638,467 @@ export class PricingService {
       })
     );
   }
+
+  // ==================== Date-Specific Rates Methods ====================
+
+  /**
+   * Get all date-specific rates
+   */
+  async getDateRates(tenantId: string, hotelId: string, roomTypeId?: string) {
+    this.logger.log(`Getting date-specific rates for hotel ${hotelId}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.date-rates.findAll', { tenantId, hotelId, roomTypeId })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error getting date-specific rates: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Get date-specific rate by ID
+   */
+  async getDateRateById(tenantId: string, id: string) {
+    this.logger.log(`Getting date-specific rate ${id}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.date-rates.findById', { id, tenantId })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error getting date-specific rate: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Get calendar view of date-specific rates
+   */
+  async getDateRatesCalendar(
+    tenantId: string,
+    hotelId: string,
+    roomTypeId: string,
+    startDate: string,
+    endDate: string,
+  ) {
+    this.logger.log(`Getting calendar for room type ${roomTypeId} from ${startDate} to ${endDate}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.date-rates.findCalendar', {
+          tenantId,
+          hotelId,
+          roomTypeId,
+          startDate,
+          endDate,
+        }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error getting calendar: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Create a date-specific rate
+   */
+  async createDateRate(createDto: any) {
+    this.logger.log(`Creating date-specific rate for ${createDto.date}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.date-rates.create', createDto)
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error creating date-specific rate: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Bulk create date-specific rates
+   */
+  async bulkCreateDateRates(bulkCreateDto: any) {
+    this.logger.log(`Bulk creating ${bulkCreateDto.rates.length} date-specific rates`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.date-rates.bulkCreate', bulkCreateDto)
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error bulk creating date-specific rates: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Update a date-specific rate
+   */
+  async updateDateRate(tenantId: string, id: string, updateDto: any) {
+    this.logger.log(`Updating date-specific rate ${id}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.date-rates.update', { id, tenantId, ...updateDto })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error updating date-specific rate: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Delete a date-specific rate
+   */
+  async deleteDateRate(tenantId: string, id: string) {
+    this.logger.log(`Deleting date-specific rate ${id}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.date-rates.delete', { id, tenantId })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error deleting date-specific rate: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  // ==================== Extra Person Charges Methods ====================
+
+  /**
+   * Get all extra person charges for a hotel
+   */
+  async getExtraPersonCharges(tenantId: string, hotelId: string) {
+    this.logger.log(`Getting extra person charges for hotel ${hotelId}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.extra-person-charges.findAll', { tenantId, hotelId })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error getting extra person charges: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Get extra person charge by ID
+   */
+  async getExtraPersonChargeById(tenantId: string, id: string) {
+    this.logger.log(`Getting extra person charge ${id}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.extra-person-charges.findById', { id, tenantId })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error getting extra person charge: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Create extra person charge configuration
+   */
+  async createExtraPersonCharge(createDto: any) {
+    this.logger.log(`Creating extra person charge for room type ${createDto.roomTypeId}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.extra-person-charges.create', createDto)
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error creating extra person charge: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Update extra person charge configuration
+   */
+  async updateExtraPersonCharge(tenantId: string, id: string, updateDto: any) {
+    this.logger.log(`Updating extra person charge ${id}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.extra-person-charges.update', { id, tenantId, ...updateDto })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error updating extra person charge: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Delete extra person charge configuration
+   */
+  async deleteExtraPersonCharge(tenantId: string, id: string) {
+    this.logger.log(`Deleting extra person charge ${id}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.extra-person-charges.delete', { id, tenantId })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error deleting extra person charge: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  // ==================== Meal Plan Rates Methods ====================
+
+  /**
+   * Get all meal plan rates for a hotel
+   */
+  async getMealPlanRates(tenantId: string, hotelId: string, roomTypeId?: string) {
+    this.logger.log(`Getting meal plan rates for hotel ${hotelId}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.meal-plan-rates.findAll', { tenantId, hotelId, roomTypeId })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error getting meal plan rates: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Get meal plan rate by ID
+   */
+  async getMealPlanRateById(tenantId: string, id: string) {
+    this.logger.log(`Getting meal plan rate ${id}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.meal-plan-rates.findById', { id, tenantId })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error getting meal plan rate: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Create meal plan rate configuration
+   */
+  async createMealPlanRate(createDto: any) {
+    this.logger.log(`Creating meal plan rate ${createDto.mealPlanType} for room type ${createDto.roomTypeId}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.meal-plan-rates.create', createDto)
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error creating meal plan rate: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Update meal plan rate configuration
+   */
+  async updateMealPlanRate(tenantId: string, id: string, updateDto: any) {
+    this.logger.log(`Updating meal plan rate ${id}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.meal-plan-rates.update', { id, tenantId, ...updateDto })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error updating meal plan rate: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Delete meal plan rate configuration
+   */
+  async deleteMealPlanRate(tenantId: string, id: string) {
+    this.logger.log(`Deleting meal plan rate ${id}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.meal-plan-rates.delete', { id, tenantId })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error deleting meal plan rate: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  // ==================== LOS Discounts Methods ====================
+
+  /**
+   * Get all LOS discounts for a hotel
+   */
+  async getLosDiscounts(tenantId: string, hotelId: string, roomTypeId?: string) {
+    this.logger.log(`Getting LOS discounts for hotel ${hotelId}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.los-discounts.findAll', { tenantId, hotelId, roomTypeId })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error getting LOS discounts: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Get LOS discount by ID
+   */
+  async getLosDiscountById(tenantId: string, id: string) {
+    this.logger.log(`Getting LOS discount ${id}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.los-discounts.findById', { id, tenantId })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error getting LOS discount: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Create LOS discount configuration
+   */
+  async createLosDiscount(createDto: any) {
+    this.logger.log(`Creating LOS discount for ${createDto.minNights} nights`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.los-discounts.create', createDto)
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error creating LOS discount: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Update LOS discount configuration
+   */
+  async updateLosDiscount(tenantId: string, id: string, updateDto: any) {
+    this.logger.log(`Updating LOS discount ${id}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.los-discounts.update', { id, tenantId, ...updateDto })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error updating LOS discount: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Delete LOS discount configuration
+   */
+  async deleteLosDiscount(tenantId: string, id: string) {
+    this.logger.log(`Deleting LOS discount ${id}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.los-discounts.delete', { id, tenantId })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error deleting LOS discount: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  // ==================== Channel Pricing Configuration Methods ====================
+
+  /**
+   * Get channel rate mapping by ID
+   */
+  async getChannelRateMapping(tenantId: string, id: string) {
+    this.logger.log(`Getting channel rate mapping ${id}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.channel-pricing.getMapping', { id, tenantId })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error getting channel rate mapping: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Get all channel mappings for a rate plan
+   */
+  async getChannelMappingsByRatePlan(tenantId: string, ratePlanId: string) {
+    this.logger.log(`Getting channel mappings for rate plan ${ratePlanId}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.channel-pricing.getByRatePlan', { ratePlanId, tenantId })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error getting channel mappings: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Update channel pricing configuration
+   */
+  async updateChannelPricingConfig(tenantId: string, id: string, updateDto: any) {
+    this.logger.log(`Updating channel pricing config for mapping ${id}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.channel-pricing.updateConfig', { id, tenantId, ...updateDto })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error updating channel pricing config: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  /**
+   * Clear channel pricing configuration
+   */
+  async clearChannelPricingConfig(tenantId: string, id: string) {
+    this.logger.log(`Clearing channel pricing config for mapping ${id}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send('pricing.channel-pricing.clearConfig', { id, tenantId })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error clearing channel pricing config: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
 }

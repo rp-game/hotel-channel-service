@@ -4,6 +4,11 @@ import { CasbinModule } from '../casbin/casbin.module';
 import { PricingController } from './pricing.controller';
 import { RatePlansController } from './rate-plans.controller';
 import { SeasonalAdjustmentsController } from './seasonal-adjustments.controller';
+import { DateSpecificRatesController } from './date-specific-rates.controller';
+import { ExtraPersonChargesController } from './extra-person-charges.controller';
+import { MealPlanRatesController } from './meal-plan-rates.controller';
+import { LosDiscountsController } from './los-discounts.controller';
+import { ChannelPricingController } from './channel-pricing.controller';
 import { PricingService } from './pricing.service';
 
 @Module({
@@ -19,7 +24,16 @@ import { PricingService } from './pricing.service';
     ]),
     CasbinModule.register()
   ],
-  controllers: [PricingController, RatePlansController, SeasonalAdjustmentsController],
+  controllers: [
+    PricingController,
+    RatePlansController,
+    SeasonalAdjustmentsController,
+    DateSpecificRatesController,
+    ExtraPersonChargesController,
+    MealPlanRatesController,
+    LosDiscountsController,
+    ChannelPricingController,
+  ],
   providers: [PricingService],
   exports: [PricingService], // Export PricingService for use in other modules
 })
