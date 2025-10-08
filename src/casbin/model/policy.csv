@@ -242,6 +242,13 @@ p, HOTEL_MANAGER, rooms.timeline_settings, *, *, *
 
 # Pricing permissions for HOTEL_MANAGER
 p, HOTEL_MANAGER, pricing.room_rates, *, *, *
+p, HOTEL_MANAGER, pricing.rate_plans, *, *, *
+p, HOTEL_MANAGER, pricing.extra_person_charges, *, *, *
+p, HOTEL_MANAGER, pricing.meal_plan_rates, *, *, *
+p, HOTEL_MANAGER, pricing.los_discounts, *, *, *
+p, HOTEL_MANAGER, pricing.seasonal_adjustments, *, *, *
+p, HOTEL_MANAGER, pricing.date_rates, *, *, *
+p, HOTEL_MANAGER, pricing.channel_config, *, *, *
 
 # Hotel settings permissions for HOTEL_MANAGER
 p, HOTEL_MANAGER, hotel_settings, read, *, *
