@@ -229,24 +229,7 @@ export class BookingController {
     return handleNatsResponse(response, 'Failed to get pending check-ins', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
-  @Get('conflicts')
-  @ApiOperation({ summary: 'Get booking conflicts' })
-  @ApiResponse({
-    status: 200,
-    description: 'List of booking conflicts',
-    type: BookingConflictsResponseDto,
-  })
-  @Resource(CasbinResource.BOOKING)
-  @Action(CasbinAction.READ)
-  async getBookingConflicts(
-    @Query() query: BookingConflictsQueryDto,
-    @Req() req: any,
-  ): Promise<{ conflicts: BookingConflict[]; total: number; page: number; limit: number }> {
-    const tenantId = query.tenantId || req.user?.tenantId;
-    const hotelId = query.hotelId || req.user?.hotelId;
-    const response = await firstValueFrom(this.bookingService.getBookingConflicts({ ...query, tenantId, hotelId }));
-    return handleNatsResponse(response, 'Failed to get booking conflicts', HttpStatus.INTERNAL_SERVER_ERROR);
-  }
+  // Moved to ConflictsController - see /bookings/conflicts endpoints
 
   @Get('calendar-data')
   @ApiOperation({ summary: 'Get booking calendar data' })
