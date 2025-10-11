@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { BookingController } from './booking.controller';
+import { ConflictsController } from './conflicts.controller';
 import { BookingService } from './booking.service';
 import { NATS_SERVICE } from '../config/services';
 import { PricingModule } from '../pricing/pricing.module';
@@ -24,7 +25,7 @@ import { PricingModule } from '../pricing/pricing.module';
     ]),
     PricingModule, // Add PricingModule to access PricingService
   ],
-  controllers: [BookingController],
+  controllers: [ConflictsController, BookingController],
   providers: [BookingService],
   exports: [BookingService],
 })

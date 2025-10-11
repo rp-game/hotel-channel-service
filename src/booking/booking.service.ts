@@ -389,6 +389,72 @@ export class BookingService {
     >('booking.conflict.resolve', { conflictId, resolutionData });
   }
 
+  getPendingConflicts(hotelId: string): Observable<NatsResponse<any[]>> {
+    return this.natsClient.send<NatsResponse<any[]>, { hotelId: string }>(
+      'booking.conflicts.pending',
+      { hotelId }
+    );
+  }
+
+  getCriticalConflicts(hotelId: string): Observable<NatsResponse<any[]>> {
+    return this.natsClient.send<NatsResponse<any[]>, { hotelId: string }>(
+      'booking.conflicts.critical',
+      { hotelId }
+    );
+  }
+
+  getConflictStats(hotelId: string): Observable<NatsResponse<{
+    pending: number;
+    inProgress: number;
+    resolved: number;
+    critical: number;
+    total: number;
+  }>> {
+    return this.natsClient.send<NatsResponse<any>, { hotelId: string }>(
+      'booking.conflicts.stats',
+      { hotelId }
+    );
+  }
+
+  getConflictById(id: string): Observable<NatsResponse<any>> {
+    return this.natsClient.send<NatsResponse<any>, { id: string }>(
+      'booking.conflict.get_by_id',
+      { id }
+    );
+  }
+
+  detectConflicts(
+    tenantId: string,
+    hotelId: string,
+    params: { start: string; end: string; roomIds?: string[] }
+  ): Observable<NatsResponse<any>> {
+    return this.natsClient.send<NatsResponse<any>, any>(
+      'booking.conflicts.detect',
+      { tenantId, hotelId, dateRange: params }
+    );
+  }
+
+  createConflict(dto: any): Observable<NatsResponse<any>> {
+    return this.natsClient.send<NatsResponse<any>, any>(
+      'booking.conflict.create',
+      dto
+    );
+  }
+
+  updateConflict(id: string, dto: any): Observable<NatsResponse<any>> {
+    return this.natsClient.send<NatsResponse<any>, { id: string; updateData: any }>(
+      'booking.conflict.update',
+      { id, updateData: dto }
+    );
+  }
+
+  deleteConflict(id: string): Observable<NatsResponse<{ success: boolean }>> {
+    return this.natsClient.send<NatsResponse<{ success: boolean }>, { id: string }>(
+      'booking.conflict.delete',
+      { id }
+    );
+  }
+
   // Room Assignment
   getUnassignedBookings(params: {
     tenantId?: string;
