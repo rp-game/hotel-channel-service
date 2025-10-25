@@ -162,10 +162,131 @@ p, SECURITY_STAFF, policy, read, *, *
 
 # === TENANT/CHAIN LEVEL ROLES ===
 
-# CHAIN_OWNER - Full tenant access
-p, CHAIN_OWNER, *, *, *, *
+# CHAIN_OWNER - Manages hotels within their chain (inherits all HOTEL_MANAGER permissions + chain management)
+# Policy read access
+p, CHAIN_OWNER, policy, read, *, *
 
-# CHAIN_MANAGER - Full tenant access
+# Hotel operations (same as HOTEL_MANAGER)
+p, CHAIN_OWNER, analytics, read, *, *
+p, CHAIN_OWNER, hotel, *, *, *
+p, CHAIN_OWNER, room, *, *, *
+p, CHAIN_OWNER, room_type, *, *, *
+p, CHAIN_OWNER, booking, *, *, *
+p, CHAIN_OWNER, reservation, *, *, *
+p, CHAIN_OWNER, customer, *, *, *
+p, CHAIN_OWNER, customer_group, *, *, *
+p, CHAIN_OWNER, loyalty_program, *, *, *
+p, CHAIN_OWNER, service, *, *, *
+p, CHAIN_OWNER, service_category, *, *, *
+p, CHAIN_OWNER, additional_service, *, *, *
+p, CHAIN_OWNER, invoice, *, *, *
+p, CHAIN_OWNER, payment, *, *, *
+p, CHAIN_OWNER, pricing, *, *, *
+p, CHAIN_OWNER, promotion, *, *, *
+p, CHAIN_OWNER, report, *, *, *
+p, CHAIN_OWNER, user, *, *, *
+p, CHAIN_OWNER, staff, *, *, *
+p, CHAIN_OWNER, role, assign, *, *
+p, CHAIN_OWNER, role, unassign, *, *
+p, CHAIN_OWNER, tenant, read, *, *
+p, CHAIN_OWNER, tenant, update, *, *
+p, CHAIN_OWNER, amenity_definition, *, *, *
+p, CHAIN_OWNER, cleaning_task, *, *, *
+p, CHAIN_OWNER, housekeeping_staff, *, *, *
+p, CHAIN_OWNER, quality_standard, *, *, *
+p, CHAIN_OWNER, quality_standard_item, *, *, *
+
+# CRM permissions
+p, CHAIN_OWNER, crm.customer, *, *, *
+p, CHAIN_OWNER, crm.interaction, *, *, *
+p, CHAIN_OWNER, crm.loyalty_program, *, *, *
+p, CHAIN_OWNER, crm.loyalty_member, *, *, *
+p, CHAIN_OWNER, crm.loyalty_transaction, *, *, *
+p, CHAIN_OWNER, crm.customer_segments, *, *, *
+p, CHAIN_OWNER, crm.marketing, *, *, *
+p, CHAIN_OWNER, crm.email_campaigns, *, *, *
+p, CHAIN_OWNER, crm.sms_campaigns, *, *, *
+p, CHAIN_OWNER, crm.automation_rules, *, *, *
+p, CHAIN_OWNER, crm.feedback, *, *, *
+p, CHAIN_OWNER, crm.nps_responses, *, *, *
+p, CHAIN_OWNER, crm.customer_analytics, *, *, *
+p, CHAIN_OWNER, crm.loyalty_tiers, *, *, *
+p, CHAIN_OWNER, crm.loyalty_analytics, *, *, *
+p, CHAIN_OWNER, crm.loyalty_campaigns, *, *, *
+p, CHAIN_OWNER, crm.points_expiration, *, *, *
+p, CHAIN_OWNER, crm.guest_preferences, *, *, *
+
+# Room management permissions
+p, CHAIN_OWNER, rooms.timeline, *, *, *
+p, CHAIN_OWNER, rooms.status, *, *, *
+p, CHAIN_OWNER, rooms.availability, *, *, *
+p, CHAIN_OWNER, rooms.assignment, *, *, *
+p, CHAIN_OWNER, rooms.analytics, *, *, *
+p, CHAIN_OWNER, rooms.maintenance, *, *, *
+p, CHAIN_OWNER, rooms.cleaning, *, *, *
+p, CHAIN_OWNER, rooms.settings, *, *, *
+p, CHAIN_OWNER, rooms.booking_conflict, *, *, *
+p, CHAIN_OWNER, rooms.smart_booking, *, *, *
+p, CHAIN_OWNER, rooms.housekeeping_scheduler, *, *, *
+p, CHAIN_OWNER, rooms.checkin_interface, *, *, *
+p, CHAIN_OWNER, rooms.timeline_settings, *, *, *
+
+# Pricing permissions
+p, CHAIN_OWNER, pricing.room_rates, *, *, *
+p, CHAIN_OWNER, pricing.rate_plans, *, *, *
+p, CHAIN_OWNER, pricing.extra_person_charges, *, *, *
+p, CHAIN_OWNER, pricing.meal_plan_rates, *, *, *
+p, CHAIN_OWNER, pricing.los_discounts, *, *, *
+p, CHAIN_OWNER, pricing.seasonal_adjustments, *, *, *
+p, CHAIN_OWNER, pricing.date_rates, *, *, *
+p, CHAIN_OWNER, pricing.channel_config, *, *, *
+
+# Settings permissions
+p, CHAIN_OWNER, hotel_settings, read, *, *
+p, CHAIN_OWNER, hotel_settings, update, *, *
+
+# Payment permissions
+p, CHAIN_OWNER, payment.gateway, *, *, *
+p, CHAIN_OWNER, payment.transaction, *, *, *
+p, CHAIN_OWNER, invoice.create, *, *, *
+p, CHAIN_OWNER, invoice.update, *, *, *
+p, CHAIN_OWNER, invoice.send, *, *, *
+
+# Booking advanced permissions
+p, CHAIN_OWNER, booking.calendar, *, *, *
+p, CHAIN_OWNER, booking.quick, *, *, *
+p, CHAIN_OWNER, booking.move, *, *, *
+p, CHAIN_OWNER, booking.conflict, *, *, *
+p, CHAIN_OWNER, booking.smart, *, *, *
+
+# Report permissions
+p, CHAIN_OWNER, report.revenue, *, *, *
+p, CHAIN_OWNER, report.occupancy, *, *, *
+p, CHAIN_OWNER, report.guest_analytics, *, *, *
+p, CHAIN_OWNER, report.financial, *, *, *
+p, CHAIN_OWNER, report.export, *, *, *
+
+# Channel management permissions
+p, CHAIN_OWNER, channel_management, *, *, *
+p, CHAIN_OWNER, channel_management.provider, *, *, *
+p, CHAIN_OWNER, channel_management.room_mapping, *, *, *
+p, CHAIN_OWNER, channel_management.rate_mapping, *, *, *
+p, CHAIN_OWNER, channel_management.sync_operations, *, *, *
+p, CHAIN_OWNER, channel_management.analytics, *, *, *
+p, CHAIN_OWNER, channel_management.error_management, *, *, *
+
+# Chain-specific permissions (can only manage their own chain)
+p, CHAIN_OWNER, hotel_chain, read, *, *
+p, CHAIN_OWNER, hotel_chain, update, *, *
+
+# NOTE: CHAIN_OWNER does NOT have access to:
+# - platform, platform_config, system_monitoring, system_logs (platform management)
+# - tenant (create/delete tenants)
+# - tenant_subscription, tenant_onboarding (platform billing/onboarding)
+# - cross_tenant_analytics (cross-tenant operations)
+# - hotel_chain create/delete (cannot create new chains or delete chains)
+
+# CHAIN_MANAGER - Full tenant access (same as CHAIN_OWNER for now)
 p, CHAIN_MANAGER, *, *, *, *
 
 # === HOTEL LEVEL ROLES ===
