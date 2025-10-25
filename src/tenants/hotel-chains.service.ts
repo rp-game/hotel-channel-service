@@ -149,14 +149,17 @@ export class HotelChainsService {
   async findAll(filters: any = {}) {
     try {
       this.logger.log('Fetching all hotel chains with filters:', filters);
-      
-      const chains = await firstValueFrom(
-        this.userClient.send<NatsResponse<HotelChain[]>, { [key: string]: string | number | boolean }>('hotel-chains.findAll', filters)
+
+      const response = await firstValueFrom(
+        this.userClient.send<NatsResponse<any>, { [key: string]: string | number | boolean }>('hotel-chains.findAll', filters)
       );
+
+      // Response format: { success: true, data: { data: [...], total, page, limit, totalPages } }
+      const chainsData = response?.data?.data || [];
 
       // Enrich with hotel count and basic stats
       const enrichedChains = await Promise.all(
-        (chains?.data || []).map(async (chain: HotelChain) => {
+        chainsData.map(async (chain: HotelChain) => {
           try {
             const hotels = await this.getChainHotels(chain.id);
             return {
@@ -172,7 +175,14 @@ export class HotelChainsService {
         })
       );
 
-      return enrichedChains;
+      // Return with pagination metadata
+      return {
+        data: enrichedChains,
+        total: response?.data?.total || 0,
+        page: response?.data?.page || 1,
+        limit: response?.data?.limit || 20,
+        totalPages: response?.data?.totalPages || 0
+      };
     } catch (error) {
       this.logger.error('Failed to fetch hotel chains:', error);
       throw error;
