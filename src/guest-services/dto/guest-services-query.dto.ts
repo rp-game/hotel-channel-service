@@ -209,13 +209,13 @@ export class GetServiceBookingStatsQueryDto {
   @IsUUID()
   tenantId: string;
 
-  @ApiProperty({ 
-    description: 'Hotel ID for location-specific booking statistics',
+  @ApiPropertyOptional({
+    description: 'Hotel ID for location-specific booking statistics (optional for cross-hotel stats)',
     example: '550e8400-e29b-41d4-a716-446655440002'
   })
-  @IsNotEmpty()
+  @IsOptional()
   @IsUUID()
-  hotelId: string;
+  hotelId?: string;
 
   @ApiPropertyOptional({ 
     description: 'Start date for statistics period (YYYY-MM-DD format)',

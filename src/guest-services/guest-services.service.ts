@@ -945,13 +945,13 @@ export class GuestServicesService {
     }
   }
 
-  async getServiceBookingStats(tenantId: string, hotelId: string, startDate?: string, endDate?: string) {
+  async getServiceBookingStats(tenantId: string, hotelId?: string, startDate?: string, endDate?: string) {
     try {
-      this.logger.log(`Getting service booking stats for tenant ${tenantId}, hotel ${hotelId}`);
+      this.logger.log(`Getting service booking stats for tenant ${tenantId}${hotelId ? `, hotel ${hotelId}` : ' (all hotels)'}`);
       return await firstValueFrom(
         this.crmClient.send<
           NatsResponse<object>,
-          { tenantId: string; hotelId: string; startDate?: string; endDate?: string }
+          { tenantId: string; hotelId?: string; startDate?: string; endDate?: string }
         >('guest_services.bookings.stats', { tenantId, hotelId, startDate, endDate }),
       );
     } catch (error) {
