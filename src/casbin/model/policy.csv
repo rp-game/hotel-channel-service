@@ -8,33 +8,28 @@
 p, SYSTEM_ADMIN, *, *, *, *
 
 # PLATFORM_ADMIN - Full platform administrative access
+# Platform-level resources only (NO hotel operation resources)
 p, PLATFORM_ADMIN, platform, *, *, *
 p, PLATFORM_ADMIN, tenant, *, *, *
 p, PLATFORM_ADMIN, tenant_subscription, *, *, *
 p, PLATFORM_ADMIN, tenant_onboarding, *, *, *
 p, PLATFORM_ADMIN, tenant_hierarchy, *, *, *
 p, PLATFORM_ADMIN, hotel_chain, *, *, *
-p, PLATFORM_ADMIN, hotel, *, *, *
-p, PLATFORM_ADMIN, user, *, *, *
+p, PLATFORM_ADMIN, hotel, read, *, *
+p, PLATFORM_ADMIN, hotel, create, *, *
+p, PLATFORM_ADMIN, hotel, update, *, *
 p, PLATFORM_ADMIN, platform_config, *, *, *
 p, PLATFORM_ADMIN, system_monitoring, *, *, *
 p, PLATFORM_ADMIN, monitoring, *, *, *
 p, PLATFORM_ADMIN, system_logs, *, *, *
 p, PLATFORM_ADMIN, logging, *, *, *
 p, PLATFORM_ADMIN, cross_tenant_analytics, *, *, *
-p, PLATFORM_ADMIN, analytics, *, *, *
 p, PLATFORM_ADMIN, platform_billing, *, *, *
 p, PLATFORM_ADMIN, platform_users, *, *, *
-p, PLATFORM_ADMIN, booking, *, *, *
-p, PLATFORM_ADMIN, reservation, *, *, *
-p, PLATFORM_ADMIN, customer, *, *, *
-p, PLATFORM_ADMIN, room, *, *, *
-p, PLATFORM_ADMIN, invoice, *, *, *
-p, PLATFORM_ADMIN, payment, *, *, *
-p, PLATFORM_ADMIN, report, *, *, *
-p, PLATFORM_ADMIN, cleaning_task, *, *, *
-p, PLATFORM_ADMIN, quality_standard, *, *, *
-p, PLATFORM_ADMIN, quality_standard_item, *, *, *
+# NOTE: PLATFORM_ADMIN does NOT have access to:
+# - booking, reservation, customer, room, invoice, payment (hotel operations)
+# - cleaning_task, quality_standard (housekeeping operations)
+# - pricing, promotion (hotel pricing)
 
 # PLATFORM_OPERATIONS - Operations and support
 p, PLATFORM_OPERATIONS, platform, read, *, *
