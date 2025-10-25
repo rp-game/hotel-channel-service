@@ -110,17 +110,12 @@ import {
   SMSCampaignDto,
   AutomationRuleDto,
   CustomerSegmentDto,
-  CustomerAnalyticsResponseDto,
   LoyaltyCampaignDto,
   GuestPreferencesDto,
 } from './dto/crm-response.dto';
 
 // Import export DTOs
-import {
-  ExportCustomersRequestDto,
-  ExportCustomersResponseDto,
-  ExportJobStatusDto,
-} from './dto/export.dto';
+import { ExportCustomersRequestDto, ExportCustomersResponseDto, ExportJobStatusDto } from './dto/export.dto';
 
 @ApiTags('CRM')
 @ApiBearerAuth()
@@ -169,7 +164,10 @@ export class CrmController implements OnModuleInit {
     @Query() query: CustomerStatsQueryDto,
   ): Promise<CustomerStatsDto> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<CustomerStatsDto>, { tenantId: string; startDate?: string; endDate?: string; includeDetails?: boolean }>('crm.customer.stats', { 
+      this.client.send<
+        NatsResponse<CustomerStatsDto>,
+        { tenantId: string; startDate?: string; endDate?: string; includeDetails?: boolean }
+      >('crm.customer.stats', {
         tenantId,
         startDate: query.startDate,
         endDate: query.endDate,
@@ -313,17 +311,17 @@ export class CrmController implements OnModuleInit {
   @Patch('customers/:customerId/stats')
   @Permissions('crm.customer.update_stats')
   @ApiOperation({ summary: 'Update customer statistics (Admin only)' })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Customer statistics updated successfully',
     schema: {
       properties: {
         success: { type: 'boolean' },
         message: { type: 'string' },
         updatedAt: { type: 'string', format: 'date-time' },
-        auditId: { type: 'string' }
-      }
-    }
+        auditId: { type: 'string' },
+      },
+    },
   })
   @ApiResponse({ status: 400, description: 'Bad request - validation failed' })
   @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
@@ -373,7 +371,7 @@ export class CrmController implements OnModuleInit {
     );
 
     const responseData = handleNatsResponse(result, 'Error updating customer statistics', HttpStatus.BAD_REQUEST);
-    
+
     return {
       success: true,
       message: 'Customer statistics updated successfully',
@@ -386,10 +384,10 @@ export class CrmController implements OnModuleInit {
   @Post('customers/export')
   @Permissions('crm.customer.export')
   @ApiOperation({ summary: 'Export customers data with streaming support' })
-  @ApiResponse({ 
-    status: 202, 
-    description: 'Export job created successfully. Use jobId to track progress.', 
-    type: ExportCustomersResponseDto 
+  @ApiResponse({
+    status: 202,
+    description: 'Export job created successfully. Use jobId to track progress.',
+    type: ExportCustomersResponseDto,
   })
   async exportCustomers(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
@@ -401,13 +399,13 @@ export class CrmController implements OnModuleInit {
     }
 
     const result = await firstValueFrom(
-      this.client.send<
-        NatsResponse<ExportCustomersResponseDto>,
-        { tenantId: string } & ExportCustomersRequestDto
-      >('crm.customer.export', {
-        tenantId,
-        ...exportRequest,
-      }),
+      this.client.send<NatsResponse<ExportCustomersResponseDto>, { tenantId: string } & ExportCustomersRequestDto>(
+        'crm.customer.export',
+        {
+          tenantId,
+          ...exportRequest,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Error initiating customer export', HttpStatus.BAD_REQUEST);
   }
@@ -415,10 +413,10 @@ export class CrmController implements OnModuleInit {
   @Get('customers/export/:jobId/status')
   @Permissions('crm.customer.export')
   @ApiOperation({ summary: 'Get export job status and progress' })
-  @ApiResponse({ 
-    status: 200, 
-    description: 'Export job status retrieved successfully.', 
-    type: ExportJobStatusDto 
+  @ApiResponse({
+    status: 200,
+    description: 'Export job status retrieved successfully.',
+    type: ExportJobStatusDto,
   })
   async getExportJobStatus(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
@@ -436,18 +434,15 @@ export class CrmController implements OnModuleInit {
   @Get('customers/export/:jobId/download')
   @Permissions('crm.customer.export')
   @ApiOperation({ summary: 'Download completed export file' })
-  async downloadExportFile(
-    @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Param('jobId') jobId: string,
-  ) {
+  async downloadExportFile(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Param('jobId') jobId: string) {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<{ buffer: Buffer; filename: string; mimeType: string }>, { tenantId: string; jobId: string }>(
-        'crm.customer.export.download',
-        { tenantId, jobId },
-      ),
+      this.client.send<
+        NatsResponse<{ buffer: Buffer; filename: string; mimeType: string }>,
+        { tenantId: string; jobId: string }
+      >('crm.customer.export.download', { tenantId, jobId }),
     );
     const fileData = handleNatsResponse(result, 'Error downloading export file', HttpStatus.NOT_FOUND);
-    
+
     // Return file as response with proper headers
     return {
       buffer: fileData.buffer,
@@ -1083,8 +1078,18 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({ status: 200, description: 'Marketing statistics.', type: MarketingStatsDto })
   @ApiQuery({ name: 'startDate', required: false, type: String, description: 'Start date for filtering (ISO string)' })
   @ApiQuery({ name: 'endDate', required: false, type: String, description: 'End date for filtering (ISO string)' })
-  @ApiQuery({ name: 'campaignType', required: false, enum: ['email', 'sms', 'all'], description: 'Filter by campaign type' })
-  @ApiQuery({ name: 'includeHistorical', required: false, type: Boolean, description: 'Include historical performance data' })
+  @ApiQuery({
+    name: 'campaignType',
+    required: false,
+    enum: ['email', 'sms', 'all'],
+    description: 'Filter by campaign type',
+  })
+  @ApiQuery({
+    name: 'includeHistorical',
+    required: false,
+    type: Boolean,
+    description: 'Include historical performance data',
+  })
   async getMarketingStats(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('startDate') startDate?: string,
@@ -1099,7 +1104,7 @@ export class CrmController implements OnModuleInit {
       ...(campaignType && { campaignType }),
       ...(includeHistorical !== undefined && { includeHistorical }),
     };
-    
+
     const result = await firstValueFrom(
       this.client.send<NatsResponse<MarketingStatsDto>, typeof queryParams>('crm.marketing.stats', queryParams),
     );
@@ -1476,14 +1481,15 @@ export class CrmController implements OnModuleInit {
 
   @Get('customers/:customerId/interactions')
   @Permissions('crm.customer.read_interactions')
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Get customer interactions with filtering and pagination',
-    description: 'Retrieve customer interactions with support for filtering by type, status, priority, date range, and pagination'
+    description:
+      'Retrieve customer interactions with support for filtering by type, status, priority, date range, and pagination',
   })
-  @ApiResponse({ 
-    status: 200, 
-    description: 'Customer interactions retrieved successfully.', 
-    type: CustomerInteractionsResponseDto 
+  @ApiResponse({
+    status: 200,
+    description: 'Customer interactions retrieved successfully.',
+    type: CustomerInteractionsResponseDto,
   })
   @ApiResponse({ status: 400, description: 'Bad Request - Invalid parameters' })
   @ApiResponse({ status: 404, description: 'Customer not found' })
@@ -1493,14 +1499,14 @@ export class CrmController implements OnModuleInit {
     @Query() query: GetCustomerInteractionsQueryDto,
   ): Promise<CustomerInteractionsResponseDto> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<CustomerInteractionsResponseDto>, { 
-        tenantId: string; 
-        customerId: string; 
-        filters: GetCustomerInteractionsQueryDto 
-      }>(
-        'crm.customer.interactions',
-        { tenantId, customerId, filters: query },
-      ),
+      this.client.send<
+        NatsResponse<CustomerInteractionsResponseDto>,
+        {
+          tenantId: string;
+          customerId: string;
+          filters: GetCustomerInteractionsQueryDto;
+        }
+      >('crm.customer.interactions', { tenantId, customerId, filters: query }),
     );
     return handleNatsResponse(result, 'Error getting customer interactions', HttpStatus.BAD_REQUEST);
   }
@@ -1590,7 +1596,7 @@ export class CrmController implements OnModuleInit {
       );
 
       const response = handleNatsResponse(result, 'Error exporting customer analytics', HttpStatus.BAD_REQUEST);
-      
+
       if (!response.buffer) {
         throw new BadRequestException('Export failed: No file generated');
       }

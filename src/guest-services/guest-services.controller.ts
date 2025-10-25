@@ -1126,8 +1126,8 @@ export class GuestServicesController {
   })
   @ApiQuery({
     name: 'hotelId',
-    description: 'Hotel ID for location-specific booking statistics',
-    required: true,
+    description: 'Hotel ID for location-specific booking statistics (optional for cross-hotel stats)',
+    required: false,
     type: String,
     example: '550e8400-e29b-41d4-a716-446655440002'
   })
