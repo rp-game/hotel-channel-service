@@ -1,6 +1,7 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
+import { CreateHotelDto } from './dto/hotels.dto';
 
 // Response Types
 export interface NatsResponse<T = any> {
@@ -306,7 +307,7 @@ export class HotelChainsService {
     }
   }
 
-  async addHotelToChain(chainId: string, createHotelDto: any) {
+  async addHotelToChain(chainId: string, createHotelDto: CreateHotelDto) {
     try {
       this.logger.log(`Adding hotel to chain ${chainId}:`, createHotelDto);
 
@@ -314,19 +315,22 @@ export class HotelChainsService {
       await this.findOne(chainId);
 
       // Create hotel with chain reference
-      const hotelData = {
+      const hotelData: CreateHotelDto = {
         ...createHotelDto,
         chainId
       };
 
       const hotel = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<Hotel>, any>('hotels.create', hotelData)
+        this.inventoryClient.send<NatsResponse<Hotel>, CreateHotelDto>('hotels.create', hotelData)
       );
 
       // Apply chain brand standards to new hotel
       if (hotel?.data?.id) {
         await this.applyBrandStandardsToHotel(chainId, hotel.data.id);
       }
+
+      // Update chain statistics
+      await this.updateChainStatistics(chainId);
 
       this.logger.log(`Hotel ${hotel?.data?.id} added to chain ${chainId} successfully`);
       return hotel?.data || null;
@@ -342,11 +346,14 @@ export class HotelChainsService {
 
       // Update hotel to remove chain reference
       const hotel = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<Hotel>, { id: string; chainId: null }>('hotels.update', { 
+        this.inventoryClient.send<NatsResponse<Hotel>, { id: string; chainId: null }>('hotels.update', {
           id: hotelId,
           chainId: null
         })
       );
+
+      // Update chain statistics
+      await this.updateChainStatistics(chainId);
 
       this.logger.log(`Hotel ${hotelId} removed from chain ${chainId} successfully`);
       return hotel?.data || null;
@@ -701,7 +708,7 @@ export class HotelChainsService {
   private async applyBrandStandardsToAllHotels(chainId: string, standards: any) {
     try {
       const hotels = await this.getChainHotels(chainId);
-      
+
       await Promise.allSettled(
         hotels.map((hotel: any) =>
           firstValueFrom(
@@ -711,6 +718,37 @@ export class HotelChainsService {
       );
     } catch (error) {
       this.logger.warn(`Failed to apply brand standards to all hotels in chain ${chainId}:`, error);
+    }
+  }
+
+  private async updateChainStatistics(chainId: string) {
+    try {
+      this.logger.log(`Updating statistics for chain ${chainId}`);
+
+      // Get all hotels in chain
+      const hotels = await this.getChainHotels(chainId);
+
+      // Calculate statistics
+      const totalProperties = hotels.length;
+      const totalRooms = hotels.reduce((sum, hotel) => sum + (hotel.roomCount || 0), 0);
+
+      // Update chain with new statistics
+      const updatePayload = {
+        id: chainId,
+        updateDto: {
+          totalProperties,
+          totalRooms
+        }
+      };
+      this.logger.log(`Sending statistics update: ${JSON.stringify(updatePayload)}`);
+
+      await firstValueFrom(
+        this.userClient.send('hotel-chains.update', updatePayload)
+      );
+
+      this.logger.log(`Chain ${chainId} statistics updated: ${totalProperties} properties, ${totalRooms} rooms`);
+    } catch (error) {
+      this.logger.warn(`Failed to update chain ${chainId} statistics:`, error);
     }
   }
 }

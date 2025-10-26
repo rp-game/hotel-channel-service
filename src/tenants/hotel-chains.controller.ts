@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuards, HttpStatus } from '@nestjs/common';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Resource } from '../casbin/decorators/resource.decorator';
@@ -13,7 +13,7 @@ import {
   UpdateHotelChainDto,
   BrandStandardsDto
 } from './dto/hotel-chains-request.dto';
-import { CreateHotelDto } from './dto/hotels.dto';
+import { CreateHotelDto, HotelDto } from './dto/hotels.dto';
 
 @ApiTags('hotel-chains')
 @ApiBearerAuth('JWT-auth')
@@ -121,7 +121,11 @@ export class HotelChainsController {
   @Action(CasbinAction.CREATE)
   @ApiOperation({ summary: 'Add a hotel to the chain' })
   @ApiParam({ name: 'id', description: 'Hotel Chain ID' })
-  @ApiResponse({ status: 201, description: 'Hotel added to chain successfully' })
+  @ApiBody({ type: CreateHotelDto })
+  @ApiResponse({ status: 201, description: 'Hotel added to chain successfully', type: HotelDto })
+  @ApiResponse({ status: 400, description: 'Invalid input data' })
+  @ApiResponse({ status: 404, description: 'Hotel chain not found' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
   async addHotelToChain(@Param('id') chainId: string, @Body() createHotelDto: CreateHotelDto) {
     const response = await this.hotelChainsService.addHotelToChain(chainId, createHotelDto);
     return response;
