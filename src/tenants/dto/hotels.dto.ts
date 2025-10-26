@@ -1,11 +1,75 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsUUID, IsOptional, IsEmail, IsNumber, IsEnum, IsObject, Min } from 'class-validator';
+import { IsString, IsUUID, IsOptional, IsEmail, IsNumber, IsEnum, IsObject, IsArray, Min, Max } from 'class-validator';
 
 // Create hotel DTO
 export class CreateHotelDto {
   @ApiProperty({ description: 'Hotel name' })
   @IsString()
   name: string;
+
+  @ApiPropertyOptional({ description: 'Hotel description' })
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @ApiProperty({ description: 'Hotel address' })
+  @IsString()
+  address: string;
+
+  @ApiProperty({ description: 'Hotel city' })
+  @IsString()
+  city: string;
+
+  @ApiProperty({ description: 'Hotel country' })
+  @IsString()
+  country: string;
+
+  @ApiProperty({ description: 'Hotel phone number' })
+  @IsString()
+  phone: string;
+
+  @ApiProperty({ description: 'Hotel email address' })
+  @IsEmail()
+  email: string;
+
+  @ApiPropertyOptional({ description: 'Hotel website' })
+  @IsOptional()
+  @IsString()
+  website?: string;
+
+  @ApiProperty({ description: 'Hotel star rating (1-5)' })
+  @IsNumber()
+  @Min(1)
+  @Max(5)
+  stars: number;
+
+  @ApiProperty({ description: 'Hotel status', enum: ['ACTIVE', 'INACTIVE', 'MAINTENANCE', 'CLOSED'] })
+  @IsEnum(['ACTIVE', 'INACTIVE', 'MAINTENANCE', 'CLOSED'])
+  status: string;
+
+  @ApiPropertyOptional({ description: 'Hotel amenities', type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  amenities?: string[];
+
+  @ApiProperty({ description: 'Check-in time (HH:mm format)' })
+  @IsString()
+  checkInTime: string;
+
+  @ApiProperty({ description: 'Check-out time (HH:mm format)' })
+  @IsString()
+  checkOutTime: string;
+
+  @ApiPropertyOptional({ description: 'Hotel timezone' })
+  @IsOptional()
+  @IsString()
+  timezone?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel currency code' })
+  @IsOptional()
+  @IsString()
+  currency?: string;
 
   @ApiPropertyOptional({ description: 'Tenant ID' })
   @IsOptional()
@@ -16,34 +80,6 @@ export class CreateHotelDto {
   @IsOptional()
   @IsUUID()
   chainId?: string;
-
-  @ApiPropertyOptional({ description: 'Hotel address' })
-  @IsOptional()
-  @IsString()
-  address?: string;
-
-  @ApiProperty({ description: 'Hotel city' })
-  @IsString()
-  city: string;
-
-  @ApiProperty({ description: 'Hotel country' })
-  @IsString()
-  country: string;
-
-  @ApiPropertyOptional({ description: 'Hotel phone number' })
-  @IsOptional()
-  @IsString()
-  phone?: string;
-
-  @ApiPropertyOptional({ description: 'Hotel email address' })
-  @IsOptional()
-  @IsEmail()
-  email?: string;
-
-  @ApiPropertyOptional({ description: 'Hotel status', enum: ['ACTIVE', 'INACTIVE', 'MAINTENANCE'] })
-  @IsOptional()
-  @IsEnum(['ACTIVE', 'INACTIVE', 'MAINTENANCE'])
-  status?: string;
 
   @ApiPropertyOptional({ description: 'Total room count' })
   @IsOptional()
