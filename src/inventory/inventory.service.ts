@@ -375,9 +375,9 @@ export class InventoryService {
   }
 
   updateRoomType(id: string, roomTypeData: UpdateRoomTypeRequest): Observable<NatsResponse<RoomType>> {
-    return this.natsClient.send<NatsResponse<RoomType>, { id: string; updateData: UpdateRoomTypeRequest }>(
+    return this.natsClient.send<NatsResponse<RoomType>, UpdateRoomTypeRequest & { id: string }>(
       'inventory.roomTypes.update',
-      { id, updateData: roomTypeData },
+      { id, ...roomTypeData },
     );
   }
 
