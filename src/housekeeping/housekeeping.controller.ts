@@ -596,7 +596,7 @@ export class HousekeepingController {
   async toggleAutomationRule(@Body() data: ToggleAutomationRuleDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
     const response = await firstValueFrom(
-      this.housekeepingService.toggleAutomationRule(tenantId, hotelId, data.ruleId, data.enabled),
+      this.housekeepingService.toggleAutomationRule(tenantId, hotelId, data.ruleKey, data.enabled),
     );
     return handleNatsResponse(response, 'Failed to toggle automation rule', HttpStatus.BAD_REQUEST);
   }
