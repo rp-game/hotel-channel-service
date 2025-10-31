@@ -117,9 +117,9 @@ export class ToggleAutomationDto extends BaseHousekeepingRequestDto {
 }
 
 export class ToggleAutomationRuleDto extends BaseHousekeepingRequestDto {
-  @ApiProperty({ description: 'Rule ID to toggle' })
-  @IsUUID()
-  ruleId: string;
+  @ApiProperty({ description: 'Rule key to toggle (e.g., autoAssignment, checkoutAutomation)' })
+  @IsString()
+  ruleKey: string;
 
   @ApiProperty({ description: 'Enable or disable rule' })
   @IsBoolean()
