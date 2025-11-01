@@ -61,6 +61,11 @@ export class FindBookingsQueryDto {
   @IsUUID()
   customerId?: string;
 
+  @ApiPropertyOptional({ description: 'Filter by guest ID (alias for customerId)' })
+  @IsOptional()
+  @IsUUID()
+  guestId?: string;
+
   @ApiPropertyOptional({ description: 'Search by guest name' })
   @IsOptional()
   @IsString()

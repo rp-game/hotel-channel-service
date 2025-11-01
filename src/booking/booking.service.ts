@@ -71,6 +71,7 @@ export interface FindBookingsRequest {
   tenantId?: string;
   hotelId?: string;
   status?: string;
+  guestId?: string;
   guestName?: string;
   checkInDateStart?: string;
   checkInDateEnd?: string;

@@ -147,7 +147,16 @@ export class BookingController {
       query.tenantId = req.user.tenantId;
     }
 
-    const response = await firstValueFrom(this.bookingService.findBookings(query));
+    // Map customerId or guestId for booking service
+    const serviceParams: any = { ...query };
+    // If customerId is provided, map it to guestId
+    if (query.customerId && !query.guestId) {
+      serviceParams.guestId = query.customerId;
+    }
+    // Remove customerId as booking service doesn't use it
+    delete serviceParams.customerId;
+
+    const response = await firstValueFrom(this.bookingService.findBookings(serviceParams));
     return handleNatsResponse(response, 'Failed to find bookings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
