@@ -380,6 +380,106 @@ export class CrmController implements OnModuleInit {
     };
   }
 
+  @Post('customers/:customerId/recalculate-booking-stats')
+  @Permissions('crm.customer.update_stats')
+  @ApiOperation({
+    summary: 'Recalculate customer booking statistics from booking service',
+    description:
+      'Queries the booking service to get actual booking data and updates customer statistics. Used for data correction and periodic sync verification.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Booking statistics recalculated successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        totalBookings: { type: 'number' },
+        totalSpent: { type: 'number' },
+        lastBookingDate: { type: 'string', format: 'date-time', nullable: true },
+        membershipLevel: { type: 'string' },
+        previousTotalBookings: { type: 'number' },
+        previousTotalSpent: { type: 'number' },
+        previousMembershipLevel: { type: 'string' },
+      },
+    },
+  })
+  @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
+  @ApiResponse({ status: 404, description: 'Customer not found' })
+  @ApiResponse({ status: 500, description: 'Failed to recalculate booking stats' })
+  async recalculateBookingStats(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Req() request: any,
+  ) {
+    const userId = request.user?.id;
+
+    const result = await firstValueFrom(
+      this.client.send('crm.customer.recalculateBookingStats', {
+        tenantId,
+        customerId,
+        userId,
+      }),
+    );
+
+    return handleNatsResponse(
+      result,
+      'Failed to recalculate booking stats',
+      HttpStatus.INTERNAL_SERVER_ERROR,
+    );
+  }
+
+  @Post('customers/recalculate-all-booking-stats')
+  @Permissions('crm.customer.update_stats')
+  @ApiOperation({
+    summary: 'Recalculate booking statistics for all customers in tenant',
+    description:
+      'Bulk recalculation of booking stats for all customers. Useful for data migration or fixing sync issues.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Bulk recalculation completed',
+    schema: {
+      type: 'object',
+      properties: {
+        totalProcessed: { type: 'number' },
+        successful: { type: 'number' },
+        failed: { type: 'number' },
+        results: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              customerId: { type: 'string' },
+              email: { type: 'string' },
+              success: { type: 'boolean' },
+              error: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
+  async recalculateAllBookingStats(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Req() request: any,
+  ) {
+    const userId = request.user?.id;
+
+    const result = await firstValueFrom(
+      this.client.send('crm.customer.recalculateAllBookingStats', {
+        tenantId,
+        userId,
+      }),
+    );
+
+    return handleNatsResponse(
+      result,
+      'Failed to recalculate all booking stats',
+      HttpStatus.INTERNAL_SERVER_ERROR,
+    );
+  }
+
   // --- Customer Export ---
   @Post('customers/export')
   @Permissions('crm.customer.export')
