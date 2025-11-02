@@ -155,9 +155,9 @@ export class CreateCustomerDto {
   @MaxLength(50)
   phoneNumber?: string;
 
-  @ApiPropertyOptional({ enum: ['PASSPORT', 'NATIONAL_ID', 'DRIVER_LICENSE'] })
+  @ApiPropertyOptional({ enum: ['PASSPORT', 'CITIZEN_ID', 'DRIVING_LICENSE'] })
   @IsOptional()
-  @IsEnum(['PASSPORT', 'NATIONAL_ID', 'DRIVER_LICENSE'])
+  @IsEnum(['PASSPORT', 'CITIZEN_ID', 'DRIVING_LICENSE'])
   nationalIdType?: string;
 
   @ApiPropertyOptional({ maxLength: 100 })
@@ -244,6 +244,23 @@ export class UpdateCustomerDto {
   @MaxLength(50)
   phoneNumber?: string;
 
+  @ApiPropertyOptional({ enum: ['PASSPORT', 'CITIZEN_ID', 'DRIVING_LICENSE'] })
+  @IsOptional()
+  @IsEnum(['PASSPORT', 'CITIZEN_ID', 'DRIVING_LICENSE'])
+  nationalIdType?: string;
+
+  @ApiPropertyOptional({ maxLength: 100 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  nationalIdNumber?: string;
+
+  @ApiPropertyOptional({ maxLength: 100 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  nationality?: string;
+
   @ApiPropertyOptional({ type: AddressDto })
   @IsOptional()
   @ValidateNested()
@@ -255,6 +272,13 @@ export class UpdateCustomerDto {
   @ValidateNested()
   @Type(() => CommunicationPreferencesDto)
   communicationPreferences?: CommunicationPreferencesDto;
+
+  @ApiPropertyOptional({ type: [String], example: ['vi', 'en'] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @ArrayMaxSize(5)
+  languagePreferences?: string[];
 
   @ApiPropertyOptional({ type: [String] })
   @IsOptional()
