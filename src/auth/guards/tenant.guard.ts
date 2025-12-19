@@ -47,7 +47,7 @@ export class TenantGuard implements CanActivate {
     if (user.roles && user.roles.includes('CHAIN_OWNER')) {
       try {
         const targetTenant = await firstValueFrom(
-          this.userServiceClient.send({ cmd: 'get_tenant' }, { id: requestTenantId }),
+          this.userServiceClient.send('tenants.findById', { id: requestTenantId }),
         );
 
         // Nếu target tenant là child của user's chain

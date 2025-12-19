@@ -76,6 +76,16 @@ export class HotelOperationSettingsDto {
   @ValidateNested()
   @Type(() => BusinessHoursDto)
   businessHours?: BusinessHoursDto;
+
+  @ApiPropertyOptional({ description: 'Enable hourly booking', example: false })
+  @IsOptional()
+  @IsBoolean()
+  hourlyBooking?: boolean;
+
+  @ApiPropertyOptional({ description: 'Preferred booking mode', enum: ['hourly', 'daily'] })
+  @IsOptional()
+  @IsEnum(['hourly', 'daily'])
+  preferBookingMode?: 'hourly' | 'daily';
 }
 
 // Create tenant DTO

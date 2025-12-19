@@ -2,11 +2,13 @@ import { Module } from '@nestjs/common';
 import { HttpModule } from '@nestjs/axios';
 import { ConfigModule } from '@nestjs/config';
 import { ClientsModule, Transport } from '@nestjs/microservices';
+import { AuthModule } from '../auth/auth.module';
 import { RoomMoveController } from './room-move.controller';
 import { RoomMoveService } from './room-move.service';
 
 @Module({
   imports: [
+    AuthModule,
     HttpModule.register({
       timeout: 10000,
       maxRedirects: 5,

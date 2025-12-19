@@ -61,6 +61,16 @@ export class HotelChainsController {
     return response;
   }
 
+  @Post('admin/fix-orphaned-hotels')
+  @Resource(CasbinResource.HOTEL_CHAIN)
+  @Action(CasbinAction.UPDATE)
+  @ApiOperation({ summary: 'Admin: Fix orphaned hotels by creating missing tenant records' })
+  @ApiResponse({ status: 200, description: 'Orphaned hotels fixed', schema: { example: { fixed: 2, failed: 0, total: 2 } } })
+  async fixOrphanedHotels() {
+    const response = await this.hotelChainsService.fixOrphanedHotels();
+    return response;
+  }
+
   @Patch(':id')
   @Resource(CasbinResource.HOTEL_CHAIN)
   @Action(CasbinAction.UPDATE)

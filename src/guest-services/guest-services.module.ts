@@ -2,10 +2,12 @@ import { Module } from '@nestjs/common';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { GuestServicesController } from './guest-services.controller';
 import { GuestServicesService } from './guest-services.service';
+import { AuthModule } from '../auth/auth.module';
 import { BOOKING_SERVICE, CRM_SERVICE, SERVICES } from '../config/services';
 
 @Module({
   imports: [
+    AuthModule,
     ClientsModule.register([
       {
         name: BOOKING_SERVICE,

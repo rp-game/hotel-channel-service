@@ -25,8 +25,12 @@ export interface Hotel {
   id: string;
   name: string;
   chainId?: string;
+  tenantId?: string;
   city: string;
   country: string;
+  address: string;
+  email?: string;
+  phone?: string;
   roomCount?: number;
 }
 
@@ -312,7 +316,7 @@ export class HotelChainsService {
       this.logger.log(`Adding hotel to chain ${chainId}:`, createHotelDto);
 
       // Verify chain exists
-      await this.findOne(chainId);
+      const chain = await this.findOne(chainId);
 
       // Create hotel with chain reference
       const hotelData: CreateHotelDto = {
@@ -323,6 +327,45 @@ export class HotelChainsService {
       const hotel = await firstValueFrom(
         this.inventoryClient.send<NatsResponse<Hotel>, CreateHotelDto>('hotels.create', hotelData)
       );
+
+      if (!hotel?.data?.id) {
+        throw new Error('Failed to create hotel');
+      }
+
+      // Create corresponding tenant in user-service with chain as parent
+      try {
+        const tenantPayload = {
+          name: hotel.data.name,
+          type: 'INDIVIDUAL_HOTEL',
+          contactEmail: createHotelDto.email || '',
+          contactPhone: createHotelDto.phone || '',
+          address: hotel.data.address,
+          city: hotel.data.city,
+          country: hotel.data.country,
+          subscriptionPlan: 'BASIC',
+          status: 'ACTIVE',
+          parentId: chainId, // Set chain as parent
+        };
+
+        const tenant = await firstValueFrom(
+          this.userClient.send<NatsResponse<Tenant>, any>('tenants.create', tenantPayload)
+        );
+
+        if (tenant?.data?.id) {
+          // Update hotel with tenant ID
+          await firstValueFrom(
+            this.inventoryClient.send<NatsResponse<Hotel>, { id: string; tenantId: string }>('hotels.update', {
+              id: hotel.data.id,
+              tenantId: tenant.data.id
+            })
+          );
+
+          this.logger.log(`Tenant ${tenant.data.id} created and linked to hotel ${hotel.data.id}`);
+        }
+      } catch (tenantError) {
+        this.logger.warn(`Failed to create tenant for hotel ${hotel.data.id}:`, tenantError);
+        // Continue anyway - hotel was created, just tenant creation failed
+      }
 
       // Apply chain brand standards to new hotel
       if (hotel?.data?.id) {
@@ -689,6 +732,95 @@ export class HotelChainsService {
       crossChainRedemption: true,
       pointsValidityPeriod: 12
     };
+  }
+
+  async fixOrphanedHotels() {
+    try {
+      this.logger.log('Starting to fix orphaned hotels without tenant records');
+
+      // Get all chains
+      const chainsResponse = await firstValueFrom(
+        this.userClient.send<NatsResponse<any>, { limit: 100; page: 1 }>('hotel-chains.findAll', { limit: 100, page: 1 })
+      );
+
+      const chains = chainsResponse?.data?.data || [];
+
+      if (chains.length === 0) {
+        this.logger.log('No hotel chains found');
+        return { fixed: 0, failed: 0, total: 0 };
+      }
+
+      let fixed = 0;
+      let failed = 0;
+      const orphanedHotels: Hotel[] = [];
+
+      // Get all hotels from all chains and find orphaned ones
+      for (const chain of chains) {
+        try {
+          const hotelsResponse = await firstValueFrom(
+            this.inventoryClient.send<NatsResponse<Hotel[]>, { chainId: string }>('hotels.findByChain', { chainId: chain.id })
+          );
+
+          const chainHotels = hotelsResponse?.data || [];
+          const orphans = chainHotels.filter((h: Hotel) => !h.tenantId);
+          orphanedHotels.push(...orphans);
+        } catch (error) {
+          this.logger.warn(`Failed to get hotels for chain ${chain.id}:`, error);
+        }
+      }
+
+      if (orphanedHotels.length === 0) {
+        this.logger.log('No orphaned hotels found');
+        return { fixed: 0, failed: 0, total: 0 };
+      }
+
+      this.logger.log(`Found ${orphanedHotels.length} orphaned hotels, creating tenant records...`);
+
+      for (const hotel of orphanedHotels) {
+        try {
+          // Create tenant for this orphaned hotel
+          const tenantPayload = {
+            name: hotel.name,
+            type: 'INDIVIDUAL_HOTEL',
+            contactEmail: hotel.email || '',
+            contactPhone: hotel.phone || '',
+            address: hotel.address,
+            city: hotel.city,
+            country: hotel.country,
+            subscriptionPlan: 'BASIC',
+            status: 'ACTIVE',
+            parentId: hotel.chainId, // Set chain as parent
+          };
+
+          const tenant = await firstValueFrom(
+            this.userClient.send<NatsResponse<Tenant>, any>('tenants.create', tenantPayload)
+          );
+
+          if (tenant?.data?.id) {
+            // Update hotel with tenant ID
+            await firstValueFrom(
+              this.inventoryClient.send<NatsResponse<Hotel>, { id: string; tenantId: string }>('hotels.update', {
+                id: hotel.id,
+                tenantId: tenant.data.id
+              })
+            );
+
+            this.logger.log(`Fixed orphaned hotel ${hotel.id} (${hotel.name}) by creating tenant ${tenant.data.id}`);
+            fixed++;
+          }
+        } catch (error) {
+          this.logger.error(`Failed to fix orphaned hotel ${hotel.id} (${hotel.name}):`, error);
+          failed++;
+        }
+      }
+
+      const result = { fixed, failed, total: orphanedHotels.length };
+      this.logger.log(`Orphaned hotel cleanup completed:`, result);
+      return result;
+    } catch (error) {
+      this.logger.error('Failed to fix orphaned hotels:', error);
+      throw error;
+    }
   }
 
   private async applyBrandStandardsToHotel(chainId: string, hotelId: string) {

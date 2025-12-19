@@ -223,6 +223,14 @@ export class HotelSettingsDto {
   @IsOptional()
   @IsObject()
   businessHours?: Record<string, any>;
+
+  @ApiPropertyOptional({ description: 'Operation settings for hourly bookings and booking modes' })
+  @IsOptional()
+  @IsObject()
+  operationSettings?: {
+    hourlyBooking?: boolean;
+    preferBookingMode?: 'hourly' | 'daily';
+  };
 }
 
 // Response DTOs
