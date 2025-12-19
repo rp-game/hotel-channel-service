@@ -3,12 +3,17 @@ import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
+  Inject,
 } from '@nestjs/common';
+import { ClientProxy } from '@nestjs/microservices';
+import { firstValueFrom } from 'rxjs';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
 
 @Injectable()
 export class TenantGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
+  constructor(@Inject('USER_SERVICE') private userServiceClient: ClientProxy) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
     const user = request.user as JwtPayload;
 
@@ -34,10 +39,26 @@ export class TenantGuard implements CanActivate {
     }
 
     // Kiểm tra xem tenantId trong request có khớp với tenantId của người dùng không
-    if (user.tenantId !== requestTenantId) {
-      throw new ForbiddenException('You do not have access to this tenant');
+    if (user.tenantId === requestTenantId) {
+      return true;
     }
 
-    return true;
+    // Nếu là CHAIN_OWNER, kiểm tra xem requestTenantId có phải là child tenant không
+    if (user.roles && user.roles.includes('CHAIN_OWNER')) {
+      try {
+        const targetTenant = await firstValueFrom(
+          this.userServiceClient.send({ cmd: 'get_tenant' }, { id: requestTenantId }),
+        );
+
+        // Nếu target tenant là child của user's chain
+        if (targetTenant && (targetTenant.parentId === user.tenantId || targetTenant.chainId === user.tenantId)) {
+          return true;
+        }
+      } catch (error) {
+        // Nếu không tìm thấy tenant hoặc có lỗi, tiếp tục check
+      }
+    }
+
+    throw new ForbiddenException('You do not have access to this tenant');
   }
 }

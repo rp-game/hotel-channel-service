@@ -1,7 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsUUID, IsString, IsNumber, IsDateString, IsOptional, IsEnum, IsArray, ValidateNested, Min, IsNumberString, IsNotEmpty, ValidateIf } from 'class-validator';
+import { IsUUID, IsString, IsNumber, IsDateString, IsOptional, IsEnum, IsArray, ValidateNested, Min, IsNumberString, IsNotEmpty, ValidateIf, Matches } from 'class-validator';
 import { Type } from 'class-transformer';
 import { BookingStatus } from './booking-query.dto';
+
+// Booking type enum
+enum BookingType {
+  OVERNIGHT = 'OVERNIGHT',
+  HOURLY = 'HOURLY',
+}
 
 // Nested DTOs for consistent structure with frontend and NATS handlers
 export class GuestInfoDto {
@@ -50,9 +56,10 @@ export class BookingRoomDto {
   @IsNumber()
   quantity: number;
 
-  @ApiPropertyOptional({ description: 'Price per night (auto-calculated if not provided)' })
+  @ApiPropertyOptional({ description: 'Price per unit (night or hour, auto-calculated if not provided)' })
   @IsOptional()
-  pricePerNight?: number;
+  @IsNumber()
+  pricePerUnit?: number;
 
   @ApiProperty({ description: 'Number of adults' })
   @IsNumber()
@@ -62,9 +69,9 @@ export class BookingRoomDto {
   @IsNumber()
   childCount: number;
 
-  @ApiProperty({ description: 'Total nights' })
+  @ApiProperty({ description: 'Total units (nights for OVERNIGHT, hours for HOURLY)' })
   @IsNumber()
-  totalNights: number;
+  totalUnits: number;
 }
 
 export class BookingDetailsDto {
@@ -75,6 +82,22 @@ export class BookingDetailsDto {
   @ApiProperty({ description: 'Check-out date', example: '2025-08-28' })
   @IsDateString()
   checkOutDate: string;
+
+  @ApiProperty({ description: 'Booking type (OVERNIGHT for nights, HOURLY for hours)', enum: ['OVERNIGHT', 'HOURLY'] })
+  @IsEnum(['OVERNIGHT', 'HOURLY'])
+  bookingType: BookingType;
+
+  @ApiPropertyOptional({ description: 'Start time for hourly bookings (HH:00 format)', example: '09:00' })
+  @IsOptional()
+  @Matches(/^([0-1][0-9]|2[0-3]):00$/, { message: 'Start time must be in HH:00 format' })
+  @ValidateIf((o) => o.bookingType === BookingType.HOURLY)
+  startTime?: string;
+
+  @ApiPropertyOptional({ description: 'End time for hourly bookings (HH:00 format)', example: '14:00' })
+  @IsOptional()
+  @Matches(/^([0-1][0-9]|2[0-3]):00$/, { message: 'End time must be in HH:00 format' })
+  @ValidateIf((o) => o.bookingType === BookingType.HOURLY)
+  endTime?: string;
 
   @ApiProperty({ description: 'Total amount for booking' })
   @IsNumber()

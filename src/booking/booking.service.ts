@@ -98,6 +98,9 @@ export interface CreateBookingRequest {
   bookingDetails: {
     checkInDate: string;
     checkOutDate: string;
+    bookingType: 'OVERNIGHT' | 'HOURLY';
+    startTime?: string;
+    endTime?: string;
     totalAmount: number;
     currency?: string;
     source: string;
@@ -107,10 +110,10 @@ export interface CreateBookingRequest {
       roomTypeId: string;
       roomTypeName: string;
       quantity: number;
-      pricePerNight: number;
+      pricePerUnit: number;
       adultCount: number;
       childCount: number;
-      totalNights: number;
+      totalUnits: number;
     }>;
   };
   paymentInfo?: {

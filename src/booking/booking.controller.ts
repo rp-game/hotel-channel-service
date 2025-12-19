@@ -95,9 +95,27 @@ export class BookingController {
       bookingData.bookingDetails.createdBy = req.user.id;
     }
 
-    // Auto-calculate pricePerNight for rooms that don't have pricing
+    // Validate hourly booking requirements
+    if (bookingData.bookingDetails.bookingType === 'HOURLY') {
+      if (!bookingData.bookingDetails.startTime || !bookingData.bookingDetails.endTime) {
+        throw new BadRequestException('Start time and end time are required for hourly bookings');
+      }
+
+      const [startHour] = bookingData.bookingDetails.startTime.split(':').map(Number);
+      const [endHour] = bookingData.bookingDetails.endTime.split(':').map(Number);
+
+      if (endHour <= startHour) {
+        throw new BadRequestException('End time must be after start time for hourly bookings');
+      }
+
+      if (endHour - startHour < 1) {
+        throw new BadRequestException('Hourly bookings must be at least 1 hour');
+      }
+    }
+
+    // Auto-calculate pricePerUnit for rooms that don't have pricing
     for (const room of bookingData.bookingDetails.rooms) {
-      if (room.pricePerNight == null || room.pricePerNight === undefined) {
+      if (room.pricePerUnit == null || room.pricePerUnit === undefined) {
         try {
           // Calculate rate using pricing service
           const calculateRateDto = {
@@ -106,6 +124,9 @@ export class BookingController {
             checkIn: bookingData.bookingDetails.checkInDate,
             checkOut: bookingData.bookingDetails.checkOutDate,
             guests: room.adultCount + room.childCount,
+            bookingType: bookingData.bookingDetails.bookingType,
+            startTime: bookingData.bookingDetails.startTime,
+            endTime: bookingData.bookingDetails.endTime,
           };
 
           const calculatedRate = await this.pricingService.calculateRate(
@@ -114,11 +135,11 @@ export class BookingController {
           );
 
           // Use calculated rate or fallback to a default base rate
-          room.pricePerNight = calculatedRate?.baseRate || calculatedRate?.totalRate || 100000; // Default 100k VND if pricing fails
+          room.pricePerUnit = calculatedRate?.baseRate || calculatedRate?.totalRate || 100000; // Default 100k VND if pricing fails
         } catch (error) {
           // If pricing calculation fails, use a default rate based on room type
           console.warn(`Failed to calculate price for room type ${room.roomTypeId}:`, error.message);
-          room.pricePerNight = this.getDefaultRateByRoomType(room.roomTypeName);
+          room.pricePerUnit = this.getDefaultRateByRoomType(room.roomTypeName);
         }
       }
     }
@@ -863,8 +884,8 @@ export class BookingController {
         ...dto.bookingDetails,
         rooms: dto.bookingDetails.rooms.map(room => ({
           ...room,
-          // Ensure pricePerNight is always a number (should be set by pricing logic above)
-          pricePerNight: room.pricePerNight || 0,
+          // Ensure pricePerUnit is always a number (should be set by pricing logic above)
+          pricePerUnit: room.pricePerUnit || 0,
         })),
       },
       paymentInfo: dto.paymentInfo,

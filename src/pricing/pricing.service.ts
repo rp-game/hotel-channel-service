@@ -253,12 +253,15 @@ export class PricingService {
    */
   async calculateRate(tenantId: string, calculateRateDto: any) {
     this.logger.log(`Calculating rates for tenant ${tenantId}`);
-    
-    
+    const payload = { tenantId, ...calculateRateDto };
+    this.logger.log(`Sending to NATS pricing.rates.calculate with payload: ${JSON.stringify(payload)}`);
+
     try {
       const response = await firstValueFrom(
-        this.pricingClient.send<any, any>('pricing.rates.calculate', { tenantId, ...calculateRateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))),
+        this.pricingClient.send<any, any>('pricing.rates.calculate', payload).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))),
       );
+      this.logger.log(`NATS Response received: ${JSON.stringify(response)}`);
+      this.logger.log(`Returning response.data: ${JSON.stringify(response.data)}`);
       return response.data;
     } catch (error) {
       this.logger.error(`Error calculating rates: ${error.message}`, error.stack);

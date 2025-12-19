@@ -136,7 +136,8 @@ export class PricingController {
   ) {
     const tenantId = calculateRateDto.tenantId;
     const response = await this.pricingService.calculateRate(tenantId, calculateRateDto);
-    return handleNatsResponse(response, 'Failed to calculate rate', HttpStatus.BAD_REQUEST);
+    // pricingService.calculateRate() returns the data object directly (not wrapped in NATS response)
+    return response;
   }
 
   @Put('rates/update')

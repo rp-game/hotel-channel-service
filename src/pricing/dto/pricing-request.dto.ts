@@ -42,6 +42,21 @@ export class CalculateRateRequestDto extends PricingRequestBaseDto {
   @IsArray()
   @IsString({ each: true })
   promotionCodes?: string[];
+
+  @ApiProperty({ description: 'Booking type (OVERNIGHT or HOURLY)', enum: ['OVERNIGHT', 'HOURLY'], required: false })
+  @IsOptional()
+  @IsEnum(['OVERNIGHT', 'HOURLY'])
+  bookingType?: 'OVERNIGHT' | 'HOURLY';
+
+  @ApiProperty({ description: 'Start time for hourly bookings (HH:00 format)', required: false })
+  @IsOptional()
+  @IsString()
+  startTime?: string;
+
+  @ApiProperty({ description: 'End time for hourly bookings (HH:00 format)', required: false })
+  @IsOptional()
+  @IsString()
+  endTime?: string;
 }
 
 // Update rate request DTO
