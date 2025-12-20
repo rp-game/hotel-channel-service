@@ -626,6 +626,8 @@ export class PricingController {
   // ============= Hourly Pricing Rules Endpoints =============
 
   @Post('hourly-pricing-rules')
+  @Resource(CasbinResource.PRICING)
+  @Action(CasbinAction.CREATE)
   @ApiOperation({
     summary: 'Create hourly pricing rule for a room type',
     description: 'Creates a new hourly pricing rule with tiered blocks and peak periods',
@@ -650,6 +652,8 @@ export class PricingController {
   }
 
   @Get('hourly-pricing-rules')
+  @Resource(CasbinResource.PRICING)
+  @Action(CasbinAction.READ)
   @ApiOperation({
     summary: 'Get all hourly pricing rules for a hotel',
     description: 'Returns all hourly pricing rules with their peak periods',
@@ -670,6 +674,8 @@ export class PricingController {
   }
 
   @Get('hourly-pricing-rules/:roomTypeId')
+  @Resource(CasbinResource.PRICING)
+  @Action(CasbinAction.READ)
   @ApiOperation({
     summary: 'Get hourly pricing rule for a specific room type',
     description: 'Returns the hourly pricing rule with all peak periods for a room type',
@@ -694,6 +700,8 @@ export class PricingController {
   }
 
   @Put('hourly-pricing-rules/:id')
+  @Resource(CasbinResource.PRICING)
+  @Action(CasbinAction.UPDATE)
   @ApiOperation({
     summary: 'Update an hourly pricing rule',
     description: 'Updates an existing hourly pricing rule',
@@ -715,6 +723,8 @@ export class PricingController {
   }
 
   @Delete('hourly-pricing-rules/:id')
+  @Resource(CasbinResource.PRICING)
+  @Action(CasbinAction.DELETE)
   @ApiOperation({
     summary: 'Delete an hourly pricing rule',
     description: 'Deletes an hourly pricing rule and all associated peak periods',
@@ -733,6 +743,8 @@ export class PricingController {
   // ============= Peak Period Endpoints =============
 
   @Post('hourly-pricing-rules/:ruleId/peak-periods')
+  @Resource(CasbinResource.PRICING)
+  @Action(CasbinAction.CREATE)
   @ApiOperation({
     summary: 'Add a peak/off-peak period to an hourly pricing rule',
     description: 'Creates a new peak or off-peak period with time and day-of-week specifications',
@@ -764,6 +776,8 @@ export class PricingController {
   }
 
   @Put('peak-periods/:periodId')
+  @Resource(CasbinResource.PRICING)
+  @Action(CasbinAction.UPDATE)
   @ApiOperation({
     summary: 'Update a peak/off-peak period',
     description: 'Updates an existing peak or off-peak period',
@@ -788,6 +802,8 @@ export class PricingController {
   }
 
   @Delete('peak-periods/:periodId')
+  @Resource(CasbinResource.PRICING)
+  @Action(CasbinAction.DELETE)
   @ApiOperation({
     summary: 'Delete a peak/off-peak period',
     description: 'Removes a peak or off-peak period from the hourly pricing rule',
