@@ -240,6 +240,7 @@ p, CHAIN_OWNER, pricing.los_discounts, *, *, *
 p, CHAIN_OWNER, pricing.seasonal_adjustments, *, *, *
 p, CHAIN_OWNER, pricing.date_rates, *, *, *
 p, CHAIN_OWNER, pricing.channel_config, *, *, *
+p, CHAIN_OWNER, pricing.hourly_rules, *, *, *
 
 # Settings permissions
 p, CHAIN_OWNER, hotel_settings, read, *, *
@@ -365,6 +366,7 @@ p, HOTEL_MANAGER, pricing.los_discounts, *, *, *
 p, HOTEL_MANAGER, pricing.seasonal_adjustments, *, *, *
 p, HOTEL_MANAGER, pricing.date_rates, *, *, *
 p, HOTEL_MANAGER, pricing.channel_config, *, *, *
+p, HOTEL_MANAGER, pricing.hourly_rules, *, *, *
 
 # Hotel settings permissions for HOTEL_MANAGER
 p, HOTEL_MANAGER, hotel_settings, read, *, *
@@ -454,6 +456,7 @@ p, ASSISTANT_MANAGER, rooms.timeline_settings, *, *, *
 
 # Pricing permissions for ASSISTANT_MANAGER
 p, ASSISTANT_MANAGER, pricing.room_rates, *, *, *
+p, ASSISTANT_MANAGER, pricing.hourly_rules, read, *, *
 
 # Hotel settings permissions for ASSISTANT_MANAGER
 p, ASSISTANT_MANAGER, hotel_settings, read, *, *
