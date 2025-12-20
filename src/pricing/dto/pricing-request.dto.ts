@@ -366,10 +366,11 @@ export class ValidatePromotionRequestDto extends PricingRequestBaseDto {
 
 // Room Type Base Rate Request DTOs
 export class UpsertRoomTypeBaseRateRequestDto {
-  @ApiProperty({ description: 'Base rate price' })
+  @ApiProperty({ description: 'Base rate price', required: false })
+  @IsOptional()
   @IsNumber()
   @Min(0)
-  baseRate: number;
+  baseRate?: number;
 
   @ApiProperty({ description: 'Weekday rate (Mon-Thu)', required: false })
   @IsOptional()
@@ -387,6 +388,12 @@ export class UpsertRoomTypeBaseRateRequestDto {
   @IsOptional()
   @IsBoolean()
   useWeekdayWeekend?: boolean;
+
+  @ApiProperty({ description: 'Hourly rate for hourly bookings', required: false })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  hourlyRate?: number;
 
   @ApiProperty({ description: 'Currency code', required: false, default: 'VND' })
   @IsOptional()
