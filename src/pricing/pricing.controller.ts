@@ -3,6 +3,10 @@ import { ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags, ApiBearerAuth, 
 import { PricingService } from './pricing.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard as CasbinGuard } from '../casbin/guards/casbin-authorization.guard';
+import { Resource } from '../casbin/decorators/resource.decorator';
+import { Action } from '../casbin/decorators/action.decorator';
+import { CasbinResource } from '../casbin/interfaces/casbin.constants';
+import { CasbinAction } from '../casbin/interfaces/casbin.constants';
 import {
   GetPricingRulesQueryDto,
   GetRateCalendarQueryDto,

@@ -1104,4 +1104,21 @@ export class PricingService {
       throw error;
     }
   }
+
+  /**
+   * Generic NATS message sender for flexible endpoint routing
+   */
+  async sendNatsMessage(pattern: string, payload: any): Promise<NatsResponse<any>> {
+    this.logger.log(`Sending NATS message: ${pattern}`);
+
+    try {
+      return await firstValueFrom(
+        this.pricingClient.send(pattern, payload)
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+    } catch (error) {
+      this.logger.error(`Error sending NATS message ${pattern}: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
 }

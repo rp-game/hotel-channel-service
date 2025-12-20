@@ -12,9 +12,9 @@ import {
   IsString,
   Min,
   Max,
-  Type,
   Matches,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 
 // ===== Hourly Block DTO =====
 
