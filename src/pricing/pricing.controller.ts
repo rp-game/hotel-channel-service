@@ -805,4 +805,42 @@ export class PricingController {
     handleNatsResponse(response, 'Failed to delete peak period', HttpStatus.NOT_FOUND);
     return { message: 'Peak period deleted successfully' };
   }
+
+  @Get('hourly-rate-preview')
+  @ApiOperation({
+    summary: 'Preview hourly rate calculation',
+    description: 'Calculate hourly rate based on tiered blocks, peak/off-peak hours, and dynamic adjustments',
+  })
+  @ApiQuery({ name: 'tenantId', description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', description: 'Hotel ID' })
+  @ApiQuery({ name: 'roomTypeId', description: 'Room type ID' })
+  @ApiQuery({ name: 'checkIn', description: 'Check-in date (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'startTime', description: 'Start time (HH:00 format)' })
+  @ApiQuery({ name: 'endTime', description: 'End time (HH:00 format)' })
+  @ApiResponse({ status: 200, description: 'Rate calculation successful' })
+  @ApiResponse({ status: 400, description: 'Invalid input parameters' })
+  @Resource(CasbinResource.PRICING)
+  @Action(CasbinAction.READ)
+  async getHourlyRatePreview(
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+    @Query('roomTypeId') roomTypeId: string,
+    @Query('checkIn') checkIn: string,
+    @Query('startTime') startTime: string,
+    @Query('endTime') endTime: string,
+  ) {
+    const response = await this.pricingService.sendNatsMessage(
+      'pricing.hourly-rate.calculate',
+      {
+        tenantId,
+        hotelId,
+        roomTypeId,
+        checkIn,
+        startTime,
+        endTime,
+      },
+    );
+    handleNatsResponse(response, 'Failed to calculate hourly rate', HttpStatus.BAD_REQUEST);
+    return response.data;
+  }
 }
