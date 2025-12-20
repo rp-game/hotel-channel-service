@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Query, UseGuards, HttpStatus, HttpException } from '@nestjs/common';
-import { ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import { PricingService } from './pricing.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard as CasbinGuard } from '../casbin/guards/casbin-authorization.guard';
@@ -27,6 +27,12 @@ import {
   UpsertRoomTypeBaseRateResponseDto,
   BulkUpsertRoomTypeBaseRatesResponseDto
 } from './dto/pricing-response.dto';
+import {
+  CreateHourlyPricingRuleDto,
+  UpdateHourlyPricingRuleDto,
+  CreatePeakPeriodDto,
+  UpdatePeakPeriodDto,
+} from './dto/hourly-pricing.dto';
 import {
   CalculateRateRequestDto,
   UpdateRateRequestDto,
@@ -615,5 +621,188 @@ export class PricingController {
     );
     handleNatsResponse(response, 'Failed to delete room type base rate', HttpStatus.NOT_FOUND);
     return { message: 'Room type base rate deleted successfully' };
+  }
+
+  // ============= Hourly Pricing Rules Endpoints =============
+
+  @Post('hourly-pricing-rules')
+  @ApiOperation({
+    summary: 'Create hourly pricing rule for a room type',
+    description: 'Creates a new hourly pricing rule with tiered blocks and peak periods',
+  })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiBody({ type: CreateHourlyPricingRuleDto })
+  @ApiResponse({ status: 201, description: 'Hourly pricing rule created successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid input data' })
+  async createHourlyPricingRule(
+    @Body() dto: CreateHourlyPricingRuleDto,
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+  ) {
+    const response = await this.pricingService.sendNatsMessage('pricing.hourly-rules.create', {
+      tenantId,
+      hotelId,
+      dto,
+    });
+    handleNatsResponse(response, 'Failed to create hourly pricing rule', HttpStatus.BAD_REQUEST);
+    return response.data;
+  }
+
+  @Get('hourly-pricing-rules')
+  @ApiOperation({
+    summary: 'Get all hourly pricing rules for a hotel',
+    description: 'Returns all hourly pricing rules with their peak periods',
+  })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiResponse({ status: 200, description: 'List of hourly pricing rules' })
+  async getHourlyPricingRules(
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+  ) {
+    const response = await this.pricingService.sendNatsMessage('pricing.hourly-rules.findAll', {
+      tenantId,
+      hotelId,
+    });
+    handleNatsResponse(response, 'Failed to fetch hourly pricing rules', HttpStatus.NOT_FOUND);
+    return response.data;
+  }
+
+  @Get('hourly-pricing-rules/:roomTypeId')
+  @ApiOperation({
+    summary: 'Get hourly pricing rule for a specific room type',
+    description: 'Returns the hourly pricing rule with all peak periods for a room type',
+  })
+  @ApiParam({ name: 'roomTypeId', description: 'Room type ID' })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiResponse({ status: 200, description: 'Hourly pricing rule details' })
+  @ApiResponse({ status: 404, description: 'Hourly pricing rule not found' })
+  async getHourlyPricingRule(
+    @Param('roomTypeId') roomTypeId: string,
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+  ) {
+    const response = await this.pricingService.sendNatsMessage('pricing.hourly-rules.findOne', {
+      tenantId,
+      hotelId,
+      roomTypeId,
+    });
+    handleNatsResponse(response, 'Hourly pricing rule not found', HttpStatus.NOT_FOUND);
+    return response.data;
+  }
+
+  @Put('hourly-pricing-rules/:id')
+  @ApiOperation({
+    summary: 'Update an hourly pricing rule',
+    description: 'Updates an existing hourly pricing rule',
+  })
+  @ApiParam({ name: 'id', description: 'Hourly pricing rule ID' })
+  @ApiBody({ type: UpdateHourlyPricingRuleDto })
+  @ApiResponse({ status: 200, description: 'Hourly pricing rule updated successfully' })
+  @ApiResponse({ status: 404, description: 'Hourly pricing rule not found' })
+  async updateHourlyPricingRule(
+    @Param('id') id: string,
+    @Body() dto: UpdateHourlyPricingRuleDto,
+  ) {
+    const response = await this.pricingService.sendNatsMessage('pricing.hourly-rules.update', {
+      id,
+      dto,
+    });
+    handleNatsResponse(response, 'Failed to update hourly pricing rule', HttpStatus.NOT_FOUND);
+    return response.data;
+  }
+
+  @Delete('hourly-pricing-rules/:id')
+  @ApiOperation({
+    summary: 'Delete an hourly pricing rule',
+    description: 'Deletes an hourly pricing rule and all associated peak periods',
+  })
+  @ApiParam({ name: 'id', description: 'Hourly pricing rule ID' })
+  @ApiResponse({ status: 200, description: 'Hourly pricing rule deleted successfully' })
+  @ApiResponse({ status: 404, description: 'Hourly pricing rule not found' })
+  async deleteHourlyPricingRule(@Param('id') id: string): Promise<{ message: string }> {
+    const response = await this.pricingService.sendNatsMessage('pricing.hourly-rules.delete', {
+      id,
+    });
+    handleNatsResponse(response, 'Failed to delete hourly pricing rule', HttpStatus.NOT_FOUND);
+    return { message: 'Hourly pricing rule deleted successfully' };
+  }
+
+  // ============= Peak Period Endpoints =============
+
+  @Post('hourly-pricing-rules/:ruleId/peak-periods')
+  @ApiOperation({
+    summary: 'Add a peak/off-peak period to an hourly pricing rule',
+    description: 'Creates a new peak or off-peak period with time and day-of-week specifications',
+  })
+  @ApiParam({ name: 'ruleId', description: 'Hourly pricing rule ID' })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiBody({ type: CreatePeakPeriodDto })
+  @ApiResponse({ status: 201, description: 'Peak period created successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid input data' })
+  @ApiResponse({ status: 404, description: 'Hourly pricing rule not found' })
+  async createPeakPeriod(
+    @Param('ruleId') ruleId: string,
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+    @Body() dto: CreatePeakPeriodDto,
+  ) {
+    const response = await this.pricingService.sendNatsMessage(
+      'pricing.hourly-peak-periods.create',
+      {
+        tenantId,
+        hotelId,
+        ruleId,
+        dto,
+      },
+    );
+    handleNatsResponse(response, 'Failed to create peak period', HttpStatus.BAD_REQUEST);
+    return response.data;
+  }
+
+  @Put('peak-periods/:periodId')
+  @ApiOperation({
+    summary: 'Update a peak/off-peak period',
+    description: 'Updates an existing peak or off-peak period',
+  })
+  @ApiParam({ name: 'periodId', description: 'Peak period ID' })
+  @ApiBody({ type: UpdatePeakPeriodDto })
+  @ApiResponse({ status: 200, description: 'Peak period updated successfully' })
+  @ApiResponse({ status: 404, description: 'Peak period not found' })
+  async updatePeakPeriod(
+    @Param('periodId') periodId: string,
+    @Body() dto: UpdatePeakPeriodDto,
+  ) {
+    const response = await this.pricingService.sendNatsMessage(
+      'pricing.hourly-peak-periods.update',
+      {
+        periodId,
+        dto,
+      },
+    );
+    handleNatsResponse(response, 'Failed to update peak period', HttpStatus.NOT_FOUND);
+    return response.data;
+  }
+
+  @Delete('peak-periods/:periodId')
+  @ApiOperation({
+    summary: 'Delete a peak/off-peak period',
+    description: 'Removes a peak or off-peak period from the hourly pricing rule',
+  })
+  @ApiParam({ name: 'periodId', description: 'Peak period ID' })
+  @ApiResponse({ status: 200, description: 'Peak period deleted successfully' })
+  @ApiResponse({ status: 404, description: 'Peak period not found' })
+  async deletePeakPeriod(@Param('periodId') periodId: string): Promise<{ message: string }> {
+    const response = await this.pricingService.sendNatsMessage(
+      'pricing.hourly-peak-periods.delete',
+      {
+        periodId,
+      },
+    );
+    handleNatsResponse(response, 'Failed to delete peak period', HttpStatus.NOT_FOUND);
+    return { message: 'Peak period deleted successfully' };
   }
 }
