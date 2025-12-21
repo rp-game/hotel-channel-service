@@ -1,14 +1,10 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
+import type { NatsResponse } from '@hotel/contracts/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 
 // Response Types
-export interface NatsResponse<T = any> {
-  data?: T;
-  status?: string;
-  message?: string;
-  error?: string;
-}
+export { NatsResponse } from '@hotel/contracts/common';
 
 export interface Hotel {
   id: string;

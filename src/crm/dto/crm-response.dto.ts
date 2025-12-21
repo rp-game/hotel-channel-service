@@ -1626,8 +1626,8 @@ export class PointsExpirationNotificationResponseDto {
   @ApiProperty({ description: 'Notification details' })
   details: any;
 
-  @ApiProperty({ description: 'Operation message' })
-  message: string;
+  @ApiPropertyOptional({ description: 'Operation message (bilingual)' })
+  message?: { en: string; vi: string; [key: string]: string };
 }
 
 // Guest Preferences DTOs

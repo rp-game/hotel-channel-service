@@ -1,14 +1,8 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { Observable } from 'rxjs';
-
-// Response Types
-export interface NatsResponse<T> {
-  data?: T;
-  status?: string;
-  message?: string;
-  error?: string;
-}
+import type { NatsResponse } from '@hotel/contracts/common';
+export { NatsResponse } from '@hotel/contracts/common';
 
 export interface Subscription {
   id: string;

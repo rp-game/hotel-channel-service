@@ -13,13 +13,14 @@ export interface NatsResponse<T = any> extends ContractsNatsResponse<T> {
 
 /**
  * Handle NATS response and extract data or throw HTTP error
+ * Supports both NatsResponse and ServiceResponse types
  * @param natsResponse - The NATS response object
  * @param defaultErrorMessage - Default error message if none provided
  * @param defaultStatusCode - Default HTTP status code for errors
  * @returns The data from successful response
  */
-export function handleNatsResponse<T>(
-  natsResponse: NatsResponse<T> | null,
+export function handleNatsResponse<T = unknown>(
+  natsResponse: NatsResponse<T> | { statusCode: number; data?: T; error?: string; message?: string } | null,
   defaultErrorMessage: string = 'Operation failed',
   defaultStatusCode: HttpStatus = HttpStatus.INTERNAL_SERVER_ERROR,
 ): T {
@@ -28,22 +29,31 @@ export function handleNatsResponse<T>(
     throw new HttpException(defaultErrorMessage, defaultStatusCode);
   }
 
+  // Determine if response indicates success
+  // Check for NatsResponse.success or HTTP statusCode < 400
+  const isSuccess = (natsResponse as any).success !== false && (!(natsResponse as any).statusCode || (natsResponse as any).statusCode < 400);
+
   // Check if response indicates failure
-  if (natsResponse.success === false) {
+  if (!isSuccess) {
     let errorMessage: string = '';
 
     // Handle different error formats
-    if (typeof natsResponse.error === 'string') {
-      errorMessage = natsResponse.error;
-    } else if (typeof natsResponse.error === 'object' && natsResponse.error) {
+    if (typeof (natsResponse as any).error === 'string') {
+      errorMessage = (natsResponse as any).error;
+    } else if (typeof (natsResponse as any).error === 'object' && (natsResponse as any).error) {
       // Use English message if available, fallback to Vietnamese, then default
-      errorMessage = natsResponse.error.en || natsResponse.error.vi || defaultErrorMessage;
+      errorMessage = (natsResponse as any).error.en || (natsResponse as any).error.vi || defaultErrorMessage;
+    } else if (typeof (natsResponse as any).message === 'string') {
+      errorMessage = (natsResponse as any).message;
+    } else if (typeof (natsResponse as any).message === 'object' && (natsResponse as any).message) {
+      // Handle bilingual message object
+      errorMessage = (natsResponse as any).message.en || (natsResponse as any).message.vi || defaultErrorMessage;
     }
 
-    throw new HttpException(errorMessage, defaultStatusCode);
+    throw new HttpException(errorMessage || defaultErrorMessage, defaultStatusCode);
   }
 
-  return natsResponse.data as T;
+  return (natsResponse as any).data as T;
 }
 
 /**

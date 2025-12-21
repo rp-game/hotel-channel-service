@@ -1,16 +1,10 @@
 import { Injectable, Logger, Inject } from '@nestjs/common';
+import type { NatsResponse } from '@hotel/contracts/common';
 import { firstValueFrom } from 'rxjs';
 import { ClientProxy } from '@nestjs/microservices';
 
 // Types from report-service
-export interface NatsResponse<T = any> {
-  success: boolean;
-  data?: T;
-  error?: {
-    vi: string;
-    en: string;
-  };
-}
+export { NatsResponse } from '@hotel/contracts/common';
 
 export interface RevenueReportRequestDto {
   tenantId: string;

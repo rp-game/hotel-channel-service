@@ -1,18 +1,12 @@
 import { Injectable, Inject } from '@nestjs/common';
+import type { NatsResponse } from '@hotel/contracts/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { Observable } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
 import { AuthUserDto, AuthPolicyDto, AuthUserRoleDto } from './dto/auth-user.dto';
 
 // NATS Response Interface
-export interface NatsResponse<T = any> {
-  success: boolean;
-  data?: T;
-  error?: {
-    vi: string;
-    en: string;
-  };
-}
+export { NatsResponse } from '@hotel/contracts/common';
 
 // Auth Response Interfaces
 export interface LoginResponse {

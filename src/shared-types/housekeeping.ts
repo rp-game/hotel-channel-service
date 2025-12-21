@@ -123,12 +123,7 @@ export interface GetCleaningTasksPayload {
   dateTo?: string;
 }
 
-export interface NatsResponse<T> {
-  success: boolean;
-  data: T;
-  message?: string;
-  error?: string;
-}
+export { NatsResponse } from '@hotel/contracts/common';
 
 // Query parameters for filtering
 export interface CleaningTaskFilters {

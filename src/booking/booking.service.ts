@@ -2,16 +2,9 @@ import { Injectable, Logger, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { Observable } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
+import type { NatsResponse } from '@hotel/contracts/common';
 
-// NATS Response Interface
-export interface NatsResponse<T = any> {
-  success: boolean;
-  data?: T;
-  error?: {
-    vi: string;
-    en: string;
-  };
-}
+export { NatsResponse } from '@hotel/contracts/common';
 
 // Booking Data Interfaces
 export interface Booking {

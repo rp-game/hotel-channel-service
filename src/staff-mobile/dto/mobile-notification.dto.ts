@@ -1,14 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
+import type { NatsResponse } from '@hotel/contracts/common';
 import { IsString, IsNotEmpty, IsOptional, IsEnum, IsBoolean, IsDateString, IsObject } from 'class-validator';
 
-export interface NatsResponse<T = any> {
-  success: boolean;
-  data?: T;
-  error?: {
-    vi: string;
-    en: string;
-  };
-}
+export { NatsResponse } from '@hotel/contracts/common';
 
 export enum NotificationType {
   TASK_ASSIGNMENT = 'TASK_ASSIGNMENT',

@@ -1,4 +1,5 @@
 import { Injectable, Inject } from '@nestjs/common';
+import type { NatsResponse } from '@hotel/contracts/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { Observable, firstValueFrom } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -7,14 +8,7 @@ import { CreateUserDto } from './dto/users-request.dto';
 import { UserDto } from './dto/users-response.dto';
 
 // Types from user-service
-export interface NatsResponse<T = any> {
-  success: boolean;
-  data?: T;
-  error?: {
-    vi: string;
-    en: string;
-  };
-}
+export { NatsResponse } from '@hotel/contracts/common';
 
 @Injectable()
 export class UsersService {
