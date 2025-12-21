@@ -1,9 +1,14 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
+import { NatsResponse as ContractsNatsResponse } from '@hotel/contracts/common';
 
-export interface NatsResponse<T = any> {
-  data?: T;
+/**
+ * Extended NatsResponse interface that maintains backward compatibility
+ * while using the canonical NatsResponse from @hotel/contracts
+ *
+ * Allows error to be either string (legacy) or object with vi/en messages
+ */
+export interface NatsResponse<T = any> extends ContractsNatsResponse<T> {
   error?: string | { vi: string; en: string };
-  success?: boolean;
 }
 
 /**
@@ -143,3 +148,9 @@ export function natsMessageSuccess<T>(data: T): NatsResponse<T> {
     error: undefined,
   };
 }
+
+/**
+ * Re-export the canonical NatsResponse from @hotel/contracts for convenience
+ * The NatsResponse interface in this file extends the canonical version from @hotel/contracts
+ */
+export { ContractsNatsResponse };
