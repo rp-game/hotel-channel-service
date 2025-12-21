@@ -373,6 +373,16 @@ export class ChannelManagementService {
     return handleNatsResponse(response, 'Failed to get analytics dashboard', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  async getRealTimeMetrics(query: any): Promise<any> {
+    this.logger.log(`Getting real-time metrics`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send('channel.analytics.real-time', query)
+    );
+
+    return handleNatsResponse(response, 'Failed to get real-time metrics', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
   async getSyncHistory(query: GetSyncHistoryQueryDto): Promise<SyncHistoryListResponseDto> {
     this.logger.log(`Getting sync history with query: ${JSON.stringify(query)}`);
 
@@ -401,16 +411,6 @@ export class ChannelManagementService {
     );
 
     return handleNatsResponse(response, 'Failed to acknowledge alert', HttpStatus.BAD_REQUEST);
-  }
-
-  async getRealTimeMetrics(metricsQuery: any): Promise<RealTimeMetricsDto> {
-    this.logger.log(`Getting real-time metrics`);
-
-    const response = await firstValueFrom(
-      this.channelServiceClient.send('channel.metrics.realtime', metricsQuery)
-    );
-
-    return handleNatsResponse(response, 'Failed to get real-time metrics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   // =====================================

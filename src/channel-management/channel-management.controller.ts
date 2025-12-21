@@ -724,6 +724,27 @@ export class ChannelManagementController {
     return this.channelManagementService.getAnalyticsDashboard(analyticsQuery);
   }
 
+  @Get('analytics/real-time')
+  @ApiOperation({
+    summary: 'Get real-time metrics',
+    description: 'Retrieve real-time performance metrics and system health status'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns real-time metrics',
+    type: RealTimeMetricsDto
+  })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.READ)
+  async getRealTimeMetrics(
+    @Req() req: any
+  ): Promise<RealTimeMetricsDto> {
+    return this.channelManagementService.getRealTimeMetrics({
+      tenantId: req.user?.tenantId,
+      hotelId: req.user?.hotelId
+    });
+  }
+
   @Get('sync-history')
   @ApiOperation({
     summary: 'Get comprehensive sync history with filters',
@@ -798,26 +819,54 @@ export class ChannelManagementController {
     return this.channelManagementService.acknowledgeAlert(alertId);
   }
 
-  @Get('metrics/real-time')
+  @Get('analytics/alerts')
   @ApiOperation({
-    summary: 'Get real-time sync metrics',
-    description: 'Retrieve current real-time performance metrics for all providers'
+    summary: 'Get analytics alerts for provider issues',
+    description: 'Retrieve active alerts and notifications about provider problems'
   })
   @ApiResponse({
     status: 200,
-    description: 'Returns real-time metrics',
-    type: RealTimeMetricsDto
+    description: 'Returns active alerts',
+    type: [AlertDto]
   })
+  @ApiQuery({ name: 'severity', required: false, description: 'Filter by alert severity' })
+  @ApiQuery({ name: 'providerId', required: false, description: 'Filter by provider ID' })
+  @ApiQuery({ name: 'acknowledged', required: false, description: 'Filter by acknowledgment status' })
   @Resource(CasbinResource.CHANNEL_MANAGEMENT)
   @Action(CasbinAction.READ)
-  async getRealTimeMetrics(
-    @Req() req: any
-  ): Promise<RealTimeMetricsDto> {
-    const metricsQuery = {
+  async getAnalyticsAlerts(
+    @Query('severity') severity?: string,
+    @Query('providerId') providerId?: string,
+    @Query('acknowledged') acknowledged?: boolean,
+    @Req() req?: any
+  ): Promise<AlertDto[]> {
+    const alertQuery = {
+      severity,
+      providerId,
+      acknowledged,
       tenantId: req.user?.tenantId,
       hotelId: req.user?.hotelId
     };
-    return this.channelManagementService.getRealTimeMetrics(metricsQuery);
+    return this.channelManagementService.getAlerts(alertQuery);
+  }
+
+  @Put('analytics/alerts/:alertId/acknowledge')
+  @ApiOperation({
+    summary: 'Acknowledge an analytics alert',
+    description: 'Mark an analytics alert as acknowledged by the user'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Alert acknowledged successfully',
+    type: AlertDto
+  })
+  @ApiParam({ name: 'alertId', description: 'Alert ID' })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.UPDATE)
+  async acknowledgeAnalyticsAlert(
+    @Param('alertId', ParseUUIDPipe) alertId: string
+  ): Promise<AlertDto> {
+    return this.channelManagementService.acknowledgeAlert(alertId);
   }
 
   // =====================================
@@ -841,6 +890,30 @@ export class ChannelManagementController {
     @Body() retryDto: RetryFailedOperationsDto
   ): Promise<RetryResponseDto> {
     return this.channelManagementService.retryFailedOperations(retryDto);
+  }
+
+  @Get('error-logs')
+  @ApiOperation({
+    summary: 'Get error logs',
+    description: 'Retrieve error logs with filtering and pagination options'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns error logs',
+    type: ErrorListResponseDto
+  })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.READ)
+  async getErrorLogs(
+    @Query() query: GetErrorsQueryDto,
+    @Req() req: any
+  ): Promise<ErrorListResponseDto> {
+    const errorQuery = {
+      ...query,
+      tenantId: req.user?.tenantId,
+      hotelId: req.user?.hotelId
+    };
+    return this.channelManagementService.getSyncErrors(errorQuery);
   }
 
   @Get('errors/sync')
