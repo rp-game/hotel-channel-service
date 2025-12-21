@@ -78,7 +78,8 @@ export class RoomMoveController {
     @Body(ValidationPipe) dto: any,
     @Headers('user-id') userId: string,
     @Headers('user-name') userName: string,
-    @Headers('tenant-id') tenantId: string
+    @Headers('tenant-id') tenantId: string,
+    @Headers('hotel-id') hotelId: string
   ) {
     try {
       this.logger.log(`Approving room move ${id} by user ${userId}`);
@@ -86,11 +87,10 @@ export class RoomMoveController {
       const enrichedDto = {
         ...dto,
         approvedBy: userId,
-        approvedByName: userName,
-        tenantId
+        approvedByName: userName
       };
 
-      return await this.roomMoveService.approveRoomMove(id, enrichedDto);
+      return await this.roomMoveService.approveRoomMove(id, enrichedDto, tenantId, hotelId);
 
     } catch (error) {
       this.logger.error(`Failed to approve room move: ${error.message}`, error.stack);
@@ -112,7 +112,8 @@ export class RoomMoveController {
     @Body(ValidationPipe) dto: any,
     @Headers('user-id') userId: string,
     @Headers('user-name') userName: string,
-    @Headers('tenant-id') tenantId: string
+    @Headers('tenant-id') tenantId: string,
+    @Headers('hotel-id') hotelId: string
   ) {
     try {
       this.logger.log(`Rejecting room move ${id} by user ${userId}`);
@@ -120,11 +121,10 @@ export class RoomMoveController {
       const enrichedDto = {
         ...dto,
         rejectedBy: userId,
-        rejectedByName: userName,
-        tenantId
+        rejectedByName: userName
       };
 
-      return await this.roomMoveService.rejectRoomMove(id, enrichedDto);
+      return await this.roomMoveService.rejectRoomMove(id, enrichedDto, tenantId, hotelId);
 
     } catch (error) {
       this.logger.error(`Failed to reject room move: ${error.message}`, error.stack);
@@ -146,19 +146,20 @@ export class RoomMoveController {
     @Body(ValidationPipe) dto: any,
     @Headers('user-id') userId: string,
     @Headers('user-name') userName: string,
-    @Headers('tenant-id') tenantId: string
+    @Headers('tenant-id') tenantId: string,
+    @Headers('hotel-id') hotelId: string
   ) {
     try {
       this.logger.log(`Scheduling room move ${id} by user ${userId}`);
 
-      const enrichedDto = {
-        ...dto,
-        scheduledBy: userId,
-        scheduledByName: userName,
-        tenantId
-      };
-
-      return await this.roomMoveService.scheduleRoomMove(id, enrichedDto);
+      return await this.roomMoveService.scheduleRoomMove(
+        id,
+        dto.scheduledMoveTime,
+        tenantId,
+        hotelId,
+        dto.estimatedDurationMinutes,
+        dto.schedulingNotes
+      );
 
     } catch (error) {
       this.logger.error(`Failed to schedule room move: ${error.message}`, error.stack);
@@ -180,19 +181,19 @@ export class RoomMoveController {
     @Body(ValidationPipe) dto: any,
     @Headers('user-id') userId: string,
     @Headers('user-name') userName: string,
-    @Headers('tenant-id') tenantId: string
+    @Headers('tenant-id') tenantId: string,
+    @Headers('hotel-id') hotelId: string
   ) {
     try {
       this.logger.log(`Executing room move ${id} by user ${userId}`);
 
       const enrichedDto = {
-        ...dto,
         executedBy: userId,
-        executedByName: userName,
-        tenantId
+        executionNotes: dto.notes,
+        actualTime: dto.executionStartTime
       };
 
-      return await this.roomMoveService.executeRoomMove(id, enrichedDto);
+      return await this.roomMoveService.executeRoomMove(id, enrichedDto, tenantId, hotelId);
 
     } catch (error) {
       this.logger.error(`Failed to execute room move: ${error.message}`, error.stack);
@@ -214,18 +215,19 @@ export class RoomMoveController {
     @Body() body: { reason?: string; notes?: string },
     @Headers('user-id') userId: string,
     @Headers('user-name') userName: string,
-    @Headers('tenant-id') tenantId: string
+    @Headers('tenant-id') tenantId: string,
+    @Headers('hotel-id') hotelId: string
   ) {
     try {
       this.logger.log(`Cancelling room move ${id} by user ${userId}`);
 
-      return await this.roomMoveService.cancelRoomMove(id, {
-        cancelledBy: userId,
-        cancelledByName: userName,
-        cancellationReason: body.reason || 'Cancelled by user',
-        notes: body.notes,
-        tenantId
-      });
+      return await this.roomMoveService.cancelRoomMove(
+        id,
+        userId,
+        body.reason || 'Cancelled by user',
+        tenantId,
+        hotelId
+      );
 
     } catch (error) {
       this.logger.error(`Failed to cancel room move: ${error.message}`, error.stack);
@@ -247,19 +249,24 @@ export class RoomMoveController {
     @Body(ValidationPipe) dto: any,
     @Headers('user-id') userId: string,
     @Headers('user-name') userName: string,
-    @Headers('tenant-id') tenantId: string
+    @Headers('tenant-id') tenantId: string,
+    @Headers('hotel-id') hotelId: string
   ) {
     try {
       this.logger.log(`Quick transferring room for booking ${bookingId} by user ${userId}`);
 
-      const enrichedDto = {
-        ...dto,
-        transferredBy: userId,
-        transferredByName: userName,
-        tenantId
-      };
+      // Need to get current room ID from booking details
+      const bookingDetails = await this.roomMoveService.getBookingDetails(bookingId, tenantId);
 
-      return await this.roomMoveService.quickTransferRoom(bookingId, enrichedDto);
+      return await this.roomMoveService.quickTransferRoom(
+        bookingId,
+        bookingDetails.roomId,
+        dto.newRoomId,
+        userId,
+        tenantId,
+        hotelId,
+        dto.notes
+      );
 
     } catch (error) {
       this.logger.error(`Failed to transfer room: ${error.message}`, error.stack);
@@ -281,13 +288,14 @@ export class RoomMoveController {
   async getRoomMove(
     @Param('id', ParseUUIDPipe) id: string,
     @Headers('tenant-id') tenantId: string,
+    @Headers('hotel-id') hotelId: string,
     @Query('includeTimeline') includeTimeline?: boolean,
     @Query('includeDetails') includeDetails?: boolean
   ) {
     try {
       this.logger.log(`Getting room move details for ${id}`);
 
-      const moveRequest = await this.roomMoveService.getRoomMoveById(id, tenantId, {
+      const moveRequest = await this.roomMoveService.getRoomMoveById(id, tenantId, hotelId, {
         includeTimeline: includeTimeline === true,
         includeBookingDetails: includeDetails === true,
         includeGuestDetails: includeDetails === true,
@@ -317,12 +325,13 @@ export class RoomMoveController {
   @ApiResponse({ status: 200, description: 'Room moves retrieved successfully' })
   async getRoomMovesByBooking(
     @Param('bookingId', ParseUUIDPipe) bookingId: string,
-    @Headers('tenant-id') tenantId: string
+    @Headers('tenant-id') tenantId: string,
+    @Headers('hotel-id') hotelId: string
   ) {
     try {
       this.logger.log(`Getting room moves for booking ${bookingId}`);
 
-      return await this.roomMoveService.getRoomMovesByBooking(bookingId, tenantId);
+      return await this.roomMoveService.getRoomMovesByBooking(bookingId, tenantId, hotelId);
 
     } catch (error) {
       this.logger.error(`Failed to get room moves by booking: ${error.message}`, error.stack);
@@ -349,10 +358,11 @@ export class RoomMoveController {
   @ApiResponse({ status: 200, description: 'Room moves retrieved successfully' })
   async searchRoomMoves(
     @Headers('tenant-id') tenantId: string,
+    @Headers('hotel-id') hotelId: string,
     @Query('status') status?: string,
     @Query('priority') priority?: string,
     @Query('reason') reason?: string,
-    @Query('hotelId') hotelId?: string,
+    @Query('hotelId') queryHotelId?: string,
     @Query('fromDate') fromDate?: string,
     @Query('toDate') toDate?: string,
     @Query('page', new ParseIntPipe({ optional: true })) page: number = 1,
@@ -365,16 +375,12 @@ export class RoomMoveController {
 
       const searchCriteria = {
         tenantId,
-        hotelId,
-        status,
-        priority,
+        hotelId: queryHotelId || hotelId,
+        status: status as any, // Status string will be converted/validated by service
+        priority: priority as any, // Priority string will be converted/validated by service
         reason,
-        fromDate: fromDate ? new Date(fromDate) : undefined,
-        toDate: toDate ? new Date(toDate) : undefined,
         page,
-        limit: Math.min(limit, 100), // Max 100 items per page
-        sortBy,
-        sortOrder
+        limit: Math.min(limit, 100)
       };
 
       return await this.roomMoveService.searchRoomMoves(searchCriteria);
@@ -399,6 +405,7 @@ export class RoomMoveController {
   async getAvailableRooms(
     @Param('bookingId', ParseUUIDPipe) bookingId: string,
     @Headers('tenant-id') tenantId: string,
+    @Headers('hotel-id') hotelId: string,
     @Query('moveType') moveType?: string,
     @Query('maxRateDifference', new ParseIntPipe({ optional: true })) maxRateDifference?: number,
     @Query('limit', new ParseIntPipe({ optional: true })) limit: number = 20
@@ -409,7 +416,9 @@ export class RoomMoveController {
       return await this.roomMoveService.getAvailableRooms(
         bookingId,
         tenantId,
-        { moveType, maxRateDifference, limit }
+        hotelId,
+        undefined,
+        limit
       );
 
     } catch (error) {
@@ -441,6 +450,7 @@ export class RoomMoveController {
       const bookingDetails = await this.roomMoveService.getBookingDetails(request.bookingId, tenantId);
       
       const pricingRequest = {
+        bookingId: request.bookingId,
         currentRoomId: bookingDetails.roomId,
         targetRoomId: request.targetRoomId,
         nights: bookingDetails.nights,
@@ -466,14 +476,14 @@ export class RoomMoveController {
   @ApiOperation({ summary: 'Get quick pricing estimate for room move' })
   @ApiParam({ name: 'currentRoomId', description: 'Current room ID' })
   @ApiParam({ name: 'targetRoomId', description: 'Target room ID' })
-  @ApiQuery({ name: 'nights', required: true, type: 'number', description: 'Number of remaining nights' })
+  @ApiQuery({ name: 'nights', required: false, type: 'number', description: 'Number of remaining nights' })
   @ApiResponse({ status: 200, description: 'Quick estimate retrieved successfully' })
   async getQuickPricingEstimate(
     @Param('currentRoomId', ParseUUIDPipe) currentRoomId: string,
     @Param('targetRoomId', ParseUUIDPipe) targetRoomId: string,
-    @Query('nights', ParseIntPipe) nights: number,
     @Headers('tenant-id') tenantId: string,
-    @Headers('hotel-id') hotelId: string
+    @Headers('hotel-id') hotelId: string,
+    @Query('nights', new ParseIntPipe({ optional: true })) nights?: number
   ) {
     try {
       this.logger.log(`Getting quick pricing estimate: ${currentRoomId} -> ${targetRoomId}`);
@@ -481,7 +491,6 @@ export class RoomMoveController {
       return await this.roomMoveService.getQuickPricingEstimate(
         currentRoomId,
         targetRoomId,
-        nights,
         tenantId,
         hotelId
       );
@@ -504,19 +513,18 @@ export class RoomMoveController {
   @ApiResponse({ status: 200, description: 'Dashboard stats retrieved successfully' })
   async getDashboardStats(
     @Headers('tenant-id') tenantId: string,
-    @Query('hotelId') hotelId?: string,
+    @Headers('hotel-id') hotelId: string,
+    @Query('hotelId') queryHotelId?: string,
     @Query('fromDate') fromDate?: string,
     @Query('toDate') toDate?: string
   ) {
     try {
       this.logger.log(`Getting room move dashboard stats`);
 
-      return await this.roomMoveService.getDashboardStats({
+      return await this.roomMoveService.getDashboardStats(
         tenantId,
-        hotelId,
-        fromDate: fromDate ? new Date(fromDate) : undefined,
-        toDate: toDate ? new Date(toDate) : undefined
-      });
+        queryHotelId || hotelId
+      );
 
     } catch (error) {
       this.logger.error(`Failed to get dashboard stats: ${error.message}`, error.stack);
