@@ -23,6 +23,18 @@ import {
   UpdateSeasonalAdjustmentDto,
   SeasonalAdjustmentResponseDto
 } from './dto';
+import {
+  FindAllSeasonalAdjustmentsRequest,
+  FindAllSeasonalAdjustmentsNatsResponse,
+  FindSeasonalAdjustmentByIdRequest,
+  FindSeasonalAdjustmentByIdNatsResponse,
+  CreateSeasonalAdjustmentRequest,
+  CreateSeasonalAdjustmentNatsResponse,
+  UpdateSeasonalAdjustmentRequest,
+  UpdateSeasonalAdjustmentNatsResponse,
+  DeleteSeasonalAdjustmentRequest,
+  DeleteSeasonalAdjustmentNatsResponse,
+} from '@hotel/contracts/pricing';
 
 @ApiTags('Pricing - Seasonal Adjustments')
 @Controller('pricing/seasonal-adjustments')
@@ -91,10 +103,10 @@ export class SeasonalAdjustmentsController {
     }
 
     const response = await firstValueFrom(
-      this.pricingClient.send('pricing.seasonal-adjustments.findAll', { tenantId, hotelId, roomTypeId }),
+      this.pricingClient.send<FindAllSeasonalAdjustmentsNatsResponse, FindAllSeasonalAdjustmentsRequest>('pricing.seasonal-adjustments.findAll', { tenantId, hotelId, roomTypeId }),
     );
 
-    return handleNatsResponse(response, 'Failed to get seasonal adjustments', HttpStatus.INTERNAL_SERVER_ERROR);
+    return handleNatsResponse(response, 'Failed to get seasonal adjustments', HttpStatus.INTERNAL_SERVER_ERROR) as any;
   }
 
   @Post()
@@ -126,10 +138,10 @@ export class SeasonalAdjustmentsController {
     this.logger.log(`Creating seasonal adjustment: ${dto.seasonName}`);
 
     const response = await firstValueFrom(
-      this.pricingClient.send('pricing.seasonal-adjustments.create', dto),
+      this.pricingClient.send<CreateSeasonalAdjustmentNatsResponse, CreateSeasonalAdjustmentRequest>('pricing.seasonal-adjustments.create', dto),
     );
 
-    return handleNatsResponse(response, 'Failed to create seasonal adjustment', HttpStatus.BAD_REQUEST);
+    return handleNatsResponse(response, 'Failed to create seasonal adjustment', HttpStatus.BAD_REQUEST) as any;
   }
 
   @Get(':id')
@@ -153,10 +165,10 @@ export class SeasonalAdjustmentsController {
     }
 
     const response = await firstValueFrom(
-      this.pricingClient.send('pricing.seasonal-adjustments.findById', { id, tenantId }),
+      this.pricingClient.send<FindSeasonalAdjustmentByIdNatsResponse, FindSeasonalAdjustmentByIdRequest>('pricing.seasonal-adjustments.findById', { id, tenantId }),
     );
 
-    return handleNatsResponse(response, 'Failed to get seasonal adjustment', HttpStatus.NOT_FOUND);
+    return handleNatsResponse(response, 'Failed to get seasonal adjustment', HttpStatus.NOT_FOUND) as any;
   }
 
   @Put(':id')
@@ -182,10 +194,10 @@ export class SeasonalAdjustmentsController {
     }
 
     const response = await firstValueFrom(
-      this.pricingClient.send('pricing.seasonal-adjustments.update', { id, tenantId, dto }),
+      this.pricingClient.send<UpdateSeasonalAdjustmentNatsResponse, UpdateSeasonalAdjustmentRequest>('pricing.seasonal-adjustments.update', { id, tenantId, dto }),
     );
 
-    return handleNatsResponse(response, 'Failed to update seasonal adjustment', HttpStatus.BAD_REQUEST);
+    return handleNatsResponse(response, 'Failed to update seasonal adjustment', HttpStatus.BAD_REQUEST) as any;
   }
 
   @Delete(':id')
@@ -213,7 +225,7 @@ export class SeasonalAdjustmentsController {
     }
 
     const response = await firstValueFrom(
-      this.pricingClient.send('pricing.seasonal-adjustments.delete', { id, tenantId }),
+      this.pricingClient.send<DeleteSeasonalAdjustmentNatsResponse, DeleteSeasonalAdjustmentRequest>('pricing.seasonal-adjustments.delete', { id, tenantId }),
     );
 
     handleNatsResponse(response, 'Failed to delete seasonal adjustment', HttpStatus.NOT_FOUND);

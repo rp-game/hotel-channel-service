@@ -27,6 +27,26 @@ import {
   UpdateRatePlanDto,
   CreateChannelMappingDto,
 } from './dto';
+import {
+  ListRatePlansRequest,
+  ListRatePlansNatsResponse,
+  GetRatePlanRequest,
+  GetRatePlanNatsResponse,
+  UpdateRatePlanRequest,
+  UpdateRatePlanNatsResponse,
+  DeleteRatePlanRequest,
+  DeleteRatePlanNatsResponse,
+  GetChannelMappingsRequest,
+  GetChannelMappingsNatsResponse,
+  AddChannelMappingRequest,
+  AddChannelMappingNatsResponse,
+  RemoveChannelMappingRequest,
+  RemoveChannelMappingNatsResponse,
+  CalculateRatePlanPriceRequest,
+  CalculateRatePlanPriceNatsResponse,
+  CreateRatePlanRequest,
+  CreateRatePlanNatsResponse,
+} from '@hotel/contracts/pricing';
 
 @ApiTags('Pricing - Rate Plans')
 @Controller('pricing/rate-plans')
@@ -94,10 +114,10 @@ export class RatePlansController {
     }
 
     const response = await firstValueFrom(
-      this.pricingClient.send('pricing.rate-plan.list', { tenantId, hotelId }),
+      this.pricingClient.send<ListRatePlansNatsResponse, ListRatePlansRequest>('pricing.rate-plan.list', { tenantId, hotelId }),
     );
 
-    return handleNatsResponse(response, 'Failed to get rate plans', HttpStatus.INTERNAL_SERVER_ERROR);
+    return handleNatsResponse(response, 'Failed to get rate plans', HttpStatus.INTERNAL_SERVER_ERROR) as any;
   }
 
   @Post()
@@ -129,10 +149,10 @@ export class RatePlansController {
     this.logger.log(`Creating rate plan: ${dto.name}`);
 
     const response = await firstValueFrom(
-      this.pricingClient.send('pricing.rate-plan.create', dto),
+      this.pricingClient.send<CreateRatePlanNatsResponse, CreateRatePlanRequest>('pricing.rate-plan.create', dto as any),
     );
 
-    return handleNatsResponse(response, 'Failed to create rate plan', HttpStatus.BAD_REQUEST);
+    return handleNatsResponse(response, 'Failed to create rate plan', HttpStatus.BAD_REQUEST) as any;
   }
 
   @Get(':id')
@@ -176,10 +196,10 @@ export class RatePlansController {
     this.logger.log(`Getting rate plan: ${id}`);
 
     const response = await firstValueFrom(
-      this.pricingClient.send('pricing.rate-plan.get', { id }),
+      this.pricingClient.send<GetRatePlanNatsResponse, GetRatePlanRequest>('pricing.rate-plan.get', { id }),
     );
 
-    return handleNatsResponse(response, 'Failed to get rate plan', HttpStatus.NOT_FOUND);
+    return handleNatsResponse(response, 'Failed to get rate plan', HttpStatus.NOT_FOUND) as any;
   }
 
   @Put(':id')
@@ -216,10 +236,10 @@ export class RatePlansController {
     this.logger.log(`Updating rate plan: ${id}`);
 
     const response = await firstValueFrom(
-      this.pricingClient.send('pricing.rate-plan.update', { id, dto }),
+      this.pricingClient.send<UpdateRatePlanNatsResponse, UpdateRatePlanRequest>('pricing.rate-plan.update', { id, dto }),
     );
 
-    return handleNatsResponse(response, 'Failed to update rate plan', HttpStatus.BAD_REQUEST);
+    return handleNatsResponse(response, 'Failed to update rate plan', HttpStatus.BAD_REQUEST) as any;
   }
 
   @Delete(':id')
@@ -240,7 +260,7 @@ export class RatePlansController {
     this.logger.log(`Deleting rate plan: ${id}`);
 
     const response = await firstValueFrom(
-      this.pricingClient.send('pricing.rate-plan.delete', { id }),
+      this.pricingClient.send<DeleteRatePlanNatsResponse, DeleteRatePlanRequest>('pricing.rate-plan.delete', { id }),
     );
 
     handleNatsResponse(response, 'Failed to delete rate plan', HttpStatus.BAD_REQUEST);
@@ -284,10 +304,10 @@ export class RatePlansController {
     this.logger.log(`Getting channel mappings for rate plan: ${id}`);
 
     const response = await firstValueFrom(
-      this.pricingClient.send('pricing.rate-plan.get-channel-mappings', { ratePlanId: id }),
+      this.pricingClient.send<GetChannelMappingsNatsResponse, GetChannelMappingsRequest>('pricing.rate-plan.get-channel-mappings', { ratePlanId: id }),
     );
 
-    return handleNatsResponse(response, 'Failed to get channel mappings', HttpStatus.INTERNAL_SERVER_ERROR);
+    return handleNatsResponse(response, 'Failed to get channel mappings', HttpStatus.INTERNAL_SERVER_ERROR) as any;
   }
 
   @Post(':id/channel-mappings')
@@ -318,10 +338,10 @@ export class RatePlansController {
     this.logger.log(`Adding channel mapping to rate plan: ${id}`);
 
     const response = await firstValueFrom(
-      this.pricingClient.send('pricing.rate-plan.add-channel-mapping', { ratePlanId: id, dto }),
+      this.pricingClient.send<AddChannelMappingNatsResponse, AddChannelMappingRequest>('pricing.rate-plan.add-channel-mapping', { ratePlanId: id, dto: dto as any }),
     );
 
-    return handleNatsResponse(response, 'Failed to add channel mapping', HttpStatus.BAD_REQUEST);
+    return handleNatsResponse(response, 'Failed to add channel mapping', HttpStatus.BAD_REQUEST) as any;
   }
 
   @Delete('channel-mappings/:mappingId')
@@ -341,7 +361,7 @@ export class RatePlansController {
     this.logger.log(`Removing channel mapping: ${mappingId}`);
 
     const response = await firstValueFrom(
-      this.pricingClient.send('pricing.rate-plan.remove-channel-mapping', { mappingId }),
+      this.pricingClient.send<RemoveChannelMappingNatsResponse, RemoveChannelMappingRequest>('pricing.rate-plan.remove-channel-mapping', { mappingId }),
     );
 
     handleNatsResponse(response, 'Failed to remove channel mapping', HttpStatus.NOT_FOUND);
@@ -381,9 +401,9 @@ export class RatePlansController {
     }
 
     const response = await firstValueFrom(
-      this.pricingClient.send('pricing.rate-plan.calculate-price', { ratePlanId: id, basePrice }),
+      this.pricingClient.send<CalculateRatePlanPriceNatsResponse, CalculateRatePlanPriceRequest>('pricing.rate-plan.calculate-price', { ratePlanId: id, basePrice }),
     );
 
-    return handleNatsResponse(response, 'Failed to calculate price', HttpStatus.BAD_REQUEST);
+    return handleNatsResponse(response, 'Failed to calculate price', HttpStatus.BAD_REQUEST) as any;
   }
 }

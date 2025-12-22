@@ -1,6 +1,100 @@
 import { Injectable, Logger, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom, timeout, catchError, throwError } from 'rxjs';
+import {
+  // Rates contracts
+  GetRatesRequest,
+  GetRatesNatsResponse,
+  CalculateRateRequest,
+  CalculateRateNatsResponse,
+  UpdateRateRequest,
+  UpdateRateNatsResponse,
+  SyncRatesRequest,
+  SyncRatesNatsResponse,
+  GetRateByIdRequest,
+  GetRateByIdNatsResponse,
+  CreateRateRequest,
+  CreateRateNatsResponse,
+  UpdateRateByIdRequest,
+  UpdateRateByIdNatsResponse,
+  DeleteRateRequest,
+  DeleteRateNatsResponse,
+  GetRatesByRoomTypeRequest,
+  GetRatesByRoomTypeNatsResponse,
+  BulkCreateRatesRequest,
+  BulkCreateRatesNatsResponse,
+  BulkUpdateRatesRequest,
+  BulkUpdateRatesNatsResponse,
+  // Promotions contracts
+  GetPromotionsRequest,
+  GetPromotionsNatsResponse,
+  // Room Type Base Rates contracts
+  FindAllRoomTypeBaseRatesRequest,
+  FindAllRoomTypeBaseRatesNatsResponse,
+  UpsertRoomTypeBaseRateRequest,
+  UpsertRoomTypeBaseRateNatsResponse,
+  BulkUpsertRoomTypeBaseRatesRequest,
+  BulkUpsertRoomTypeBaseRatesNatsResponse,
+  RemoveRoomTypeBaseRateRequest,
+  RemoveRoomTypeBaseRateNatsResponse,
+  // Date-Specific Rates contracts
+  FindAllDateRatesRequest,
+  FindAllDateRatesNatsResponse,
+  FindDateRateByIdRequest,
+  FindDateRateByIdNatsResponse,
+  FindDateRateCalendarRequest,
+  FindDateRateCalendarNatsResponse,
+  CreateSpecificDateRateRequest,
+  CreateSpecificDateRateNatsResponse,
+  BulkCreateSpecificDateRatesRequest,
+  BulkCreateSpecificDateRatesNatsResponse,
+  UpdateDateRateRequest,
+  UpdateDateRateNatsResponse,
+  DeleteDateRateRequest,
+  DeleteDateRateNatsResponse,
+  // Extra Person Charges contracts
+  FindAllExtraPersonChargesRequest,
+  FindAllExtraPersonChargesNatsResponse,
+  FindExtraPersonChargeByIdRequest,
+  FindExtraPersonChargeByIdNatsResponse,
+  CreateExtraPersonChargeRequest,
+  CreateExtraPersonChargeNatsResponse,
+  UpdateExtraPersonChargeRequest,
+  UpdateExtraPersonChargeNatsResponse,
+  DeleteExtraPersonChargeRequest,
+  DeleteExtraPersonChargeNatsResponse,
+  // Meal Plan Rates contracts
+  FindAllMealPlanRatesRequest,
+  FindAllMealPlanRatesNatsResponse,
+  FindMealPlanRateByIdRequest,
+  FindMealPlanRateByIdNatsResponse,
+  CreateMealPlanRateRequest,
+  CreateMealPlanRateNatsResponse,
+  UpdateMealPlanRateRequest,
+  UpdateMealPlanRateNatsResponse,
+  DeleteMealPlanRateRequest,
+  DeleteMealPlanRateNatsResponse,
+  // LOS Discounts contracts
+  FindAllLosDiscountsRequest,
+  FindAllLosDiscountsNatsResponse,
+  FindLosDiscountByIdRequest,
+  FindLosDiscountByIdNatsResponse,
+  CreateLosDiscountRequest,
+  CreateLosDiscountNatsResponse,
+  UpdateLosDiscountRequest,
+  UpdateLosDiscountNatsResponse,
+  DeleteLosDiscountRequest,
+  DeleteLosDiscountNatsResponse,
+  // Channel Pricing contracts
+  GetChannelRateMappingRequest,
+  GetChannelRateMappingNatsResponse,
+  GetChannelMappingsByRatePlanRequest,
+  GetChannelMappingsByRatePlanNatsResponse,
+  UpdateChannelPricingConfigRequest,
+  UpdateChannelPricingConfigNatsResponse,
+  ClearChannelPricingConfigRequest,
+  ClearChannelPricingConfigNatsResponse,
+} from '@hotel/contracts/pricing';
 
 // NATS Response type
 interface NatsResponse<T = any> {
@@ -232,12 +326,12 @@ export class PricingService {
   /**
    * Get room rates based on criteria
    */
-  async getRates(tenantId: string, query: RateQueryDto): Promise<NatsResponse<RateResponse[]>> {
+  async getRates(tenantId: string, query: RateQueryDto): Promise<GetRatesNatsResponse> {
     this.logger.log(`Getting rates for tenant ${tenantId} via NATS`);
-    
+
     try {
       return await firstValueFrom(
-        this.pricingClient.send<NatsResponse<RateResponse[]>, RateQueryDto>('pricing.rates.get', query).pipe(
+        this.pricingClient.send<GetRatesNatsResponse, GetRatesRequest>('pricing.rates.get', query).pipe(
           timeout(10000),
           catchError(this.handleNatsError.bind(this))
         )
@@ -258,7 +352,7 @@ export class PricingService {
 
     try {
       const response = await firstValueFrom(
-        this.pricingClient.send<any, any>('pricing.rates.calculate', payload).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))),
+        this.pricingClient.send<CalculateRateNatsResponse, CalculateRateRequest>('pricing.rates.calculate', payload).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))),
       );
       this.logger.log(`NATS Response received: ${JSON.stringify(response)}`);
       this.logger.log(`Returning response.data: ${JSON.stringify(response.data)}`);
@@ -274,11 +368,11 @@ export class PricingService {
    */
   async updateRate(tenantId: string, updateRateDto: any) {
     this.logger.log(`Updating rates for tenant ${tenantId}`);
-    
-    
+
+
     try {
       const response = await firstValueFrom(
-        this.pricingClient.send<any, any>('pricing.rates.update', { tenantId, ...updateRateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))),
+        this.pricingClient.send<UpdateRateNatsResponse, UpdateRateRequest>('pricing.rates.update', { tenantId, ...updateRateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))),
       );
       return response.data;
     } catch (error) {
@@ -292,11 +386,11 @@ export class PricingService {
    */
   async syncRates(tenantId: string, syncRatesDto: any) {
     this.logger.log(`Syncing rates for tenant ${tenantId}`);
-    
-    
+
+
     try {
       const response = await firstValueFrom(
-        this.pricingClient.send<any, any>('pricing.rates.sync', { tenantId, ...syncRatesDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))),
+        this.pricingClient.send<SyncRatesNatsResponse, SyncRatesRequest>('pricing.rates.sync', { tenantId, ...syncRatesDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))),
       );
       return response.data;
     } catch (error) {
@@ -442,9 +536,9 @@ export class PricingService {
    */
   async getRateById(tenantId: string, id: string) {
     this.logger.log(`Getting rate ${id} for tenant ${tenantId}`);
-    
+
     try {
-      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.rates.findOne', { id, tenantId }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
+      const response = await firstValueFrom(this.pricingClient.send<GetRateByIdNatsResponse, GetRateByIdRequest>('pricing.rates.findOne', { id, tenantId }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
       return response.data;
     } catch (error) {
       this.logger.error(`Error getting rate: ${error.message}`, error.stack);
@@ -457,10 +551,10 @@ export class PricingService {
    */
   async createRate(tenantId: string, createRateDto: any) {
     this.logger.log(`Creating rate for tenant ${tenantId}`);
-    
+
     try {
       const response = await firstValueFrom(
-        this.pricingClient.send<any, any>('pricing.rates.create', { tenantId, ...createRateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.pricingClient.send<CreateRateNatsResponse, CreateRateRequest>('pricing.rates.create', { tenantId, ...createRateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -474,10 +568,10 @@ export class PricingService {
    */
   async updateRateById(tenantId: string, id: string, updateRateDto: any) {
     this.logger.log(`Updating rate ${id} for tenant ${tenantId}`);
-    
+
     try {
       const response = await firstValueFrom(
-        this.pricingClient.send<any, any>('pricing.rates.update', { tenantId, ...updateRateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))),
+        this.pricingClient.send<UpdateRateByIdNatsResponse, UpdateRateByIdRequest>('pricing.rates.update', { tenantId, ...updateRateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))),
       );
       return response.data;
     } catch (error) {
@@ -491,9 +585,9 @@ export class PricingService {
    */
   async deleteRate(tenantId: string, id: string) {
     this.logger.log(`Deleting rate ${id} for tenant ${tenantId}`);
-    
+
     try {
-      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.rates.delete', { tenantId, id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
+      const response = await firstValueFrom(this.pricingClient.send<DeleteRateNatsResponse, DeleteRateRequest>('pricing.rates.delete', { tenantId, id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
       return response.data;
     } catch (error) {
       this.logger.error(`Error deleting rate: ${error.message}`, error.stack);
@@ -506,9 +600,9 @@ export class PricingService {
    */
   async getRatesByRoomType(tenantId: string, roomTypeId: string, query: any) {
     this.logger.log(`Getting rates for room type ${roomTypeId}, tenant ${tenantId}`);
-    
+
     const { hotelId, checkIn, checkOut } = query;
-    
+
     const queryData = {
       tenantId,
       hotelId,
@@ -516,9 +610,9 @@ export class PricingService {
       checkIn,
       checkOut
     };
-    
+
     try {
-      const response = await firstValueFrom(this.pricingClient.send<any, any>('pricing.rates.get', queryData).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
+      const response = await firstValueFrom(this.pricingClient.send<GetRatesNatsResponse, GetRatesRequest>('pricing.rates.get', queryData).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
       return response.data;
     } catch (error) {
       this.logger.error(`Error getting rates by room type: ${error.message}`, error.stack);
@@ -531,10 +625,10 @@ export class PricingService {
    */
   async createBulkRates(tenantId: string, bulkCreateDto: any) {
     this.logger.log(`Creating bulk rates for tenant ${tenantId}`);
-    
+
     try {
       const response = await firstValueFrom(
-        this.pricingClient.send<any, any>('pricing.rates.bulk.create', { tenantId, ...bulkCreateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.pricingClient.send<BulkCreateRatesNatsResponse, BulkCreateRatesRequest>('pricing.rates.bulk.create', { tenantId, ...bulkCreateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -551,7 +645,7 @@ export class PricingService {
 
     try {
       const response = await firstValueFrom(
-        this.pricingClient.send<any, any>('pricing.rates.bulk.update', { tenantId, ...bulkUpdateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.pricingClient.send<BulkUpdateRatesNatsResponse, BulkUpdateRatesRequest>('pricing.rates.bulk.update', { tenantId, ...bulkUpdateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -570,7 +664,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.room-type-base-rates.findAll', { tenantId, hotelId })
+        this.pricingClient.send<FindAllRoomTypeBaseRatesNatsResponse, FindAllRoomTypeBaseRatesRequest>('pricing.room-type-base-rates.findAll', { tenantId, hotelId })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -592,7 +686,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.room-type-base-rates.upsert', {
+        this.pricingClient.send<UpsertRoomTypeBaseRateNatsResponse, UpsertRoomTypeBaseRateRequest>('pricing.room-type-base-rates.upsert', {
           tenantId,
           hotelId,
           roomTypeId,
@@ -617,7 +711,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.room-type-base-rates.bulkUpsert', {
+        this.pricingClient.send<BulkUpsertRoomTypeBaseRatesNatsResponse, BulkUpsertRoomTypeBaseRatesRequest>('pricing.room-type-base-rates.bulkUpsert', {
           tenantId,
           hotelId,
           rates,
@@ -634,7 +728,7 @@ export class PricingService {
     this.logger.log(`Deleting room type base rate for roomType: ${roomTypeId}`);
 
     return await firstValueFrom(
-      this.pricingClient.send('pricing.room-type-base-rates.remove', {
+      this.pricingClient.send<RemoveRoomTypeBaseRateNatsResponse, RemoveRoomTypeBaseRateRequest>('pricing.room-type-base-rates.remove', {
         tenantId,
         hotelId,
         roomTypeId,
@@ -652,7 +746,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.date-rates.findAll', { tenantId, hotelId, roomTypeId })
+        this.pricingClient.send<FindAllDateRatesNatsResponse, FindAllDateRatesRequest>('pricing.date-rates.findAll', { tenantId, hotelId, roomTypeId })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -669,7 +763,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.date-rates.findById', { id, tenantId })
+        this.pricingClient.send<FindDateRateByIdNatsResponse, FindDateRateByIdRequest>('pricing.date-rates.findById', { id, tenantId })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -692,7 +786,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.date-rates.findCalendar', {
+        this.pricingClient.send<FindDateRateCalendarNatsResponse, FindDateRateCalendarRequest>('pricing.date-rates.findCalendar', {
           tenantId,
           hotelId,
           roomTypeId,
@@ -714,7 +808,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.date-rates.create', createDto)
+        this.pricingClient.send<CreateSpecificDateRateNatsResponse, CreateSpecificDateRateRequest>('pricing.date-rates.create', createDto)
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -731,7 +825,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.date-rates.bulkCreate', bulkCreateDto)
+        this.pricingClient.send<BulkCreateSpecificDateRatesNatsResponse, BulkCreateSpecificDateRatesRequest>('pricing.date-rates.bulkCreate', bulkCreateDto)
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -748,7 +842,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.date-rates.update', { id, tenantId, ...updateDto })
+        this.pricingClient.send<UpdateDateRateNatsResponse, UpdateDateRateRequest>('pricing.date-rates.update', { id, tenantId, ...updateDto })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -765,7 +859,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.date-rates.delete', { id, tenantId })
+        this.pricingClient.send<DeleteDateRateNatsResponse, DeleteDateRateRequest>('pricing.date-rates.delete', { id, tenantId })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -784,7 +878,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.extra-person-charges.findAll', { tenantId, hotelId })
+        this.pricingClient.send<FindAllExtraPersonChargesNatsResponse, FindAllExtraPersonChargesRequest>('pricing.extra-person-charges.findAll', { tenantId, hotelId })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -801,7 +895,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.extra-person-charges.findById', { id, tenantId })
+        this.pricingClient.send<FindExtraPersonChargeByIdNatsResponse, FindExtraPersonChargeByIdRequest>('pricing.extra-person-charges.findById', { id, tenantId })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -818,7 +912,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.extra-person-charges.create', createDto)
+        this.pricingClient.send<CreateExtraPersonChargeNatsResponse, CreateExtraPersonChargeRequest>('pricing.extra-person-charges.create', createDto)
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -835,7 +929,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.extra-person-charges.update', { id, tenantId, ...updateDto })
+        this.pricingClient.send<UpdateExtraPersonChargeNatsResponse, UpdateExtraPersonChargeRequest>('pricing.extra-person-charges.update', { id, tenantId, ...updateDto })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -852,7 +946,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.extra-person-charges.delete', { id, tenantId })
+        this.pricingClient.send<DeleteExtraPersonChargeNatsResponse, DeleteExtraPersonChargeRequest>('pricing.extra-person-charges.delete', { id, tenantId })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -871,7 +965,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.meal-plan-rates.findAll', { tenantId, hotelId, roomTypeId })
+        this.pricingClient.send<FindAllMealPlanRatesNatsResponse, FindAllMealPlanRatesRequest>('pricing.meal-plan-rates.findAll', { tenantId, hotelId, roomTypeId })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -888,7 +982,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.meal-plan-rates.findById', { id, tenantId })
+        this.pricingClient.send<FindMealPlanRateByIdNatsResponse, FindMealPlanRateByIdRequest>('pricing.meal-plan-rates.findById', { id, tenantId })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -905,7 +999,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.meal-plan-rates.create', createDto)
+        this.pricingClient.send<CreateMealPlanRateNatsResponse, CreateMealPlanRateRequest>('pricing.meal-plan-rates.create', createDto)
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -922,7 +1016,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.meal-plan-rates.update', { id, tenantId, ...updateDto })
+        this.pricingClient.send<UpdateMealPlanRateNatsResponse, UpdateMealPlanRateRequest>('pricing.meal-plan-rates.update', { id, tenantId, ...updateDto })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -939,7 +1033,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.meal-plan-rates.delete', { id, tenantId })
+        this.pricingClient.send<DeleteMealPlanRateNatsResponse, DeleteMealPlanRateRequest>('pricing.meal-plan-rates.delete', { id, tenantId })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -958,7 +1052,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.los-discounts.findAll', { tenantId, hotelId, roomTypeId })
+        this.pricingClient.send<FindAllLosDiscountsNatsResponse, FindAllLosDiscountsRequest>('pricing.los-discounts.findAll', { tenantId, hotelId, roomTypeId })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -975,7 +1069,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.los-discounts.findById', { id, tenantId })
+        this.pricingClient.send<FindLosDiscountByIdNatsResponse, FindLosDiscountByIdRequest>('pricing.los-discounts.findById', { id, tenantId })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -992,7 +1086,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.los-discounts.create', createDto)
+        this.pricingClient.send<CreateLosDiscountNatsResponse, CreateLosDiscountRequest>('pricing.los-discounts.create', createDto)
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -1009,7 +1103,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.los-discounts.update', { id, tenantId, ...updateDto })
+        this.pricingClient.send<UpdateLosDiscountNatsResponse, UpdateLosDiscountRequest>('pricing.los-discounts.update', { id, tenantId, ...updateDto })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -1026,7 +1120,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.los-discounts.delete', { id, tenantId })
+        this.pricingClient.send<DeleteLosDiscountNatsResponse, DeleteLosDiscountRequest>('pricing.los-discounts.delete', { id, tenantId })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -1045,7 +1139,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.channel-pricing.getMapping', { id, tenantId })
+        this.pricingClient.send<GetChannelRateMappingNatsResponse, GetChannelRateMappingRequest>('pricing.channel-pricing.getMapping', { id, tenantId })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -1062,7 +1156,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.channel-pricing.getByRatePlan', { ratePlanId, tenantId })
+        this.pricingClient.send<GetChannelMappingsByRatePlanNatsResponse, GetChannelMappingsByRatePlanRequest>('pricing.channel-pricing.getByRatePlan', { ratePlanId, tenantId })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -1079,7 +1173,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.channel-pricing.updateConfig', { id, tenantId, ...updateDto })
+        this.pricingClient.send<UpdateChannelPricingConfigNatsResponse, UpdateChannelPricingConfigRequest>('pricing.channel-pricing.updateConfig', { id, tenantId, ...updateDto })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
@@ -1096,7 +1190,7 @@ export class PricingService {
 
     try {
       return await firstValueFrom(
-        this.pricingClient.send('pricing.channel-pricing.clearConfig', { id, tenantId })
+        this.pricingClient.send<ClearChannelPricingConfigNatsResponse, ClearChannelPricingConfigRequest>('pricing.channel-pricing.clearConfig', { id, tenantId })
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
     } catch (error) {
