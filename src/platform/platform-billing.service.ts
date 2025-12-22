@@ -2,6 +2,24 @@ import { Injectable, Logger, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom, timeout, catchError, throwError } from 'rxjs';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
+import {
+  GetDashboardOverviewNatsRequest,
+  GetDashboardOverviewNatsResponse,
+  GetTenantBillingNatsRequest,
+  GetTenantBillingNatsResponse,
+  ListInvoicesNatsRequest,
+  ListInvoicesNatsResponse,
+  GetInvoiceByIdNatsRequest,
+  GetInvoiceByIdNatsResponse,
+  CreateInvoiceNatsRequest,
+  CreateInvoiceNatsResponse,
+  ListPaymentsNatsRequest,
+  ListPaymentsNatsResponse,
+  CreatePaymentNatsRequest,
+  CreatePaymentNatsResponse,
+  GetRevenueStatsNatsRequest,
+  GetRevenueStatsNatsResponse,
+} from '@hotel/contracts/billing';
 
 @Injectable()
 export class PlatformBillingService {
@@ -18,9 +36,9 @@ export class PlatformBillingService {
 
   async getDashboardOverview(tenantId?: string) {
     try {
-      const params = tenantId ? { tenantId } : {};
+      const params: GetDashboardOverviewNatsRequest = tenantId ? { tenantId } : {};
       const response = await firstValueFrom(
-        this.financialClient.send('billing.invoice.list', params).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.financialClient.send<GetDashboardOverviewNatsResponse, GetDashboardOverviewNatsRequest>('billing.invoice.list', params).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -31,8 +49,9 @@ export class PlatformBillingService {
 
   async getTenantBilling(tenantId: string) {
     try {
+      const request: GetTenantBillingNatsRequest = { tenantId };
       const response = await firstValueFrom(
-        this.financialClient.send('billing.tenant.get', { tenantId }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.financialClient.send<GetTenantBillingNatsResponse, GetTenantBillingNatsRequest>('billing.tenant.get', request).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -42,8 +61,14 @@ export class PlatformBillingService {
   }
 
   async getInvoices(query: any) {
+    const natsRequest: ListInvoicesNatsRequest = {
+      ...query,
+      invoiceStartDate: query.invoiceStartDate ? new Date(query.invoiceStartDate) : undefined,
+      invoiceEndDate: query.invoiceEndDate ? new Date(query.invoiceEndDate) : undefined,
+    };
+
     const response = await firstValueFrom(
-      this.financialClient.send('billing.invoices.list', query).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      this.financialClient.send<ListInvoicesNatsResponse, ListInvoicesNatsRequest>('billing.invoices.list', natsRequest).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
     );
 
     return handleNatsResponse(response, 'Failed to get invoices');
@@ -51,8 +76,9 @@ export class PlatformBillingService {
 
   async getInvoiceById(id: string) {
     try {
+      const request: GetInvoiceByIdNatsRequest = { id };
       const response = await firstValueFrom(
-        this.financialClient.send('billing.invoices.findOne', { id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.financialClient.send<GetInvoiceByIdNatsResponse, GetInvoiceByIdNatsRequest>('billing.invoices.findOne', request).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -63,8 +89,15 @@ export class PlatformBillingService {
 
   async createInvoice(createInvoiceDto: any) {
     try {
+      const natsRequest: CreateInvoiceNatsRequest = {
+        ...createInvoiceDto,
+        dueDate: new Date(createInvoiceDto.dueDate),
+        billingPeriodStart: new Date(createInvoiceDto.billingPeriodStart),
+        billingPeriodEnd: new Date(createInvoiceDto.billingPeriodEnd),
+      };
+
       const response = await firstValueFrom(
-        this.financialClient.send('billing.invoices.create', createInvoiceDto).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.financialClient.send<CreateInvoiceNatsResponse, CreateInvoiceNatsRequest>('billing.invoices.create', natsRequest).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -74,8 +107,14 @@ export class PlatformBillingService {
   }
 
   async getPayments(query: any) {
+    const natsRequest: ListPaymentsNatsRequest = {
+      ...query,
+      paymentStartDate: query.paymentStartDate ? new Date(query.paymentStartDate) : undefined,
+      paymentEndDate: query.paymentEndDate ? new Date(query.paymentEndDate) : undefined,
+    };
+
     const response = await firstValueFrom(
-      this.financialClient.send('billing.payments.list', query).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      this.financialClient.send<ListPaymentsNatsResponse, ListPaymentsNatsRequest>('billing.payments.list', natsRequest).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
     );
 
     return handleNatsResponse(response, 'Failed to get payments');
@@ -83,8 +122,14 @@ export class PlatformBillingService {
 
   async createPayment(createPaymentDto: any) {
     try {
+      const natsRequest: CreatePaymentNatsRequest = {
+        ...createPaymentDto,
+        paymentDate: new Date(createPaymentDto.paymentDate),
+        nextRetryAt: createPaymentDto.nextRetryAt ? new Date(createPaymentDto.nextRetryAt) : undefined,
+      };
+
       const response = await firstValueFrom(
-        this.financialClient.send('billing.payments.create', createPaymentDto).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.financialClient.send<CreatePaymentNatsResponse, CreatePaymentNatsRequest>('billing.payments.create', natsRequest).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -95,8 +140,14 @@ export class PlatformBillingService {
 
   async getRevenueStats(query: any) {
     try {
+      const natsRequest: GetRevenueStatsNatsRequest = {
+        ...query,
+        startDate: query.startDate ? new Date(query.startDate) : undefined,
+        endDate: query.endDate ? new Date(query.endDate) : undefined,
+      };
+
       const response = await firstValueFrom(
-        this.financialClient.send('billing.revenue.stats', query).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.financialClient.send<GetRevenueStatsNatsResponse, GetRevenueStatsNatsRequest>('billing.revenue.stats', natsRequest).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {

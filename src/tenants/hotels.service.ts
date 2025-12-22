@@ -3,6 +3,13 @@ import type { NatsResponse } from '@hotel/contracts/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 
+// Import hotel contract types
+import {
+  FindRoomsByHotelRequest,
+  FindRoomsByHotelNatsResponse,
+  FindRoomsByHotelResponse,
+} from '@hotel/contracts/inventory/nats';
+
 // Response Types
 export { NatsResponse } from '@hotel/contracts/common';
 
@@ -197,9 +204,8 @@ export class HotelsService {
       this.logger.log(`Fetching rooms for hotel ${hotelId} with filters:`, filters);
 
       const rooms = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<Room[]>, { hotelId: string; [key: string]: any }>('rooms.findByHotel', {
+        this.inventoryClient.send<FindRoomsByHotelNatsResponse, FindRoomsByHotelRequest>('rooms.findByHotel', {
           hotelId,
-          ...filters,
         }),
       );
 

@@ -9,6 +9,7 @@ import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Permissions } from '../casbin/decorators/permissions.decorator';
+import { RoomsService } from './rooms.service';
 import {
   RoomTimelineResponseDto,
   RoomStatusUpdateResponseDto,
@@ -194,6 +195,7 @@ class CleaningTimeConfigDto {
 export class RoomsController implements OnModuleInit {
   constructor(
     @Inject(NATS_SERVICE) private readonly natsClient: ClientProxy,
+    private readonly roomsService: RoomsService,
   ) {}
 
   onModuleInit() {
@@ -216,21 +218,17 @@ export class RoomsController implements OnModuleInit {
   @Permissions('rooms.timeline.read')
   @ApiOperation({ summary: 'Get room timeline data for calendar view' })
   @ApiResponse({ status: 200, description: 'Room timeline data retrieved successfully.', type: RoomTimelineResponseDto })
-  async getRoomTimeline(@Query() query: RoomTimelineQueryDto): Promise<RoomTimelineResponseDto> {
-    // Validate and transform query parameters
-    const payload = {
-      date: query.date,
-      viewType: query.viewType,
-      hotelId: query.hotelId,
-      roomIds: query.roomIds,
-      floors: query.floors,
-    };
-
-    // Send NATS request with proper typing
-    const timelineData = await this.sendRequest('rooms.timeline.get', payload) as any;
-
-    // OLD STRUCTURE: Return data directly without wrapper (no {status: "success", data: {...}})
-    return timelineData;
+  async getRoomTimeline(@Query() query: RoomTimelineQueryDto) {
+    const response = await firstValueFrom(
+      this.roomsService.getRoomTimeline({
+        date: query.date,
+        viewType: query.viewType,
+        hotelId: query.hotelId,
+        roomIds: query.roomIds,
+        floors: query.floors,
+      })
+    );
+    return handleNatsResponse(response, 'Failed to get room timeline', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('timeline/stats')
@@ -242,7 +240,10 @@ export class RoomsController implements OnModuleInit {
     @Query('date') date: string,
     @Query('hotelId', ParseUUIDPipe) hotelId: string,
   ) {
-    return this.sendRequest('rooms.timeline.stats', { date, hotelId });
+    const response = await firstValueFrom(
+      this.roomsService.getTimelineStats({ date, hotelId })
+    );
+    return handleNatsResponse(response, 'Failed to get timeline stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   // === ROOM STATUS MANAGEMENT ===
@@ -257,10 +258,15 @@ export class RoomsController implements OnModuleInit {
     @Param('roomId', ParseUUIDPipe) roomId: string,
     @Body() updateDto: UpdateRoomStatusDto,
   ) {
-    return this.sendRequest('rooms.status.update', {
-      roomId,
-      ...updateDto,
-    });
+    const response = await firstValueFrom(
+      this.roomsService.updateRoomStatus({
+        roomId,
+        status: updateDto.status,
+        reason: updateDto.reason,
+        estimatedDuration: updateDto.estimatedDuration,
+      })
+    );
+    return handleNatsResponse(response, 'Failed to update room status', HttpStatus.BAD_REQUEST);
   }
 
   @Get(':roomId/status-history')
@@ -274,11 +280,14 @@ export class RoomsController implements OnModuleInit {
     @Query('from') from?: string,
     @Query('to') to?: string,
   ) {
-    return this.sendRequest('rooms.status.history', {
-      roomId,
-      from,
-      to,
-    });
+    const response = await firstValueFrom(
+      this.roomsService.getRoomStatusHistory({
+        roomId,
+        from: from || new Date().toISOString().split('T')[0],
+        to: to || new Date().toISOString().split('T')[0],
+      })
+    );
+    return handleNatsResponse(response, 'Failed to get room status history', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('status-overview')
@@ -328,24 +337,30 @@ export class RoomsController implements OnModuleInit {
   @Get('availability/check')
   @Permissions('rooms.availability.check')
   @ApiOperation({ summary: 'Check room availability for specific time period' })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Successfully retrieved room availability information',
-    type: RoomsAvailabilityResponseDto 
+    type: RoomsAvailabilityResponseDto
   })
   @ApiQuery({ name: 'roomId', required: true })
+  @ApiQuery({ name: 'hotelId', required: true })
   @ApiQuery({ name: 'checkIn', required: true, description: 'Check-in datetime (ISO)' })
   @ApiQuery({ name: 'checkOut', required: true, description: 'Check-out datetime (ISO)' })
   async checkRoomAvailability(
     @Query('roomId', ParseUUIDPipe) roomId: string,
+    @Query('hotelId', ParseUUIDPipe) hotelId: string,
     @Query('checkIn') checkIn: string,
     @Query('checkOut') checkOut: string,
   ) {
-    return this.sendRequest('rooms.availability.check', {
-      roomId,
-      checkIn,
-      checkOut,
-    });
+    const response = await firstValueFrom(
+      this.roomsService.checkRoomAvailability({
+        roomId,
+        hotelId,
+        checkIn,
+        checkOut,
+      })
+    );
+    return handleNatsResponse(response, 'Failed to check room availability', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   // === CLEANING TIME CONFIGURATION ===
@@ -355,7 +370,10 @@ export class RoomsController implements OnModuleInit {
   @ApiOperation({ summary: 'Get hotel cleaning time configuration' })
   @ApiParam({ name: 'hotelId', description: 'Hotel ID' })
   async getCleaningConfig(@Param('hotelId', ParseUUIDPipe) hotelId: string) {
-    return this.sendRequest('rooms.cleaning.config.get', { hotelId });
+    const response = await firstValueFrom(
+      this.roomsService.getCleaningConfig({ hotelId })
+    );
+    return handleNatsResponse(response, 'Failed to get cleaning config', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post('cleaning-config')
@@ -364,7 +382,13 @@ export class RoomsController implements OnModuleInit {
   @ApiBody({ type: CleaningTimeConfigDto })
   @ApiResponse({ status: 200, description: 'Cleaning configuration updated successfully.', type: UpdateCleaningConfigurationResponseDto })
   async updateCleaningConfig(@Body() configDto: CleaningTimeConfigDto) {
-    return this.sendRequest('rooms.cleaning.config.update', configDto);
+    const response = await firstValueFrom(
+      this.roomsService.updateCleaningConfig({
+        hotelId: configDto.hotelId,
+        config: configDto as any,
+      })
+    );
+    return handleNatsResponse(response, 'Failed to update cleaning config', HttpStatus.BAD_REQUEST);
   }
 
   // === ROOM ASSIGNMENT OPTIMIZATION ===
@@ -385,8 +409,14 @@ export class RoomsController implements OnModuleInit {
       },
     },
   })
-  async getOptimizedRoomAssignment(@Body() assignmentData: RoomAssignmentOptimizationDto) {
-    return this.sendRequest('rooms.assignment.optimize', assignmentData);
+  async getOptimizedRoomAssignment(@Body() assignmentData: RoomAssignmentOptimizationDto, @Request() req: any) {
+    const response = await firstValueFrom(
+      this.roomsService.getOptimizedRoomAssignment({
+        hotelId: assignmentData.hotelId || req.user?.hotelId,
+        criteria: assignmentData as any,
+      })
+    );
+    return handleNatsResponse(response, 'Failed to get optimized assignment', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   // === MAINTENANCE SCHEDULING ===
@@ -396,7 +426,10 @@ export class RoomsController implements OnModuleInit {
   @ApiOperation({ summary: 'Get room maintenance schedule' })
   @ApiParam({ name: 'roomId', description: 'Room ID' })
   async getRoomMaintenance(@Param('roomId', ParseUUIDPipe) roomId: string) {
-    return this.sendRequest('rooms.maintenance.get', { roomId });
+    const response = await firstValueFrom(
+      this.roomsService.getRoomMaintenance({ roomId })
+    );
+    return handleNatsResponse(response, 'Failed to get room maintenance', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post(':roomId/maintenance')
@@ -418,11 +451,23 @@ export class RoomsController implements OnModuleInit {
   async scheduleRoomMaintenance(
     @Param('roomId', ParseUUIDPipe) roomId: string,
     @Body() maintenanceData: RoomMaintenanceDto,
+    @Request() req: any,
   ) {
-    return this.sendRequest('rooms.maintenance.schedule', {
-      ...maintenanceData,
-      roomId, // Override DTO roomId with URL parameter roomId
-    });
+    const response = await firstValueFrom(
+      this.roomsService.scheduleRoomMaintenance({
+        roomId,
+        type: maintenanceData.maintenanceType as 'ROUTINE' | 'REPAIR' | 'DEEP_CLEAN' | 'INSPECTION',
+        priority: maintenanceData.priority as 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT',
+        scheduledDate: maintenanceData.scheduledStartTime || new Date().toISOString(),
+        description: maintenanceData.description,
+        estimatedDuration: maintenanceData.estimatedCompletionTime ?
+          Math.floor((new Date(maintenanceData.estimatedCompletionTime).getTime() - new Date(maintenanceData.scheduledStartTime || '').getTime()) / 60000)
+          : 60,
+        hotelId: maintenanceData.hotelId || req.user?.hotelId,
+        tenantId: maintenanceData.tenantId || req.user?.tenantId,
+      })
+    );
+    return handleNatsResponse(response, 'Failed to schedule room maintenance', HttpStatus.BAD_REQUEST);
   }
 
   // === ROOM ANALYTICS ===
@@ -440,12 +485,15 @@ export class RoomsController implements OnModuleInit {
     @Query('to') to?: string,
     @Query('groupBy') groupBy?: 'hour' | 'day' | 'week' | 'month',
   ) {
-    return this.sendRequest('rooms.analytics.occupancy', {
-      hotelId,
-      from,
-      to,
-      groupBy: groupBy || 'day',
-    });
+    const response = await firstValueFrom(
+      this.roomsService.getRoomOccupancyAnalytics({
+        hotelId,
+        from: from || new Date().toISOString().split('T')[0],
+        to: to || new Date().toISOString().split('T')[0],
+        groupBy: groupBy || 'day',
+      })
+    );
+    return handleNatsResponse(response, 'Failed to get room occupancy analytics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('analytics/turnover')
@@ -459,11 +507,14 @@ export class RoomsController implements OnModuleInit {
     @Query('from') from?: string,
     @Query('to') to?: string,
   ) {
-    return this.sendRequest('rooms.analytics.turnover', {
-      hotelId,
-      from,
-      to,
-    });
+    const response = await firstValueFrom(
+      this.roomsService.getRoomTurnoverAnalytics({
+        hotelId,
+        from: from || new Date().toISOString().split('T')[0],
+        to: to || new Date().toISOString().split('T')[0],
+      })
+    );
+    return handleNatsResponse(response, 'Failed to get room turnover analytics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('analytics/comprehensive')
@@ -532,11 +583,14 @@ export class RoomsController implements OnModuleInit {
     @Query('startDate') startDate: string,
     @Query('endDate') endDate: string,
   ) {
-    return this.sendRequest('rooms.analytics.comprehensive', {
-      hotelId,
-      startDate,
-      endDate,
-    });
+    const response = await firstValueFrom(
+      this.roomsService.getComprehensiveAnalytics({
+        hotelId,
+        startDate,
+        endDate,
+      })
+    );
+    return handleNatsResponse(response, 'Failed to get comprehensive analytics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('analytics/comparison')
@@ -588,12 +642,15 @@ export class RoomsController implements OnModuleInit {
     @Query('endDate') endDate: string,
     @Query('comparisonPeriod') comparisonPeriod: 'previous_period' | 'previous_year' | 'previous_month',
   ) {
-    return this.sendRequest('rooms.analytics.comparison', {
-      hotelId,
-      startDate,
-      endDate,
-      comparisonPeriod,
-    });
+    const response = await firstValueFrom(
+      this.roomsService.getAnalyticsComparison({
+        hotelId,
+        startDate,
+        endDate,
+        comparisonPeriod,
+      })
+    );
+    return handleNatsResponse(response, 'Failed to get analytics comparison', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   // === ROOM ASSIGNMENT ENDPOINTS ===
@@ -612,10 +669,14 @@ export class RoomsController implements OnModuleInit {
     }
   })
   async assignRoom(@Body() assignmentData: RoomAssignmentDto, @Request() req: any) {
-    return this.sendRequest('rooms.assignment.assign', {
-      ...assignmentData,
-      assignedBy: req.user?.sub || '00000000-0000-0000-0000-000000000000', // Get user ID from JWT token
-    });
+    const response = await firstValueFrom(
+      this.roomsService.assignRoom({
+        bookingId: assignmentData.bookingId,
+        roomId: assignmentData.roomId,
+        assignedBy: req.user?.sub || '00000000-0000-0000-0000-000000000000',
+      })
+    );
+    return handleNatsResponse(response, 'Failed to assign room', HttpStatus.BAD_REQUEST);
   }
 
   @Post('assignment/auto')
@@ -632,10 +693,19 @@ export class RoomsController implements OnModuleInit {
     }
   })
   async autoAssignBookings(@Body() autoAssignmentData: AutoAssignmentDto, @Request() req: any) {
-    return this.sendRequest('rooms.assignment.auto', {
-      ...autoAssignmentData,
-      assignedBy: req.user?.sub || '00000000-0000-0000-0000-000000000000', // Get user ID from JWT token
-    });
+    const response = await firstValueFrom(
+      this.roomsService.autoAssignBookings({
+        bookings: autoAssignmentData.bookings.map(bookingId => ({
+          bookingId,
+          roomTypeId: '',
+          checkInDate: '',
+          checkOutDate: '',
+        })),
+        hotelId: autoAssignmentData.hotelId || req.user?.hotelId,
+        assignedBy: req.user?.sub || '00000000-0000-0000-0000-000000000000',
+      })
+    );
+    return handleNatsResponse(response, 'Failed to auto assign bookings', HttpStatus.BAD_REQUEST);
   }
 
   @Get('assignment/available')
@@ -656,12 +726,15 @@ export class RoomsController implements OnModuleInit {
     @Query('checkIn') checkIn: string,
     @Query('checkOut') checkOut: string,
   ) {
-    return this.sendRequest('rooms.assignment.available', {
-      roomTypeId,
-      hotelId,
-      checkIn,
-      checkOut,
-    });
+    const response = await firstValueFrom(
+      this.roomsService.getAvailableRooms({
+        roomTypeId,
+        hotelId,
+        checkIn,
+        checkOut,
+      })
+    );
+    return handleNatsResponse(response, 'Failed to get available rooms', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post('assignment/unassign')
@@ -677,10 +750,13 @@ export class RoomsController implements OnModuleInit {
     }
   })
   async unassignRoom(@Body() unassignmentData: RoomUnassignmentDto, @Request() req: any) {
-    return this.sendRequest('rooms.assignment.unassign', {
-      ...unassignmentData,
-      unassignedBy: req.user?.sub || '00000000-0000-0000-0000-000000000000', // Get user ID from JWT token
-    });
+    const response = await firstValueFrom(
+      this.roomsService.unassignRoom({
+        bookingId: unassignmentData.bookingId,
+        unassignedBy: req.user?.sub || '00000000-0000-0000-0000-000000000000',
+      })
+    );
+    return handleNatsResponse(response, 'Failed to unassign room', HttpStatus.BAD_REQUEST);
   }
 
   // === UNASSIGNED BOOKINGS ENDPOINTS ===
@@ -711,7 +787,10 @@ export class RoomsController implements OnModuleInit {
   @ApiParam({ name: 'hotelId', description: 'Hotel ID' })
   @ApiResponse({ status: 200, description: 'Room settings retrieved successfully.', type: RoomSettingsResponseDto })
   async getRoomSettings(@Param('hotelId', ParseUUIDPipe) hotelId: string) {
-    return this.sendRequest('rooms.settings.get', { hotelId });
+    const response = await firstValueFrom(
+      this.roomsService.getRoomSettings({ hotelId })
+    );
+    return handleNatsResponse(response, 'Failed to get room settings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Post('settings')
@@ -722,10 +801,12 @@ export class RoomsController implements OnModuleInit {
   async updateRoomSettings(@Body() settingsData: HotelTimelineSettingsDto) {
     // Restructure data for NATS payload - extract hotelId and put everything else in settings object
     const { hotelId, ...settings } = settingsData;
-    const natsPayload = {
-      hotelId,
-      settings
-    };
-    return this.sendRequest('rooms.settings.update', natsPayload);
+    const response = await firstValueFrom(
+      this.roomsService.updateRoomSettings({
+        hotelId,
+        settings: settings as any,
+      })
+    );
+    return handleNatsResponse(response, 'Failed to update room settings', HttpStatus.BAD_REQUEST);
   }
 }

@@ -3,81 +3,45 @@ import type { NatsResponse } from '@hotel/contracts/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { Observable } from 'rxjs';
 
+// Import contract types from @hotel/contracts
+import {
+  FindAllRoomsRequest,
+  FindOneRoomRequest,
+  CreateRoomRequest as ContractCreateRoomRequest,
+  UpdateRoomRequest as ContractUpdateRoomRequest,
+  DeleteRoomRequest,
+  FindAllRoomTypesRequest,
+  CreateRoomTypeRequest as ContractCreateRoomTypeRequest,
+  UpdateRoomTypeRequest as ContractUpdateRoomTypeRequest,
+  DeleteRoomTypeRequest,
+  GetRoomTypesByIdsRequest,
+  GetRoomStatusByDateRequest,
+  GetAlternativeRoomsRequest as ContractGetAlternativeRoomsRequest,
+  GenerateAvailabilityRecordsRequest,
+  ReleaseRoomRequest,
+  CheckRoomAvailabilityRequest,
+  RoomAvailabilityResponse,
+  GetRoomStatusByDateResponse,
+} from '@hotel/contracts/inventory/nats';
+
+import {
+  CheckRoomAvailabilityRequest as InterServiceCheckRoomAvailabilityRequest,
+  RoomAvailabilityResponse as InterServiceRoomAvailabilityResponse,
+  BookRoomRequest,
+} from '@hotel/contracts/inventory/inter-service';
+
+// Import Room Data Interfaces
+import { Room, RoomType, RoomAvailability } from '@hotel/contracts/inventory/types';
+
 // NATS Response Interface
 export { NatsResponse } from '@hotel/contracts/common';
 
-// Room Data Interfaces
-export interface Room {
-  id: string;
-  tenantId: string;
-  hotelId: string;
-  roomNumber: string;
-  roomTypeId: string;
-  floor: number;
-  status: 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE' | 'OUT_OF_ORDER' | 'CLEANING';
-  amenities: string[];
-  features: Record<string, any>;
-  maxOccupancy: number;
-  baseRate: number;
-  currentRate?: number;
-  lastCleaned?: string;
-  lastInspected?: string;
-  notes?: string;
-  isActive: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
+// Re-export Room Data Interfaces from contracts
+export { Room, RoomType, RoomAvailability };
 
-export interface RoomType {
-  id: string;
-  tenantId: string;
-  hotelId: string;
-  name: string;
-  description: string;
-  maxOccupancy: number;
-  baseRate: number;
-  amenities: string[];
-  features: Record<string, any>;
-  roomCount: number;
-  availableCount: number;
-  isActive: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface RoomAvailability {
-  roomId: string;
-  roomNumber: string;
-  roomTypeId: string;
-  date: string;
-  status: 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE' | 'BLOCKED';
-  checkInTime?: string;
-  checkOutTime?: string;
-  guestName?: string;
-  rate: number;
-}
-
-export interface BookingRequest {
-  tenantId?: string;
-  hotelId?: string;
-  roomIds: string[];
-  bookingId: string;
-  checkInDate: string;
-  checkOutDate?: string;
-  checkInTime?: string;
-  checkOutTime?: string;
-  guestCount?: number;
-  rate?: number;
-  notes?: string;
-  bookedBy?: string;
-}
-
-// Request Interfaces
-export interface FindRoomsRequest {
-  tenantId?: string;
-  hotelId?: string;
+// Custom local request interfaces that extend contract types
+export interface FindRoomsRequest extends FindAllRoomsRequest {
   status?: string;
-  roomTypeId?: string;
   floor?: number;
   page?: number;
   limit?: number;
@@ -88,40 +52,16 @@ export interface GetRoomRequest {
   tenantId?: string;
 }
 
-export interface CreateRoomRequest {
-  tenantId?: string;
-  hotelId?: string;
-  roomNumber: string;
-  roomTypeId: string;
-  floor: number;
-  status?: 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE' | 'OUT_OF_ORDER' | 'CLEANING';
-  amenities?: string[];
-  features?: Record<string, any>;
-  maxOccupancy: number;
-  baseRate: number;
-  notes?: string;
+// Create aliases for local names that align with contract types
+export interface CreateRoomRequest extends ContractCreateRoomRequest {
   createdBy?: string;
 }
 
-export interface UpdateRoomRequest {
-  tenantId?: string;
-  roomNumber?: string;
-  roomTypeId?: string;
-  floor?: number;
-  status?: 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE' | 'OUT_OF_ORDER' | 'CLEANING';
-  amenities?: string[];
-  features?: Record<string, any>;
-  maxOccupancy?: number;
-  baseRate?: number;
-  notes?: string;
+export interface UpdateRoomRequest extends ContractUpdateRoomRequest {
   updatedBy?: string;
 }
 
-export interface FindAvailableRoomsRequest {
-  tenantId?: string;
-  hotelId?: string;
-  checkInDate: string;
-  checkOutDate: string;
+export interface FindAvailableRoomsRequest extends CheckRoomAvailabilityRequest {
   guestCount: number;
   roomTypeId?: string;
   priceRange?: {
@@ -131,58 +71,25 @@ export interface FindAvailableRoomsRequest {
   amenities?: string[];
 }
 
-export interface CheckAvailabilityRequest {
-  tenantId?: string;
-  hotelId?: string;
-  roomId: string;
-  checkInDate: string;
-  checkOutDate: string;
-}
+export interface CheckAvailabilityRequest extends CheckRoomAvailabilityRequest {}
 
-export interface GetRoomStatusRequest {
-  tenantId?: string;
-  hotelId?: string;
-  date: string;
+export interface GetRoomStatusRequest extends GetRoomStatusByDateRequest {
   roomIds?: string[];
 }
 
-export interface FindRoomTypesRequest {
-  tenantId?: string;
-  hotelId?: string;
+export interface FindRoomTypesRequest extends FindAllRoomTypesRequest {
   isActive?: boolean;
-  page?: number;
-  limit?: number;
 }
 
-export interface CreateRoomTypeRequest {
-  tenantId?: string;
-  hotelId?: string;
-  name: string;
-  description: string;
-  maxOccupancy: number;
-  baseRate: number;
-  amenities?: string[];
-  features?: Record<string, any>;
+export interface CreateRoomTypeRequest extends ContractCreateRoomTypeRequest {
   createdBy?: string;
 }
 
-export interface UpdateRoomTypeRequest {
-  tenantId?: string;
-  name?: string;
-  description?: string;
-  maxOccupancy?: number;
-  baseRate?: number;
-  amenities?: string[];
-  features?: Record<string, any>;
+export interface UpdateRoomTypeRequest extends ContractUpdateRoomTypeRequest {
   updatedBy?: string;
 }
 
-export interface GetAlternativeRoomsRequest {
-  tenantId?: string;
-  hotelId?: string;
-  originalRoomId: string;
-  checkInDate: string;
-  checkOutDate: string;
+export interface GetAlternativeRoomsRequest extends ContractGetAlternativeRoomsRequest {
   guestCount: number;
   priceRange?: {
     min?: number;
@@ -190,11 +97,12 @@ export interface GetAlternativeRoomsRequest {
   };
 }
 
-export interface CancelBookingRequest {
-  tenantId: string;
-  hotelId: string;
-  bookingId: string;
-  roomIds?: string[];
+export interface BookingRequest extends BookRoomRequest {
+  reason?: string;
+  notes?: string;
+}
+
+export interface CancelBookingRequest extends ReleaseRoomRequest {
   reason?: string;
   cancelledBy?: string;
 }
@@ -234,9 +142,9 @@ export class InventoryService {
   }
 
   updateRoom(id: string, roomData: UpdateRoomRequest): Observable<NatsResponse<Room>> {
-    return this.natsClient.send<NatsResponse<Room>, UpdateRoomRequest & { id: string }>(
+    return this.natsClient.send<NatsResponse<Room>, UpdateRoomRequest>(
       'inventory.rooms.update',
-      { id, ...roomData },
+      { ...roomData, id },
     );
   }
 
@@ -369,9 +277,9 @@ export class InventoryService {
   }
 
   updateRoomType(id: string, roomTypeData: UpdateRoomTypeRequest): Observable<NatsResponse<RoomType>> {
-    return this.natsClient.send<NatsResponse<RoomType>, UpdateRoomTypeRequest & { id: string }>(
+    return this.natsClient.send<NatsResponse<RoomType>, UpdateRoomTypeRequest>(
       'inventory.roomTypes.update',
-      { id, ...roomTypeData },
+      { ...roomTypeData, id },
     );
   }
 

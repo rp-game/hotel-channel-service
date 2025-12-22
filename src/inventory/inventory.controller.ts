@@ -8,6 +8,7 @@ import {
   CancelBookingRequest,
   GetRoomStatusRequest,
   CreateRoomTypeRequest,
+  UpdateRoomTypeRequest,
   GetAlternativeRoomsRequest,
 } from './inventory.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -105,6 +106,7 @@ export class InventoryController {
     @Req() req?: any,
   ) {
     const updateRoomRequest: UpdateRoomRequest = {
+      id,
       ...roomData,
       tenantId: tenantId || req.user?.tenantId,
       status: roomData.status as 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE' | 'OUT_OF_ORDER' | 'CLEANING',
@@ -136,10 +138,11 @@ export class InventoryController {
   async findAvailableRooms(@Query() query: FindAvailableRoomsDto, @Req() req: any) {
     // Nếu tenantId không được cung cấp trong query, sử dụng từ token
     const tenantId = query.tenantId || req.user?.tenantId;
+    const hotelId = query.hotelId || req.user?.hotelId;
 
     const findRequest: FindAvailableRoomsRequest = {
       tenantId,
-      hotelId: query.hotelId,
+      hotelId,
       checkInDate: query.date.toISOString().split('T')[0] + ' ' + query.startTime,
       checkOutDate: query.date.toISOString().split('T')[0] + ' ' + query.endTime,
       guestCount: 1, // Default guest count
@@ -162,11 +165,12 @@ export class InventoryController {
   async checkRoomAvailability(@Query() query: CheckRoomAvailableDto, @Req() req: any) {
     // Nếu tenantId không được cung cấp trong query, sử dụng từ token
     const tenantId = query.tenantId || req.user?.tenantId;
+    const hotelId = query.hotelId || req.user?.hotelId;
 
     const checkRequest: CheckAvailabilityRequest = {
       tenantId,
-      hotelId: query.hotelId,
-      roomId: query.roomId,
+      hotelId,
+      roomIds: query.roomId ? [query.roomId] : undefined,
       checkInDate: query.date.toISOString().split('T')[0] + ' ' + query.startTime,
       checkOutDate: query.date.toISOString().split('T')[0] + ' ' + query.endTime,
     };
@@ -184,18 +188,17 @@ export class InventoryController {
   async bookRoom(@Body() bookingData: BookRoomDto, @Req() req: any) {
     // Nếu tenantId không được cung cấp trong body, sử dụng từ token
     const tenantId = bookingData.tenantId || req.user?.tenantId;
+    const hotelId = bookingData.hotelId || req.user?.hotelId;
 
     const bookingRequest: BookingRequest = {
       tenantId,
-      hotelId: bookingData.hotelId,
+      hotelId,
       roomIds: [bookingData.roomId],
       bookingId: bookingData.bookingId,
       checkInDate: bookingData.date.toISOString().split('T')[0],
-      checkInTime: bookingData.startTime,
-      checkOutTime: bookingData.endTime,
-      guestCount: 1, // Default guest count
-      rate: 0, // Default rate
-      bookedBy: req.user?.userId,
+      checkOutDate: bookingData.date.toISOString().split('T')[0],
+      startTime: bookingData.startTime,
+      endTime: bookingData.endTime,
     };
 
     const response = await firstValueFrom(this.inventoryService.bookRoom(bookingRequest));
@@ -232,10 +235,11 @@ export class InventoryController {
   async getRoomStatusByDate(@Query() query: GetRoomStatusDto, @Req() req: any) {
     // Nếu tenantId không được cung cấp trong query, sử dụng từ token
     const tenantId = query.tenantId || req.user?.tenantId;
+    const hotelId = query.hotelId || req.user?.hotelId;
 
     const statusRequest: GetRoomStatusRequest = {
       tenantId,
-      hotelId: query.hotelId,
+      hotelId,
       date: query.date.toISOString().split('T')[0], // Convert Date to string format
     };
 
@@ -302,14 +306,14 @@ export class InventoryController {
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.UPDATE)
   async updateRoomType(@Param('id') id: string, @Body() roomTypeData: UpdateRoomTypeDto, @Req() req: any) {
-    if (!roomTypeData.tenantId && req.user?.tenantId) {
-      roomTypeData.tenantId = req.user.tenantId;
-    }
-    if (!roomTypeData.hotelId && req.user?.hotelId) {
-      roomTypeData.hotelId = req.user.hotelId;
-    }
+    const updateRequest: UpdateRoomTypeRequest = {
+      id,
+      ...roomTypeData,
+      tenantId: roomTypeData.tenantId || req.user?.tenantId,
+      hotelId: roomTypeData.hotelId || req.user?.hotelId,
+    };
 
-    const response = await firstValueFrom(this.inventoryService.updateRoomType(id, roomTypeData));
+    const response = await firstValueFrom(this.inventoryService.updateRoomType(id, updateRequest));
     return handleNatsResponse(response, 'Failed to update room type', HttpStatus.BAD_REQUEST);
   }
 
@@ -351,13 +355,16 @@ export class InventoryController {
     @Query('guestCount') guestCount?: number,
     @Req() req?: any,
   ) {
+    const roomId = originalRoomId || conflictId || '';
     const params: GetAlternativeRoomsRequest = {
       tenantId: tenantId || req.user?.tenantId,
       hotelId: hotelId || req.user?.hotelId,
-      originalRoomId: originalRoomId || conflictId || '', // Use conflictId as fallback
-      checkInDate: checkInDate || new Date().toISOString().split('T')[0],
-      checkOutDate: checkOutDate || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0], // Tomorrow
+      roomId,
       guestCount: guestCount || 1,
+      criteria: {
+        checkInDate: checkInDate || new Date().toISOString().split('T')[0],
+        checkOutDate: checkOutDate || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      },
     };
 
     const response = await firstValueFrom(this.inventoryService.getAlternativeRooms(params));
