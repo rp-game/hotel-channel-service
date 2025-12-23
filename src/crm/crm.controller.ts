@@ -70,6 +70,12 @@ import {
   UpdateCustomerStatsRequestDto,
   GetCustomerInteractionsQueryDto,
 } from './dto/crm-request.dto';
+import {
+  RecalculateCustomerBookingStatsNatsRequest,
+  RecalculateCustomerBookingStatsNatsResponse,
+  RecalculateAllCustomerBookingStatsNatsRequest,
+  RecalculateAllCustomerBookingStatsNatsResponse
+} from '@hotel/contracts/crm/nats';
 
 // Import new Response DTOs
 import {
@@ -413,12 +419,17 @@ export class CrmController implements OnModuleInit {
   ) {
     const userId = request.user?.id;
 
+    const payload: RecalculateCustomerBookingStatsNatsRequest = {
+      tenantId,
+      customerId,
+      userId,
+    };
+
     const result = await firstValueFrom(
-      this.client.send('crm.customer.recalculateBookingStats', {
-        tenantId,
-        customerId,
-        userId,
-      }),
+      this.client.send<RecalculateCustomerBookingStatsNatsResponse, RecalculateCustomerBookingStatsNatsRequest>(
+        'crm.customer.recalculateBookingStats',
+        payload
+      ),
     );
 
     return handleNatsResponse(
@@ -466,11 +477,16 @@ export class CrmController implements OnModuleInit {
   ) {
     const userId = request.user?.id;
 
+    const payload: RecalculateAllCustomerBookingStatsNatsRequest = {
+      tenantId,
+      userId,
+    };
+
     const result = await firstValueFrom(
-      this.client.send('crm.customer.recalculateAllBookingStats', {
-        tenantId,
-        userId,
-      }),
+      this.client.send<RecalculateAllCustomerBookingStatsNatsResponse, RecalculateAllCustomerBookingStatsNatsRequest>(
+        'crm.customer.recalculateAllBookingStats',
+        payload
+      ),
     );
 
     return handleNatsResponse(

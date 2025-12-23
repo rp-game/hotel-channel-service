@@ -3,6 +3,10 @@ import type { NatsResponse } from '@hotel/contracts/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { CreateHotelDto } from './dto/hotels.dto';
+import {
+  UpdateHotelChainNatsRequest,
+  UpdateHotelChainNatsResponse
+} from '@hotel/contracts/user/nats';
 
 // Response Types
 export { NatsResponse } from '@hotel/contracts/common';
@@ -258,8 +262,10 @@ export class HotelChainsService {
     try {
       this.logger.log(`Updating hotel chain ${id}:`, updateHotelChainDto);
 
+      const payload: UpdateHotelChainNatsRequest = { id, updateDto: updateHotelChainDto };
+
       const chain = await firstValueFrom(
-        this.userClient.send<NatsResponse<HotelChain>, { id: string; updateDto: any }>('hotel-chains.update', { id, updateDto: updateHotelChainDto })
+        this.userClient.send<UpdateHotelChainNatsResponse, UpdateHotelChainNatsRequest>('hotel-chains.update', payload)
       );
 
       this.logger.log(`Hotel chain ${id} updated successfully`);
@@ -861,7 +867,7 @@ export class HotelChainsService {
       const totalRooms = hotels.reduce((sum, hotel) => sum + (hotel.roomCount || 0), 0);
 
       // Update chain with new statistics
-      const updatePayload = {
+      const updatePayload: UpdateHotelChainNatsRequest = {
         id: chainId,
         updateDto: {
           totalProperties,
@@ -871,7 +877,7 @@ export class HotelChainsService {
       this.logger.log(`Sending statistics update: ${JSON.stringify(updatePayload)}`);
 
       await firstValueFrom(
-        this.userClient.send('hotel-chains.update', updatePayload)
+        this.userClient.send<UpdateHotelChainNatsResponse, UpdateHotelChainNatsRequest>('hotel-chains.update', updatePayload)
       );
 
       this.logger.log(`Chain ${chainId} statistics updated: ${totalProperties} properties, ${totalRooms} rooms`);
