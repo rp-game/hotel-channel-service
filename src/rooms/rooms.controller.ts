@@ -226,11 +226,12 @@ export class RoomsController implements OnModuleInit {
   @Permissions('rooms.timeline.read')
   @ApiOperation({ summary: 'Get room timeline data for calendar view' })
   @ApiResponse({ status: 200, description: 'Room timeline data retrieved successfully.', type: RoomTimelineResponseDto })
-  async getRoomTimeline(@Query() query: RoomTimelineQueryDto) {
+  async getRoomTimeline(@Query() query: RoomTimelineQueryDto, @Request() req: any) {
     const response = await firstValueFrom(
       this.roomsService.getRoomTimeline({
         date: query.date,
         viewType: query.viewType,
+        tenantId: req.user?.tenantId,
         hotelId: query.hotelId,
         roomIds: query.roomIds,
         floors: query.floors,
