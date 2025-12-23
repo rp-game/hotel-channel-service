@@ -8,6 +8,10 @@ import {
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
+import {
+  FindTenantByIdNatsRequest,
+  FindTenantByIdNatsResponse
+} from '@hotel/contracts/user/nats';
 
 @Injectable()
 export class TenantGuard implements CanActivate {
@@ -46,12 +50,17 @@ export class TenantGuard implements CanActivate {
     // Nếu là CHAIN_OWNER, kiểm tra xem requestTenantId có phải là child tenant không
     if (user.roles && user.roles.includes('CHAIN_OWNER')) {
       try {
-        const targetTenant = await firstValueFrom(
-          this.userServiceClient.send('tenants.findById', { id: requestTenantId }),
+        const payload: FindTenantByIdNatsRequest = { id: requestTenantId };
+
+        const response = await firstValueFrom(
+          this.userServiceClient.send<FindTenantByIdNatsResponse, FindTenantByIdNatsRequest>(
+            'tenants.findById',
+            payload
+          ),
         );
 
         // Nếu target tenant là child của user's chain
-        if (targetTenant && (targetTenant.parentId === user.tenantId || targetTenant.chainId === user.tenantId)) {
+        if (response.success && response.data && (response.data.parentId === user.tenantId || response.data.chainId === user.tenantId)) {
           return true;
         }
       } catch (error) {

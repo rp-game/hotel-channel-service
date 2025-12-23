@@ -11,6 +11,14 @@ import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.
 import { Permissions } from '../casbin/decorators/permissions.decorator';
 import { RoomsService } from './rooms.service';
 import {
+  GetRoomStatusOverviewNatsRequest,
+  GetRoomStatusOverviewNatsResponse
+} from '@hotel/contracts/inventory/nats';
+import {
+  GetUnassignedBookingsNatsRequest,
+  GetUnassignedBookingsNatsResponse
+} from '@hotel/contracts/booking/nats';
+import {
   RoomTimelineResponseDto,
   RoomStatusUpdateResponseDto,
   RoomStatusOverviewResponseDto,
@@ -310,13 +318,26 @@ export class RoomsController implements OnModuleInit {
     @Query('roomType') roomType?: string,
     @Query('status') status?: string,
   ) {
-    return this.sendRequest('rooms.status.overview', {
+    const payload: GetRoomStatusOverviewNatsRequest = {
       hotelId,
       date: date || new Date().toISOString().split('T')[0],
       roomNumber,
       roomType,
       status,
-    });
+    };
+
+    try {
+      const result = await firstValueFrom(
+        this.natsClient.send<GetRoomStatusOverviewNatsResponse, GetRoomStatusOverviewNatsRequest>(
+          'rooms.status.overview',
+          payload
+        )
+      );
+      return handleNatsResponse(result, 'Failed to get room status overview', HttpStatus.BAD_REQUEST);
+    } catch (error) {
+      console.error('NATS request failed for pattern: rooms.status.overview', error);
+      throw new BadRequestException(error.message || 'Failed to get room status overview');
+    }
   }
 
   // === QUICK BOOKING ENDPOINTS ===
@@ -772,11 +793,24 @@ export class RoomsController implements OnModuleInit {
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
   ) {
-    return this.sendRequest('bookings.unassigned.get', {
+    const payload: GetUnassignedBookingsNatsRequest = {
       hotelId,
       startDate,
       endDate,
-    });
+    };
+
+    try {
+      const result = await firstValueFrom(
+        this.natsClient.send<GetUnassignedBookingsNatsResponse, GetUnassignedBookingsNatsRequest>(
+          'bookings.unassigned.get',
+          payload
+        )
+      );
+      return handleNatsResponse(result, 'Failed to get unassigned bookings', HttpStatus.BAD_REQUEST);
+    } catch (error) {
+      console.error('NATS request failed for pattern: bookings.unassigned.get', error);
+      throw new BadRequestException(error.message || 'Failed to get unassigned bookings');
+    }
   }
 
   // === ROOM SETTINGS ENDPOINTS ===

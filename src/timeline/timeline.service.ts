@@ -3,6 +3,10 @@ import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { NatsResponse } from 'src/auth/auth.service';
 import { WeeklyTimelineResponseDto } from './dto/timeline-response.dto';
+import {
+  PerformTimelineActionNatsRequest,
+  PerformTimelineActionNatsResponse
+} from '@hotel/contracts/booking/nats';
 interface WeeklyTimelineRequest {
   hotelId: string;
   startDate: string;
@@ -75,13 +79,18 @@ export class TimelineService {
 
   async performRoomAction(roomId: string, action: string, bookingId?: string, actionData?: any) {
     try {
+      const payload: PerformTimelineActionNatsRequest = {
+        roomId,
+        action,
+        bookingId,
+        actionData,
+      };
+
       const result = await firstValueFrom(
-        this.bookingClient.send('booking.timeline.action', {
-          roomId,
-          action,
-          bookingId,
-          actionData,
-        }),
+        this.bookingClient.send<PerformTimelineActionNatsResponse, PerformTimelineActionNatsRequest>(
+          'booking.timeline.action',
+          payload
+        ),
       );
 
       return result;
