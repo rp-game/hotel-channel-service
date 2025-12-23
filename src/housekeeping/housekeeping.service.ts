@@ -11,6 +11,7 @@ import { UpdateTaskStatusDto } from './dtos/update-task-status.dto';
 import { HousekeepingDataTransform } from './utils/data-transform.util';
 import { NotificationTransformUtil, NatsNotificationListResponse } from './utils/notification-transform.util';
 import { CleaningTask } from '../shared-types/housekeeping';
+import { GetAutomationEventsNatsRequest, GetAutomationEventsNatsResponse } from '@hotel/contracts/housekeeping/nats';
 
 // Quality Standards DTOs
 export interface CreateQualityStandardDto {
@@ -893,20 +894,11 @@ export class HousekeepingService {
   }
 
   // Automation Events
-  getAutomationEvents(params: {
-    tenantId: string;
-    hotelId: string;
-    limit?: number;
-    page?: number;
-    eventType?: string;
-    status?: string;
-  }): Observable<NatsResponse<{
-    data: any[];
-    total: number;
-    page: number;
-    limit: number;
-  }>> {
-    return this.housekeepingClient.send('housekeeping.automation.events.findAll', params);
+  getAutomationEvents(params: GetAutomationEventsNatsRequest): Observable<NatsResponse<GetAutomationEventsNatsResponse>> {
+    return this.housekeepingClient.send<NatsResponse<GetAutomationEventsNatsResponse>, GetAutomationEventsNatsRequest>(
+      'housekeeping.automation.events.findAll',
+      params,
+    );
   }
 
   // --- NATS-based methods for Week 6 frontend ---

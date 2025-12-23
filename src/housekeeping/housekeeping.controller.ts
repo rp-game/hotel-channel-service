@@ -646,7 +646,7 @@ export class HousekeepingController {
     };
 
     const response = await firstValueFrom(this.housekeepingService.getAutomationEvents(params));
-    return handleNatsResponse(response, 'Failed to get automation events', HttpStatus.INTERNAL_SERVER_ERROR);
+    return handleNatsResponse(response as any, 'Failed to get automation events', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   // Test endpoint - now controlled by Casbin
