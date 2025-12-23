@@ -400,16 +400,16 @@ export class BookingService {
     );
   }
 
-  getConflictStats(hotelId: string): Observable<NatsResponse<{
+  getConflictStats(hotelId: string, tenantId?: string): Observable<NatsResponse<{
     pending: number;
     inProgress: number;
     resolved: number;
     critical: number;
     total: number;
   }>> {
-    return this.natsClient.send<NatsResponse<any>, { hotelId: string }>(
+    return this.natsClient.send<NatsResponse<any>, { hotelId: string; tenantId?: string }>(
       'booking.conflicts.stats',
-      { hotelId }
+      { hotelId, tenantId }
     );
   }
 

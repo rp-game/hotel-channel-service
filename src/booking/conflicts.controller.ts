@@ -261,8 +261,9 @@ export class ConflictsController {
   @Action(CasbinAction.READ)
   async getConflictStats(@Query('hotelId') hotelId: string, @Req() req: any) {
     const actualHotelId = hotelId || req.user?.hotelId;
+    const tenantId = req.user?.tenantId;
     const response = await firstValueFrom(
-      this.bookingService.getConflictStats(actualHotelId),
+      this.bookingService.getConflictStats(actualHotelId, tenantId),
     );
     return handleNatsResponse(
       response,

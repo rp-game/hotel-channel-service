@@ -104,11 +104,17 @@ export class BookingController {
       const [startHour] = bookingData.bookingDetails.startTime.split(':').map(Number);
       const [endHour] = bookingData.bookingDetails.endTime.split(':').map(Number);
 
-      if (endHour <= startHour) {
-        throw new BadRequestException('End time must be after start time for hourly bookings');
+      // Reject if start and end time are the same (0 hours)
+      if (endHour === startHour) {
+        throw new BadRequestException('End time must be different from start time for hourly bookings');
       }
 
-      if (endHour - startHour < 1) {
+      // Calculate duration: support both same-day and overnight bookings
+      const durationHours = endHour > startHour 
+        ? (endHour - startHour)
+        : ((24 - startHour) + endHour); // Overnight: e.g., 22:00 to 01:00 = (24-22) + 1 = 3 hours
+
+      if (durationHours < 1) {
         throw new BadRequestException('Hourly bookings must be at least 1 hour');
       }
     }
