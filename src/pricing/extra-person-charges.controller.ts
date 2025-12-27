@@ -20,6 +20,7 @@ import {
   CreateExtraPersonChargeDto,
   UpdateExtraPersonChargeDto,
   ExtraPersonChargeResponseDto,
+  GetExtraPersonChargesResponseDto,
 } from './dto/extra-person-charge.dto';
 
 @ApiTags('Pricing - Extra Person Charges')
@@ -37,32 +38,34 @@ export class ExtraPersonChargesController {
   @ApiResponse({
     status: 200,
     description: 'Extra person charges retrieved successfully',
-    type: [ExtraPersonChargeResponseDto],
+    type: GetExtraPersonChargesResponseDto,
     schema: {
-      example: [
-        {
-          id: '550e8400-e29b-41d4-a716-446655440099',
-          tenantId: '550e8400-e29b-41d4-a716-446655440000',
-          hotelId: '550e8400-e29b-41d4-a716-446655440002',
-          roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
-          standardOccupancy: 2,
-          maxOccupancy: 4,
-          extraAdultCharge: 200000,
-          extraChildCharge: 100000,
-          childMaxAge: 12,
-          currency: 'VND',
-          isActive: true,
-          createdAt: '2025-01-01T00:00:00.000Z',
-          updatedAt: '2025-01-01T00:00:00.000Z',
-        },
-      ],
+      example: {
+        data: [
+          {
+            id: '550e8400-e29b-41d4-a716-446655440099',
+            tenantId: '550e8400-e29b-41d4-a716-446655440000',
+            hotelId: '550e8400-e29b-41d4-a716-446655440002',
+            roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+            standardOccupancy: 2,
+            maxOccupancy: 4,
+            extraAdultCharge: 200000,
+            extraChildCharge: 100000,
+            childMaxAge: 12,
+            currency: 'VND',
+            isActive: true,
+            createdAt: '2025-01-01T00:00:00.000Z',
+            updatedAt: '2025-01-01T00:00:00.000Z',
+          },
+        ],
+      },
     },
   })
   @ApiResponse({ status: 400, description: 'Invalid request parameters' })
   async findAll(
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
-  ): Promise<ExtraPersonChargeResponseDto[]> {
+  ): Promise<GetExtraPersonChargesResponseDto> {
     this.logger.log(`Getting extra person charges for hotel: ${hotelId}`);
 
     if (!tenantId || !hotelId) {

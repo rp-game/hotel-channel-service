@@ -130,9 +130,17 @@ export class ExtraPersonChargeResponseDto {
   @ApiProperty({ description: 'Is active', example: true })
   isActive: boolean;
 
-  @ApiProperty({ description: 'Created at' })
-  createdAt: Date;
+  @ApiProperty({ description: 'Created at timestamp' })
+  createdAt: string;
 
-  @ApiProperty({ description: 'Updated at' })
-  updatedAt: Date;
+  @ApiProperty({ description: 'Updated at timestamp' })
+  updatedAt: string;
+}
+
+export class GetExtraPersonChargesResponseDto {
+  @ApiProperty({
+    description: 'List of extra person charges',
+    type: [ExtraPersonChargeResponseDto],
+  })
+  data: ExtraPersonChargeResponseDto[];
 }
