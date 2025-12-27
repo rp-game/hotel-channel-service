@@ -183,3 +183,11 @@ export class CalculatePriceResponseDto {
   })
   calculatedPrice: number;
 }
+
+export class GetRatePlansResponseDto {
+  @ApiProperty({
+    description: 'List of rate plans',
+    type: [RatePlanResponseDto],
+  })
+  data: RatePlanResponseDto[];
+}

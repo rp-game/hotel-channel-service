@@ -26,6 +26,7 @@ import {
   CreateRatePlanDto,
   UpdateRatePlanDto,
   CreateChannelMappingDto,
+  GetRatePlansResponseDto,
 } from './dto';
 import {
   ListRatePlansRequest,
@@ -65,40 +66,42 @@ export class RatePlansController {
   @ApiResponse({
     status: 200,
     description: 'Rate plans retrieved successfully',
-    type: [RatePlanResponseDto],
+    type: GetRatePlansResponseDto,
     schema: {
-      example: [
-        {
-          id: '550e8400-e29b-41d4-a716-446655440010',
-          tenantId: '550e8400-e29b-41d4-a716-446655440000',
-          hotelId: '550e8400-e29b-41d4-a716-446655440002',
-          name: 'Best Available Rate',
-          type: 'BASE',
-          parentRatePlanId: null,
-          derivationType: null,
-          derivationValue: null,
-          description: 'Standard rate for all channels',
-          isActive: true,
-          createdAt: '2025-01-01T00:00:00.000Z',
-          updatedAt: '2025-01-01T00:00:00.000Z',
-          channelMappings: [],
-        },
-        {
-          id: '550e8400-e29b-41d4-a716-446655440011',
-          tenantId: '550e8400-e29b-41d4-a716-446655440000',
-          hotelId: '550e8400-e29b-41d4-a716-446655440002',
-          name: 'BAR + 4% (Booking.com)',
-          type: 'DERIVED',
-          parentRatePlanId: '550e8400-e29b-41d4-a716-446655440010',
-          derivationType: 'PERCENTAGE',
-          derivationValue: 4,
-          description: '4% markup for Booking.com',
-          isActive: true,
-          createdAt: '2025-01-01T00:00:00.000Z',
-          updatedAt: '2025-01-01T00:00:00.000Z',
-          channelMappings: [],
-        },
-      ],
+      example: {
+        data: [
+          {
+            id: '550e8400-e29b-41d4-a716-446655440010',
+            tenantId: '550e8400-e29b-41d4-a716-446655440000',
+            hotelId: '550e8400-e29b-41d4-a716-446655440002',
+            name: 'Best Available Rate',
+            type: 'BASE',
+            parentRatePlanId: null,
+            derivationType: null,
+            derivationValue: null,
+            description: 'Standard rate for all channels',
+            isActive: true,
+            createdAt: '2025-01-01T00:00:00.000Z',
+            updatedAt: '2025-01-01T00:00:00.000Z',
+            channelMappings: [],
+          },
+          {
+            id: '550e8400-e29b-41d4-a716-446655440011',
+            tenantId: '550e8400-e29b-41d4-a716-446655440000',
+            hotelId: '550e8400-e29b-41d4-a716-446655440002',
+            name: 'BAR + 4% (Booking.com)',
+            type: 'DERIVED',
+            parentRatePlanId: '550e8400-e29b-41d4-a716-446655440010',
+            derivationType: 'PERCENTAGE',
+            derivationValue: 4,
+            description: '4% markup for Booking.com',
+            isActive: true,
+            createdAt: '2025-01-01T00:00:00.000Z',
+            updatedAt: '2025-01-01T00:00:00.000Z',
+            channelMappings: [],
+          },
+        ],
+      },
     },
   })
   @ApiResponse({ status: 400, description: 'Invalid request parameters' })
@@ -106,7 +109,7 @@ export class RatePlansController {
   async findAll(
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
-  ): Promise<RatePlanResponseDto[]> {
+  ): Promise<GetRatePlansResponseDto> {
     this.logger.log(`Getting rate plans for hotel: ${hotelId}`);
 
     if (!tenantId || !hotelId) {
