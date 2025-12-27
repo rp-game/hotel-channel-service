@@ -70,7 +70,7 @@ export class DateSpecificRatesController {
     const response = await this.pricingService.getDateRates(tenantId, hotelId, roomTypeId);
     handleNatsResponse(response, 'Failed to get date-specific rates');
 
-    return { data: response.data };
+    return response.data;
   }
 
   @Get('calendar')
