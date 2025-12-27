@@ -118,6 +118,21 @@ export class GetPromotionsPaginatedQueryDto extends BasePricingQueryDto {
   @IsString()
   status?: string;
 
+  @ApiPropertyOptional({ description: 'Search promotions by name or code' })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by active status' })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  @ApiPropertyOptional({ description: 'Filter by discount type (PERCENTAGE, FIXED_AMOUNT, FREE_NIGHT)' })
+  @IsOptional()
+  @IsString()
+  discountType?: string;
+
   @ApiPropertyOptional({ description: 'Page number for pagination', example: 1 })
   @IsOptional()
   @Type(() => Number)
