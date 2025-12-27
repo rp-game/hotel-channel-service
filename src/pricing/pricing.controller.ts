@@ -53,6 +53,7 @@ import {
 } from './dto/pricing-request.dto';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { firstValueFrom } from 'rxjs';
+import { FindAllRoomTypeBaseRatesResponse, GetPromotionsResponse } from '@hotel/contracts/pricing';
 
 @ApiTags('pricing')
 @Controller('pricing')
@@ -265,19 +266,20 @@ export class PricingController {
   }
 
   @Get('promotions')
-  @ApiOperation({ summary: 'Get available promotions' })
+  @ApiOperation({
+    summary: 'Get all promotions',
+    description: 'Retrieve all promotions for a hotel with optional pagination and filtering',
+  })
   @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
-  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
-  @ApiQuery({ name: 'roomTypeId', required: false, description: 'Room type ID' })
-  @ApiQuery({ name: 'checkIn', required: false, description: 'Check-in date (YYYY-MM-DD)' })
-  @ApiQuery({ name: 'checkOut', required: false, description: 'Check-out date (YYYY-MM-DD)' })
-  @ApiQuery({ name: 'promoCode', required: false, description: 'Promotion code' })
-  @ApiQuery({ name: 'status', required: false, description: 'Promotion status' })
-  @ApiQuery({ name: 'page', required: false, description: 'Page number' })
-  @ApiQuery({ name: 'limit', required: false, description: 'Items per page' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (optional filter)' })
+  @ApiQuery({ name: 'page', required: false, description: 'Page number for pagination (default: 1)' })
+  @ApiQuery({ name: 'limit', required: false, description: 'Items per page (default: 20)' })
+  @ApiQuery({ name: 'search', required: false, description: 'Search promotions by name or code' })
+  @ApiQuery({ name: 'isActive', required: false, description: 'Filter by active status (true/false)' })
+  @ApiQuery({ name: 'discountType', required: false, description: 'Filter by discount type (PERCENTAGE, FIXED_AMOUNT, FREE_NIGHT)' })
   @ApiResponse({
     status: 200,
-    description: 'Returns a list of available promotions',
+    description: 'Promotions retrieved successfully',
     type: GetPromotionsResponseDto,
     schema: {
       example: {
@@ -292,40 +294,27 @@ export class PricingController {
             discountValue: 15,
             startDate: '2025-01-01',
             endDate: '2025-03-31',
+            minNights: 2,
+            maxNights: 30,
             isActive: true,
-            createdAt: '2025-01-01T00:00:00.000Z',
-            updatedAt: '2025-01-01T00:00:00.000Z',
-          },
-          {
-            id: '550e8400-e29b-41d4-a716-446655440041',
-            tenantId: '550e8400-e29b-41d4-a716-446655440000',
-            hotelId: '550e8400-e29b-41d4-a716-446655440002',
-            name: 'Weekend Special',
-            promoCode: 'WEEKEND50',
-            discountType: 'FIXED',
-            discountValue: 50,
-            startDate: '2025-01-01',
-            endDate: '2025-12-31',
-            isActive: true,
-            createdAt: '2025-01-01T00:00:00.000Z',
-            updatedAt: '2025-01-01T00:00:00.000Z',
-          },
+            createdAt: '2025-10-05T10:30:00Z',
+            updatedAt: '2025-10-05T10:30:00Z',
+          }
         ],
-        total: 2,
+        total: 1,
         page: 1,
-        limit: 10,
+        limit: 20,
       },
     },
   })
   async getPromotions(
     @Query() query: GetPromotionsPaginatedQueryDto,
-  ) {
+  ): Promise<any> {
     const tenantId = query.tenantId;
     const response = await this.pricingService.getPromotions(tenantId!, query);
     
-    // For pagination endpoints, we want to return the full pagination structure
-    // handleNatsResponse extracts .data field, but .data already contains {data: [], total, page, limit}
-    return handleNatsResponse(response, 'Failed to get promotions', HttpStatus.INTERNAL_SERVER_ERROR);
+    const result = handleNatsResponse(response, 'Failed to get promotions', HttpStatus.INTERNAL_SERVER_ERROR) as any;
+    return result.data;
   }
 
   @Get('promotions/:id')
@@ -477,10 +466,9 @@ export class PricingController {
   async getRoomTypeBaseRates(
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
-  ) {
+  ): Promise<FindAllRoomTypeBaseRatesResponse> {
     const response = await this.pricingService.getRoomTypeBaseRates(tenantId, hotelId);
-    const data = handleNatsResponse(response, 'Failed to get room type base rates', HttpStatus.BAD_REQUEST);
-    return { data };
+    return handleNatsResponse<FindAllRoomTypeBaseRatesResponse>(response, 'Failed to get room type base rates', HttpStatus.BAD_REQUEST);
   }
 
   @Put('room-type-base-rates/:roomTypeId')
@@ -497,16 +485,18 @@ export class PricingController {
     type: UpsertRoomTypeBaseRateResponseDto,
     schema: {
       example: {
-        id: '550e8400-e29b-41d4-a716-446655440030',
-        tenantId: '550e8400-e29b-41d4-a716-446655440000',
-        hotelId: '550e8400-e29b-41d4-a716-446655440002',
-        roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
-        roomTypeName: 'Deluxe Room',
-        baseRate: 150,
-        currency: 'USD',
-        isActive: true,
-        createdAt: '2025-01-01T00:00:00.000Z',
-        updatedAt: '2025-01-02T10:30:00.000Z',
+        data: {
+          id: '550e8400-e29b-41d4-a716-446655440030',
+          tenantId: '550e8400-e29b-41d4-a716-446655440000',
+          hotelId: '550e8400-e29b-41d4-a716-446655440002',
+          roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+          roomTypeName: 'Deluxe Room',
+          baseRate: 150,
+          currency: 'USD',
+          isActive: true,
+          createdAt: '2025-01-01T00:00:00.000Z',
+          updatedAt: '2025-01-02T10:30:00.000Z',
+        },
       },
     },
   })
@@ -538,46 +528,48 @@ export class PricingController {
     type: BulkUpsertRoomTypeBaseRatesResponseDto,
     schema: {
       example: {
-        success: true,
-        upsertedCount: 3,
-        rates: [
-          {
-            id: '550e8400-e29b-41d4-a716-446655440030',
-            tenantId: '550e8400-e29b-41d4-a716-446655440000',
-            hotelId: '550e8400-e29b-41d4-a716-446655440002',
-            roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
-            roomTypeName: 'Deluxe Room',
-            baseRate: 150,
-            currency: 'USD',
-            isActive: true,
-            createdAt: '2025-01-01T00:00:00.000Z',
-            updatedAt: '2025-01-02T10:30:00.000Z',
-          },
-          {
-            id: '550e8400-e29b-41d4-a716-446655440031',
-            tenantId: '550e8400-e29b-41d4-a716-446655440000',
-            hotelId: '550e8400-e29b-41d4-a716-446655440002',
-            roomTypeId: '550e8400-e29b-41d4-a716-446655440003',
-            roomTypeName: 'Suite',
-            baseRate: 300,
-            currency: 'USD',
-            isActive: true,
-            createdAt: '2025-01-01T00:00:00.000Z',
-            updatedAt: '2025-01-02T10:30:00.000Z',
-          },
-          {
-            id: '550e8400-e29b-41d4-a716-446655440032',
-            tenantId: '550e8400-e29b-41d4-a716-446655440000',
-            hotelId: '550e8400-e29b-41d4-a716-446655440002',
-            roomTypeId: '550e8400-e29b-41d4-a716-446655440005',
-            roomTypeName: 'Standard Room',
-            baseRate: 100,
-            currency: 'USD',
-            isActive: true,
-            createdAt: '2025-01-01T00:00:00.000Z',
-            updatedAt: '2025-01-02T10:30:00.000Z',
-          },
-        ],
+        data: {
+          success: true,
+          upsertedCount: 3,
+          rates: [
+            {
+              id: '550e8400-e29b-41d4-a716-446655440030',
+              tenantId: '550e8400-e29b-41d4-a716-446655440000',
+              hotelId: '550e8400-e29b-41d4-a716-446655440002',
+              roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+              roomTypeName: 'Deluxe Room',
+              baseRate: 150,
+              currency: 'USD',
+              isActive: true,
+              createdAt: '2025-01-01T00:00:00.000Z',
+              updatedAt: '2025-01-02T10:30:00.000Z',
+            },
+            {
+              id: '550e8400-e29b-41d4-a716-446655440031',
+              tenantId: '550e8400-e29b-41d4-a716-446655440000',
+              hotelId: '550e8400-e29b-41d4-a716-446655440002',
+              roomTypeId: '550e8400-e29b-41d4-a716-446655440003',
+              roomTypeName: 'Suite',
+              baseRate: 300,
+              currency: 'USD',
+              isActive: true,
+              createdAt: '2025-01-01T00:00:00.000Z',
+              updatedAt: '2025-01-02T10:30:00.000Z',
+            },
+            {
+              id: '550e8400-e29b-41d4-a716-446655440032',
+              tenantId: '550e8400-e29b-41d4-a716-446655440000',
+              hotelId: '550e8400-e29b-41d4-a716-446655440002',
+              roomTypeId: '550e8400-e29b-41d4-a716-446655440005',
+              roomTypeName: 'Standard Room',
+              baseRate: 100,
+              currency: 'USD',
+              isActive: true,
+              createdAt: '2025-01-01T00:00:00.000Z',
+              updatedAt: '2025-01-02T10:30:00.000Z',
+            },
+          ],
+        },
       },
     },
   })
@@ -651,8 +643,7 @@ export class PricingController {
       hotelId,
       dto,
     });
-    handleNatsResponse(response, 'Failed to create hourly pricing rule', HttpStatus.BAD_REQUEST);
-    return response.data;
+    return handleNatsResponse(response, 'Failed to create hourly pricing rule', HttpStatus.BAD_REQUEST);
   }
 
   @Get('hourly-pricing-rules')
@@ -673,8 +664,7 @@ export class PricingController {
       tenantId,
       hotelId,
     });
-    handleNatsResponse(response, 'Failed to fetch hourly pricing rules', HttpStatus.NOT_FOUND);
-    return response.data;
+    return handleNatsResponse(response, 'Failed to fetch hourly pricing rules', HttpStatus.NOT_FOUND);
   }
 
   @Get('hourly-pricing-rules/:roomTypeId')
@@ -699,8 +689,7 @@ export class PricingController {
       hotelId,
       roomTypeId,
     });
-    handleNatsResponse(response, 'Hourly pricing rule not found', HttpStatus.NOT_FOUND);
-    return response.data;
+    return handleNatsResponse(response, 'Hourly pricing rule not found', HttpStatus.NOT_FOUND);
   }
 
   @Put('hourly-pricing-rules/:id')
@@ -722,8 +711,7 @@ export class PricingController {
       id,
       dto,
     });
-    handleNatsResponse(response, 'Failed to update hourly pricing rule', HttpStatus.NOT_FOUND);
-    return response.data;
+    return handleNatsResponse(response, 'Failed to update hourly pricing rule', HttpStatus.NOT_FOUND);
   }
 
   @Delete('hourly-pricing-rules/:id')
@@ -775,8 +763,7 @@ export class PricingController {
         dto,
       },
     );
-    handleNatsResponse(response, 'Failed to create peak period', HttpStatus.BAD_REQUEST);
-    return response.data;
+    return handleNatsResponse(response, 'Failed to create peak period', HttpStatus.BAD_REQUEST);
   }
 
   @Put('peak-periods/:periodId')
@@ -801,8 +788,7 @@ export class PricingController {
         dto,
       },
     );
-    handleNatsResponse(response, 'Failed to update peak period', HttpStatus.NOT_FOUND);
-    return response.data;
+    return handleNatsResponse(response, 'Failed to update peak period', HttpStatus.NOT_FOUND);
   }
 
   @Delete('peak-periods/:periodId')
@@ -860,7 +846,6 @@ export class PricingController {
         endTime,
       },
     );
-    handleNatsResponse(response, 'Failed to calculate hourly rate', HttpStatus.BAD_REQUEST);
-    return response.data;
+    return handleNatsResponse(response, 'Failed to calculate hourly rate', HttpStatus.BAD_REQUEST);
   }
 }

@@ -210,17 +210,39 @@ export class CalendarEventDto {
 }
 
 export class CalendarDataResponseDto {
-  @ApiProperty({ 
+  @ApiProperty({
+    description: 'Calendar bookings array',
+    type: [CalendarEventDto],
+    isArray: true,
+  })
+  calendar: CalendarEventDto[];
+
+  @ApiProperty({
     description: 'Calendar events (bookings)',
-    type: [CalendarEventDto] 
+    type: [CalendarEventDto],
+    isArray: true,
   })
   events: CalendarEventDto[];
 
-  @ApiProperty({ description: 'Room occupancy data' })
+  @ApiProperty({
+    description: 'Room occupancy data',
+    type: 'object',
+    properties: {
+      totalRooms: { type: 'number' },
+      occupiedRooms: { type: 'number' },
+      availableRooms: { type: 'number' },
+      occupancyRate: { type: 'number' },
+      revenue: { type: 'number' },
+      averageRate: { type: 'number' },
+    },
+  })
   occupancy: {
     totalRooms: number;
     occupiedRooms: number;
+    availableRooms: number;
     occupancyRate: number;
+    revenue: number;
+    averageRate: number;
   };
 }
 

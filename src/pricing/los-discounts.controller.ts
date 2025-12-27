@@ -20,6 +20,8 @@ import {
   CreateLosDiscountDto,
   UpdateLosDiscountDto,
   LosDiscountResponseDto,
+  GetLosDiscountsResponseDto,
+  GetLosDiscountResponseDto,
 } from './dto/los-discount.dto';
 
 @ApiTags('Pricing - LOS Discounts')
@@ -38,44 +40,46 @@ export class LosDiscountsController {
   @ApiResponse({
     status: 200,
     description: 'LOS discounts retrieved successfully',
-    type: [LosDiscountResponseDto],
+    type: GetLosDiscountsResponseDto,
     schema: {
-      example: [
-        {
-          id: '550e8400-e29b-41d4-a716-446655440097',
-          tenantId: '550e8400-e29b-41d4-a716-446655440000',
-          hotelId: '550e8400-e29b-41d4-a716-446655440002',
-          roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
-          minNights: 3,
-          maxNights: 7,
-          discountType: 'PERCENTAGE',
-          discountValue: 10,
-          description: 'Stay 3+ nights, get 10% off',
-          currency: 'VND',
-          validFrom: '2025-01-01',
-          validTo: '2025-12-31',
-          isActive: true,
-          createdAt: '2025-01-01T00:00:00.000Z',
-          updatedAt: '2025-01-01T00:00:00.000Z',
-        },
-        {
-          id: '550e8400-e29b-41d4-a716-446655440096',
-          tenantId: '550e8400-e29b-41d4-a716-446655440000',
-          hotelId: '550e8400-e29b-41d4-a716-446655440002',
-          roomTypeId: null,
-          minNights: 7,
-          maxNights: null,
-          discountType: 'PERCENTAGE',
-          discountValue: 15,
-          description: 'Stay 7+ nights, get 15% off (hotel-wide)',
-          currency: 'VND',
-          validFrom: null,
-          validTo: null,
-          isActive: true,
-          createdAt: '2025-01-01T00:00:00.000Z',
-          updatedAt: '2025-01-01T00:00:00.000Z',
-        },
-      ],
+      example: {
+        data: [
+          {
+            id: '550e8400-e29b-41d4-a716-446655440097',
+            tenantId: '550e8400-e29b-41d4-a716-446655440000',
+            hotelId: '550e8400-e29b-41d4-a716-446655440002',
+            roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+            minNights: 3,
+            maxNights: 7,
+            discountType: 'PERCENTAGE',
+            discountValue: 10,
+            description: 'Stay 3+ nights, get 10% off',
+            currency: 'VND',
+            validFrom: '2025-01-01',
+            validTo: '2025-12-31',
+            isActive: true,
+            createdAt: '2025-01-01T00:00:00.000Z',
+            updatedAt: '2025-01-01T00:00:00.000Z',
+          },
+          {
+            id: '550e8400-e29b-41d4-a716-446655440096',
+            tenantId: '550e8400-e29b-41d4-a716-446655440000',
+            hotelId: '550e8400-e29b-41d4-a716-446655440002',
+            roomTypeId: null,
+            minNights: 7,
+            maxNights: null,
+            discountType: 'PERCENTAGE',
+            discountValue: 15,
+            description: 'Stay 7+ nights, get 15% off (hotel-wide)',
+            currency: 'VND',
+            validFrom: null,
+            validTo: null,
+            isActive: true,
+            createdAt: '2025-01-01T00:00:00.000Z',
+            updatedAt: '2025-01-01T00:00:00.000Z',
+          },
+        ],
+      },
     },
   })
   @ApiResponse({ status: 400, description: 'Invalid request parameters' })
@@ -83,7 +87,7 @@ export class LosDiscountsController {
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
     @Query('roomTypeId') roomTypeId?: string,
-  ): Promise<LosDiscountResponseDto[]> {
+  ): Promise<GetLosDiscountsResponseDto> {
     this.logger.log(`Getting LOS discounts for hotel: ${hotelId}, roomType: ${roomTypeId || 'all'}`);
 
     if (!tenantId || !hotelId) {
@@ -101,13 +105,34 @@ export class LosDiscountsController {
   @ApiResponse({
     status: 200,
     description: 'LOS discount retrieved successfully',
-    type: LosDiscountResponseDto,
+    type: GetLosDiscountResponseDto,
+    schema: {
+      example: {
+        data: {
+          id: '550e8400-e29b-41d4-a716-446655440097',
+          tenantId: '550e8400-e29b-41d4-a716-446655440000',
+          hotelId: '550e8400-e29b-41d4-a716-446655440002',
+          roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+          minNights: 3,
+          maxNights: 7,
+          discountType: 'PERCENTAGE',
+          discountValue: 10,
+          description: 'Stay 3+ nights, get 10% off',
+          currency: 'VND',
+          validFrom: '2025-01-01',
+          validTo: '2025-12-31',
+          isActive: true,
+          createdAt: '2025-01-01T00:00:00.000Z',
+          updatedAt: '2025-01-01T00:00:00.000Z',
+        },
+      },
+    },
   })
   @ApiResponse({ status: 404, description: 'LOS discount not found' })
   async findById(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
-  ): Promise<LosDiscountResponseDto> {
+  ): Promise<GetLosDiscountResponseDto> {
     this.logger.log(`Getting LOS discount: ${id}`);
 
     if (!tenantId) {
@@ -123,29 +148,31 @@ export class LosDiscountsController {
   @ApiResponse({
     status: 201,
     description: 'LOS discount created successfully',
-    type: LosDiscountResponseDto,
+    type: GetLosDiscountResponseDto,
     schema: {
       example: {
-        id: '550e8400-e29b-41d4-a716-446655440097',
-        tenantId: '550e8400-e29b-41d4-a716-446655440000',
-        hotelId: '550e8400-e29b-41d4-a716-446655440002',
-        roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
-        minNights: 3,
-        maxNights: 7,
-        discountType: 'PERCENTAGE',
-        discountValue: 10,
-        description: 'Stay 3+ nights, get 10% off',
-        currency: 'VND',
-        validFrom: '2025-01-01',
-        validTo: '2025-12-31',
-        isActive: true,
-        createdAt: '2025-01-01T00:00:00.000Z',
-        updatedAt: '2025-01-01T00:00:00.000Z',
+        data: {
+          id: '550e8400-e29b-41d4-a716-446655440097',
+          tenantId: '550e8400-e29b-41d4-a716-446655440000',
+          hotelId: '550e8400-e29b-41d4-a716-446655440002',
+          roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+          minNights: 3,
+          maxNights: 7,
+          discountType: 'PERCENTAGE',
+          discountValue: 10,
+          description: 'Stay 3+ nights, get 10% off',
+          currency: 'VND',
+          validFrom: '2025-01-01',
+          validTo: '2025-12-31',
+          isActive: true,
+          createdAt: '2025-01-01T00:00:00.000Z',
+          updatedAt: '2025-01-01T00:00:00.000Z',
+        },
       },
     },
   })
   @ApiResponse({ status: 400, description: 'Invalid input data or validation failed' })
-  async create(@Body() dto: CreateLosDiscountDto): Promise<LosDiscountResponseDto> {
+  async create(@Body() dto: CreateLosDiscountDto): Promise<GetLosDiscountResponseDto> {
     this.logger.log(`Creating LOS discount for ${dto.minNights} nights`);
 
     const response = await this.pricingService.createLosDiscount(dto);
@@ -159,7 +186,28 @@ export class LosDiscountsController {
   @ApiResponse({
     status: 200,
     description: 'LOS discount updated successfully',
-    type: LosDiscountResponseDto,
+    type: GetLosDiscountResponseDto,
+    schema: {
+      example: {
+        data: {
+          id: '550e8400-e29b-41d4-a716-446655440097',
+          tenantId: '550e8400-e29b-41d4-a716-446655440000',
+          hotelId: '550e8400-e29b-41d4-a716-446655440002',
+          roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+          minNights: 3,
+          maxNights: 7,
+          discountType: 'PERCENTAGE',
+          discountValue: 10,
+          description: 'Stay 3+ nights, get 10% off',
+          currency: 'VND',
+          validFrom: '2025-01-01',
+          validTo: '2025-12-31',
+          isActive: true,
+          createdAt: '2025-01-01T00:00:00.000Z',
+          updatedAt: '2025-01-01T00:00:00.000Z',
+        },
+      },
+    },
   })
   @ApiResponse({ status: 404, description: 'LOS discount not found' })
   @ApiResponse({ status: 400, description: 'Invalid input data' })
@@ -167,7 +215,7 @@ export class LosDiscountsController {
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
     @Body() dto: UpdateLosDiscountDto,
-  ): Promise<LosDiscountResponseDto> {
+  ): Promise<GetLosDiscountResponseDto> {
     this.logger.log(`Updating LOS discount: ${id}`);
 
     if (!tenantId) {

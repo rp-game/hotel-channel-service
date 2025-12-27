@@ -21,7 +21,9 @@ import { handleNatsResponse } from '../common/utils/nats-response.util';
 import {
   CreateSeasonalAdjustmentDto,
   UpdateSeasonalAdjustmentDto,
-  SeasonalAdjustmentResponseDto
+  SeasonalAdjustmentResponseDto,
+  GetSeasonalAdjustmentsResponseDto,
+  GetSeasonalAdjustmentResponseDto,
 } from './dto';
 import {
   FindAllSeasonalAdjustmentsRequest,
@@ -54,40 +56,42 @@ export class SeasonalAdjustmentsController {
   @ApiResponse({
     status: 200,
     description: 'Seasonal adjustments retrieved successfully',
-    type: [SeasonalAdjustmentResponseDto],
+    type: GetSeasonalAdjustmentsResponseDto,
     schema: {
-      example: [
-        {
-          id: '550e8400-e29b-41d4-a716-446655440050',
-          tenantId: '550e8400-e29b-41d4-a716-446655440000',
-          hotelId: '550e8400-e29b-41d4-a716-446655440002',
-          roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
-          seasonName: 'Summer 2025',
-          startDate: '2025-06-01',
-          endDate: '2025-08-31',
-          adjustmentType: 'PERCENTAGE',
-          adjustmentValue: 20,
-          description: 'Peak summer season pricing',
-          isActive: true,
-          createdAt: '2025-01-01T00:00:00.000Z',
-          updatedAt: '2025-01-01T00:00:00.000Z',
-        },
-        {
-          id: '550e8400-e29b-41d4-a716-446655440051',
-          tenantId: '550e8400-e29b-41d4-a716-446655440000',
-          hotelId: '550e8400-e29b-41d4-a716-446655440002',
-          roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
-          seasonName: 'Winter Discount 2025',
-          startDate: '2025-11-01',
-          endDate: '2026-02-28',
-          adjustmentType: 'PERCENTAGE',
-          adjustmentValue: -15,
-          description: 'Off-season discount',
-          isActive: true,
-          createdAt: '2025-01-01T00:00:00.000Z',
-          updatedAt: '2025-01-01T00:00:00.000Z',
-        },
-      ],
+      example: {
+        data: [
+          {
+            id: '550e8400-e29b-41d4-a716-446655440050',
+            tenantId: '550e8400-e29b-41d4-a716-446655440000',
+            hotelId: '550e8400-e29b-41d4-a716-446655440002',
+            roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+            seasonName: 'Summer 2025',
+            startDate: '2025-06-01',
+            endDate: '2025-08-31',
+            adjustmentType: 'PERCENTAGE',
+            adjustmentValue: 20,
+            description: 'Peak summer season pricing',
+            isActive: true,
+            createdAt: '2025-01-01T00:00:00.000Z',
+            updatedAt: '2025-01-01T00:00:00.000Z',
+          },
+          {
+            id: '550e8400-e29b-41d4-a716-446655440051',
+            tenantId: '550e8400-e29b-41d4-a716-446655440000',
+            hotelId: '550e8400-e29b-41d4-a716-446655440002',
+            roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+            seasonName: 'Winter Discount 2025',
+            startDate: '2025-11-01',
+            endDate: '2026-02-28',
+            adjustmentType: 'PERCENTAGE',
+            adjustmentValue: -15,
+            description: 'Off-season discount',
+            isActive: true,
+            createdAt: '2025-01-01T00:00:00.000Z',
+            updatedAt: '2025-01-01T00:00:00.000Z',
+          },
+        ],
+      },
     },
   })
   @ApiResponse({ status: 400, description: 'Invalid request parameters' })
@@ -95,7 +99,7 @@ export class SeasonalAdjustmentsController {
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
     @Query('roomTypeId') roomTypeId?: string,
-  ): Promise<SeasonalAdjustmentResponseDto[]> {
+  ): Promise<GetSeasonalAdjustmentsResponseDto> {
     this.logger.log(`Getting seasonal adjustments for hotel: ${hotelId}, roomType: ${roomTypeId || 'all'}`);
 
     if (!tenantId || !hotelId) {
@@ -114,27 +118,29 @@ export class SeasonalAdjustmentsController {
   @ApiResponse({
     status: 201,
     description: 'Seasonal adjustment created successfully',
-    type: SeasonalAdjustmentResponseDto,
+    type: GetSeasonalAdjustmentResponseDto,
     schema: {
       example: {
-        id: '550e8400-e29b-41d4-a716-446655440050',
-        tenantId: '550e8400-e29b-41d4-a716-446655440000',
-        hotelId: '550e8400-e29b-41d4-a716-446655440002',
-        roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
-        seasonName: 'Summer 2025',
-        startDate: '2025-06-01',
-        endDate: '2025-08-31',
-        adjustmentType: 'PERCENTAGE',
-        adjustmentValue: 20,
-        description: 'Peak summer season pricing',
-        isActive: true,
-        createdAt: '2025-01-01T00:00:00.000Z',
-        updatedAt: '2025-01-01T00:00:00.000Z',
+        data: {
+          id: '550e8400-e29b-41d4-a716-446655440050',
+          tenantId: '550e8400-e29b-41d4-a716-446655440000',
+          hotelId: '550e8400-e29b-41d4-a716-446655440002',
+          roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+          seasonName: 'Summer 2025',
+          startDate: '2025-06-01',
+          endDate: '2025-08-31',
+          adjustmentType: 'PERCENTAGE',
+          adjustmentValue: 20,
+          description: 'Peak summer season pricing',
+          isActive: true,
+          createdAt: '2025-01-01T00:00:00.000Z',
+          updatedAt: '2025-01-01T00:00:00.000Z',
+        },
       },
     },
   })
   @ApiResponse({ status: 400, description: 'Invalid input data or validation failed' })
-  async create(@Body() dto: CreateSeasonalAdjustmentDto): Promise<SeasonalAdjustmentResponseDto> {
+  async create(@Body() dto: CreateSeasonalAdjustmentDto): Promise<GetSeasonalAdjustmentResponseDto> {
     this.logger.log(`Creating seasonal adjustment: ${dto.seasonName}`);
 
     const response = await firstValueFrom(
@@ -151,13 +157,32 @@ export class SeasonalAdjustmentsController {
   @ApiResponse({
     status: 200,
     description: 'Seasonal adjustment retrieved successfully',
-    type: SeasonalAdjustmentResponseDto,
+    type: GetSeasonalAdjustmentResponseDto,
+    schema: {
+      example: {
+        data: {
+          id: '550e8400-e29b-41d4-a716-446655440050',
+          tenantId: '550e8400-e29b-41d4-a716-446655440000',
+          hotelId: '550e8400-e29b-41d4-a716-446655440002',
+          roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+          seasonName: 'Summer 2025',
+          startDate: '2025-06-01',
+          endDate: '2025-08-31',
+          adjustmentType: 'PERCENTAGE',
+          adjustmentValue: 20,
+          description: 'Peak summer season pricing',
+          isActive: true,
+          createdAt: '2025-01-01T00:00:00.000Z',
+          updatedAt: '2025-01-01T00:00:00.000Z',
+        },
+      },
+    },
   })
   @ApiResponse({ status: 404, description: 'Seasonal adjustment not found' })
   async findById(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
-  ): Promise<SeasonalAdjustmentResponseDto> {
+  ): Promise<GetSeasonalAdjustmentResponseDto> {
     this.logger.log(`Getting seasonal adjustment: ${id}`);
 
     if (!tenantId) {
@@ -178,7 +203,26 @@ export class SeasonalAdjustmentsController {
   @ApiResponse({
     status: 200,
     description: 'Seasonal adjustment updated successfully',
-    type: SeasonalAdjustmentResponseDto,
+    type: GetSeasonalAdjustmentResponseDto,
+    schema: {
+      example: {
+        data: {
+          id: '550e8400-e29b-41d4-a716-446655440050',
+          tenantId: '550e8400-e29b-41d4-a716-446655440000',
+          hotelId: '550e8400-e29b-41d4-a716-446655440002',
+          roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+          seasonName: 'Summer 2025',
+          startDate: '2025-06-01',
+          endDate: '2025-08-31',
+          adjustmentType: 'PERCENTAGE',
+          adjustmentValue: 20,
+          description: 'Peak summer season pricing',
+          isActive: true,
+          createdAt: '2025-01-01T00:00:00.000Z',
+          updatedAt: '2025-01-01T00:00:00.000Z',
+        },
+      },
+    },
   })
   @ApiResponse({ status: 404, description: 'Seasonal adjustment not found' })
   @ApiResponse({ status: 400, description: 'Invalid input data' })
@@ -186,7 +230,7 @@ export class SeasonalAdjustmentsController {
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
     @Body() dto: UpdateSeasonalAdjustmentDto,
-  ): Promise<SeasonalAdjustmentResponseDto> {
+  ): Promise<GetSeasonalAdjustmentResponseDto> {
     this.logger.log(`Updating seasonal adjustment: ${id}`);
 
     if (!tenantId) {

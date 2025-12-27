@@ -281,6 +281,18 @@ export class RoomTypeBaseRateDto {
   @ApiProperty({ description: 'Base rate price' })
   baseRate: number;
 
+  @ApiProperty({ description: 'Weekday rate price', required: false, nullable: true })
+  weekdayRate?: number;
+
+  @ApiProperty({ description: 'Weekend rate price', required: false, nullable: true })
+  weekendRate?: number;
+
+  @ApiProperty({ description: 'Hourly rate price', required: false, nullable: true })
+  hourlyRate?: number;
+
+  @ApiProperty({ description: 'Whether to use separate weekday/weekend rates' })
+  useWeekdayWeekend: boolean;
+
   @ApiProperty({ description: 'Currency code', example: 'VND' })
   currency: string;
 
@@ -300,23 +312,11 @@ export class GetRoomTypeBaseRatesResponseDto {
 }
 
 export class UpsertRoomTypeBaseRateResponseDto {
-  @ApiProperty({ description: 'Success status' })
-  success: boolean;
-
-  @ApiProperty({ description: 'Response message' })
-  message: string;
-
   @ApiProperty({ type: RoomTypeBaseRateDto, description: 'Upserted room type base rate' })
   data: RoomTypeBaseRateDto;
 }
 
 export class BulkUpsertRoomTypeBaseRatesResponseDto {
-  @ApiProperty({ description: 'Success status' })
-  success: boolean;
-
-  @ApiProperty({ description: 'Response message' })
-  message: string;
-
   @ApiProperty({ type: [RoomTypeBaseRateDto], description: 'Upserted room type base rates' })
   data: RoomTypeBaseRateDto[];
 }

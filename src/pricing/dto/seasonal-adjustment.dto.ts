@@ -155,3 +155,19 @@ export class SeasonalAdjustmentResponseDto {
   @ApiProperty({ description: 'Updated at', example: '2025-01-01T00:00:00.000Z' })
   updatedAt: string;
 }
+
+export class GetSeasonalAdjustmentsResponseDto {
+  @ApiProperty({
+    description: 'List of seasonal adjustments',
+    type: [SeasonalAdjustmentResponseDto],
+  })
+  data: SeasonalAdjustmentResponseDto[];
+}
+
+export class GetSeasonalAdjustmentResponseDto {
+  @ApiProperty({
+    description: 'Seasonal adjustment details',
+    type: SeasonalAdjustmentResponseDto,
+  })
+  data: SeasonalAdjustmentResponseDto;
+}

@@ -1,6 +1,6 @@
 import { IsString, IsUUID, IsOptional, IsBoolean, IsObject, ValidateNested, IsEnum, IsUrl, IsNumber, IsArray } from 'class-validator';
 import { Type } from 'class-transformer';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, ApiExtraModels } from '@nestjs/swagger';
 
 export enum ProviderType {
   STAAH = 'STAAH',
@@ -467,6 +467,13 @@ export class ProviderEndpointsDto {
   webhooksEndpoint?: string;
 }
 
+@ApiExtraModels(
+  StaahCredentialsDto,
+  Beds24CredentialsDto,
+  RateGainCredentialsDto,
+  SiteminderCredentialsDto,
+  ProviderCredentialsDto
+)
 export class ProviderConfigurationDto {
   @IsUUID()
   @ApiProperty({ description: 'Provider ID' })
@@ -577,6 +584,13 @@ export class ProviderStatusDto {
   };
 }
 
+@ApiExtraModels(
+  StaahCredentialsDto,
+  Beds24CredentialsDto,
+  RateGainCredentialsDto,
+  SiteminderCredentialsDto,
+  ProviderCredentialsDto
+)
 export class CreateProviderConfigDto {
   @IsEnum(ProviderType)
   @ApiProperty({ description: 'Provider type', enum: ProviderType })
@@ -648,6 +662,13 @@ export class CreateProviderConfigDto {
   chainConfiguration?: ChainConfigurationDto;
 }
 
+@ApiExtraModels(
+  StaahCredentialsDto,
+  Beds24CredentialsDto,
+  RateGainCredentialsDto,
+  SiteminderCredentialsDto,
+  ProviderCredentialsDto
+)
 export class UpdateProviderConfigDto {
   @IsOptional()
   @IsString()

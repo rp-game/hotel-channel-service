@@ -20,6 +20,8 @@ import {
   CreateMealPlanRateDto,
   UpdateMealPlanRateDto,
   MealPlanRateResponseDto,
+  GetMealPlanRatesResponseDto,
+  GetMealPlanRateResponseDto,
 } from './dto/meal-plan-rate.dto';
 
 @ApiTags('Pricing - Meal Plan Rates')
@@ -38,36 +40,38 @@ export class MealPlanRatesController {
   @ApiResponse({
     status: 200,
     description: 'Meal plan rates retrieved successfully',
-    type: [MealPlanRateResponseDto],
+    type: GetMealPlanRatesResponseDto,
     schema: {
-      example: [
-        {
-          id: '550e8400-e29b-41d4-a716-446655440098',
-          tenantId: '550e8400-e29b-41d4-a716-446655440000',
-          hotelId: '550e8400-e29b-41d4-a716-446655440002',
-          roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
-          mealPlanType: 'BB',
-          description: 'Bed and Breakfast',
-          additionalCharge: 150000,
-          currency: 'VND',
-          isActive: true,
-          createdAt: '2025-01-01T00:00:00.000Z',
-          updatedAt: '2025-01-01T00:00:00.000Z',
-        },
-        {
-          id: '550e8400-e29b-41d4-a716-446655440097',
-          tenantId: '550e8400-e29b-41d4-a716-446655440000',
-          hotelId: '550e8400-e29b-41d4-a716-446655440002',
-          roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
-          mealPlanType: 'HB',
-          description: 'Half Board',
-          additionalCharge: 300000,
-          currency: 'VND',
-          isActive: true,
-          createdAt: '2025-01-01T00:00:00.000Z',
-          updatedAt: '2025-01-01T00:00:00.000Z',
-        },
-      ],
+      example: {
+        data: [
+          {
+            id: '550e8400-e29b-41d4-a716-446655440098',
+            tenantId: '550e8400-e29b-41d4-a716-446655440000',
+            hotelId: '550e8400-e29b-41d4-a716-446655440002',
+            roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+            mealPlanType: 'BB',
+            description: 'Bed and Breakfast',
+            additionalCharge: 150000,
+            currency: 'VND',
+            isActive: true,
+            createdAt: '2025-01-01T00:00:00.000Z',
+            updatedAt: '2025-01-01T00:00:00.000Z',
+          },
+          {
+            id: '550e8400-e29b-41d4-a716-446655440097',
+            tenantId: '550e8400-e29b-41d4-a716-446655440000',
+            hotelId: '550e8400-e29b-41d4-a716-446655440002',
+            roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+            mealPlanType: 'HB',
+            description: 'Half Board',
+            additionalCharge: 300000,
+            currency: 'VND',
+            isActive: true,
+            createdAt: '2025-01-01T00:00:00.000Z',
+            updatedAt: '2025-01-01T00:00:00.000Z',
+          },
+        ],
+      },
     },
   })
   @ApiResponse({ status: 400, description: 'Invalid request parameters' })
@@ -75,7 +79,7 @@ export class MealPlanRatesController {
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
     @Query('roomTypeId') roomTypeId?: string,
-  ): Promise<MealPlanRateResponseDto[]> {
+  ): Promise<GetMealPlanRatesResponseDto> {
     this.logger.log(`Getting meal plan rates for hotel: ${hotelId}, roomType: ${roomTypeId || 'all'}`);
 
     if (!tenantId || !hotelId) {
@@ -93,13 +97,13 @@ export class MealPlanRatesController {
   @ApiResponse({
     status: 200,
     description: 'Meal plan rate retrieved successfully',
-    type: MealPlanRateResponseDto,
+    type: GetMealPlanRateResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Meal plan rate not found' })
   async findById(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
-  ): Promise<MealPlanRateResponseDto> {
+  ): Promise<GetMealPlanRateResponseDto> {
     this.logger.log(`Getting meal plan rate: ${id}`);
 
     if (!tenantId) {
@@ -115,25 +119,27 @@ export class MealPlanRatesController {
   @ApiResponse({
     status: 201,
     description: 'Meal plan rate created successfully',
-    type: MealPlanRateResponseDto,
+    type: GetMealPlanRateResponseDto,
     schema: {
       example: {
-        id: '550e8400-e29b-41d4-a716-446655440098',
-        tenantId: '550e8400-e29b-41d4-a716-446655440000',
-        hotelId: '550e8400-e29b-41d4-a716-446655440002',
-        roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
-        mealPlanType: 'BB',
-        description: 'Bed and Breakfast',
-        additionalCharge: 150000,
-        currency: 'VND',
-        isActive: true,
-        createdAt: '2025-01-01T00:00:00.000Z',
-        updatedAt: '2025-01-01T00:00:00.000Z',
+        data: {
+          id: '550e8400-e29b-41d4-a716-446655440098',
+          tenantId: '550e8400-e29b-41d4-a716-446655440000',
+          hotelId: '550e8400-e29b-41d4-a716-446655440002',
+          roomTypeId: '550e8400-e29b-41d4-a716-446655440001',
+          mealPlanType: 'BB',
+          description: 'Bed and Breakfast',
+          additionalCharge: 150000,
+          currency: 'VND',
+          isActive: true,
+          createdAt: '2025-01-01T00:00:00.000Z',
+          updatedAt: '2025-01-01T00:00:00.000Z',
+        },
       },
     },
   })
   @ApiResponse({ status: 400, description: 'Invalid input data or validation failed' })
-  async create(@Body() dto: CreateMealPlanRateDto): Promise<MealPlanRateResponseDto> {
+  async create(@Body() dto: CreateMealPlanRateDto): Promise<GetMealPlanRateResponseDto> {
     this.logger.log(`Creating meal plan rate ${dto.mealPlanType} for room type ${dto.roomTypeId}`);
 
     const response = await this.pricingService.createMealPlanRate(dto);
@@ -147,7 +153,7 @@ export class MealPlanRatesController {
   @ApiResponse({
     status: 200,
     description: 'Meal plan rate updated successfully',
-    type: MealPlanRateResponseDto,
+    type: GetMealPlanRateResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Meal plan rate not found' })
   @ApiResponse({ status: 400, description: 'Invalid input data' })
@@ -155,7 +161,7 @@ export class MealPlanRatesController {
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
     @Body() dto: UpdateMealPlanRateDto,
-  ): Promise<MealPlanRateResponseDto> {
+  ): Promise<GetMealPlanRateResponseDto> {
     this.logger.log(`Updating meal plan rate: ${id}`);
 
     if (!tenantId) {

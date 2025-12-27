@@ -100,3 +100,19 @@ export class MealPlanRateResponseDto {
   @ApiProperty({ description: 'Updated at' })
   updatedAt: Date;
 }
+
+export class GetMealPlanRatesResponseDto {
+  @ApiProperty({
+    description: 'List of meal plan rates',
+    type: [MealPlanRateResponseDto],
+  })
+  data: MealPlanRateResponseDto[];
+}
+
+export class GetMealPlanRateResponseDto {
+  @ApiProperty({
+    description: 'Meal plan rate details',
+    type: MealPlanRateResponseDto,
+  })
+  data: MealPlanRateResponseDto;
+}

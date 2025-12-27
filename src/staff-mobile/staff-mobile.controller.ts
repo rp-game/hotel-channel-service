@@ -329,7 +329,7 @@ export class StaffMobileController {
   @Get('tasks/:taskId')
   @ApiOperation({ summary: 'Get task details by ID' })
   @ApiParam({ name: 'taskId', description: 'Task ID to retrieve' })
-  @ApiResponse({ status: 200, description: 'Task details retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Task details retrieved successfully', type: MobileTaskDto })
   @Resource(CasbinResource.HOUSEKEEPING)
   @Action(CasbinAction.READ)
   async getTaskById(

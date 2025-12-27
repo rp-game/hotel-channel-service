@@ -279,7 +279,7 @@ export class BookingController {
   async getCalendarData(
     @Query() query: CalendarDataQueryDto,
     @Req() req: any,
-  ): Promise<{ calendar: any[]; events: any[]; occupancy: any }> {
+  ): Promise<CalendarDataResponseDto> {
     const tenantId = query.tenantId || req.user?.tenantId;
     const hotelId = query.hotelId || req.user?.hotelId;
     const response = await firstValueFrom(this.bookingService.getCalendarData({ ...query, tenantId, hotelId }));

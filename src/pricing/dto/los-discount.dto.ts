@@ -165,3 +165,19 @@ export class LosDiscountResponseDto {
   @ApiProperty({ description: 'Updated at' })
   updatedAt: Date;
 }
+
+export class GetLosDiscountsResponseDto {
+  @ApiProperty({
+    description: 'List of LOS discounts',
+    type: [LosDiscountResponseDto],
+  })
+  data: LosDiscountResponseDto[];
+}
+
+export class GetLosDiscountResponseDto {
+  @ApiProperty({
+    description: 'LOS discount details',
+    type: LosDiscountResponseDto,
+  })
+  data: LosDiscountResponseDto;
+}
