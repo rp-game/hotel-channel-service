@@ -45,13 +45,10 @@ import {
   MarkInvoiceAsPaidQueryDto,
 } from './dto/financial-query.dto';
 import {
-  CreateInvoiceResponseDto,
   InvoiceListResponseDto,
   FinancialStatsResponseDto,
   InvoiceResponseDto,
-  UpdateInvoiceResponseDto,
-  DeleteInvoiceResponseDto,
-  PayInvoiceResponseDto,
+  DeleteInvoiceSuccessDto,
   CreateServiceResponseDto,
   ServiceListResponseDto,
   ServiceCategoriesResponseDto,
@@ -88,7 +85,7 @@ export class FinancialController {
   // Invoice endpoints
   @Post('invoices')
   @ApiOperation({ summary: 'Create a new invoice' })
-  @ApiResponse({ status: 201, description: 'Invoice created successfully', type: CreateInvoiceResponseDto })
+  @ApiResponse({ status: 201, description: 'Invoice created successfully', type: InvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.CREATE)
   async createInvoice(@Body() invoiceData: CreateFinancialInvoiceDto, @Req() req: any) {
@@ -196,7 +193,7 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Invoice ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'Invoice updated successfully', type: UpdateInvoiceResponseDto })
+  @ApiResponse({ status: 200, description: 'Invoice updated successfully', type: InvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.UPDATE)
   async updateInvoice(
@@ -236,12 +233,12 @@ export class FinancialController {
   }
 
   @Delete('invoices/:id')
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete an invoice' })
   @ApiParam({ name: 'id', description: 'Invoice ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 204, description: 'Invoice deleted successfully', type: DeleteInvoiceResponseDto })
+  @ApiResponse({ status: 200, description: 'Invoice deleted successfully', type: DeleteInvoiceSuccessDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.DELETE)
   async deleteInvoice(@Param('id', ParseUUIDPipe) id: string, @Query() query: BaseFinancialQueryDto, @Req() req: any) {
@@ -255,7 +252,7 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Invoice ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'Invoice marked as paid', type: PayInvoiceResponseDto })
+  @ApiResponse({ status: 200, description: 'Invoice marked as paid', type: InvoiceResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.UPDATE)
   async markInvoiceAsPaid(

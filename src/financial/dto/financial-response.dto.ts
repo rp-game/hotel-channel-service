@@ -157,23 +157,91 @@ export class InvoiceListResponseDto {
   limit: number;
 }
 
-export class FinancialStatsResponseDto extends FinancialBaseResponseDto {
-  @ApiProperty({ description: 'Financial statistics data' })
-  data: {
-    totalPayments: number;
-    totalAmount: number;
-    completedPayments: number;
-    completedAmount: number;
-    pendingPayments: number;
-    pendingAmount: number;
-    failedPayments: number;
-    failedAmount: number;
-    averagePaymentAmount: number;
-    paymentMethods: Record<string, { count: number; amount: number }>;
-    period: { startDate?: string; endDate?: string };
-    tenantId: string;
-    hotelId?: string;
-  };
+export class FinancialStatsDataDto {
+  @ApiProperty({ description: 'Total number of payments' })
+  totalPayments: number;
+
+  @ApiProperty({ description: 'Total payment amount' })
+  totalAmount: number;
+
+  @ApiProperty({ description: 'Number of completed payments' })
+  completedPayments: number;
+
+  @ApiProperty({ description: 'Total amount of completed payments' })
+  completedAmount: number;
+
+  @ApiProperty({ description: 'Number of pending payments' })
+  pendingPayments: number;
+
+  @ApiProperty({ description: 'Total amount of pending payments' })
+  pendingAmount: number;
+
+  @ApiProperty({ description: 'Number of failed payments' })
+  failedPayments: number;
+
+  @ApiProperty({ description: 'Total amount of failed payments' })
+  failedAmount: number;
+
+  @ApiProperty({ description: 'Average payment amount' })
+  averagePaymentAmount: number;
+
+  @ApiProperty({ description: 'Payment methods breakdown' })
+  paymentMethods: Record<string, { count: number; amount: number }>;
+
+  @ApiProperty({ description: 'Period of statistics' })
+  period: { startDate?: string; endDate?: string };
+
+  @ApiProperty({ description: 'Tenant ID' })
+  tenantId: string;
+
+  @ApiProperty({ description: 'Hotel ID', required: false })
+  hotelId?: string;
+}
+
+export class FinancialStatsResponseDto {
+  @ApiProperty({ description: 'Total number of payments' })
+  totalPayments: number;
+
+  @ApiProperty({ description: 'Total payment amount' })
+  totalAmount: number;
+
+  @ApiProperty({ description: 'Number of completed payments' })
+  completedPayments: number;
+
+  @ApiProperty({ description: 'Total amount of completed payments' })
+  completedAmount: number;
+
+  @ApiProperty({ description: 'Number of pending payments' })
+  pendingPayments: number;
+
+  @ApiProperty({ description: 'Total amount of pending payments' })
+  pendingAmount: number;
+
+  @ApiProperty({ description: 'Number of failed payments' })
+  failedPayments: number;
+
+  @ApiProperty({ description: 'Total amount of failed payments' })
+  failedAmount: number;
+
+  @ApiProperty({ description: 'Average payment amount' })
+  averagePaymentAmount: number;
+
+  @ApiProperty({ description: 'Payment methods breakdown' })
+  paymentMethods: Record<string, { count: number; amount: number }>;
+
+  @ApiProperty({ description: 'Period of statistics' })
+  period: { startDate?: string; endDate?: string };
+
+  @ApiProperty({ description: 'Tenant ID' })
+  tenantId: string;
+
+  @ApiProperty({ description: 'Hotel ID', required: false })
+  hotelId?: string;
+}
+
+export class FinancialStatsResponseDtoWrapped extends FinancialBaseResponseDto {
+  @ApiProperty({ type: FinancialStatsDataDto, description: 'Financial statistics data' })
+  data: FinancialStatsDataDto;
 }
 
 export class AdditionalServiceResponseDto {
@@ -294,6 +362,14 @@ export class FinancialServiceBookingListResponseDto extends FinancialBaseRespons
 export class UpdateInvoiceResponseDto extends FinancialBaseResponseDto {
   @ApiProperty({ type: InvoiceResponseDto, description: 'Updated invoice data' })
   data: InvoiceResponseDto;
+}
+
+export class DeleteInvoiceSuccessDto {
+  @ApiProperty({ description: 'Deletion success indicator' })
+  success: boolean;
+
+  @ApiProperty({ description: 'Deletion confirmation message' })
+  message: string;
 }
 
 export class DeleteInvoiceResponseDto extends FinancialBaseResponseDto {
