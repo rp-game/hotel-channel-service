@@ -292,7 +292,19 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Invoice ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'Invoice PDF file', type: 'file' })
+  @ApiResponse({
+    status: 200,
+    description: 'Invoice PDF file',
+    content: {
+      'application/pdf': {
+        schema: {
+          type: 'string',
+          format: 'binary',
+          description: 'PDF file content',
+        },
+      },
+    },
+  })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.READ)
   async getInvoicePdf(
