@@ -49,6 +49,8 @@ import {
   FinancialStatsResponseDto,
   InvoiceResponseDto,
   DeleteInvoiceSuccessDto,
+  DeleteInvoiceResponseDto,
+  SendInvoiceResponseDto,
   CreateServiceResponseDto,
   ServiceListResponseDto,
   ServiceCategoriesResponseDto,
@@ -264,6 +266,107 @@ export class FinancialController {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.financialService.markInvoiceAsPaid(id, paidAmount, { ...query, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to mark invoice as paid', HttpStatus.BAD_REQUEST);
+  }
+
+  @Post('invoices/:id/send')
+  @ApiOperation({ summary: 'Send invoice via email' })
+  @ApiParam({ name: 'id', description: 'Invoice ID' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiQuery({ name: 'email', required: false, description: 'Email address to send to (optional, uses guest email if not provided)' })
+  @ApiResponse({ status: 200, description: 'Invoice sent successfully', type: SendInvoiceResponseDto })
+  @Resource(CasbinResource.INVOICE)
+  @Action(CasbinAction.UPDATE)
+  async sendInvoice(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: BaseFinancialQueryDto & { email?: string },
+    @Req() req: any,
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    const response = await this.financialService.sendInvoice(id, { tenantId, hotelId, email: query.email });
+    return handleNatsResponse(response, 'Failed to send invoice', HttpStatus.BAD_REQUEST);
+  }
+
+  @Get('invoices/:id/pdf')
+  @ApiOperation({ summary: 'Download invoice as PDF' })
+  @ApiParam({ name: 'id', description: 'Invoice ID' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiResponse({ status: 200, description: 'Invoice PDF file', type: 'file' })
+  @Resource(CasbinResource.INVOICE)
+  @Action(CasbinAction.READ)
+  async getInvoicePdf(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: BaseFinancialQueryDto,
+    @Req() req: any,
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    const response = await this.financialService.getInvoicePdf(id, { tenantId, hotelId });
+    const pdfBuffer = handleNatsResponse(response, 'Failed to get invoice PDF', HttpStatus.NOT_FOUND);
+
+    // Return PDF as binary file
+    return {
+      type: 'application/pdf',
+      data: pdfBuffer,
+      filename: `invoice-${id}.pdf`,
+    };
+  }
+
+  @Post('invoices/manual')
+  @ApiOperation({ summary: 'Create a manual invoice' })
+  @ApiResponse({ status: 201, description: 'Manual invoice created successfully', type: InvoiceResponseDto })
+  @Resource(CasbinResource.INVOICE)
+  @Action(CasbinAction.CREATE)
+  async createManualInvoice(@Body() invoiceData: CreateFinancialInvoiceDto, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, invoiceData);
+
+    // Map DTO to FinancialInvoice format
+    const mappedInvoiceData = {
+      tenantId,
+      hotelId,
+      customerId: (invoiceData as CreateFinancialInvoiceDto & { customerId?: string }).customerId,
+      bookingId: invoiceData.bookingId,
+      invoiceNumber: invoiceData.invoiceNumber,
+      amount: invoiceData.totalAmount,
+      currency: invoiceData.currency || 'VND',
+      status: invoiceData.status as 'draft' | 'pending' | 'paid' | 'cancelled' | 'overdue',
+      issueDate: new Date().toISOString(),
+      dueDate: invoiceData.dueDate,
+      paidDate: undefined,
+      paidAmount: undefined,
+      items:
+        invoiceData.items?.map((item) => ({
+          id: crypto.randomUUID(),
+          description: item.description,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          totalPrice: item.totalPrice,
+        })) || [],
+      taxes: invoiceData.taxAmount
+        ? [
+            {
+              id: crypto.randomUUID(),
+              name: 'VAT',
+              rate: 10,
+              amount: invoiceData.taxAmount,
+            },
+          ]
+        : [],
+      discounts: invoiceData.discountAmount
+        ? [
+            {
+              id: crypto.randomUUID(),
+              name: 'Discount',
+              type: 'fixed' as const,
+              value: invoiceData.discountAmount,
+              amount: invoiceData.discountAmount,
+            },
+          ]
+        : [],
+    };
+
+    const response = await this.financialService.createInvoice(mappedInvoiceData);
+    return handleNatsResponse(response, 'Failed to create manual invoice', HttpStatus.BAD_REQUEST);
   }
 
   // Additional services endpoints

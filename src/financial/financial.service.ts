@@ -501,6 +501,43 @@ export class FinancialService {
     }
   }
 
+  async sendInvoice(
+    id: string,
+    params: { tenantId: string; hotelId?: string; email?: string },
+  ): Promise<NatsResponse<{ success: boolean; message: string; invoiceId: string }>> {
+    try {
+      const response = await firstValueFrom(
+        this.natsClient.send<
+          NatsResponse<{ success: boolean; message: string; invoiceId: string }>,
+          { id: string; tenantId: string; hotelId?: string; email?: string }
+        >('payment.invoice.send', {
+          id,
+          ...params,
+        }),
+      );
+      return response || natsMessageError<{ success: boolean; message: string; invoiceId: string }>('No response', 'No response from payment service');
+    } catch (error) {
+      return natsMessageError<{ success: boolean; message: string; invoiceId: string }>(error, 'Failed to send invoice');
+    }
+  }
+
+  async getInvoicePdf(
+    id: string,
+    params: { tenantId: string; hotelId?: string },
+  ): Promise<NatsResponse<Buffer>> {
+    try {
+      const response = await firstValueFrom(
+        this.natsClient.send<NatsResponse<Buffer>, { id: string; tenantId: string; hotelId?: string }>(
+          'payment.invoice.pdf',
+          { id, ...params },
+        ),
+      );
+      return response || natsMessageError<Buffer>('No response', 'No response from payment service');
+    } catch (error) {
+      return natsMessageError<Buffer>(error, 'Failed to get invoice PDF');
+    }
+  }
+
   private handleError(error: any) {
     if (error && error.message) {
       throw new HttpException(

@@ -390,3 +390,14 @@ export class PayInvoiceResponseDto extends FinancialBaseResponseDto {
     status: string;
   };
 }
+
+export class SendInvoiceResponseDto {
+  @ApiProperty({ description: 'Operation success status' })
+  success: boolean;
+
+  @ApiProperty({ description: 'Confirmation message' })
+  message: string;
+
+  @ApiProperty({ description: 'Invoice ID that was sent' })
+  invoiceId: string;
+}
