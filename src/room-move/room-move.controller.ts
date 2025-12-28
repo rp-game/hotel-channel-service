@@ -348,7 +348,6 @@ export class RoomMoveController {
   @ApiQuery({ name: 'status', required: false, description: 'Filter by status' })
   @ApiQuery({ name: 'priority', required: false, description: 'Filter by priority' })
   @ApiQuery({ name: 'reason', required: false, description: 'Filter by reason' })
-  @ApiQuery({ name: 'hotelId', required: false, type: 'string', description: 'Filter by hotel' })
   @ApiQuery({ name: 'fromDate', required: false, type: 'string', description: 'Filter from date (ISO)' })
   @ApiQuery({ name: 'toDate', required: false, type: 'string', description: 'Filter to date (ISO)' })
   @ApiQuery({ name: 'page', required: false, type: 'number', description: 'Page number (default: 1)' })
@@ -362,7 +361,6 @@ export class RoomMoveController {
     @Query('status') status?: string,
     @Query('priority') priority?: string,
     @Query('reason') reason?: string,
-    @Query('hotelId') queryHotelId?: string,
     @Query('fromDate') fromDate?: string,
     @Query('toDate') toDate?: string,
     @Query('page', new ParseIntPipe({ optional: true })) page: number = 1,
@@ -375,7 +373,7 @@ export class RoomMoveController {
 
       const searchCriteria = {
         tenantId,
-        hotelId: queryHotelId || hotelId,
+        hotelId,
         status: status as any, // Status string will be converted/validated by service
         priority: priority as any, // Priority string will be converted/validated by service
         reason,
@@ -507,14 +505,12 @@ export class RoomMoveController {
   @Get('dashboard/stats')
   @Roles('MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Get room move dashboard statistics' })
-  @ApiQuery({ name: 'hotelId', required: false, type: 'string', description: 'Filter by hotel' })
   @ApiQuery({ name: 'fromDate', required: false, type: 'string', description: 'From date for stats' })
   @ApiQuery({ name: 'toDate', required: false, type: 'string', description: 'To date for stats' })
   @ApiResponse({ status: 200, description: 'Dashboard stats retrieved successfully' })
   async getDashboardStats(
     @Headers('tenant-id') tenantId: string,
     @Headers('hotel-id') hotelId: string,
-    @Query('hotelId') queryHotelId?: string,
     @Query('fromDate') fromDate?: string,
     @Query('toDate') toDate?: string
   ) {
@@ -523,7 +519,7 @@ export class RoomMoveController {
 
       return await this.roomMoveService.getDashboardStats(
         tenantId,
-        queryHotelId || hotelId
+        hotelId
       );
 
     } catch (error) {

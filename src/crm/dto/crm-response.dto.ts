@@ -27,7 +27,7 @@ export class CustomerDto {
   email?: string;
 
   @ApiPropertyOptional({ description: 'Phone number' })
-  phoneNumber?: string;
+  phone?: string;
 
   @ApiPropertyOptional({ description: 'National ID type' })
   nationalIdType?: string;
@@ -62,11 +62,26 @@ export class CustomerDto {
   @ApiPropertyOptional({ description: 'Total bookings count' })
   totalBookings?: number;
 
-  @ApiPropertyOptional({ description: 'Total amount spent' })
-  totalSpent?: number;
+  @ApiPropertyOptional({ description: 'Total amount spent in VND as decimal string' })
+  totalSpent?: string;
 
   @ApiPropertyOptional({ description: 'Last booking date' })
   lastBookingDate?: string;
+
+  @ApiPropertyOptional({
+    enum: ['BRONZE', 'SILVER', 'GOLD', 'PLATINUM'],
+    description: 'Customer membership level based on spending'
+  })
+  membershipLevel?: 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM';
+
+  @ApiProperty({ default: 0, description: 'Current loyalty points balance' })
+  loyaltyPoints: number;
+
+  @ApiPropertyOptional({
+    type: 'array',
+    description: 'Loyalty program memberships for this customer'
+  })
+  loyaltyMembers?: any[];
 }
 
 export interface CustomerStats {
@@ -171,7 +186,7 @@ export class CustomerStatsDto {
 
 export class CustomersListResponseDto {
   @ApiProperty({ description: 'List of customers', type: [CustomerDto] })
-  customers: CustomerDto[];
+  data: CustomerDto[];
 
   @ApiProperty({ description: 'Total number of customers' })
   total: number;
@@ -1359,32 +1374,73 @@ export class CustomerSegmentDto {
   @ApiPropertyOptional({ description: 'Segment description' })
   description?: string;
 
-  @ApiProperty({ description: 'Segmentation criteria' })
-  criteria: any;
+  @ApiProperty({ enum: ['RFM', 'BEHAVIORAL', 'DEMOGRAPHIC', 'VALUE_BASED'], description: 'Type of segmentation' })
+  segmentType: string;
 
-  @ApiProperty({ description: 'Active status' })
-  isActive: boolean;
+  @ApiProperty({ enum: ['ACTIVE', 'INACTIVE', 'ARCHIVED'], description: 'Segment status' })
+  status: string;
 
-  @ApiProperty({ description: 'Auto-update flag' })
+  @ApiPropertyOptional({ description: 'Segmentation criteria' })
+  criteria?: any;
+
+  @ApiPropertyOptional({ description: 'RFM segmentation rules' })
+  rfmRules?: {
+    recencyMin?: number;
+    recencyMax?: number;
+    frequencyMin?: number;
+    frequencyMax?: number;
+    monetaryMin?: number;
+    monetaryMax?: number;
+  };
+
+  @ApiPropertyOptional({ description: 'Behavioral segmentation rules' })
+  behavioralRules?: {
+    bookingFrequency?: string;
+    lastBookingDays?: number;
+    preferredSeasons?: string[];
+    roomPreferences?: string[];
+    servicePreferences?: string[];
+  };
+
+  @ApiPropertyOptional({ description: 'Demographic segmentation rules' })
+  demographicRules?: {
+    ageMin?: number;
+    ageMax?: number;
+    gender?: string;
+    nationality?: string[];
+    languagePreferences?: string[];
+  };
+
+  @ApiPropertyOptional({ description: 'Value-based segmentation rules' })
+  valueRules?: {
+    clvMin?: number;
+    clvMax?: number;
+    avgBookingValueMin?: number;
+    avgBookingValueMax?: number;
+    totalSpentMin?: number;
+    totalSpentMax?: number;
+  };
+
+  @ApiProperty({ description: 'Customer count in segment' })
+  customerCount: number;
+
+  @ApiPropertyOptional({ description: 'Last calculated timestamp' })
+  lastCalculatedAt?: Date;
+
+  @ApiProperty({ description: 'Whether to automatically update segment membership' })
   autoUpdate: boolean;
 
-  @ApiPropertyOptional({ description: 'Update frequency in hours' })
-  updateFrequencyHours?: number;
+  @ApiPropertyOptional({ description: 'Update frequency for auto-updates' })
+  updateFrequency?: string;
 
-  @ApiProperty({ description: 'Members count' })
-  membersCount: number;
-
-  @ApiPropertyOptional({ description: 'Tags' })
-  tags?: string[];
-
-  @ApiProperty({ description: 'Last calculated at' })
-  lastCalculatedAt: string;
+  @ApiPropertyOptional({ description: 'Created by user ID' })
+  createdBy?: string;
 
   @ApiProperty({ description: 'Creation timestamp' })
-  createdAt: string;
+  createdAt: Date;
 
   @ApiProperty({ description: 'Last update timestamp' })
-  updatedAt: string;
+  updatedAt: Date;
 }
 
 export class CustomerSegmentsListResponseDto {
@@ -1419,6 +1475,11 @@ export class SegmentMembersListResponseDto {
 
   // @ApiProperty({ description: 'Total number of pages' })
   // totalPages: number;
+}
+
+export class MessageResponseDto {
+  @ApiProperty({ description: 'Response message' })
+  message: string;
 }
 
 // Customer Relationship DTOs

@@ -23,7 +23,7 @@ import {
 import { Response } from 'express';
 import { handleNatsResponse, NatsResponse } from '../common/utils/nats-response.util';
 import { ClientProxy } from '@nestjs/microservices';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody, ApiBearerAuth, ApiQuery, ApiProduces } from '@nestjs/swagger';
 import { firstValueFrom } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -118,7 +118,11 @@ import {
   CustomerSegmentDto,
   LoyaltyCampaignDto,
   GuestPreferencesDto,
+  MessageResponseDto,
 } from './dto/crm-response.dto';
+
+// Import analytics DTOs
+import { CustomerAnalyticsResponseDto } from './dto/customer-analytics-response.dto';
 
 // Import export DTOs
 import { ExportCustomersRequestDto, ExportCustomersResponseDto, ExportJobStatusDto } from './dto/export.dto';
@@ -143,13 +147,14 @@ export class CrmController implements OnModuleInit {
 
   // --- Customers --- (Example, expand for all entities)
   @Post('customers')
+  @HttpCode(HttpStatus.CREATED)
   @UsePipes()
   @Permissions('crm.customer.create')
   @ApiOperation({ summary: 'Create a new customer' })
   @ApiResponse({ status: 201, description: 'Customer created successfully.', type: CustomerDto })
   async createCustomer(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Body() createCustomerDto: any,
+    @Body() createCustomerDto: CreateCustomerDto,
   ): Promise<CustomerDto> {
     // Auto-inject tenantId from URL param into DTO
     createCustomerDto.tenantId = tenantId;
@@ -498,6 +503,7 @@ export class CrmController implements OnModuleInit {
 
   // --- Customer Export ---
   @Post('customers/export')
+  @HttpCode(HttpStatus.ACCEPTED)
   @Permissions('crm.customer.export')
   @ApiOperation({ summary: 'Export customers data with streaming support' })
   @ApiResponse({
@@ -550,7 +556,15 @@ export class CrmController implements OnModuleInit {
   @Get('customers/export/:jobId/download')
   @Permissions('crm.customer.export')
   @ApiOperation({ summary: 'Download completed export file' })
-  async downloadExportFile(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Param('jobId') jobId: string) {
+  @ApiResponse({
+    status: 200,
+    description: 'Export file download',
+    content: {
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': {},
+      'text/csv': {}
+    }
+  })
+  async downloadExportFile(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Param('jobId') jobId: string): Promise<{ buffer: Buffer; filename: string; mimeType: string }> {
     const result = await firstValueFrom(
       this.client.send<
         NatsResponse<{ buffer: Buffer; filename: string; mimeType: string }>,
@@ -1453,6 +1467,11 @@ export class CrmController implements OnModuleInit {
   @Get('customer-segments/stats')
   @Permissions('crm.segmentation.read_stats')
   @ApiOperation({ summary: 'Get segmentation statistics' })
+  @ApiResponse({
+    status: 200,
+    description: 'Segmentation statistics',
+    type: CustomerSegmentationStatsDto
+  })
   async getSegmentationStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const result = await firstValueFrom(
       this.client.send<NatsResponse<CustomerSegmentationStatsDto>, { tenantId: string }>('crm.segmentation.stats', {
@@ -1467,11 +1486,16 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'List customer segments' })
   @ApiQuery({ name: 'type', required: false })
   @ApiQuery({ name: 'status', required: false })
+  @ApiResponse({
+    status: 200,
+    description: 'List of customer segments',
+    type: CustomerSegmentsListResponseDto
+  })
   async getCustomerSegments(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('type') type?: string,
     @Query('status') status?: string,
-  ) {
+  ): Promise<CustomerSegmentsListResponseDto> {
     const result = await firstValueFrom(
       this.client.send<
         NatsResponse<CustomerSegmentsListResponseDto>,
@@ -1488,6 +1512,11 @@ export class CrmController implements OnModuleInit {
   @Post('customer-segments')
   @Permissions('crm.segmentation.create_segment')
   @ApiOperation({ summary: 'Create customer segment' })
+  @ApiResponse({
+    status: 201,
+    description: 'Segment created',
+    type: CustomerSegmentDto
+  })
   async createCustomerSegment(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateCustomerSegmentDto,
@@ -1507,6 +1536,11 @@ export class CrmController implements OnModuleInit {
   @Patch('customer-segments/:segmentId')
   @Permissions('crm.segmentation.update_segment')
   @ApiOperation({ summary: 'Update customer segment' })
+  @ApiResponse({
+    status: 200,
+    description: 'Segment updated',
+    type: CustomerSegmentDto
+  })
   async updateCustomerSegment(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('segmentId', ParseUUIDPipe) segmentId: string,
@@ -1530,7 +1564,11 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Recalculate customer segment' })
   @ApiParam({ name: 'tenantId', required: true })
   @ApiParam({ name: 'segmentId', required: true })
-  @ApiResponse({ status: HttpStatus.OK })
+  @ApiResponse({
+    status: 200,
+    description: 'Segment recalculated successfully',
+    type: MessageResponseDto
+  })
   async recalculateSegment(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('segmentId', ParseUUIDPipe) segmentId: string,
@@ -1550,6 +1588,11 @@ export class CrmController implements OnModuleInit {
   @Get('customer-segments/:segmentId/members')
   @Permissions('crm.segmentation.list_segment_members')
   @ApiOperation({ summary: 'List segment members' })
+  @ApiResponse({
+    status: 200,
+    description: 'Segment members',
+    type: SegmentMembersListResponseDto
+  })
   async getSegmentMembers(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('segmentId', ParseUUIDPipe) segmentId: string,
@@ -1630,11 +1673,30 @@ export class CrmController implements OnModuleInit {
   // === ANALYTICS ENDPOINTS ===
 
   @Get('customer-analytics')
+  @HttpCode(HttpStatus.OK)
   @Permissions('crm.analytics.read_customer_analytics')
   @ApiOperation({ summary: 'Get comprehensive customer analytics' })
-  @ApiQuery({ name: 'startDate', required: false })
-  @ApiQuery({ name: 'endDate', required: false })
-  @ApiQuery({ name: 'segment', required: false })
+  @ApiQuery({
+    name: 'startDate',
+    required: false,
+    description: 'Start date (YYYY-MM-DD)',
+  })
+  @ApiQuery({
+    name: 'endDate',
+    required: false,
+    description: 'End date (YYYY-MM-DD)',
+  })
+  @ApiQuery({
+    name: 'segment',
+    required: false,
+    enum: ['vip', 'frequent', 'corporate', 'leisure', 'all'],
+    description: 'Customer segment filter',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Customer analytics retrieved successfully',
+    type: CustomerAnalyticsResponseDto,
+  })
   async getCustomerAnalytics(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('startDate') startDate?: string,
@@ -1643,7 +1705,7 @@ export class CrmController implements OnModuleInit {
   ) {
     const result = await firstValueFrom(
       this.client.send<
-        NatsResponse<CustomerAnalyticsDto>,
+        NatsResponse<CustomerAnalyticsResponseDto>,
         { tenantId: string; startDate?: string; endDate?: string; segment?: string }
       >('crm.analytics.customer_analytics', {
         tenantId,
@@ -1656,16 +1718,63 @@ export class CrmController implements OnModuleInit {
   }
 
   @Get('customer-analytics/export')
+  @HttpCode(HttpStatus.OK)
   @Permissions('crm.analytics.export_customer_analytics')
   @ApiOperation({ summary: 'Export customer analytics data' })
-  @ApiQuery({ name: 'format', required: true, enum: ['csv', 'excel', 'pdf'] })
-  @ApiQuery({ name: 'startDate', required: false })
-  @ApiQuery({ name: 'endDate', required: false })
-  @ApiQuery({ name: 'segment', required: false })
-  @ApiQuery({ name: 'preserveDecimals', required: false, type: Boolean })
-  @ApiQuery({ name: 'dateFormat', required: false, enum: ['iso', 'display'] })
-  @ApiQuery({ name: 'includeCharts', required: false, type: Boolean })
-  @ApiQuery({ name: 'maxRows', required: false, type: Number })
+  @ApiQuery({
+    name: 'format',
+    required: true,
+    enum: ['csv', 'excel', 'pdf'],
+    description: 'Export file format',
+  })
+  @ApiQuery({
+    name: 'startDate',
+    required: false,
+    description: 'Start date (YYYY-MM-DD)',
+  })
+  @ApiQuery({
+    name: 'endDate',
+    required: false,
+    description: 'End date (YYYY-MM-DD)',
+  })
+  @ApiQuery({
+    name: 'segment',
+    required: false,
+    description: 'Customer segment filter',
+  })
+  @ApiQuery({
+    name: 'preserveDecimals',
+    required: false,
+    type: Boolean,
+    description: 'Preserve decimal precision in export',
+  })
+  @ApiQuery({
+    name: 'dateFormat',
+    required: false,
+    enum: ['iso', 'display'],
+    description: 'Date format in export file',
+  })
+  @ApiQuery({
+    name: 'includeCharts',
+    required: false,
+    type: Boolean,
+    description: 'Include chart visualizations (PDF only)',
+  })
+  @ApiQuery({
+    name: 'maxRows',
+    required: false,
+    type: Number,
+    description: 'Maximum number of rows to export',
+  })
+  @ApiProduces(
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  )
+  @ApiProduces('text/csv')
+  @ApiProduces('application/pdf')
+  @ApiResponse({
+    status: 200,
+    description: 'Analytics data exported successfully',
+  })
   async exportCustomerAnalytics(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('format') format: 'csv' | 'excel' | 'pdf',
