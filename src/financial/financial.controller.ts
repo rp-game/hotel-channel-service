@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Body,
   Patch,
   Param,
@@ -247,6 +248,28 @@ export class FinancialController {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.financialService.deleteInvoice(id, { ...query, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to delete invoice', HttpStatus.BAD_REQUEST);
+  }
+
+  @Put('invoices/:id/status')
+  @ApiOperation({ summary: 'Update invoice status' })
+  @ApiParam({ name: 'id', description: 'Invoice ID' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiResponse({ status: 200, description: 'Invoice status updated successfully', type: InvoiceResponseDto })
+  @Resource(CasbinResource.INVOICE)
+  @Action(CasbinAction.UPDATE)
+  async updateInvoiceStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body('status') status: string,
+    @Query() query: BaseFinancialQueryDto,
+    @Req() req: any,
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    const updateData = {
+      status: status as 'draft' | 'pending' | 'paid' | 'cancelled' | 'overdue',
+    };
+    const response = await this.financialService.updateInvoice(id, updateData, { ...query, tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to update invoice status', HttpStatus.BAD_REQUEST);
   }
 
   @Post('invoices/:id/mark-paid')
