@@ -15,7 +15,7 @@ import {
   HttpStatus
 } from '@nestjs/common';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery, ApiBody, ApiBearerAuth, ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsUUID, IsOptional, IsNumber, IsBoolean, IsEnum, IsArray, IsDateString } from 'class-validator';
 import { ClientProxy } from '@nestjs/microservices';
 import { Inject } from '@nestjs/common';
@@ -173,6 +173,7 @@ class ProcessExpirationsDto {
 }
 
 class SendNotificationsBatchDto {
+  @ApiPropertyOptional({ type: Number, description: 'Number of days before expiration to send notifications (default: 30)' })
   @IsNumber()
   @IsOptional()
   daysBefore?: number;
@@ -230,6 +231,9 @@ export class PointsExpirationController {
   @ApiOperation({ summary: 'Get points expiration statistics overview' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
   @ApiResponse({ status: 200, description: 'Points expiration statistics retrieved successfully' })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
   async getPointsExpirationStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const payload: GetPointsExpirationStatsNatsRequest = { tenantId };
     return this.sendRequest<GetPointsExpirationStatsNatsResponse>('crm.loyalty.points_expiration.stats', payload);
@@ -372,6 +376,9 @@ export class PointsExpirationController {
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
   @ApiBody({ type: SendNotificationsBatchDto })
   @ApiResponse({ status: 200, description: 'Notification batch processing started successfully' })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
   async sendExpirationNotifications(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() notificationData: SendNotificationsBatchDto,

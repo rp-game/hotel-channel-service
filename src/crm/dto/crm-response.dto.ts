@@ -1905,6 +1905,45 @@ export class PointsExpirationStatsDto {
   historicalTrends?: any[];
 }
 
+export class NotificationDetailsDto {
+  @ApiPropertyOptional({ description: 'Breakdown of notifications by status' })
+  byStatus?: {
+    pending?: number;
+    sent?: number;
+    failed?: number;
+    opened?: number;
+    clicked?: number;
+  };
+
+  @ApiPropertyOptional({ description: 'Breakdown of notifications by type' })
+  byType?: {
+    [key: string]: number;
+  };
+
+  @ApiPropertyOptional({ description: 'Failed notification details' })
+  failedNotifications?: Array<{
+    memberId: string;
+    reason: string;
+    timestamp: string;
+  }>;
+
+  @ApiPropertyOptional({ description: 'Processing summary' })
+  summary?: {
+    totalProcessed: number;
+    successfulNotifications: number;
+    failedNotifications: number;
+    averageResponseTime: number;
+    processedAt: string;
+  };
+
+  @ApiPropertyOptional({ description: 'Retry information for failed notifications' })
+  retryInfo?: {
+    retryCount: number;
+    nextRetryAt: string;
+    retrySchedule: string[];
+  };
+}
+
 export class PointsExpirationNotificationResponseDto {
   @ApiProperty({ description: 'Operation success status' })
   success: boolean;
@@ -1915,8 +1954,8 @@ export class PointsExpirationNotificationResponseDto {
   @ApiProperty({ description: 'Number of members notified' })
   membersNotified: number;
 
-  @ApiProperty({ description: 'Notification details' })
-  details: any;
+  @ApiProperty({ description: 'Notification details', type: NotificationDetailsDto })
+  details: NotificationDetailsDto;
 
   @ApiPropertyOptional({ description: 'Operation message (bilingual)' })
   message?: { en: string; vi: string; [key: string]: string };

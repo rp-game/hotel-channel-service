@@ -715,8 +715,13 @@ export class CrmController implements OnModuleInit {
   @Get('loyalty-programs')
   @Permissions('crm.loyalty_program.list')
   @ApiOperation({ summary: 'List loyalty programs' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
+  @ApiResponse({ status: 200, description: 'Loyalty programs list retrieved successfully', type: LoyaltyProgramsListResponseDto })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
   async findAllLoyaltyPrograms(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('page') page?: number,
@@ -2140,8 +2145,13 @@ export class CrmController implements OnModuleInit {
   @Get('points-expiration')
   @Permissions('crm.loyalty.read_points_expiration')
   @ApiOperation({ summary: 'Get points expiration overview (legacy endpoint - redirects to stats)' })
-  @ApiQuery({ name: 'programId', required: false })
-  @ApiQuery({ name: 'daysFilter', required: false })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
+  @ApiQuery({ name: 'programId', required: false, description: 'Filter by loyalty program ID' })
+  @ApiQuery({ name: 'daysFilter', required: false, description: 'Filter by days until expiration' })
+  @ApiResponse({ status: 200, description: 'Points expiration overview retrieved successfully', type: PointsExpirationStatsDto })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
   async getPointsExpiration(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('programId') programId?: string,
@@ -2177,6 +2187,12 @@ export class CrmController implements OnModuleInit {
   @Post('points-expiration/notify')
   @Permissions('crm.loyalty.send_expiration_notifications')
   @ApiOperation({ summary: 'Send points expiration notifications' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
+  @ApiBody({ type: SendPointsExpirationNotificationDto })
+  @ApiResponse({ status: 200, description: 'Points expiration notifications sent successfully', type: PointsExpirationNotificationResponseDto })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
   async sendPointsExpirationNotifications(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() notificationDto: SendPointsExpirationNotificationDto,
