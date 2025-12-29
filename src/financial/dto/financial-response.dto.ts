@@ -272,7 +272,7 @@ export class CreateServiceResponseDto extends FinancialBaseResponseDto {
   data: AdditionalServiceResponseDto;
 }
 
-export class ServiceListResponseDto extends FinancialBaseResponseDto {
+export class ServiceListResponseDtoWrapped extends FinancialBaseResponseDto {
   @ApiProperty({ type: [AdditionalServiceResponseDto], description: 'List of services' })
   data: AdditionalServiceResponseDto[];
 
@@ -280,47 +280,148 @@ export class ServiceListResponseDto extends FinancialBaseResponseDto {
   totalCount: number;
 }
 
-export class ServiceCategoriesResponseDto extends FinancialBaseResponseDto {
-  @ApiProperty({ description: 'Service categories' })
-  data: Array<{
-    category: string;
-    count: number;
-    totalRevenue: number;
-  }>;
+export class ServiceListResponseDto {
+  @ApiProperty({ type: [AdditionalServiceResponseDto], description: 'List of services' })
+  data: AdditionalServiceResponseDto[];
+
+  @ApiProperty({ description: 'Total count' })
+  totalCount: number;
 }
 
-export class FinancialServiceStatsResponseDto extends FinancialBaseResponseDto {
-  @ApiProperty({ description: 'Service statistics' })
-  data: {
-    totalServices: number;
-    activeServices: number;
-    totalBookings: number;
-    totalRevenue: number;
-    averageServicePrice: number;
-    popularServices: Array<{
-      serviceName: string;
-      bookingCount: number;
-      revenue: number;
-    }>;
-  };
+export class ServiceCategoryDataDto {
+  @ApiProperty({ description: 'Category name' })
+  category: string;
+
+  @ApiProperty({ description: 'Count of services' })
+  count: number;
+
+  @ApiProperty({ description: 'Total revenue' })
+  totalRevenue: number;
 }
 
-export class ServiceDashboardResponseDto extends FinancialBaseResponseDto {
-  @ApiProperty({ description: 'Dashboard data' })
-  data: {
-    todayBookings: number;
-    todayRevenue: number;
-    weeklyGrowth: number;
-    monthlyGrowth: number;
-    recentBookings: Array<{
-      id: string;
-      serviceName: string;
-      guestName: string;
-      amount: number;
-      status: string;
-      createdAt: string;
-    }>;
-  };
+export class ServiceCategoriesResponseDtoWrapped extends FinancialBaseResponseDto {
+  @ApiProperty({ type: [ServiceCategoryDataDto], description: 'Service categories' })
+  data: ServiceCategoryDataDto[];
+}
+
+export class ServiceCategoriesResponseDto {
+  @ApiProperty({ type: [ServiceCategoryDataDto], description: 'Service categories' })
+  data: ServiceCategoryDataDto[];
+}
+
+export class PopularServiceDto {
+  @ApiProperty({ description: 'Service name' })
+  serviceName: string;
+
+  @ApiProperty({ description: 'Booking count' })
+  bookingCount: number;
+
+  @ApiProperty({ description: 'Revenue' })
+  revenue: number;
+}
+
+export class FinancialServiceStatsDataDto {
+  @ApiProperty({ description: 'Total services' })
+  totalServices: number;
+
+  @ApiProperty({ description: 'Active services' })
+  activeServices: number;
+
+  @ApiProperty({ description: 'Total bookings' })
+  totalBookings: number;
+
+  @ApiProperty({ description: 'Total revenue' })
+  totalRevenue: number;
+
+  @ApiProperty({ description: 'Average service price' })
+  averageServicePrice: number;
+
+  @ApiProperty({ type: [PopularServiceDto], description: 'Popular services' })
+  popularServices: PopularServiceDto[];
+}
+
+export class FinancialServiceStatsResponseDtoWrapped extends FinancialBaseResponseDto {
+  @ApiProperty({ type: FinancialServiceStatsDataDto, description: 'Service statistics' })
+  data: FinancialServiceStatsDataDto;
+}
+
+export class FinancialServiceStatsResponseDto {
+  @ApiProperty({ description: 'Total services' })
+  totalServices: number;
+
+  @ApiProperty({ description: 'Active services' })
+  activeServices: number;
+
+  @ApiProperty({ description: 'Total bookings' })
+  totalBookings: number;
+
+  @ApiProperty({ description: 'Total revenue' })
+  totalRevenue: number;
+
+  @ApiProperty({ description: 'Average service price' })
+  averageServicePrice: number;
+
+  @ApiProperty({ type: [PopularServiceDto], description: 'Popular services' })
+  popularServices: PopularServiceDto[];
+}
+
+export class RecentBookingDto {
+  @ApiProperty({ description: 'Booking ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Service name' })
+  serviceName: string;
+
+  @ApiProperty({ description: 'Guest name' })
+  guestName: string;
+
+  @ApiProperty({ description: 'Amount' })
+  amount: number;
+
+  @ApiProperty({ description: 'Status' })
+  status: string;
+
+  @ApiProperty({ description: 'Created date' })
+  createdAt: string;
+}
+
+export class ServiceDashboardDataDto {
+  @ApiProperty({ description: 'Today bookings' })
+  todayBookings: number;
+
+  @ApiProperty({ description: 'Today revenue' })
+  todayRevenue: number;
+
+  @ApiProperty({ description: 'Weekly growth' })
+  weeklyGrowth: number;
+
+  @ApiProperty({ description: 'Monthly growth' })
+  monthlyGrowth: number;
+
+  @ApiProperty({ type: [RecentBookingDto], description: 'Recent bookings' })
+  recentBookings: RecentBookingDto[];
+}
+
+export class ServiceDashboardResponseDtoWrapped extends FinancialBaseResponseDto {
+  @ApiProperty({ type: ServiceDashboardDataDto, description: 'Dashboard data' })
+  data: ServiceDashboardDataDto;
+}
+
+export class ServiceDashboardResponseDto {
+  @ApiProperty({ description: 'Today bookings' })
+  todayBookings: number;
+
+  @ApiProperty({ description: 'Today revenue' })
+  todayRevenue: number;
+
+  @ApiProperty({ description: 'Weekly growth' })
+  weeklyGrowth: number;
+
+  @ApiProperty({ description: 'Monthly growth' })
+  monthlyGrowth: number;
+
+  @ApiProperty({ type: [RecentBookingDto], description: 'Recent bookings' })
+  recentBookings: RecentBookingDto[];
 }
 
 export class ServiceBookingResponseDto {
@@ -346,17 +447,46 @@ export class ServiceBookingResponseDto {
   notes: string;
 }
 
-export class CreateFinancialServiceBookingResponseDto extends FinancialBaseResponseDto {
+export class CreateFinancialServiceBookingResponseDtoWrapped extends FinancialBaseResponseDto {
   @ApiProperty({ type: ServiceBookingResponseDto, description: 'Created service booking data' })
   data: ServiceBookingResponseDto;
 }
 
-export class FinancialServiceBookingListResponseDto extends FinancialBaseResponseDto {
+export class CreateFinancialServiceBookingResponseDto {
+  @ApiProperty({ type: ServiceBookingResponseDto, description: 'Created service booking data' })
+  data: ServiceBookingResponseDto;
+}
+
+export class FinancialServiceBookingListResponseDtoWrapped extends FinancialBaseResponseDto {
   @ApiProperty({ type: [ServiceBookingResponseDto], description: 'List of service bookings' })
   data: ServiceBookingResponseDto[];
 
   @ApiProperty({ description: 'Total count' })
   totalCount: number;
+}
+
+export class FinancialServiceBookingListResponseDto {
+  @ApiProperty({ type: [ServiceBookingResponseDto], description: 'List of service bookings' })
+  data: ServiceBookingResponseDto[];
+
+  @ApiProperty({ description: 'Total count' })
+  totalCount: number;
+}
+
+export class DeleteServiceSuccessDto {
+  @ApiProperty({ description: 'Deletion success indicator' })
+  success: boolean;
+
+  @ApiProperty({ description: 'Deletion confirmation message' })
+  message: string;
+}
+
+export class DeleteServiceBookingSuccessDto {
+  @ApiProperty({ description: 'Deletion success indicator' })
+  success: boolean;
+
+  @ApiProperty({ description: 'Deletion confirmation message' })
+  message: string;
 }
 
 export class UpdateInvoiceResponseDto extends FinancialBaseResponseDto {

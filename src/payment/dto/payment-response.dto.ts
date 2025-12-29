@@ -124,7 +124,7 @@ export class PaymentTransactionDto {
   createdAt: string;
 }
 
-export class PaymentTransactionListResponseDto extends PaymentBaseResponseDto {
+export class PaymentTransactionListResponseDtoWrapped extends PaymentBaseResponseDto {
   @ApiProperty({ type: [PaymentTransactionDto], description: 'List of transactions' })
   data: PaymentTransactionDto[];
 
@@ -138,27 +138,102 @@ export class PaymentTransactionListResponseDto extends PaymentBaseResponseDto {
   limit: number;
 }
 
-export class RetryTransactionResponseDto extends PaymentBaseResponseDto {
-  @ApiProperty({ description: 'Transaction retry result' })
-  data: {
-    transactionId: string;
-    retryAttempt: number;
-    status: 'RETRY_INITIATED' | 'RETRY_SUCCESSFUL' | 'RETRY_FAILED';
-    newTransactionId?: string;
-  };
+export class PaymentTransactionListResponseDto {
+  @ApiProperty({ type: [PaymentTransactionDto], description: 'List of transactions' })
+  data: PaymentTransactionDto[];
+
+  @ApiProperty({ description: 'Total count' })
+  totalCount: number;
+
+  @ApiProperty({ description: 'Current page' })
+  currentPage: number;
+
+  @ApiProperty({ description: 'Items per page' })
+  limit: number;
 }
 
-export class ProcessRefundResponseDto extends PaymentBaseResponseDto {
-  @ApiProperty({ description: 'Refund processing result' })
-  data: {
-    refundId: string;
-    originalTransactionId: string;
-    refundAmount: number;
-    currency: string;
-    refundStatus: 'INITIATED' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
-    refundDate: string;
-    estimatedCompletionDate: string;
-  };
+export class RetryTransactionDataDto {
+  @ApiProperty({ description: 'Transaction ID' })
+  transactionId: string;
+
+  @ApiProperty({ description: 'Retry attempt number' })
+  retryAttempt: number;
+
+  @ApiProperty({ description: 'Retry status' })
+  status: 'RETRY_INITIATED' | 'RETRY_SUCCESSFUL' | 'RETRY_FAILED';
+
+  @ApiPropertyOptional({ description: 'New transaction ID if retry created new transaction' })
+  newTransactionId?: string;
+}
+
+export class RetryTransactionResponseDtoWrapped extends PaymentBaseResponseDto {
+  @ApiProperty({ type: RetryTransactionDataDto, description: 'Transaction retry result' })
+  data: RetryTransactionDataDto;
+}
+
+export class RetryTransactionResponseDto {
+  @ApiProperty({ description: 'Transaction ID' })
+  transactionId: string;
+
+  @ApiProperty({ description: 'Retry attempt number' })
+  retryAttempt: number;
+
+  @ApiProperty({ description: 'Retry status' })
+  status: 'RETRY_INITIATED' | 'RETRY_SUCCESSFUL' | 'RETRY_FAILED';
+
+  @ApiPropertyOptional({ description: 'New transaction ID if retry created new transaction' })
+  newTransactionId?: string;
+}
+
+export class ProcessRefundDataDto {
+  @ApiProperty({ description: 'Refund ID' })
+  refundId: string;
+
+  @ApiProperty({ description: 'Original transaction ID' })
+  originalTransactionId: string;
+
+  @ApiProperty({ description: 'Refund amount' })
+  refundAmount: number;
+
+  @ApiProperty({ description: 'Currency' })
+  currency: string;
+
+  @ApiProperty({ description: 'Refund status' })
+  refundStatus: 'INITIATED' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+
+  @ApiProperty({ description: 'Refund date' })
+  refundDate: string;
+
+  @ApiProperty({ description: 'Estimated completion date' })
+  estimatedCompletionDate: string;
+}
+
+export class ProcessRefundResponseDtoWrapped extends PaymentBaseResponseDto {
+  @ApiProperty({ type: ProcessRefundDataDto, description: 'Refund processing result' })
+  data: ProcessRefundDataDto;
+}
+
+export class ProcessRefundResponseDto {
+  @ApiProperty({ description: 'Refund ID' })
+  refundId: string;
+
+  @ApiProperty({ description: 'Original transaction ID' })
+  originalTransactionId: string;
+
+  @ApiProperty({ description: 'Refund amount' })
+  refundAmount: number;
+
+  @ApiProperty({ description: 'Currency' })
+  currency: string;
+
+  @ApiProperty({ description: 'Refund status' })
+  refundStatus: 'INITIATED' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+
+  @ApiProperty({ description: 'Refund date' })
+  refundDate: string;
+
+  @ApiProperty({ description: 'Estimated completion date' })
+  estimatedCompletionDate: string;
 }
 
 export class UpdateInvoiceStatusResponseDto extends PaymentBaseResponseDto {
@@ -171,30 +246,101 @@ export class UpdateInvoiceStatusResponseDto extends PaymentBaseResponseDto {
   };
 }
 
-export class PaymentStatsResponseDto extends PaymentBaseResponseDto {
-  @ApiProperty({ description: 'Payment statistics' })
-  data: {
-    totalRevenue: number;
-    totalTransactions: number;
-    successfulTransactions: number;
-    failedTransactions: number;
-    averageTransactionAmount: number;
-    successRate: number;
-    totalRefunds: number;
-    refundRate: number;
-    paymentMethodBreakdown: Array<{
-      method: string;
-      count: number;
-      amount: number;
-      percentage: number;
-    }>;
-    dailyStats: Array<{
-      date: string;
-      transactions: number;
-      revenue: number;
-      successRate: number;
-    }>;
-  };
+export class PaymentMethodBreakdownDto {
+  @ApiProperty({ description: 'Payment method' })
+  method: string;
+
+  @ApiProperty({ description: 'Transaction count' })
+  count: number;
+
+  @ApiProperty({ description: 'Total amount' })
+  amount: number;
+
+  @ApiProperty({ description: 'Percentage of total' })
+  percentage: number;
+}
+
+export class DailyPaymentStatsDto {
+  @ApiProperty({ description: 'Date' })
+  date: string;
+
+  @ApiProperty({ description: 'Number of transactions' })
+  transactions: number;
+
+  @ApiProperty({ description: 'Daily revenue' })
+  revenue: number;
+
+  @ApiProperty({ description: 'Success rate' })
+  successRate: number;
+}
+
+export class PaymentStatsDataDto {
+  @ApiProperty({ description: 'Total revenue' })
+  totalRevenue: number;
+
+  @ApiProperty({ description: 'Total transactions' })
+  totalTransactions: number;
+
+  @ApiProperty({ description: 'Successful transactions' })
+  successfulTransactions: number;
+
+  @ApiProperty({ description: 'Failed transactions' })
+  failedTransactions: number;
+
+  @ApiProperty({ description: 'Average transaction amount' })
+  averageTransactionAmount: number;
+
+  @ApiProperty({ description: 'Success rate percentage' })
+  successRate: number;
+
+  @ApiProperty({ description: 'Total refunds' })
+  totalRefunds: number;
+
+  @ApiProperty({ description: 'Refund rate percentage' })
+  refundRate: number;
+
+  @ApiProperty({ type: [PaymentMethodBreakdownDto], description: 'Payment method breakdown' })
+  paymentMethodBreakdown: PaymentMethodBreakdownDto[];
+
+  @ApiProperty({ type: [DailyPaymentStatsDto], description: 'Daily statistics' })
+  dailyStats: DailyPaymentStatsDto[];
+}
+
+export class PaymentStatsResponseDtoWrapped extends PaymentBaseResponseDto {
+  @ApiProperty({ type: PaymentStatsDataDto, description: 'Payment statistics' })
+  data: PaymentStatsDataDto;
+}
+
+export class PaymentStatsResponseDto {
+  @ApiProperty({ description: 'Total revenue' })
+  totalRevenue: number;
+
+  @ApiProperty({ description: 'Total transactions' })
+  totalTransactions: number;
+
+  @ApiProperty({ description: 'Successful transactions' })
+  successfulTransactions: number;
+
+  @ApiProperty({ description: 'Failed transactions' })
+  failedTransactions: number;
+
+  @ApiProperty({ description: 'Average transaction amount' })
+  averageTransactionAmount: number;
+
+  @ApiProperty({ description: 'Success rate percentage' })
+  successRate: number;
+
+  @ApiProperty({ description: 'Total refunds' })
+  totalRefunds: number;
+
+  @ApiProperty({ description: 'Refund rate percentage' })
+  refundRate: number;
+
+  @ApiProperty({ type: [PaymentMethodBreakdownDto], description: 'Payment method breakdown' })
+  paymentMethodBreakdown: PaymentMethodBreakdownDto[];
+
+  @ApiProperty({ type: [DailyPaymentStatsDto], description: 'Daily statistics' })
+  dailyStats: DailyPaymentStatsDto[];
 }
 
 export class PaymentGatewayDto {
@@ -220,7 +366,12 @@ export class PaymentGatewayDto {
   configuration: Record<string, any>;
 }
 
-export class PaymentGatewayListResponseDto extends PaymentBaseResponseDto {
+export class PaymentGatewayListResponseDtoWrapped extends PaymentBaseResponseDto {
+  @ApiProperty({ type: [PaymentGatewayDto], description: 'List of payment gateways' })
+  data: PaymentGatewayDto[];
+}
+
+export class PaymentGatewayListResponseDto {
   @ApiProperty({ type: [PaymentGatewayDto], description: 'List of payment gateways' })
   data: PaymentGatewayDto[];
 }

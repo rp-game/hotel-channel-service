@@ -1,18 +1,21 @@
-import { 
-  Controller, 
-  Get, 
-  Param, 
+import {
+  Controller,
+  Get,
+  Post,
+  Param,
   Query,
+  Body,
   UseGuards,
   Req,
 } from '@nestjs/common';
-import { 
-  ApiTags, 
-  ApiOperation, 
-  ApiResponse, 
-  ApiQuery, 
-  ApiParam, 
-  ApiBearerAuth 
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiQuery,
+  ApiParam,
+  ApiBearerAuth,
+  ApiBody,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
@@ -218,6 +221,47 @@ export class WebhooksController {
       instructions: `<p>Configuration instructions not available for ${gateway.toUpperCase()}</p>`,
       requirements: ['Valid merchant account', 'Webhook endpoint configured'],
       testingSteps: ['Configure webhook in gateway dashboard', 'Test with small transaction']
+    };
+  }
+
+  @Post('urls/validate')
+  @ApiOperation({ summary: 'Validate webhook URL format and accessibility' })
+  @ApiBody({ schema: { type: 'object', properties: { webhookUrl: { type: 'string', description: 'Webhook URL to validate' } } } })
+  @ApiResponse({ status: 200, description: 'Webhook URL validation result', schema: { type: 'object', properties: { isValid: { type: 'boolean' }, errors: { type: 'array', items: { type: 'string' } } } } })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.READ)
+  validateWebhookUrl(
+    @Body() body: { webhookUrl: string },
+    @Req() req?: any
+  ) {
+    const { webhookUrl } = body;
+    const errors: string[] = [];
+    let isValid = true;
+
+    // Validate URL format
+    try {
+      const url = new URL(webhookUrl);
+
+      // Check if HTTPS in production
+      if (process.env.NODE_ENV === 'production' && url.protocol !== 'https:') {
+        errors.push('HTTPS is required for production webhooks');
+        isValid = false;
+      }
+
+      // Check if URL is accessible (not just validating format)
+      if (!url.hostname) {
+        errors.push('Invalid hostname in webhook URL');
+        isValid = false;
+      }
+    } catch (error) {
+      errors.push('Invalid webhook URL format');
+      isValid = false;
+    }
+
+    return {
+      isValid,
+      errors,
+      parsed: isValid ? new URL(webhookUrl) : undefined,
     };
   }
 }

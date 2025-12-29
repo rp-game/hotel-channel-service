@@ -20,6 +20,27 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
+// Loyalty Campaign Enums
+export enum CampaignType {
+  BONUS_POINTS = 'BONUS_POINTS',
+  DOUBLE_POINTS = 'DOUBLE_POINTS',
+  TIER_BONUS = 'TIER_BONUS',
+  REFERRAL = 'REFERRAL',
+  BIRTHDAY = 'BIRTHDAY',
+  ANNIVERSARY = 'ANNIVERSARY',
+  SEASONAL = 'SEASONAL',
+  SPEND_THRESHOLD = 'SPEND_THRESHOLD',
+}
+
+export enum CampaignStatus {
+  DRAFT = 'DRAFT',
+  SCHEDULED = 'SCHEDULED',
+  ACTIVE = 'ACTIVE',
+  PAUSED = 'PAUSED',
+  COMPLETED = 'COMPLETED',
+  CANCELLED = 'CANCELLED',
+}
+
 // Marketing DTOs
 export class CreateEmailCampaignDto {
   @ApiProperty({ description: 'Campaign name' })
@@ -267,9 +288,9 @@ export class CreateLoyaltyCampaignDto {
   @IsString()
   description?: string;
 
-  @ApiProperty({ description: 'Campaign type', enum: ['POINTS_BONUS', 'TIER_PROMOTION', 'ANNIVERSARY', 'REFERRAL'] })
-  @IsEnum(['POINTS_BONUS', 'TIER_PROMOTION', 'ANNIVERSARY', 'REFERRAL'])
-  campaignType: string;
+  @ApiProperty({ description: 'Campaign type', enum: CampaignType })
+  @IsEnum(CampaignType)
+  campaignType: CampaignType;
 
   @ApiProperty({ description: 'Start date' })
   @IsDateString()
@@ -319,11 +340,19 @@ export class UpdateLoyaltyCampaignDto {
 
   @ApiPropertyOptional({
     description: 'Campaign type',
-    enum: ['POINTS_BONUS', 'TIER_PROMOTION', 'ANNIVERSARY', 'REFERRAL'],
+    enum: CampaignType,
   })
   @IsOptional()
-  @IsEnum(['POINTS_BONUS', 'TIER_PROMOTION', 'ANNIVERSARY', 'REFERRAL'])
-  campaignType?: string;
+  @IsEnum(CampaignType)
+  campaignType?: CampaignType;
+
+  @ApiPropertyOptional({
+    description: 'Campaign status',
+    enum: CampaignStatus,
+  })
+  @IsOptional()
+  @IsEnum(CampaignStatus)
+  status?: CampaignStatus;
 
   @ApiPropertyOptional({ description: 'Start date' })
   @IsOptional()

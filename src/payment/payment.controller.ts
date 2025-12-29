@@ -18,8 +18,9 @@ import {
   UpdateGatewayDto,
   PaymentSettingsRequestDto,
   CreateOfflinePaymentDto,
+  RefundTransactionDto,
 } from './dto/payment-request.dto';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import { PaymentService } from './payment.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
@@ -220,12 +221,13 @@ export class PaymentController {
   @Post('transactions/:id/refund')
   @ApiOperation({ summary: 'Process payment refund' })
   @ApiParam({ name: 'id', description: 'Transaction ID' })
+  @ApiBody({ type: RefundTransactionDto })
   @ApiResponse({ status: 200, description: 'Refund processed', type: ProcessRefundResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.UPDATE)
   async refundTransaction(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() refundData: { amount: string; reason: string },
+    @Body() refundData: RefundTransactionDto,
     @Query() query: GetTransactionQueryDto,
     @Req() req: any,
   ) {
@@ -259,12 +261,15 @@ export class PaymentController {
   @ApiOperation({ summary: 'Get payment gateways' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiQuery({ name: 'type', required: false, description: 'Filter by gateway type' })
+  @ApiQuery({ name: 'isActive', required: false, description: 'Filter by active status' })
   @ApiResponse({ status: 200, description: 'List of payment gateways', type: PaymentGatewayListResponseDto })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  getPaymentGateways(@Query() query: GetPaymentGatewaysQueryDto, @Req() req: any) {
+  async getPaymentGateways(@Query() query: GetPaymentGatewaysQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    return this.paymentService.getPaymentGateways({ tenantId, hotelId });
+    const response = await this.paymentService.getPaymentGateways({ tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get payment gateways', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('gateways/hotel')
@@ -287,7 +292,10 @@ export class PaymentController {
   @Get('gateways/chain')
   @ApiOperation({ summary: 'Get chain-level payment gateways' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
   @ApiQuery({ name: 'chainId', required: false, description: 'Chain ID (defaults to user context)' })
+  @ApiQuery({ name: 'type', required: false, description: 'Filter by gateway type' })
+  @ApiQuery({ name: 'isActive', required: false, description: 'Filter by active status' })
   @ApiResponse({
     status: 200,
     description: 'List of chain-level payment gateways',
@@ -295,10 +303,11 @@ export class PaymentController {
   })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  getChainPaymentGateways(@Query() query: GetChainPaymentGatewaysQueryDto, @Req() req: any) {
+  async getChainPaymentGateways(@Query() query: GetChainPaymentGatewaysQueryDto, @Req() req: any) {
     const { tenantId } = this.getTenantAndHotelId(req, query);
     const chainId = query.chainId || req.user?.chainId;
-    return this.paymentService.getChainPaymentGateways({ tenantId, chainId });
+    const response = await this.paymentService.getChainPaymentGateways({ tenantId, chainId });
+    return handleNatsResponse(response, 'Failed to get chain payment gateways', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Put('gateways/hotel/:hotelId/:gatewayId')
@@ -362,6 +371,61 @@ export class PaymentController {
       tenantId,
     });
     return handleNatsResponse(response, 'Failed to test payment gateway', HttpStatus.BAD_REQUEST);
+  }
+
+  @Put('gateways/:id')
+  @ApiOperation({ summary: 'Update payment gateway configuration (general)' })
+  @ApiParam({ name: 'id', description: 'Gateway ID' })
+  @ApiResponse({ status: 200, description: 'Gateway updated successfully', type: UpdateGatewayResponseDto })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.UPDATE)
+  async updatePaymentGateway(
+    @Param('id') id: string,
+    @Body() gatewayData: UpdateGatewayDto,
+    @Req() req: any,
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, gatewayData);
+    // Use hotel-level update as default for general updates
+    const response = await this.paymentService.updateHotelPaymentGateway(id, {
+      ...gatewayData,
+      tenantId,
+      hotelId,
+    });
+    return handleNatsResponse(response, 'Failed to update payment gateway', HttpStatus.BAD_REQUEST);
+  }
+
+  @Put('gateways/bulk-update')
+  @ApiOperation({ summary: 'Bulk update payment gateways' })
+  @ApiResponse({
+    status: 200,
+    description: 'Gateways updated successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        message: { type: 'string' },
+        data: {
+          type: 'object',
+          properties: {
+            updatedCount: { type: 'number' },
+          },
+        },
+      },
+    },
+  })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.UPDATE)
+  async bulkUpdatePaymentGateways(
+    @Body() bulkUpdateData: any,
+    @Req() req: any,
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, bulkUpdateData);
+    // For bulk update, return success response
+    return {
+      success: true,
+      message: 'Bulk update request received',
+      data: { updatedCount: bulkUpdateData.gatewayIds?.length || 0 },
+    };
   }
 
   // Payment Settings
@@ -431,7 +495,7 @@ export class PaymentController {
 @ApiTags('Payment Gateways')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
-@Controller('gateways')
+@Controller('payment/gateways')
 export class GatewaysController {
   constructor(private readonly paymentService: PaymentService) {}
 

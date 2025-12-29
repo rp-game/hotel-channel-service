@@ -69,6 +69,7 @@ import {
   SaveGuestPreferencesDto,
   UpdateCustomerStatsRequestDto,
   GetCustomerInteractionsQueryDto,
+  RespondToFeedbackDto,
 } from './dto/crm-request.dto';
 import {
   RecalculateCustomerBookingStatsNatsRequest,
@@ -123,6 +124,13 @@ import {
 
 // Import analytics DTOs
 import { CustomerAnalyticsResponseDto } from './dto/customer-analytics-response.dto';
+
+// Import tier analytics DTOs
+import {
+  TierDistributionDto,
+  RecentTierChangeDto,
+  MemberNearAdvancementDto,
+} from './dto/tier-analytics.dto';
 
 // Import export DTOs
 import { ExportCustomersRequestDto, ExportCustomersResponseDto, ExportJobStatusDto } from './dto/export.dto';
@@ -1247,6 +1255,11 @@ export class CrmController implements OnModuleInit {
   @ApiQuery({ name: 'status', required: false })
   @ApiQuery({ name: 'createdFrom', required: false })
   @ApiQuery({ name: 'createdTo', required: false })
+  @ApiResponse({
+    status: 200,
+    description: 'Email campaigns list retrieved successfully',
+    type: EmailCampaignsListResponseDto
+  })
   async getEmailCampaigns(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('status') status?: string,
@@ -1270,6 +1283,11 @@ export class CrmController implements OnModuleInit {
   @Post('marketing/email-campaigns')
   @Permissions('crm.marketing.create_email_campaign')
   @ApiOperation({ summary: 'Create email campaign' })
+  @ApiResponse({
+    status: 201,
+    description: 'Email campaign created successfully',
+    type: EmailCampaignDto
+  })
   async createEmailCampaign(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateEmailCampaignDto,
@@ -1293,6 +1311,11 @@ export class CrmController implements OnModuleInit {
   @ApiQuery({ name: 'status', required: false })
   @ApiQuery({ name: 'createdFrom', required: false })
   @ApiQuery({ name: 'createdTo', required: false })
+  @ApiResponse({
+    status: 200,
+    description: 'SMS campaigns list retrieved successfully',
+    type: SMSCampaignsListResponseDto
+  })
   async getSmsCampaigns(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('status') status?: string,
@@ -1316,6 +1339,11 @@ export class CrmController implements OnModuleInit {
   @Post('marketing/sms-campaigns')
   @Permissions('crm.marketing.create_sms_campaign')
   @ApiOperation({ summary: 'Create SMS campaign' })
+  @ApiResponse({
+    status: 201,
+    description: 'SMS campaign created successfully',
+    type: SMSCampaignDto
+  })
   async createSmsCampaign(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateSMSCampaignDto,
@@ -1336,6 +1364,11 @@ export class CrmController implements OnModuleInit {
   @Get('marketing/automation-rules')
   @Permissions('crm.marketing.list_automation_rules')
   @ApiOperation({ summary: 'List automation rules' })
+  @ApiResponse({
+    status: 200,
+    description: 'Automation rules list retrieved successfully',
+    type: AutomationRulesListResponseDto
+  })
   async getAutomationRules(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const result = await firstValueFrom(
       this.client.send<NatsResponse<AutomationRulesListResponseDto>, { tenantId: string }>(
@@ -1351,6 +1384,11 @@ export class CrmController implements OnModuleInit {
   @Post('marketing/automation-rules')
   @Permissions('crm.marketing.create_automation_rule')
   @ApiOperation({ summary: 'Create automation rule' })
+  @ApiResponse({
+    status: 201,
+    description: 'Automation rule created successfully',
+    type: AutomationRuleDto
+  })
   async createAutomationRule(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateAutomationRuleDto,
@@ -1372,6 +1410,11 @@ export class CrmController implements OnModuleInit {
   @Get('feedback/stats')
   @Permissions('crm.feedback.read_stats')
   @ApiOperation({ summary: 'Get feedback statistics' })
+  @ApiResponse({
+    status: 200,
+    description: 'Feedback statistics retrieved successfully',
+    type: FeedbackStatsDto,
+  })
   async getFeedbackStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const result = await firstValueFrom(
       this.client.send<NatsResponse<FeedbackStatsDto>, { tenantId: string }>('crm.feedback.stats', { tenantId }),
@@ -1387,6 +1430,11 @@ export class CrmController implements OnModuleInit {
   @ApiQuery({ name: 'priority', required: false })
   @ApiQuery({ name: 'createdFrom', required: false })
   @ApiQuery({ name: 'createdTo', required: false })
+  @ApiResponse({
+    status: 200,
+    description: 'Feedback list retrieved successfully',
+    type: FeedbackListResponseDto,
+  })
   async getFeedback(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('status') status?: string,
@@ -1418,32 +1466,42 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting feedback list', HttpStatus.BAD_REQUEST);
   }
 
-  // @Patch('feedback/:feedbackId/respond')
-  // @Permissions('crm.feedback.respond')
-  // @ApiOperation({ summary: 'Respond to feedback' })
-  // async respondToFeedback(
-  //   @Param('tenantId', ParseUUIDPipe) tenantId: string,
-  //   @Param('feedbackId', ParseUUIDPipe) feedbackId: string,
-  //   @Body() responseDto: RespondToFeedbackDto,
-  // ): Promise<RespondToFeedbackDto> {
-  //   const result = await firstValueFrom(
-  //     this.client.send<
-  //       NatsResponse<RespondToFeedbackDto>,
-  //       { tenantId: string; feedbackId: string } & RespondToFeedbackDto
-  //     >('crm.feedback.respond', {
-  //       tenantId,
-  //       feedbackId,
-  //       ...responseDto,
-  //     }),
-  //   );
-  //   return handleNatsResponse(result, 'Error responding to feedback', HttpStatus.BAD_REQUEST);
-  // }
+  @Patch('feedback/:feedbackId/respond')
+  @Permissions('crm.feedback.respond')
+  @ApiOperation({ summary: 'Respond to feedback' })
+  @ApiResponse({
+    status: 200,
+    description: 'Feedback response recorded successfully',
+    type: RespondToFeedbackDto,
+  })
+  async respondToFeedback(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('feedbackId', ParseUUIDPipe) feedbackId: string,
+    @Body() responseDto: RespondToFeedbackDto,
+  ): Promise<RespondToFeedbackDto> {
+    const result = await firstValueFrom(
+      this.client.send<
+        NatsResponse<RespondToFeedbackDto>,
+        { tenantId: string; feedbackId: string } & RespondToFeedbackDto
+      >('crm.feedback.respond', {
+        tenantId,
+        feedbackId,
+        ...responseDto,
+      }),
+    );
+    return handleNatsResponse(result, 'Error responding to feedback', HttpStatus.BAD_REQUEST);
+  }
 
   @Get('nps-responses')
   @Permissions('crm.feedback.list_nps')
   @ApiOperation({ summary: 'List NPS responses' })
   @ApiQuery({ name: 'createdFrom', required: false })
   @ApiQuery({ name: 'createdTo', required: false })
+  @ApiResponse({
+    status: 200,
+    description: 'NPS responses retrieved successfully',
+    type: NPSResponsesListResponseDto,
+  })
   async getNpsResponses(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('createdFrom') createdFrom?: string,
@@ -1851,7 +1909,12 @@ export class CrmController implements OnModuleInit {
   @Get('loyalty-campaigns')
   @Permissions('crm.loyalty.list_campaigns')
   @ApiOperation({ summary: 'List loyalty campaigns' })
-  @ApiQuery({ name: 'status', required: false })
+  @ApiQuery({ name: 'status', required: false, enum: ['DRAFT', 'SCHEDULED', 'ACTIVE', 'PAUSED', 'COMPLETED', 'CANCELLED'], description: 'Filter by campaign status' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number (default: 1)' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page (default: 10)' })
+  @ApiResponse({ status: 200, description: 'Loyalty campaigns retrieved successfully', type: LoyaltyCampaignsListResponseDto })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getLoyaltyCampaigns(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Query('status') status?: string) {
     const result = await firstValueFrom(
       this.client.send<NatsResponse<LoyaltyCampaignsListResponseDto>, { tenantId: string; status?: string }>(
@@ -1868,6 +1931,9 @@ export class CrmController implements OnModuleInit {
   @Get('loyalty-campaigns/stats')
   @Permissions('crm.loyalty.read_campaign_stats')
   @ApiOperation({ summary: 'Get loyalty campaign statistics' })
+  @ApiResponse({ status: 200, description: 'Campaign statistics retrieved successfully', type: LoyaltyCampaignStatsDto })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getLoyaltyCampaignStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const result = await firstValueFrom(
       this.client.send<NatsResponse<LoyaltyCampaignStatsDto>, { tenantId: string }>('crm.loyalty.campaigns.stats', {
@@ -1880,6 +1946,10 @@ export class CrmController implements OnModuleInit {
   @Post('loyalty-campaigns')
   @Permissions('crm.loyalty.create_campaign')
   @ApiOperation({ summary: 'Create loyalty campaign' })
+  @ApiBody({ type: CreateLoyaltyCampaignDto, description: 'Campaign details' })
+  @ApiResponse({ status: 201, description: 'Campaign created successfully', type: LoyaltyCampaignDto })
+  @ApiResponse({ status: 400, description: 'Bad request - Validation failed' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async createLoyaltyCampaign(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateLoyaltyCampaignDto,
@@ -1899,6 +1969,12 @@ export class CrmController implements OnModuleInit {
   @Patch('loyalty-campaigns/:campaignId')
   @Permissions('crm.loyalty.update_campaign')
   @ApiOperation({ summary: 'Update loyalty campaign' })
+  @ApiParam({ name: 'campaignId', type: 'string', format: 'uuid', description: 'Campaign ID' })
+  @ApiBody({ type: UpdateLoyaltyCampaignDto, description: 'Campaign updates' })
+  @ApiResponse({ status: 200, description: 'Campaign updated successfully', type: LoyaltyCampaignDto })
+  @ApiResponse({ status: 400, description: 'Bad request - Validation failed' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Campaign not found' })
   async updateLoyaltyCampaign(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('campaignId', ParseUUIDPipe) campaignId: string,
@@ -1920,7 +1996,12 @@ export class CrmController implements OnModuleInit {
   @Patch('loyalty-campaigns/:campaignId/:action')
   @Permissions('crm.loyalty.manage_campaign_status')
   @ApiOperation({ summary: 'Manage loyalty campaign status' })
-  @ApiParam({ name: 'action', enum: ['start', 'pause', 'stop'] })
+  @ApiParam({ name: 'campaignId', type: 'string', format: 'uuid', description: 'Campaign ID' })
+  @ApiParam({ name: 'action', enum: ['start', 'pause', 'stop'], description: 'Action to perform' })
+  @ApiResponse({ status: 200, description: 'Campaign status updated successfully', type: LoyaltyCampaignDto })
+  @ApiResponse({ status: 400, description: 'Bad request - Invalid action or state' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Campaign not found' })
   async manageLoyaltyCampaignStatus(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('campaignId', ParseUUIDPipe) campaignId: string,
@@ -1945,6 +2026,13 @@ export class CrmController implements OnModuleInit {
   @ApiQuery({ name: 'startDate', required: false })
   @ApiQuery({ name: 'endDate', required: false })
   @ApiQuery({ name: 'programId', required: false })
+  @ApiResponse({
+    status: 200,
+    description: 'Loyalty analytics retrieved successfully',
+    type: LoyaltyAnalyticsDto,
+  })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getLoyaltyAnalytics(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('startDate') startDate?: string,
@@ -1963,6 +2051,90 @@ export class CrmController implements OnModuleInit {
       }),
     );
     return handleNatsResponse(result, 'Error getting loyalty analytics', HttpStatus.BAD_REQUEST);
+  }
+
+  @Get('loyalty-programs/:programId/analytics/tier-distribution')
+  @Permissions('crm.loyalty.read_analytics')
+  @ApiOperation({ summary: 'Get tier distribution for a specific loyalty program' })
+  @ApiResponse({
+    status: 200,
+    description: 'Tier distribution retrieved successfully',
+    type: [TierDistributionDto],
+  })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getTierDistribution(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('programId') programId: string,
+  ) {
+    const result = await firstValueFrom(
+      this.client.send<
+        NatsResponse<TierDistributionDto[]>,
+        { tenantId: string; programId: string }
+      >('crm.loyalty.tier_distribution', {
+        tenantId,
+        programId,
+      }),
+    );
+    return handleNatsResponse(result, 'Error getting tier distribution', HttpStatus.BAD_REQUEST);
+  }
+
+  @Get('loyalty-programs/:programId/analytics/recent-tier-changes')
+  @Permissions('crm.loyalty.read_analytics')
+  @ApiOperation({ summary: 'Get recent tier changes for a loyalty program' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of results to return (default: 10)' })
+  @ApiResponse({
+    status: 200,
+    description: 'Recent tier changes retrieved successfully',
+    type: [RecentTierChangeDto],
+  })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getRecentTierChanges(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('programId') programId: string,
+    @Query('limit') limit?: number,
+  ) {
+    const result = await firstValueFrom(
+      this.client.send<
+        NatsResponse<RecentTierChangeDto[]>,
+        { tenantId: string; programId: string; limit?: number }
+      >('crm.loyalty.tier_changes', {
+        tenantId,
+        programId,
+        limit: limit || 10,
+      }),
+    );
+    return handleNatsResponse(result, 'Error getting recent tier changes', HttpStatus.BAD_REQUEST);
+  }
+
+  @Get('loyalty-programs/:programId/analytics/near-advancement')
+  @Permissions('crm.loyalty.read_analytics')
+  @ApiOperation({ summary: 'Get members near tier advancement' })
+  @ApiQuery({ name: 'threshold', required: false, type: Number, description: 'Progress threshold percentage (default: 90)' })
+  @ApiResponse({
+    status: 200,
+    description: 'Members near advancement retrieved successfully',
+    type: [MemberNearAdvancementDto],
+  })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getMembersNearAdvancement(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('programId') programId: string,
+    @Query('threshold') threshold?: number,
+  ) {
+    const result = await firstValueFrom(
+      this.client.send<
+        NatsResponse<MemberNearAdvancementDto[]>,
+        { tenantId: string; programId: string; threshold?: number }
+      >('crm.loyalty.near_advancement', {
+        tenantId,
+        programId,
+        threshold: threshold || 90,
+      }),
+    );
+    return handleNatsResponse(result, 'Error getting members near advancement', HttpStatus.BAD_REQUEST);
   }
 
   @Get('points-expiration')

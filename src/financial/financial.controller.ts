@@ -61,6 +61,8 @@ import {
   CreateFinancialServiceBookingResponseDto,
   FinancialServiceBookingListResponseDto,
   ServiceBookingResponseDto,
+  DeleteServiceSuccessDto,
+  DeleteServiceBookingSuccessDto,
 } from './dto/financial-response.dto';
 import {
   CreateFinancialInvoiceDto,
@@ -595,7 +597,7 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Service ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 204, description: 'Service deleted successfully', type: DeleteInvoiceResponseDto })
+  @ApiResponse({ status: 204, description: 'Service deleted successfully', type: DeleteServiceSuccessDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.DELETE)
   async deleteAdditionalService(
@@ -719,7 +721,7 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Booking ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 204, description: 'Service booking deleted successfully', type: DeleteInvoiceResponseDto })
+  @ApiResponse({ status: 204, description: 'Service booking deleted successfully', type: DeleteServiceBookingSuccessDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.DELETE)
   async deleteServiceBooking(

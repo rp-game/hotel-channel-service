@@ -281,3 +281,13 @@ export class CreateOfflinePaymentDto {
   @IsUUID()
   receivedBy?: string;
 }
+
+export class RefundTransactionDto {
+  @ApiProperty({ description: 'Refund amount' })
+  @IsString()
+  amount: string;
+
+  @ApiProperty({ description: 'Reason for refund' })
+  @IsString()
+  reason: string;
+}

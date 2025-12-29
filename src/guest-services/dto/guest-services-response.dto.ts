@@ -68,12 +68,7 @@ export class AmenityRequestDto {
   completedAt?: string;
 }
 
-export class CreateAmenityRequestResponseDto {
-  @ApiProperty({ type: AmenityRequestDto, description: 'Created amenity request data' })
-  data: AmenityRequestDto;
-}
-
-export class AmenityRequestListResponseDto {
+export class AmenityRequestListDataDto {
   @ApiProperty({ type: [AmenityRequestDto], description: 'List of amenity requests' })
   data: AmenityRequestDto[];
 
@@ -84,26 +79,6 @@ export class AmenityRequestListResponseDto {
     total: number;
     totalPages: number;
   };
-}
-
-export class UpdateAmenityRequestResponseDto {
-  @ApiProperty({ type: AmenityRequestDto, description: 'Updated amenity request data' })
-  data: AmenityRequestDto;
-}
-
-export class AssignAmenityRequestResponseDto {
-  @ApiProperty({ type: AmenityRequestDto, description: 'Updated amenity request with assignment' })
-  data: AmenityRequestDto;
-}
-
-export class CompleteAmenityRequestResponseDto {
-  @ApiProperty({ type: AmenityRequestDto, description: 'Completed amenity request data' })
-  data: AmenityRequestDto;
-}
-
-export class CancelAmenityRequestResponseDto {
-  @ApiProperty({ type: AmenityRequestDto, description: 'Cancelled amenity request data' })
-  data: AmenityRequestDto;
 }
 
 export class FeasibilityAssessmentResponseDto {
@@ -183,10 +158,6 @@ export class AmenityRequestStatsResponseDto {
   }>;
 }
 
-export class GetAmenityRequestStatsResponseDto {
-  @ApiProperty({ type: AmenityRequestStatsResponseDto, description: 'Amenity request statistics data' })
-  data: AmenityRequestStatsResponseDto;
-}
 
 export class SpecialRequestCategoryDetailDto {
   @ApiProperty({ description: 'Display name for the category' })
@@ -307,12 +278,21 @@ export class CreateBookingServiceResponseDto {
   data: BookingServiceDto;
 }
 
-export class BookingServiceListResponseDto {
+export class BookingServiceListDataDto {
   @ApiProperty({ type: [BookingServiceDto], description: 'List of services' })
   data: BookingServiceDto[];
 
   @ApiProperty({ description: 'Total count' })
-  totalCount?: number;
+  total: number;
+
+  @ApiProperty({ description: 'Current page number' })
+  page: number;
+
+  @ApiProperty({ description: 'Items per page' })
+  limit: number;
+
+  @ApiProperty({ description: 'Total pages' })
+  totalPages: number;
 }
 
 export class UpdateBookingServiceResponseDto {
@@ -379,74 +359,21 @@ export class ServiceBookingDto {
   updatedAt: string;
 }
 
-export class CreateGuestServiceBookingResponseDto {
-  @ApiProperty({ description: 'Success status' })
-  success: boolean;
-
-  @ApiProperty({ description: 'Response message', required: false })
-  message?: string;
-
-  @ApiProperty({ type: ServiceBookingDto, description: 'Created service booking data' })
-  data: ServiceBookingDto;
-}
-
-export class GuestServiceBookingListResponseDto {
-  @ApiProperty({ description: 'Success status' })
-  success: boolean;
-
-  @ApiProperty({ description: 'Response message', required: false })
-  message?: string;
-
+export class ServiceBookingListDataDto {
   @ApiProperty({ type: [ServiceBookingDto], description: 'List of service bookings' })
   data: ServiceBookingDto[];
 
   @ApiProperty({ description: 'Total count' })
-  total?: number;
-
-  @ApiProperty({ description: 'Total count' })
-  totalCount?: number;
+  total: number;
 
   @ApiProperty({ description: 'Current page number' })
-  page?: number;
+  page: number;
 
   @ApiProperty({ description: 'Items per page' })
-  limit?: number;
+  limit: number;
 
   @ApiProperty({ description: 'Total pages' })
-  totalPages?: number;
-}
-
-export class UpdateServiceBookingResponseDto {
-  @ApiProperty({ description: 'Success status' })
-  success: boolean;
-
-  @ApiProperty({ description: 'Response message', required: false })
-  message?: string;
-
-  @ApiProperty({ type: ServiceBookingDto, description: 'Updated service booking data' })
-  data: ServiceBookingDto;
-}
-
-export class UpdateServiceBookingStatusResponseDto {
-  @ApiProperty({ description: 'Success status' })
-  success: boolean;
-
-  @ApiProperty({ description: 'Response message' })
-  message?: string;
-
-  @ApiProperty({ type: ServiceBookingDto, description: 'Updated service booking data with new status' })
-  data: ServiceBookingDto;
-}
-
-export class CancelServiceBookingResponseDto {
-  @ApiProperty({ description: 'Success status' })
-  success: boolean;
-
-  @ApiProperty({ description: 'Response message' })
-  message?: string;
-
-  @ApiProperty({ type: ServiceBookingDto, description: 'Cancelled service booking data with updated status' })
-  data: ServiceBookingDto;
+  totalPages: number;
 }
 
 export class DeleteServiceBookingResponseDto {
@@ -557,23 +484,11 @@ export class ServiceStatsDataDto {
   @ApiProperty({ description: 'Number of active services' })
   activeServices: number;
 
-  @ApiProperty({ description: 'Number of inactive services' })
-  inactiveServices: number;
+  @ApiProperty({ description: 'Services count by category' })
+  servicesByCategory: any[];
 
-  @ApiProperty({ description: 'Services count by category', type: 'object', additionalProperties: true })
-  servicesByCategory: Record<string, number>;
-
-  @ApiProperty({ description: 'Total number of bookings' })
-  totalBookings: number;
-
-  @ApiProperty({ description: 'Total revenue generated' })
-  totalRevenue: number;
-
-  @ApiProperty({ description: 'Average booking value' })
-  averageBookingValue: number;
-
-  @ApiProperty({ type: [TopServiceDto], description: 'Top performing services' })
-  topServices: TopServiceDto[];
+  @ApiProperty({ description: 'Average price' })
+  averagePrice: number;
 }
 
 export class GuestServiceStatsResponseDto {
@@ -624,39 +539,23 @@ export class ServiceBookingStatsDataDto {
   @ApiProperty({ description: 'Number of confirmed bookings' })
   confirmedBookings: number;
 
-  @ApiProperty({ description: 'Number of cancelled bookings' })
-  cancelledBookings: number;
-
   @ApiProperty({ description: 'Number of completed bookings' })
   completedBookings: number;
 
-  @ApiProperty({ description: 'Number of no-show bookings' })
-  noShowBookings: number;
+  @ApiProperty({ description: 'Number of cancelled bookings' })
+  cancelledBookings: number;
 
   @ApiProperty({ description: 'Total revenue from bookings' })
   totalRevenue: number;
 
-  @ApiProperty({ description: 'Average booking value' })
-  averageBookingValue: number;
+  @ApiProperty({ description: 'Average rating' })
+  averageRating: number;
 
-  @ApiProperty({ description: 'Cancellation rate percentage' })
-  cancellationRate: number;
+  @ApiProperty({ description: 'Bookings by status' })
+  bookingsByStatus: any[];
 
-  @ApiProperty({ description: 'No-show rate percentage' })
-  noShowRate: number;
-
-  @ApiProperty({ description: 'Most popular service types', type: 'object', additionalProperties: true })
-  popularServices: Record<string, number>;
-
-  @ApiProperty({ description: 'Daily revenue trends', type: 'array' })
-  dailyTrends: Array<{
-    date: string;
-    bookings: number;
-    revenue: number;
-  }>;
-
-  @ApiProperty({ description: 'Peak booking hours', type: 'object', additionalProperties: true })
-  peakHours: Record<string, number>;
+  @ApiProperty({ description: 'Bookings by service' })
+  bookingsByService: any[];
 }
 
 export class ServiceBookingStatsResponseDto {

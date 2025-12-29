@@ -64,23 +64,15 @@ import {
   UpdateGuestServiceDto
 } from './dto/guest-services-request.dto';
 import {
-  CreateAmenityRequestResponseDto,
-  AmenityRequestListResponseDto,
-  UpdateAmenityRequestResponseDto,
-  AssignAmenityRequestResponseDto,
-  CompleteAmenityRequestResponseDto,
-  CancelAmenityRequestResponseDto,
+  AmenityRequestListDataDto,
   FeasibilityAssessmentResponseDto,
   QualityCheckResponseDto,
   GuestApprovalResponseDto,
   DepartmentCoordinationResponseDto,
-  GetAmenityRequestStatsResponseDto,
+  AmenityRequestStatsResponseDto,
   CreateBookingServiceResponseDto,
-  BookingServiceListResponseDto,
+  BookingServiceListDataDto,
   UpdateBookingServiceResponseDto,
-  CreateGuestServiceBookingResponseDto,
-  GuestServiceBookingListResponseDto,
-  UpdateServiceBookingResponseDto,
   CreateGuestServiceResponseDto,
   GuestServiceListResponseDto,
   UpdateGuestServiceResponseDto,
@@ -88,14 +80,15 @@ import {
   GetServiceByIdResponseDto,
   UpdateServiceResponseDto,
   DeleteServiceResponseDto,
-  ServiceBookingStatsResponseDto,
+  ServiceBookingStatsDataDto,
   ServiceBookingByIdResponseDto,
   AmenityRequestDto,
   SpecialRequestCategoriesResponseDto,
-  UpdateServiceBookingStatusResponseDto,
-  CancelServiceBookingResponseDto,
   DeleteServiceBookingResponseDto,
-  DeleteGuestServiceResponseDto
+  DeleteGuestServiceResponseDto,
+  ServiceStatsDataDto,
+  ServiceBookingDto,
+  ServiceBookingListDataDto
 } from './dto/guest-services-response.dto';
 
 @ApiTags('Guest Services')
@@ -110,25 +103,25 @@ export class GuestServicesController {
   // Amenity Requests endpoints
   @Get('amenity-requests')
   @ApiOperation({ summary: 'Get amenity requests with filtering' })
-  @ApiResponse({ status: 200, description: 'List of amenity requests retrieved successfully', type: AmenityRequestListResponseDto })
-  async getAmenityRequests(@Query() query: GetAmenityRequestsQueryDto) {
+  @ApiResponse({ status: 200, description: 'List of amenity requests retrieved successfully', type: AmenityRequestListDataDto })
+  async getAmenityRequests(@Query() query: GetAmenityRequestsQueryDto): Promise<AmenityRequestListDataDto> {
     this.logger.log(`Getting amenity requests with filters: ${JSON.stringify(query)}`);
     const response = await firstValueFrom(this.guestServicesService.getAmenityRequests(query));
-    return handleNatsResponse(response, 'Failed to get amenity requests', HttpStatus.INTERNAL_SERVER_ERROR);
+    return handleNatsResponse(response, 'Failed to get amenity requests', HttpStatus.INTERNAL_SERVER_ERROR) as any;
   }
 
   @Get('amenity-requests/stats')
   @ApiOperation({ summary: 'Get amenity request statistics' })
-  @ApiResponse({ status: 200, description: 'Amenity request statistics retrieved successfully', type: GetAmenityRequestStatsResponseDto })
+  @ApiResponse({ status: 200, description: 'Amenity request statistics retrieved successfully', type: AmenityRequestStatsResponseDto })
   async getAmenityRequestStats(
     @Query() query: BaseGuestServicesQueryDto,
-  ): Promise<GetAmenityRequestStatsResponseDto> {
+  ): Promise<AmenityRequestStatsResponseDto> {
     this.logger.log(`Getting amenity request stats for tenant: ${query.tenantId}, hotel: ${query.hotelId}`);
     const response = await firstValueFrom(this.guestServicesService.getAmenityRequestStats(query.tenantId!, query.hotelId!));
     const rawData = handleNatsResponse(response, 'Failed to get amenity request stats', HttpStatus.INTERNAL_SERVER_ERROR) as any;
     
     // Ensure data has all required properties with defaults
-    const data = {
+    return {
       total: rawData?.total || 0,
       byStatus: rawData?.byStatus || {
         PENDING: 0,
@@ -146,8 +139,6 @@ export class GuestServicesController {
       byAmenityType: rawData?.byAmenityType || {},
       ...rawData
     };
-    
-    return { data };
   }
 
   @Get('amenity-requests/:id')
@@ -177,17 +168,17 @@ export class GuestServicesController {
 
   @Post('amenity-requests')
   @ApiOperation({ summary: 'Create a new amenity request' })
-  @ApiResponse({ status: 201, description: 'Amenity request created successfully', type: CreateAmenityRequestResponseDto })
+  @ApiResponse({ status: 201, description: 'Amenity request created successfully', type: AmenityRequestDto })
   @ApiBody({ type: CreateAmenityRequestDto })
-  async createAmenityRequest(@Body() createDto: CreateAmenityRequestDto) {
+  async createAmenityRequest(@Body() createDto: CreateAmenityRequestDto): Promise<AmenityRequestDto> {
     this.logger.log(`Creating amenity request for tenant: ${createDto.tenantId}`);
     const response = await firstValueFrom(this.guestServicesService.createAmenityRequest(createDto));
-    return handleNatsResponse(response, 'Failed to create amenity request', HttpStatus.BAD_REQUEST);
+    return handleNatsResponse(response, 'Failed to create amenity request', HttpStatus.BAD_REQUEST) as any;
   }
 
   @Patch('amenity-requests/:id')
   @ApiOperation({ summary: 'Update an amenity request' })
-  @ApiResponse({ status: 200, description: 'Amenity request updated successfully', type: UpdateAmenityRequestResponseDto })
+  @ApiResponse({ status: 200, description: 'Amenity request updated successfully', type: AmenityRequestDto })
   @ApiParam({ name: 'id', description: 'Amenity request ID' })
   @ApiBody({ type: UpdateAmenityRequestDto })
   async updateAmenityRequest(
@@ -195,10 +186,10 @@ export class GuestServicesController {
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
     @Body() updateDto: UpdateAmenityRequestDto,
-  ) {
+  ): Promise<AmenityRequestDto> {
     this.logger.log(`Updating amenity request ${id} for tenant: ${tenantId}`);
     const response = await firstValueFrom(this.guestServicesService.updateAmenityRequest(id, tenantId, hotelId, updateDto));
-    return handleNatsResponse(response, 'Failed to update amenity request', HttpStatus.BAD_REQUEST);
+    return handleNatsResponse(response, 'Failed to update amenity request', HttpStatus.BAD_REQUEST) as any;
   }
 
   @Delete('amenity-requests/:id')
@@ -467,62 +458,20 @@ export class GuestServicesController {
   @ApiResponse({
     status: 200,
     description: 'Booking services retrieved successfully',
-    type: BookingServiceListResponseDto,
-    schema: {
-      example: {
-        success: true,
-        data: [
-          {
-            id: '550e8400-e29b-41d4-a716-446655440003',
-            tenantId: '550e8400-e29b-41d4-a716-446655440001',
-            hotelId: '550e8400-e29b-41d4-a716-446655440002',
-            serviceName: 'Premium Spa Treatment',
-            description: 'Full body massage with aromatherapy',
-            category: 'SPA',
-            basePrice: 150.00,
-            duration: 90,
-            maxCapacity: 2,
-            isActive: true,
-            operatingHours: '09:00-18:00',
-            createdAt: '2024-01-15T10:00:00Z',
-            updatedAt: '2024-01-15T10:00:00Z'
-          }
-        ],
-        totalCount: 25
-      }
-    }
+    type: BookingServiceListDataDto
   })
   @ApiResponse({
     status: 400,
-    description: 'Invalid request parameters',
-    schema: {
-      example: {
-        success: false,
-        message: 'Validation failed',
-        errors: ['tenantId must be a valid UUID', 'page must be a positive number']
-      }
-    }
+    description: 'Invalid request parameters'
   })
   @ApiResponse({
     status: 500,
-    description: 'Internal server error',
-    schema: {
-      example: {
-        success: false,
-        message: 'Failed to get services'
-      }
-    }
+    description: 'Internal server error'
   })
-  async getServices(@Query() query: GetServicesQueryDto): Promise<BookingServiceListResponseDto> {
+  async getServices(@Query() query: GetServicesQueryDto): Promise<BookingServiceListDataDto> {
     this.logger.log(`Getting services with filters: ${JSON.stringify(query)}`);
     const response = await this.guestServicesService.getServices(query);
-    const data = handleNatsResponse(response, 'Failed to get services', HttpStatus.INTERNAL_SERVER_ERROR);
-    
-    return {
-      success: true,
-      message: 'Services retrieved successfully',
-      data: data
-    } as BookingServiceListResponseDto;
+    return handleNatsResponse(response, 'Failed to get services', HttpStatus.INTERNAL_SERVER_ERROR) as BookingServiceListDataDto;
   }
 
   @Get('booking-services/stats')
@@ -548,77 +497,22 @@ export class GuestServicesController {
   @ApiResponse({
     status: 200,
     description: 'Service statistics retrieved successfully',
-    type: GuestServiceStatsResponseDto,
-    schema: {
-      example: {
-        success: true,
-        message: 'Service statistics retrieved successfully',
-        data: {
-          totalServices: 25,
-          activeServices: 22,
-          inactiveServices: 3,
-          servicesByCategory: {
-            'SPA': 8,
-            'RESTAURANT': 6,
-            'TRANSPORTATION': 4,
-            'ENTERTAINMENT': 3,
-            'BUSINESS': 2,
-            'OTHER': 2
-          },
-          totalBookings: 1250,
-          totalRevenue: 187500.00,
-          averageBookingValue: 150.00,
-          topServices: [
-            {
-              serviceId: '550e8400-e29b-41d4-a716-446655440003',
-              serviceName: 'Premium Spa Treatment',
-              bookingCount: 180,
-              revenue: 27000.00
-            },
-            {
-              serviceId: '550e8400-e29b-41d4-a716-446655440004',
-              serviceName: 'Airport Transfer',
-              bookingCount: 165,
-              revenue: 12375.00
-            }
-          ]
-        }
-      }
-    }
+    type: ServiceStatsDataDto
   })
   @ApiResponse({
     status: 400,
-    description: 'Invalid request parameters',
-    schema: {
-      example: {
-        success: false,
-        message: 'Validation failed',
-        errors: ['tenantId must be a valid UUID', 'hotelId must be a valid UUID']
-      }
-    }
+    description: 'Invalid request parameters'
   })
   @ApiResponse({
     status: 500,
-    description: 'Internal server error',
-    schema: {
-      example: {
-        success: false,
-        message: 'Failed to get service stats'
-      }
-    }
+    description: 'Internal server error'
   })
   async getServiceStats(
     @Query() queryDto: GetServiceStatsQueryDto
-  ): Promise<GuestServiceStatsResponseDto> {
+  ): Promise<ServiceStatsDataDto> {
     this.logger.log(`Getting service stats for tenant: ${queryDto.tenantId}, hotel: ${queryDto.hotelId}`);
     const response = await this.guestServicesService.getServiceStats(queryDto.tenantId, queryDto.hotelId);
-    const data = handleNatsResponse(response, 'Failed to get service stats', HttpStatus.INTERNAL_SERVER_ERROR);
-    
-    return {
-      success: true,
-      message: 'Service statistics retrieved successfully',
-      data: data
-    } as GuestServiceStatsResponseDto;
+    return handleNatsResponse(response, 'Failed to get service stats', HttpStatus.INTERNAL_SERVER_ERROR) as ServiceStatsDataDto;
   }
 
   @Get('booking-services/:id')
@@ -1038,46 +932,16 @@ export class GuestServicesController {
   @ApiResponse({
     status: 200,
     description: 'Service bookings retrieved successfully',
-    type: GuestServiceBookingListResponseDto,
-    schema: {
-      example: {
-        success: true,
-        data: [
-          {
-            id: '550e8400-e29b-41d4-a716-446655440010',
-            tenantId: '550e8400-e29b-41d4-a716-446655440001',
-            hotelId: '550e8400-e29b-41d4-a716-446655440002',
-            serviceId: '550e8400-e29b-41d4-a716-446655440003',
-            serviceName: 'Premium Spa Treatment',
-            guestId: '550e8400-e29b-41d4-a716-446655440005',
-            guestName: 'John Doe',
-            roomId: '550e8400-e29b-41d4-a716-446655440006',
-            roomNumber: '101',
-            bookingId: '550e8400-e29b-41d4-a716-446655440007',
-            bookingDateTime: '2024-01-25T14:00:00Z',
-            numberOfGuests: 2,
-            status: 'CONFIRMED',
-            totalPrice: 150.00,
-            specialRequests: 'Couples massage preferred',
-            createdAt: '2024-01-20T10:00:00Z',
-            updatedAt: '2024-01-20T10:00:00Z'
-          }
-        ],
-        total: 25,
-        page: 1,
-        limit: 10,
-        totalPages: 3
-      }
-    }
+    type: ServiceBookingListDataDto
   })
   @ApiResponse({
     status: 400,
     description: 'Invalid request parameters',
     schema: {
       example: {
-        success: false,
+        statusCode: 400,
         message: 'Validation failed',
-        errors: ['tenantId must be a valid UUID', 'page must be a positive number']
+        error: 'Bad Request'
       }
     }
   })
@@ -1086,12 +950,13 @@ export class GuestServicesController {
     description: 'Internal server error',
     schema: {
       example: {
-        success: false,
-        message: 'Failed to get service bookings'
+        statusCode: 500,
+        message: 'Failed to get service bookings',
+        error: 'Internal Server Error'
       }
     }
   })
-  async getServiceBookings(@Query() query: GetServiceBookingsQueryDto): Promise<GuestServiceBookingListResponseDto> {
+  async getServiceBookings(@Query() query: GetServiceBookingsQueryDto): Promise<ServiceBookingListDataDto> {
     this.logger.log(`Getting service bookings with filters: ${JSON.stringify(query)}`);
     const response = await this.guestServicesService.getServiceBookings(query);
     const result = handleNatsResponse(response, 'Failed to get service bookings', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -1102,7 +967,6 @@ export class GuestServicesController {
       updatedAt: booking.updatedAt instanceof Date ? booking.updatedAt.toISOString() : booking.updatedAt,
     })) : [];
     return {
-      success: true,
       data: serializedData,
       total: serializedData?.length || 0,
       page: query.page || 1,
@@ -1148,84 +1012,22 @@ export class GuestServicesController {
   @ApiResponse({
     status: 200,
     description: 'Booking statistics retrieved successfully',
-    type: ServiceBookingStatsResponseDto,
-    schema: {
-      example: {
-        success: true,
-        message: 'Booking statistics retrieved successfully',
-        data: {
-          totalBookings: 150,
-          confirmedBookings: 120,
-          cancelledBookings: 20,
-          completedBookings: 100,
-          noShowBookings: 10,
-          totalRevenue: 22500.00,
-          averageBookingValue: 150.00,
-          cancellationRate: 13.3,
-          noShowRate: 6.7,
-          popularServices: {
-            'SPA': 45,
-            'RESTAURANT': 35,
-            'TRANSPORTATION': 25,
-            'ENTERTAINMENT': 20,
-            'BUSINESS': 15,
-            'OTHER': 10
-          },
-          dailyTrends: [
-            {
-              date: '2024-01-01',
-              bookings: 8,
-              revenue: 1200.00
-            },
-            {
-              date: '2024-01-02',
-              bookings: 12,
-              revenue: 1800.00
-            }
-          ],
-          peakHours: {
-            '09:00': 15,
-            '14:00': 25,
-            '16:00': 20,
-            '19:00': 18
-          }
-        }
-      }
-    }
+    type: ServiceBookingStatsDataDto
   })
   @ApiResponse({
     status: 400,
-    description: 'Invalid request parameters',
-    schema: {
-      example: {
-        success: false,
-        message: 'Validation failed',
-        errors: ['tenantId must be a valid UUID', 'startDate must be a valid date']
-      }
-    }
+    description: 'Invalid request parameters'
   })
   @ApiResponse({
     status: 500,
-    description: 'Internal server error',
-    schema: {
-      example: {
-        success: false,
-        message: 'Failed to get service booking stats'
-      }
-    }
+    description: 'Internal server error'
   })
   async getServiceBookingStats(
     @Query() query: GetServiceBookingStatsQueryDto,
-  ): Promise<ServiceBookingStatsResponseDto> {
+  ): Promise<ServiceBookingStatsDataDto> {
     this.logger.log(`Getting service booking stats for tenant: ${query.tenantId}, hotel: ${query.hotelId}${query.startDate ? `, from: ${query.startDate}` : ''}${query.endDate ? `, to: ${query.endDate}` : ''}`);
     const response = await this.guestServicesService.getServiceBookingStats(query.tenantId, query.hotelId, query.startDate, query.endDate);
-    const data = handleNatsResponse(response, 'Failed to get service booking stats', HttpStatus.INTERNAL_SERVER_ERROR);
-    
-    return {
-      success: true,
-      message: 'Service booking statistics retrieved successfully',
-      data: data
-    } as ServiceBookingStatsResponseDto;
+    return handleNatsResponse(response, 'Failed to get service booking stats', HttpStatus.INTERNAL_SERVER_ERROR) as ServiceBookingStatsDataDto;
   }
 
   async getServiceBookingById(
@@ -1262,7 +1064,7 @@ export class GuestServicesController {
   @ApiResponse({
     status: 201,
     description: 'Service booking created successfully',
-    type: CreateGuestServiceBookingResponseDto
+    type: ServiceBookingDto
   })
   @ApiResponse({
     status: 400,
@@ -1270,9 +1072,9 @@ export class GuestServicesController {
     schema: {
       type: 'object',
       properties: {
-        success: { type: 'boolean', example: false },
+        statusCode: { type: 'number', example: 400 },
         message: { type: 'string', example: 'Validation failed' },
-        errors: { type: 'array', items: { type: 'string' } }
+        error: { type: 'string', example: 'Bad Request' }
       }
     }
   })
@@ -1282,8 +1084,9 @@ export class GuestServicesController {
     schema: {
       type: 'object',
       properties: {
-        success: { type: 'boolean', example: false },
-        message: { type: 'string', example: 'Service booking slot unavailable' }
+        statusCode: { type: 'number', example: 409 },
+        message: { type: 'string', example: 'Service booking slot unavailable' },
+        error: { type: 'string', example: 'Conflict' }
       }
     }
   })
@@ -1293,14 +1096,15 @@ export class GuestServicesController {
     schema: {
       type: 'object',
       properties: {
-        success: { type: 'boolean', example: false },
-        message: { type: 'string', example: 'Service booking creation failed' }
+        statusCode: { type: 'number', example: 500 },
+        message: { type: 'string', example: 'Service booking creation failed' },
+        error: { type: 'string', example: 'Internal Server Error' }
       }
     }
   })
   async createServiceBooking(
     @Body() createDto: CreateGuestServiceBookingDto
-  ): Promise<CreateGuestServiceBookingResponseDto> {
+  ): Promise<ServiceBookingDto> {
     try {
       this.logger.log(`Creating service booking for tenant: ${createDto.tenantId}, hotel: ${createDto.hotelId}, service: ${createDto.serviceId}`);
       
@@ -1318,15 +1122,10 @@ export class GuestServicesController {
       this.logger.log(`Service booking created successfully with ID: ${result.id}`);
       
       // Convert Date objects to strings for proper serialization
-      const serializedResult = {
+      return {
         ...result,
         createdAt: result.createdAt instanceof Date ? result.createdAt.toISOString() : result.createdAt,
         updatedAt: result.updatedAt instanceof Date ? result.updatedAt.toISOString() : result.updatedAt,
-      };
-      return {
-        success: true,
-        message: 'Service booking created successfully',
-        data: serializedResult
       };
     } catch (error) {
       this.logger.error(`Service booking creation failed: ${error.message}`, error.stack);
@@ -1334,30 +1133,20 @@ export class GuestServicesController {
       // Handle specific error types
       if (error.message.includes('unavailable') || error.message.includes('conflict')) {
         throw new HttpException(
-          {
-            success: false,
-            message: 'Service booking slot unavailable or conflicts with existing booking'
-          },
+          'Service booking slot unavailable or conflicts with existing booking',
           HttpStatus.CONFLICT
         );
       }
       
       if (error.message.includes('validation') || error.message.includes('invalid')) {
         throw new HttpException(
-          {
-            success: false,
-            message: 'Invalid booking data provided',
-            errors: [error.message]
-          },
+          'Invalid booking data provided',
           HttpStatus.BAD_REQUEST
         );
       }
       
       throw new HttpException(
-        {
-          success: false,
-          message: 'Service booking creation failed'
-        },
+        'Service booking creation failed',
         HttpStatus.INTERNAL_SERVER_ERROR
       );
     }
@@ -1390,7 +1179,7 @@ export class GuestServicesController {
   @ApiResponse({
     status: 200,
     description: 'Service booking updated successfully',
-    type: UpdateServiceBookingResponseDto
+    type: ServiceBookingDto
   })
   @ApiResponse({
     status: 400,
@@ -1398,9 +1187,9 @@ export class GuestServicesController {
     schema: {
       type: 'object',
       properties: {
-        success: { type: 'boolean', example: false },
+        statusCode: { type: 'number', example: 400 },
         message: { type: 'string', example: 'Invalid update data provided' },
-        errors: { type: 'array', items: { type: 'string' } }
+        error: { type: 'string', example: 'Bad Request' }
       }
     }
   })
@@ -1410,8 +1199,9 @@ export class GuestServicesController {
     schema: {
       type: 'object',
       properties: {
-        success: { type: 'boolean', example: false },
-        message: { type: 'string', example: 'Service booking not found' }
+        statusCode: { type: 'number', example: 404 },
+        message: { type: 'string', example: 'Service booking not found' },
+        error: { type: 'string', example: 'Not Found' }
       }
     }
   })
@@ -1421,8 +1211,9 @@ export class GuestServicesController {
     schema: {
       type: 'object',
       properties: {
-        success: { type: 'boolean', example: false },
-        message: { type: 'string', example: 'Booking update conflicts with availability' }
+        statusCode: { type: 'number', example: 409 },
+        message: { type: 'string', example: 'Booking update conflicts with availability' },
+        error: { type: 'string', example: 'Conflict' }
       }
     }
   })
@@ -1432,8 +1223,9 @@ export class GuestServicesController {
     schema: {
       type: 'object',
       properties: {
-        success: { type: 'boolean', example: false },
-        message: { type: 'string', example: 'Service booking update failed' }
+        statusCode: { type: 'number', example: 500 },
+        message: { type: 'string', example: 'Service booking update failed' },
+        error: { type: 'string', example: 'Internal Server Error' }
       }
     }
   })
@@ -1442,17 +1234,13 @@ export class GuestServicesController {
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
     @Body() updateData: UpdateBookingServiceDto,
-  ): Promise<UpdateServiceBookingResponseDto> {
+  ): Promise<ServiceBookingDto> {
     try {
       // Input validation
       if (!id || !tenantId || !hotelId) {
         this.logger.warn(`Missing required parameters for booking update: ${JSON.stringify({ id: !!id, tenantId: !!tenantId, hotelId: !!hotelId })}`);
         throw new HttpException(
-          {
-            success: false,
-            message: 'Missing required parameters: id, tenantId, and hotelId are required',
-            errors: ['Invalid request parameters']
-          },
+          'Missing required parameters: id, tenantId, and hotelId are required',
           HttpStatus.BAD_REQUEST
         );
       }
@@ -1462,11 +1250,7 @@ export class GuestServicesController {
       if (updateFields.length === 0) {
         this.logger.warn(`No update fields provided for booking ${id}`);
         throw new HttpException(
-          {
-            success: false,
-            message: 'No update fields provided',
-            errors: ['At least one field must be provided for update']
-          },
+          'No update fields provided',
           HttpStatus.BAD_REQUEST
         );
       }
@@ -1480,15 +1264,10 @@ export class GuestServicesController {
       this.logger.log(`Service booking ${id} updated successfully`);
       
       // Convert Date objects to strings for proper serialization
-      const serializedResult = {
+      return {
         ...result,
         createdAt: result.createdAt instanceof Date ? result.createdAt.toISOString() : result.createdAt,
         updatedAt: result.updatedAt instanceof Date ? result.updatedAt.toISOString() : result.updatedAt,
-      };
-      return {
-        success: true,
-        message: 'Service booking updated successfully',
-        data: serializedResult
       };
     } catch (error) {
       this.logger.error(`Service booking update failed for ID ${id}: ${error.message}`, error.stack);
@@ -1496,31 +1275,21 @@ export class GuestServicesController {
       // Handle specific error types
       if (error.message.includes('not found') || error.message.includes('does not exist')) {
         throw new HttpException(
-          {
-            success: false,
-            message: 'Service booking not found'
-          },
+          'Service booking not found',
           HttpStatus.NOT_FOUND
         );
       }
       
       if (error.message.includes('unavailable') || error.message.includes('conflict')) {
         throw new HttpException(
-          {
-            success: false,
-            message: 'Booking update conflicts with availability or existing bookings'
-          },
+          'Booking update conflicts with availability or existing bookings',
           HttpStatus.CONFLICT
         );
       }
       
       if (error.message.includes('validation') || error.message.includes('invalid')) {
         throw new HttpException(
-          {
-            success: false,
-            message: 'Invalid update data provided',
-            errors: [error.message]
-          },
+          'Invalid update data provided',
           HttpStatus.BAD_REQUEST
         );
       }
@@ -1531,10 +1300,7 @@ export class GuestServicesController {
       }
       
       throw new HttpException(
-        {
-          success: false,
-          message: 'Service booking update failed'
-        },
+        'Service booking update failed',
         HttpStatus.INTERNAL_SERVER_ERROR
       );
     }
@@ -1577,7 +1343,7 @@ export class GuestServicesController {
   @ApiResponse({
     status: 200,
     description: 'Service booking status updated successfully',
-    type: UpdateServiceBookingStatusResponseDto
+    type: ServiceBookingDto
   })
   @ApiResponse({
     status: 400,
@@ -1585,9 +1351,9 @@ export class GuestServicesController {
     schema: {
       type: 'object',
       properties: {
-        success: { type: 'boolean', example: false },
+        statusCode: { type: 'number', example: 400 },
         message: { type: 'string', example: 'Invalid status transition' },
-        errors: { type: 'array', items: { type: 'string' } }
+        error: { type: 'string', example: 'Bad Request' }
       }
     }
   })
@@ -1597,8 +1363,9 @@ export class GuestServicesController {
     schema: {
       type: 'object',
       properties: {
-        success: { type: 'boolean', example: false },
-        message: { type: 'string', example: 'Service booking not found' }
+        statusCode: { type: 'number', example: 404 },
+        message: { type: 'string', example: 'Service booking not found' },
+        error: { type: 'string', example: 'Not Found' }
       }
     }
   })
@@ -1608,8 +1375,9 @@ export class GuestServicesController {
     schema: {
       type: 'object',
       properties: {
-        success: { type: 'boolean', example: false },
-        message: { type: 'string', example: 'Cannot transition from COMPLETED to PENDING' }
+        statusCode: { type: 'number', example: 409 },
+        message: { type: 'string', example: 'Cannot transition from COMPLETED to PENDING' },
+        error: { type: 'string', example: 'Conflict' }
       }
     }
   })
@@ -1619,8 +1387,9 @@ export class GuestServicesController {
     schema: {
       type: 'object',
       properties: {
-        success: { type: 'boolean', example: false },
-        message: { type: 'string', example: 'Service booking status update failed' }
+        statusCode: { type: 'number', example: 500 },
+        message: { type: 'string', example: 'Service booking status update failed' },
+        error: { type: 'string', example: 'Internal Server Error' }
       }
     }
   })
@@ -1629,17 +1398,13 @@ export class GuestServicesController {
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
     @Body() body: { status: string },
-  ): Promise<UpdateServiceBookingStatusResponseDto> {
+  ): Promise<ServiceBookingDto> {
     try {
       // Input validation
       if (!id || !tenantId || !hotelId) {
         this.logger.warn(`Missing required parameters for status update: ${JSON.stringify({ id: !!id, tenantId: !!tenantId, hotelId: !!hotelId })}`);
         throw new HttpException(
-          {
-            success: false,
-            message: 'Missing required parameters: id, tenantId, and hotelId are required',
-            errors: ['Invalid request parameters']
-          },
+          'Missing required parameters: id, tenantId, and hotelId are required',
           HttpStatus.BAD_REQUEST
         );
       }
@@ -1649,11 +1414,7 @@ export class GuestServicesController {
       if (!body.status || !validStatuses.includes(body.status)) {
         this.logger.warn(`Invalid status value: ${body.status}`);
         throw new HttpException(
-          {
-            success: false,
-            message: 'Invalid status value',
-            errors: [`Status must be one of: ${validStatuses.join(', ')}`]
-          },
+          `Invalid status value. Status must be one of: ${validStatuses.join(', ')}`,
           HttpStatus.BAD_REQUEST
         );
       }
@@ -1666,16 +1427,10 @@ export class GuestServicesController {
       this.logger.log(`Service booking ${id} status updated successfully to ${body.status}`);
       
       // Convert Date objects to strings for proper serialization
-      const result = {
+      return {
         ...rawResult,
         createdAt: rawResult.createdAt instanceof Date ? rawResult.createdAt.toISOString() : rawResult.createdAt,
         updatedAt: rawResult.updatedAt instanceof Date ? rawResult.updatedAt.toISOString() : rawResult.updatedAt,
-      };
-      
-      return {
-        success: true,
-        message: `Service booking status updated to ${body.status}`,
-        data: result
       };
     } catch (error) {
       this.logger.error(`Service booking status update failed for ID ${id}: ${error.message}`, error.stack);
@@ -1683,31 +1438,21 @@ export class GuestServicesController {
       // Handle specific error types
       if (error.message.includes('not found') || error.message.includes('does not exist')) {
         throw new HttpException(
-          {
-            success: false,
-            message: 'Service booking not found'
-          },
+          'Service booking not found',
           HttpStatus.NOT_FOUND
         );
       }
       
       if (error.message.includes('transition') || error.message.includes('workflow') || error.message.includes('invalid status change')) {
         throw new HttpException(
-          {
-            success: false,
-            message: 'Invalid status transition - workflow validation failed'
-          },
+          'Invalid status transition - workflow validation failed',
           HttpStatus.CONFLICT
         );
       }
       
       if (error.message.includes('validation') || error.message.includes('invalid')) {
         throw new HttpException(
-          {
-            success: false,
-            message: 'Invalid status update data',
-            errors: [error.message]
-          },
+          'Invalid status update data',
           HttpStatus.BAD_REQUEST
         );
       }
@@ -1718,10 +1463,7 @@ export class GuestServicesController {
       }
       
       throw new HttpException(
-        {
-          success: false,
-          message: 'Service booking status update failed'
-        },
+        'Service booking status update failed',
         HttpStatus.INTERNAL_SERVER_ERROR
       );
     }
@@ -1764,7 +1506,7 @@ export class GuestServicesController {
   @ApiResponse({
     status: 200,
     description: 'Service booking cancelled successfully',
-    type: CancelServiceBookingResponseDto
+    type: ServiceBookingDto
   })
   @ApiResponse({
     status: 400,
@@ -1772,9 +1514,9 @@ export class GuestServicesController {
     schema: {
       type: 'object',
       properties: {
-        success: { type: 'boolean', example: false },
+        statusCode: { type: 'number', example: 400 },
         message: { type: 'string', example: 'Cancellation not allowed within 24 hours of booking' },
-        errors: { type: 'array', items: { type: 'string' } }
+        error: { type: 'string', example: 'Bad Request' }
       }
     }
   })
@@ -1784,8 +1526,9 @@ export class GuestServicesController {
     schema: {
       type: 'object',
       properties: {
-        success: { type: 'boolean', example: false },
-        message: { type: 'string', example: 'Service booking not found' }
+        statusCode: { type: 'number', example: 404 },
+        message: { type: 'string', example: 'Service booking not found' },
+        error: { type: 'string', example: 'Not Found' }
       }
     }
   })
@@ -1795,8 +1538,9 @@ export class GuestServicesController {
     schema: {
       type: 'object',
       properties: {
-        success: { type: 'boolean', example: false },
-        message: { type: 'string', example: 'Cannot cancel booking that is already completed' }
+        statusCode: { type: 'number', example: 409 },
+        message: { type: 'string', example: 'Cannot cancel booking that is already completed' },
+        error: { type: 'string', example: 'Conflict' }
       }
     }
   })
@@ -1806,8 +1550,9 @@ export class GuestServicesController {
     schema: {
       type: 'object',
       properties: {
-        success: { type: 'boolean', example: false },
-        message: { type: 'string', example: 'Service booking cancellation failed' }
+        statusCode: { type: 'number', example: 500 },
+        message: { type: 'string', example: 'Service booking cancellation failed' },
+        error: { type: 'string', example: 'Internal Server Error' }
       }
     }
   })
@@ -1816,17 +1561,13 @@ export class GuestServicesController {
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
     @Body() body: { reason?: string },
-  ): Promise<CancelServiceBookingResponseDto> {
+  ): Promise<ServiceBookingDto> {
     try {
       // Input validation
       if (!id || !tenantId || !hotelId) {
         this.logger.warn(`Missing required parameters for cancellation: ${JSON.stringify({ id: !!id, tenantId: !!tenantId, hotelId: !!hotelId })}`);
         throw new HttpException(
-          {
-            success: false,
-            message: 'Missing required parameters: id, tenantId, and hotelId are required',
-            errors: ['Invalid request parameters']
-          },
+          'Missing required parameters: id, tenantId, and hotelId are required',
           HttpStatus.BAD_REQUEST
         );
       }
@@ -1835,11 +1576,7 @@ export class GuestServicesController {
       if (body.reason && body.reason.length > 500) {
         this.logger.warn(`Cancellation reason too long: ${body.reason.length} characters`);
         throw new HttpException(
-          {
-            success: false,
-            message: 'Cancellation reason must be 500 characters or less',
-            errors: ['Reason too long']
-          },
+          'Cancellation reason must be 500 characters or less',
           HttpStatus.BAD_REQUEST
         );
       }
@@ -1852,16 +1589,10 @@ export class GuestServicesController {
       this.logger.log(`Service booking ${id} cancelled successfully`);
       
       // Convert Date objects to strings for proper serialization
-      const result = {
+      return {
         ...rawResult,
         createdAt: rawResult.createdAt instanceof Date ? rawResult.createdAt.toISOString() : rawResult.createdAt,
         updatedAt: rawResult.updatedAt instanceof Date ? rawResult.updatedAt.toISOString() : rawResult.updatedAt,
-      };
-      
-      return {
-        success: true,
-        message: 'Service booking cancelled successfully',
-        data: result
       };
     } catch (error) {
       this.logger.error(`Service booking cancellation failed for ID ${id}: ${error.message}`, error.stack);
@@ -1869,42 +1600,28 @@ export class GuestServicesController {
       // Handle specific error types
       if (error.message.includes('not found') || error.message.includes('does not exist')) {
         throw new HttpException(
-          {
-            success: false,
-            message: 'Service booking not found'
-          },
+          'Service booking not found',
           HttpStatus.NOT_FOUND
         );
       }
       
       if (error.message.includes('already cancelled') || error.message.includes('cannot cancel') || error.message.includes('completed')) {
         throw new HttpException(
-          {
-            success: false,
-            message: 'Cannot cancel booking in its current state'
-          },
+          'Cannot cancel booking in its current state',
           HttpStatus.CONFLICT
         );
       }
       
       if (error.message.includes('policy') || error.message.includes('deadline') || error.message.includes('not allowed')) {
         throw new HttpException(
-          {
-            success: false,
-            message: 'Cancellation not allowed due to policy restrictions',
-            errors: [error.message]
-          },
+          'Cancellation not allowed due to policy restrictions',
           HttpStatus.BAD_REQUEST
         );
       }
       
       if (error.message.includes('validation') || error.message.includes('invalid')) {
         throw new HttpException(
-          {
-            success: false,
-            message: 'Invalid cancellation request',
-            errors: [error.message]
-          },
+          'Invalid cancellation request',
           HttpStatus.BAD_REQUEST
         );
       }
@@ -1915,10 +1632,7 @@ export class GuestServicesController {
       }
       
       throw new HttpException(
-        {
-          success: false,
-          message: 'Service booking cancellation failed'
-        },
+        'Service booking cancellation failed',
         HttpStatus.INTERNAL_SERVER_ERROR
       );
     }
