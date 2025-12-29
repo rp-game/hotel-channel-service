@@ -12,6 +12,21 @@ export class HousekeepingOperationResponseDto {
   data?: any;
 }
 
+/**
+ * Simple operation result for POST endpoints that just need success/error
+ * Returns directly as response body (not wrapped)
+ */
+export class OperationResultDto {
+  @ApiProperty({ description: 'Operation success status' })
+  success: boolean;
+
+  @ApiProperty({ description: 'Operation result message' })
+  message: string;
+
+  @ApiPropertyOptional({ description: 'Additional operation data' })
+  data?: any;
+}
+
 // Amenity DTOs
 export class AmenityDto {
   @ApiProperty({ description: 'Amenity ID' })
@@ -154,34 +169,25 @@ export class CleaningTaskResponseDto {
 
 export class CleaningTaskStatsDto {
   @ApiProperty({ description: 'Total tasks count' })
-  totalTasks: number;
+  total: number;
 
   @ApiProperty({ description: 'Completed tasks count' })
-  completedTasks: number;
-
-  @ApiProperty({ description: 'Pending tasks count' })
-  pendingTasks: number;
+  completed: number;
 
   @ApiProperty({ description: 'In progress tasks count' })
-  inProgressTasks: number;
+  inProgress: number;
 
-  @ApiProperty({ description: 'Cancelled tasks count' })
-  cancelledTasks: number;
+  @ApiProperty({ description: 'Pending tasks count' })
+  pending: number;
 
-  @ApiProperty({ description: 'Average completion time in minutes' })
-  averageCompletionTime: number;
+  @ApiProperty({ description: 'Overdue tasks count' })
+  overdue: number;
 
-  @ApiProperty({ description: 'Average quality score' })
-  averageQualityScore: number;
+  @ApiProperty({ description: 'Task completion rate percentage (0-100)' })
+  completionRate: number;
 
-  @ApiProperty({ description: 'Tasks by priority breakdown' })
-  tasksByPriority: any;
-
-  @ApiProperty({ description: 'Tasks by type breakdown' })
-  tasksByType: any;
-
-  @ApiPropertyOptional({ description: 'Daily statistics' })
-  dailyStats?: any[];
+  @ApiProperty({ description: 'Average task duration in minutes' })
+  averageDuration: number;
 }
 
 // Staff DTOs
@@ -254,7 +260,49 @@ export class HousekeepingStaffResponseDto {
   message?: string;
 }
 
-// Automation Response DTOs
+// Automation Response DTOs - Last Run Times
+export class LastRunTimesDto {
+  @ApiProperty({ description: 'Last auto-assignment run time (ISO datetime)', nullable: true })
+  autoAssignment: string | null;
+
+  @ApiProperty({ description: 'Last task creation run time (ISO datetime)', nullable: true })
+  taskCreation: string | null;
+
+  @ApiProperty({ description: 'Last overdue processing run time (ISO datetime)', nullable: true })
+  overdueProcessing: string | null;
+}
+
+// Automation Response DTOs - Active Rules
+export class ActiveRulesDto {
+  @ApiProperty({ description: 'Checkout automation enabled' })
+  checkoutAutomation: boolean;
+
+  @ApiProperty({ description: 'Checkin automation enabled' })
+  checkinAutomation: boolean;
+
+  @ApiProperty({ description: 'Auto-assignment enabled' })
+  autoAssignment: boolean;
+
+  @ApiProperty({ description: 'Overdue monitoring enabled' })
+  overdueMonitoring: boolean;
+}
+
+// Automation Response DTOs - Statistics
+export class AutomationStatsDto {
+  @ApiProperty({ description: 'Tasks auto-assigned today' })
+  tasksAutoAssigned: number;
+
+  @ApiProperty({ description: 'Tasks auto-created today' })
+  tasksAutoCreated: number;
+
+  @ApiProperty({ description: 'Overdue tasks processed today' })
+  overdueTasksProcessed: number;
+
+  @ApiProperty({ description: 'Automation success rate percentage (0-100)' })
+  automationSuccessRate: number;
+}
+
+// Automation Status Response
 export class AutomationStatusDto {
   @ApiProperty({ description: 'Tenant ID' })
   tenantId: string;
@@ -262,23 +310,17 @@ export class AutomationStatusDto {
   @ApiProperty({ description: 'Hotel ID' })
   hotelId: string;
 
-  @ApiProperty({ description: 'Checkout automation enabled' })
-  checkoutAutomationEnabled: boolean;
+  @ApiProperty({ description: 'Automation enabled status' })
+  automationEnabled: boolean;
 
-  @ApiProperty({ description: 'Checkin automation enabled' })
-  checkinAutomationEnabled: boolean;
+  @ApiProperty({ description: 'Last run times for different automation types', type: LastRunTimesDto })
+  lastRunTimes: LastRunTimesDto;
 
-  @ApiProperty({ description: 'Auto-assignment enabled' })
-  autoAssignmentEnabled: boolean;
+  @ApiProperty({ description: 'Active automation rules and their enablement status', type: ActiveRulesDto })
+  activeRules: ActiveRulesDto;
 
-  @ApiProperty({ description: 'Auto-task creation enabled' })
-  autoTaskCreationEnabled: boolean;
-
-  @ApiPropertyOptional({ description: 'Last automation execution' })
-  lastAutomationExecution?: string;
-
-  @ApiPropertyOptional({ description: 'Automation statistics' })
-  automationStats?: any;
+  @ApiProperty({ description: 'Today\'s automation statistics', type: AutomationStatsDto })
+  stats: AutomationStatsDto;
 }
 
 export class AutomationSettingsDto {

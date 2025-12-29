@@ -153,6 +153,9 @@ import {
   CleaningTaskStatsDto,
   QualityStandardResponseDto,
   DashboardSummaryResponseDto,
+  OperationResultDto,
+  AutomationStatusDto,
+  StaffListResponseDto,
 } from './dto/housekeeping-response.dto';
 
 // Import automation events DTOs  
@@ -298,13 +301,18 @@ export class HousekeepingController {
 
   @Get('cleaning-tasks/stats')
   @ApiOperation({ summary: 'Get cleaning task statistics' })
-  @ApiResponse({ status: 200, description: 'Task statistics', type: CleaningTaskStatsDto })
+  @ApiQuery({ name: 'tenantId', required: false })
+  @ApiQuery({ name: 'hotelId', required: false })
+  @ApiResponse({ status: 200, description: 'Task statistics retrieved', type: CleaningTaskStatsDto })
+  @ApiResponse({ status: 400, description: 'Invalid request parameters' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ)
-  async getCleaningTaskStats(@Query() query: GetCleaningTaskStatsQueryDto, @Req() req: any): Promise<any> {
+  async getCleaningTaskStats(@Query() query: GetCleaningTaskStatsQueryDto, @Req() req: any): Promise<CleaningTaskStatsDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getCleaningTaskStats(tenantId, hotelId);
-    return handleNatsResponse(response, 'Failed to get cleaning task stats', HttpStatus.INTERNAL_SERVER_ERROR);
+    return handleNatsResponse<CleaningTaskStatsDto>(response, 'Failed to get cleaning task stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('cleaning-tasks/:id')
@@ -377,14 +385,19 @@ export class HousekeepingController {
   @ApiQuery({ name: 'roles', required: false, description: 'Comma-separated list of roles to filter by' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
-  @ApiResponse({ status: 200, description: 'List of staff members' })
+  @ApiResponse({ status: 200, description: 'List of staff members retrieved', type: StaffListResponseDto })
+  @ApiResponse({ status: 400, description: 'Invalid request parameters' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.READ) // Or LIST
-  async findAllStaff(@Query() query: ListStaffQueryDto, @Req() req: any): Promise<any> {
+  async findAllStaff(@Query() query: ListStaffQueryDto, @Req() req: any): Promise<StaffListResponseDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     // Use roles from query parameter, fallback to user roles from JWT token
     const queryRoles = query.roles ? query.roles.split(',') : req.user?.roles;
-    return await this.housekeepingService.findAllStaffFromUserService(hotelId, queryRoles);
+    const response = await this.housekeepingService.findAllStaffFromUserService(hotelId, queryRoles);
+    // Cast to match Swagger documented return type
+    return handleNatsResponse<StaffListResponseDto>(response as any, 'Failed to get staff list', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('staff/:id')
@@ -503,10 +516,14 @@ export class HousekeepingController {
 
   @Post('automation/trigger-assignment')
   @ApiOperation({ summary: 'Manually trigger auto-assignment process' })
-  @ApiResponse({ status: 200, description: 'Auto-assignment triggered' })
+  @ApiBody({ type: TriggerAutoAssignmentDto })
+  @ApiResponse({ status: 200, description: 'Auto-assignment triggered successfully', type: OperationResultDto })
+  @ApiResponse({ status: 400, description: 'Invalid request or operation failed' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.UPDATE)
-  async triggerAutoAssignment(@Body() data: TriggerAutoAssignmentDto, @Req() req: any) {
+  async triggerAutoAssignment(@Body() data: TriggerAutoAssignmentDto, @Req() req: any): Promise<OperationResultDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
     const response = await firstValueFrom(this.housekeepingService.triggerAutoAssignment(tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to trigger auto-assignment', HttpStatus.BAD_REQUEST);
@@ -527,13 +544,17 @@ export class HousekeepingController {
   @ApiOperation({ summary: 'Get automation system status' })
   @ApiQuery({ name: 'tenantId', required: false })
   @ApiQuery({ name: 'hotelId', required: false })
-  @ApiResponse({ status: 200, description: 'Automation status retrieved' })
+  @ApiResponse({ status: 200, description: 'Automation status retrieved successfully', type: AutomationStatusDto })
+  @ApiResponse({ status: 400, description: 'Invalid request parameters' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ)
-  async getAutomationStatus(@Query() query: GetAutomationStatusQueryDto, @Req() req: any) {
+  async getAutomationStatus(@Query() query: GetAutomationStatusQueryDto, @Req() req: any): Promise<AutomationStatusDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await firstValueFrom(this.housekeepingService.getAutomationStatus(tenantId, hotelId));
-    return handleNatsResponse(response, 'Failed to get automation status', HttpStatus.INTERNAL_SERVER_ERROR);
+    // Cast to match Swagger documented return type
+    return handleNatsResponse<AutomationStatusDto>(response as any, 'Failed to get automation status', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('automation/settings')
@@ -846,13 +867,18 @@ export class HousekeepingController {
 
   @Post('automation/schedule')
   @ApiOperation({ summary: 'Auto-schedule housekeeping tasks' })
-  @ApiResponse({ status: 200, description: 'Tasks auto-scheduled' })
+  @ApiBody({ type: AutoScheduleTasksDto })
+  @ApiResponse({ status: 200, description: 'Tasks auto-scheduled successfully', type: OperationResultDto })
+  @ApiResponse({ status: 400, description: 'Invalid request or operation failed' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.CREATE)
-  async autoScheduleTasks(@Body() data: AutoScheduleTasksDto, @Req() req: any): Promise<any> {
+  async autoScheduleTasks(@Body() data: AutoScheduleTasksDto, @Req() req: any): Promise<OperationResultDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
     const response = await firstValueFrom(this.housekeepingService.autoScheduleTasks(hotelId, data.date));
-    return handleNatsResponse(response, 'Failed to auto-schedule tasks', HttpStatus.BAD_REQUEST);
+    // Cast to match Swagger documented return type
+    return handleNatsResponse<OperationResultDto>(response as any, 'Failed to auto-schedule tasks', HttpStatus.BAD_REQUEST);
   }
 
   // --- Quality Standards Endpoints ---
