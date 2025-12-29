@@ -156,7 +156,7 @@ export class CustomerStatsDto {
     id: string;
     name: string;
     email: string;
-    createdAt: Date;
+    createdAt: string;
   }[];
 
   // @ApiProperty({ description: 'Total number of customers' })
