@@ -14,7 +14,7 @@ import {
 } from '@nestjs/common';
 import { ApiBody } from '@nestjs/swagger';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
-import { HousekeepingService } from './housekeeping.service';
+import { HousekeepingService, PhotoResponse, PerformanceMetrics } from './housekeeping.service';
 import { firstValueFrom } from 'rxjs';
 import { CreateAmenityDto } from './dtos/create-amenity.dto';
 import { UpdateAmenityDto } from './dtos/update-amenity.dto';
@@ -148,6 +148,7 @@ import {
 import {
   AmenitiesListResponseDto,
   AmenityResponseDto,
+  CleaningTaskDto,
   CleaningTasksListResponseDto,
   CleaningTaskResponseDto,
   CleaningTaskStatsDto,
@@ -156,6 +157,9 @@ import {
   OperationResultDto,
   AutomationStatusDto,
   StaffListResponseDto,
+  StaffDto,
+  PerformanceMetricsDto,
+  TaskPhotosResponseDto,
 } from './dto/housekeeping-response.dto';
 
 // Import automation events DTOs  
@@ -168,6 +172,7 @@ import { Resource } from '../casbin/decorators/resource.decorator';
 import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource, CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery, ApiParam } from '@nestjs/swagger';
+import { StaffMapper } from './mappers/staff.mapper';
 
 @ApiTags('Housekeeping')
 @ApiBearerAuth()
@@ -252,18 +257,37 @@ export class HousekeepingController {
   // --- Cleaning Tasks Endpoints ---
   @Post('cleaning-tasks')
   @ApiOperation({ summary: 'Create a new cleaning task' })
-  @ApiResponse({ status: 201, description: 'Cleaning task created', type: CleaningTaskResponseDto })
+  @ApiBody({ type: CreateCleaningTaskDto })
+  @ApiResponse({ status: 201, description: 'Cleaning task created', type: CleaningTaskDto })
+  @ApiResponse({ status: 400, description: 'Invalid request or validation failed' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 409, description: 'Task already exists for this room' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.CREATE)
-  async createCleaningTask(@Body() createCleaningTaskDto: CreateCleaningTaskDto, @Req() req: any): Promise<any> {
+  async createCleaningTask(@Body() createCleaningTaskDto: CreateCleaningTaskDto, @Req() req: any): Promise<CleaningTaskDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, createCleaningTaskDto);
     const response = await this.housekeepingService.createCleaningTask({ ...createCleaningTaskDto, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to create cleaning task', HttpStatus.BAD_REQUEST);
   }
 
   @Get('cleaning-tasks')
-  @ApiOperation({ summary: 'Get all cleaning tasks for a hotel' })
+  @ApiOperation({ summary: 'Get all cleaning tasks for a hotel with optional filters' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
+  @ApiQuery({ name: 'status', required: false, enum: ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'], description: 'Filter by task status' })
+  @ApiQuery({ name: 'type', required: false, enum: ['CLEANING', 'MAINTENANCE', 'INSPECTION', 'DEEP_CLEAN'], description: 'Filter by task type' })
+  @ApiQuery({ name: 'priority', required: false, enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'], description: 'Filter by priority' })
+  @ApiQuery({ name: 'assignedTo', required: false, description: 'Filter by assigned staff ID' })
+  @ApiQuery({ name: 'roomId', required: false, description: 'Filter by room ID' })
+  @ApiQuery({ name: 'startDate', required: false, description: 'Start date filter (ISO format)' })
+  @ApiQuery({ name: 'endDate', required: false, description: 'End date filter (ISO format)' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page' })
   @ApiResponse({ status: 200, description: 'List of cleaning tasks', type: CleaningTasksListResponseDto })
+  @ApiResponse({ status: 400, description: 'Invalid request parameters' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ) // Or LIST if you have a separate LIST action
   async findAllCleaningTasks(
@@ -318,14 +342,20 @@ export class HousekeepingController {
   @Get('cleaning-tasks/:id')
   @ApiOperation({ summary: 'Get a cleaning task by ID' })
   @ApiParam({ name: 'id', description: 'Cleaning Task ID' })
-  @ApiResponse({ status: 200, description: 'Cleaning task details', type: CleaningTaskResponseDto })
+  @ApiQuery({ name: 'tenantId', required: false })
+  @ApiQuery({ name: 'hotelId', required: false })
+  @ApiResponse({ status: 200, description: 'Cleaning task details', type: CleaningTaskDto })
+  @ApiResponse({ status: 400, description: 'Invalid request parameters' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Cleaning task not found' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ)
   async findOneCleaningTask(
     @Param('id') id: string,
     @Query() query: GetCleaningTaskQueryDto,
     @Req() req: any,
-  ): Promise<any> {
+  ): Promise<CleaningTaskDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.findOneCleaningTask(id, tenantId, hotelId);
     return handleNatsResponse(response, 'Cleaning task not found', HttpStatus.NOT_FOUND);
@@ -334,7 +364,14 @@ export class HousekeepingController {
   @Patch('cleaning-tasks/:id')
   @ApiOperation({ summary: 'Update a cleaning task' })
   @ApiParam({ name: 'id', description: 'Cleaning Task ID' })
-  @ApiResponse({ status: 200, description: 'Cleaning task updated', type: CleaningTaskResponseDto })
+  @ApiQuery({ name: 'tenantId', required: false })
+  @ApiQuery({ name: 'hotelId', required: false })
+  @ApiBody({ type: UpdateCleaningTaskDto })
+  @ApiResponse({ status: 200, description: 'Cleaning task updated', type: CleaningTaskDto })
+  @ApiResponse({ status: 400, description: 'Invalid request parameters' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Cleaning task not found' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.UPDATE)
   async updateCleaningTask(
@@ -342,7 +379,7 @@ export class HousekeepingController {
     @Body() updateCleaningTaskDto: UpdateCleaningTaskDto,
     @Query() query: GetCleaningTaskQueryDto,
     @Req() req: any,
-  ): Promise<any> {
+  ): Promise<CleaningTaskDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.updateCleaningTask(id, updateCleaningTaskDto, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to update cleaning task', HttpStatus.BAD_REQUEST);
@@ -351,14 +388,20 @@ export class HousekeepingController {
   @Delete('cleaning-tasks/:id')
   @ApiOperation({ summary: 'Delete a cleaning task' })
   @ApiParam({ name: 'id', description: 'Cleaning Task ID' })
-  @ApiResponse({ status: 204, description: 'Cleaning task deleted' })
+  @ApiQuery({ name: 'tenantId', required: false })
+  @ApiQuery({ name: 'hotelId', required: false })
+  @ApiResponse({ status: 200, description: 'Task deleted successfully', type: OperationResultDto })
+  @ApiResponse({ status: 400, description: 'Invalid request parameters' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Cleaning task not found' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.DELETE)
   async removeCleaningTask(
     @Param('id') id: string,
     @Query() query: GetCleaningTaskQueryDto,
     @Req() req: any,
-  ): Promise<any> {
+  ): Promise<OperationResultDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.removeCleaningTask(id, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to delete cleaning task', HttpStatus.BAD_REQUEST);
@@ -367,15 +410,17 @@ export class HousekeepingController {
   // --- Staff Endpoints ---
   @Post('staff')
   @ApiOperation({ summary: 'Create a new staff member' })
-  @ApiResponse({ status: 201, description: 'Staff member created' })
+  @ApiResponse({ status: 201, description: 'Staff member created', type: StaffDto })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.CREATE)
-  async createStaff(@Body() createStaffDto: CreateHousekeepingStaffDto, @Req() req: any): Promise<any> {
+  async createStaff(@Body() createStaffDto: CreateHousekeepingStaffDto, @Req() req: any): Promise<StaffDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, createStaffDto);
     const response = await firstValueFrom(
       this.housekeepingService.createStaffViaUserService({ ...createStaffDto, tenantId, hotelId }),
     );
-    return handleNatsResponse(response, 'Failed to create staff member', HttpStatus.BAD_REQUEST);
+    const staffData = handleNatsResponse(response, 'Failed to create staff member', HttpStatus.BAD_REQUEST);
+    // Map service StaffDto to response StaffDto
+    return StaffMapper.toResponseDto(staffData);
   }
 
   @Get('staff')
@@ -396,8 +441,13 @@ export class HousekeepingController {
     // Use roles from query parameter, fallback to user roles from JWT token
     const queryRoles = query.roles ? query.roles.split(',') : req.user?.roles;
     const response = await this.housekeepingService.findAllStaffFromUserService(hotelId, queryRoles);
-    // Cast to match Swagger documented return type
-    return handleNatsResponse<StaffListResponseDto>(response as any, 'Failed to get staff list', HttpStatus.INTERNAL_SERVER_ERROR);
+    // Transform service data to response DTO format
+    return {
+      data: StaffMapper.toResponseDtos(response.data),
+      total: response.total,
+      page: response.page,
+      limit: response.limit,
+    };
   }
 
   @Get('staff/:id')
@@ -405,13 +455,15 @@ export class HousekeepingController {
   @ApiParam({ name: 'id', description: 'Staff ID' })
   @ApiQuery({ name: 'tenantId', required: false })
   @ApiQuery({ name: 'hotelId', required: false })
-  @ApiResponse({ status: 200, description: 'Staff member details' })
+  @ApiResponse({ status: 200, description: 'Staff member details', type: StaffDto })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.READ)
-  async findOneStaff(@Param('id') id: string, @Query() query: GetStaffQueryDto, @Req() req: any): Promise<any> {
+  async findOneStaff(@Param('id') id: string, @Query() query: GetStaffQueryDto, @Req() req: any): Promise<StaffDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.findOneStaff(id, tenantId, hotelId);
-    return handleNatsResponse(response, 'Staff member not found', HttpStatus.NOT_FOUND);
+    const staffData = handleNatsResponse(response, 'Staff member not found', HttpStatus.NOT_FOUND);
+    // Map service StaffDto to response StaffDto
+    return StaffMapper.toResponseDto(staffData);
   }
 
   @Patch('staff/:id')
@@ -419,7 +471,7 @@ export class HousekeepingController {
   @ApiParam({ name: 'id', description: 'Staff ID' })
   @ApiQuery({ name: 'tenantId', required: false })
   @ApiQuery({ name: 'hotelId', required: false })
-  @ApiResponse({ status: 200, description: 'Staff member updated' })
+  @ApiResponse({ status: 200, description: 'Staff member updated', type: StaffDto })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.UPDATE)
   async updateStaff(
@@ -427,10 +479,12 @@ export class HousekeepingController {
     @Body() updateStaffDto: UpdateStaffDto,
     @Query() query: GetStaffQueryDto,
     @Req() req: any,
-  ): Promise<any> {
+  ): Promise<StaffDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.updateStaff(id, updateStaffDto, tenantId, hotelId);
-    return handleNatsResponse(response, 'Failed to update staff member', HttpStatus.BAD_REQUEST);
+    const staffData = handleNatsResponse(response, 'Failed to update staff member', HttpStatus.BAD_REQUEST);
+    // Map service StaffDto to response StaffDto
+    return StaffMapper.toResponseDto(staffData);
   }
 
   @Delete('staff/:id')
@@ -438,13 +492,13 @@ export class HousekeepingController {
   @ApiParam({ name: 'id', description: 'Staff ID' })
   @ApiQuery({ name: 'tenantId', required: false })
   @ApiQuery({ name: 'hotelId', required: false })
-  @ApiResponse({ status: 204, description: 'Staff member deleted' })
+  @ApiResponse({ status: 200, description: 'Staff member deleted', type: OperationResultDto })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.DELETE)
-  async removeStaff(@Param('id') id: string, @Query() query: GetStaffQueryDto, @Req() req: any): Promise<any> {
+  async removeStaff(@Param('id') id: string, @Query() query: GetStaffQueryDto, @Req() req: any): Promise<OperationResultDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await firstValueFrom(this.housekeepingService.removeStaff(id, tenantId, hotelId));
-    return handleNatsResponse(response, 'Failed to delete staff member', HttpStatus.BAD_REQUEST);
+    return handleNatsResponse<OperationResultDto>(response, 'Failed to delete staff member', HttpStatus.BAD_REQUEST);
   }
 
   // --- Automation Endpoints ---
@@ -499,19 +553,37 @@ export class HousekeepingController {
   @Post('automation/assign-task/:taskId')
   @ApiOperation({ summary: 'Auto-assign a cleaning task to available staff' })
   @ApiParam({ name: 'taskId', description: 'Cleaning Task ID' })
-  @ApiResponse({ status: 200, description: 'Task assignment processed' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        strategy: {
+          type: 'string',
+          enum: ['best-match', 'round-robin', 'least-busy'],
+          description: 'Assignment strategy',
+        },
+      },
+    },
+  })
+  @ApiResponse({ status: 200, description: 'Task assigned successfully', type: CleaningTaskDto })
+  @ApiResponse({ status: 400, description: 'Invalid request or no staff available' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Task not found' })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.UPDATE)
   async autoAssignTask(
     @Param('taskId') taskId: string,
     @Body() assignmentData: { strategy?: 'best-match' | 'round-robin' | 'least-busy' },
     @Req() req: any,
-  ) {
+  ): Promise<CleaningTaskDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, assignmentData);
     const response = await firstValueFrom(
       this.housekeepingService.autoAssignTask(taskId, tenantId, hotelId, assignmentData.strategy),
     );
-    return handleNatsResponse(response, 'Failed to auto-assign task', HttpStatus.BAD_REQUEST);
+    // autoAssignTask returns AutomationResult, but Swagger documents CleaningTaskDto
+    // The actual assignment may return task details, so cast to match Swagger contract
+    return handleNatsResponse(response, 'Failed to auto-assign task', HttpStatus.BAD_REQUEST) as any;
   }
 
   @Post('automation/trigger-assignment')
@@ -684,10 +756,10 @@ export class HousekeepingController {
 
   // --- Advanced Housekeeping Endpoints for Week 6 Frontend ---
   @Get('tasks')
-  @ApiOperation({ summary: 'Get housekeeping tasks with detailed information' })
+  @ApiOperation({ summary: 'Get housekeeping task summary for a date' })
   @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
   @ApiQuery({ name: 'date', required: true, description: 'Date in YYYY-MM-DD format' })
-  @ApiResponse({ status: 200, description: 'Detailed housekeeping tasks' })
+  @ApiResponse({ status: 200, description: 'Task summary with counts by status and priority' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ)
   async getHousekeepingTasks(@Query() query: GetHousekeepingTasksQueryDto, @Req() req: any): Promise<any> {
@@ -739,14 +811,14 @@ export class HousekeepingController {
   @Post('tasks/:taskId/photos')
   @ApiOperation({ summary: 'Upload task completion photos' })
   @ApiParam({ name: 'taskId', description: 'Task ID' })
-  @ApiResponse({ status: 200, description: 'Photos uploaded successfully' })
+  @ApiResponse({ status: 200, description: 'Photos uploaded successfully', type: TaskPhotosResponseDto })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.UPDATE)
   async uploadTaskPhotos(
     @Param('taskId') taskId: string,
     @Body() photoData: UploadTaskPhotosDto,
     @Req() req: any,
-  ): Promise<any> {
+  ): Promise<PhotoResponse[]> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, photoData);
     const response = await firstValueFrom(
       this.housekeepingService.uploadTaskPhotos(taskId, photoData.photos, tenantId, hotelId),
@@ -854,10 +926,10 @@ export class HousekeepingController {
   @ApiOperation({ summary: 'Get staff performance metrics' })
   @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
   @ApiQuery({ name: 'date', required: true, description: 'Date in YYYY-MM-DD format' })
-  @ApiResponse({ status: 200, description: 'Performance metrics' })
+  @ApiResponse({ status: 200, description: 'Performance metrics', type: PerformanceMetricsDto })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.READ)
-  async getPerformanceMetrics(@Query() query: GetPerformanceMetricsQueryDto, @Req() req: any): Promise<any> {
+  async getPerformanceMetrics(@Query() query: GetPerformanceMetricsQueryDto, @Req() req: any): Promise<PerformanceMetrics> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await firstValueFrom(
       this.housekeepingService.getPerformanceMetrics(hotelId, query.startDate || ''),

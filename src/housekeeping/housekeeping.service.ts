@@ -10,8 +10,9 @@ import { CreateHousekeepingStaffDto } from './dtos/create-staff.dto';
 import { UpdateTaskStatusDto } from './dtos/update-task-status.dto';
 import { HousekeepingDataTransform } from './utils/data-transform.util';
 import { NotificationTransformUtil, NatsNotificationListResponse } from './utils/notification-transform.util';
-import { CleaningTask } from '../shared-types/housekeeping';
-import { GetAutomationEventsNatsRequest, GetAutomationEventsNatsResponse } from '@hotel/contracts/housekeeping/nats';
+import { CleaningTask, CleaningTaskType, CleaningTaskStatus, CleaningTaskPriority } from '../shared-types/housekeeping';
+import { GetAutomationEventsNatsRequest, GetAutomationEventsNatsResponse, CleaningTaskStatsData, CleaningTaskStatsNatsResponse } from '@hotel/contracts/housekeeping/nats';
+import { StaffDto } from '@hotel/contracts/user/nats';
 
 // Quality Standards DTOs
 export interface CreateQualityStandardDto {
@@ -246,21 +247,6 @@ export interface AutomationSettings {
   };
 }
 
-// Types from user-service
-export interface StaffDto {
-  id: string;
-  email: string;
-  fullName: string;
-  phoneNumber?: string;
-  roles: string[];
-  departmentId?: string;
-  position?: string;
-  staffStatus?: string;
-  tenantId: string;
-  hotelId?: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
 
 // Using common NatsResponse interface from utils
 
@@ -331,30 +317,28 @@ export interface TimerResponse {
 }
 
 // Exact types from housekeeping-service handlers - exported for controller
+// Matches CleaningTask interface from shared-types
 export interface TaskData {
   id: string;
-  tenantId: string;
-  hotelId: string;
   roomId: string;
   roomNumber?: string;
-  type: string;
-  status: string;
-  priority: string;
-  description?: string;
-  instructions?: string;
-  assignedTo?: string;
-  assignedToName?: string;
-  estimatedDuration?: number;
-  actualDuration?: number;
-  scheduledStartTime?: string;
-  actualStartTime?: string;
-  actualEndTime?: string;
-  deadline?: string;
-  completedAt?: string;
+  taskType: CleaningTaskType;
+  status: CleaningTaskStatus;
+  priority: CleaningTaskPriority;
+  description: string;
   notes?: string;
-  createdBy?: string;
-  createdAt: Date | string;
-  updatedAt: Date | string;
+  estimatedDuration: number;
+  scheduledFor: string;
+  assignedToId?: string;
+  assignedStaff?: {
+    id: string;
+    fullName: string;
+    avatar?: string;
+  };
+  createdAt: string;
+  updatedAt: string;
+  completedAt?: string;
+  actualDuration?: number;
 }
 
 interface FindAllTasksPayload {
@@ -514,7 +498,7 @@ export class HousekeepingService {
   }
 
   // Cleaning Task Endpoints - Using NATS
-  async createCleaningTask(createCleaningTaskDto: CreateCleaningTaskDto) {
+  async createCleaningTask(createCleaningTaskDto: CreateCleaningTaskDto): Promise<NatsResponse<TaskData>> {
     this.logger.log(`Creating cleaning task for tenant ${createCleaningTaskDto.tenantId}`);
     return await firstValueFrom(
       this.housekeepingClient.send<NatsResponse<TaskData>, CreateCleaningTaskDto>(
@@ -571,20 +555,20 @@ export class HousekeepingService {
     }
   }
 
-  async getCleaningTaskStats(tenantId: string, hotelId: string) {
+  async getCleaningTaskStats(tenantId: string, hotelId: string): Promise<CleaningTaskStatsNatsResponse> {
     this.logger.log(`Getting cleaning task stats for tenant ${tenantId}, hotel ${hotelId}`);
     return await firstValueFrom(
-      this.housekeepingClient.send<NatsResponse<object>, TaskStatsPayload>('housekeeping.cleaning-tasks.stats', {
+      this.housekeepingClient.send<CleaningTaskStatsNatsResponse, TaskStatsPayload>('housekeeping.cleaning-tasks.stats', {
         tenantId,
         hotelId,
       }),
     );
   }
 
-  async findOneCleaningTask(id: string, tenantId: string, hotelId: string) {
+  async findOneCleaningTask(id: string, tenantId: string, hotelId: string): Promise<NatsResponse<TaskData>> {
     this.logger.log(`Finding cleaning task ${id} for tenant ${tenantId}`);
     return await firstValueFrom(
-      this.housekeepingClient.send<NatsResponse<object>, FindOneTaskPayload>('housekeeping.cleaning-tasks.findOne', {
+      this.housekeepingClient.send<NatsResponse<TaskData>, FindOneTaskPayload>('housekeeping.cleaning-tasks.findOne', {
         id,
         tenantId,
         hotelId,
@@ -597,7 +581,7 @@ export class HousekeepingService {
     updateCleaningTaskDto: UpdateCleaningTaskDto,
     tenantId: string,
     hotelId: string,
-  ) {
+  ): Promise<NatsResponse<TaskData>> {
     this.logger.log(`Updating cleaning task ${id} for tenant ${tenantId}`);
     return await firstValueFrom(
       this.housekeepingClient.send<NatsResponse<TaskData>, UpdateTaskPayload>('housekeeping.cleaning-tasks.update', {
