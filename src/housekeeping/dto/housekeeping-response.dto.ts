@@ -1069,3 +1069,30 @@ export class ComparisonResponseDto {
   @ApiProperty({ description: 'Comparison period' })
   period: string;
 }
+
+// Automation Toggle Result DTO
+export class AutomationToggleResultDto {
+  @ApiProperty({ description: 'Operation success status' })
+  success: boolean;
+
+  @ApiProperty({ description: 'New automation enabled state' })
+  enabled: boolean;
+
+  @ApiPropertyOptional({ description: 'Operation message' })
+  message?: string;
+}
+
+// Automation Rule Toggle Result DTO
+export class AutomationRuleToggleResultDto {
+  @ApiProperty({ description: 'Operation success status' })
+  success: boolean;
+
+  @ApiProperty({ description: 'Rule key that was toggled' })
+  ruleKey: string;
+
+  @ApiProperty({ description: 'New enabled state of the rule' })
+  enabled: boolean;
+
+  @ApiPropertyOptional({ description: 'Operation message' })
+  message?: string;
+}

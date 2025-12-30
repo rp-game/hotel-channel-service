@@ -156,6 +156,10 @@ import {
   DashboardSummaryResponseDto,
   OperationResultDto,
   AutomationStatusDto,
+  AutomationSettingsDto,
+  AutomationStatisticsDto,
+  AutomationToggleResultDto,
+  AutomationRuleToggleResultDto,
   StaffListResponseDto,
   StaffDto,
   PerformanceMetricsDto,
@@ -165,6 +169,30 @@ import {
 // Import automation events DTOs  
 import { GetAutomationEventsQueryDto } from './dto/automation-events-query.dto';
 import { AutomationEventsListResponseDto } from './dto/automation-events-response.dto';
+
+// Types for automation endpoints - match service method return types
+interface AutomationSettingsResponse {
+  [key: string]: any;
+}
+
+interface AutomationStatisticsResponse {
+  totalAutomations: number;
+  successRate: number;
+  averageProcessingTime: number;
+  tasksByType: Record<string, number>;
+  errorCount: number;
+}
+
+interface AutomationToggleResponse {
+  success: boolean;
+  enabled: boolean;
+}
+
+interface AutomationRuleToggleResponse {
+  success: boolean;
+  ruleKey: string;
+  enabled: boolean;
+}
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
@@ -603,10 +631,10 @@ export class HousekeepingController {
 
   @Post('automation/trigger-task-creation')
   @ApiOperation({ summary: 'Manually trigger auto-task creation process' })
-  @ApiResponse({ status: 200, description: 'Auto-task creation triggered' })
+  @ApiResponse({ status: 200, description: 'Auto-task creation triggered', type: OperationResultDto })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.CREATE)
-  async triggerAutoTaskCreation(@Body() data: TriggerAutoTaskCreationDto, @Req() req: any) {
+  async triggerAutoTaskCreation(@Body() data: TriggerAutoTaskCreationDto, @Req() req: any): Promise<{ success: boolean; message: string; data?: object }> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
     const response = await firstValueFrom(this.housekeepingService.triggerAutoTaskCreation(tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to trigger auto-task creation', HttpStatus.BAD_REQUEST);
@@ -633,10 +661,10 @@ export class HousekeepingController {
   @ApiOperation({ summary: 'Get automation settings' })
   @ApiQuery({ name: 'tenantId', required: false })
   @ApiQuery({ name: 'hotelId', required: false })
-  @ApiResponse({ status: 200, description: 'Automation settings retrieved' })
+  @ApiResponse({ status: 200, description: 'Automation settings retrieved', type: AutomationSettingsDto })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ)
-  async getAutomationSettings(@Query() query: GetAutomationSettingsQueryDto, @Req() req: any) {
+  async getAutomationSettings(@Query() query: GetAutomationSettingsQueryDto, @Req() req: any): Promise<AutomationSettingsResponse> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await firstValueFrom(this.housekeepingService.getAutomationSettings(tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to get automation settings', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -644,10 +672,10 @@ export class HousekeepingController {
 
   @Post('automation/settings')
   @ApiOperation({ summary: 'Update automation settings' })
-  @ApiResponse({ status: 200, description: 'Automation settings updated' })
+  @ApiResponse({ status: 200, description: 'Automation settings updated', type: OperationResultDto })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.UPDATE)
-  async updateAutomationSettings(@Body() data: UpdateAutomationSettingsDto, @Req() req: any) {
+  async updateAutomationSettings(@Body() data: UpdateAutomationSettingsDto, @Req() req: any): Promise<{ success: boolean; message: string }> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
     // Map UpdateAutomationSettingsDto to AutomationSettings
     const automationSettings = {
@@ -672,10 +700,10 @@ export class HousekeepingController {
 
   @Post('automation/settings/toggle')
   @ApiOperation({ summary: 'Enable/disable automation globally' })
-  @ApiResponse({ status: 200, description: 'Automation toggled' })
+  @ApiResponse({ status: 200, description: 'Automation toggled', type: AutomationToggleResultDto })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.UPDATE)
-  async toggleAutomation(@Body() data: ToggleAutomationDto, @Req() req: any) {
+  async toggleAutomation(@Body() data: ToggleAutomationDto, @Req() req: any): Promise<AutomationToggleResponse> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
     const response = await firstValueFrom(this.housekeepingService.toggleAutomation(tenantId, hotelId, data.enabled));
     return handleNatsResponse(response, 'Failed to toggle automation', HttpStatus.BAD_REQUEST);
@@ -683,10 +711,10 @@ export class HousekeepingController {
 
   @Post('automation/settings/rule-toggle')
   @ApiOperation({ summary: 'Enable/disable individual automation rule' })
-  @ApiResponse({ status: 200, description: 'Automation rule toggled' })
+  @ApiResponse({ status: 200, description: 'Automation rule toggled', type: AutomationRuleToggleResultDto })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.UPDATE)
-  async toggleAutomationRule(@Body() data: ToggleAutomationRuleDto, @Req() req: any): Promise<any> {
+  async toggleAutomationRule(@Body() data: ToggleAutomationRuleDto, @Req() req: any): Promise<AutomationRuleToggleResponse> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
     const response = await firstValueFrom(
       this.housekeepingService.toggleAutomationRule(tenantId, hotelId, data.ruleKey, data.enabled),
@@ -700,10 +728,10 @@ export class HousekeepingController {
   @ApiQuery({ name: 'hotelId', required: false })
   @ApiQuery({ name: 'startDate', required: false })
   @ApiQuery({ name: 'endDate', required: false })
-  @ApiResponse({ status: 200, description: 'Automation statistics retrieved' })
+  @ApiResponse({ status: 200, description: 'Automation statistics retrieved', type: AutomationStatisticsDto })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ)
-  async getAutomationStatistics(@Query() query: GetAutomationStatisticsQueryDto, @Req() req: any): Promise<any> {
+  async getAutomationStatistics(@Query() query: GetAutomationStatisticsQueryDto, @Req() req: any): Promise<AutomationStatisticsResponse> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await firstValueFrom(
       this.housekeepingService.getAutomationStatistics(tenantId, hotelId, query.startDate, query.endDate),
