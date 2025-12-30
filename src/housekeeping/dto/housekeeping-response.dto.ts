@@ -464,23 +464,6 @@ export class QualityStandardResponseDto {
   message?: string;
 }
 
-export class QualityStandardsStatisticsDto {
-  @ApiProperty({ description: 'Total quality standards' })
-  totalStandards: number;
-
-  @ApiProperty({ description: 'Active standards' })
-  activeStandards: number;
-
-  @ApiProperty({ description: 'Standards by room type' })
-  standardsByRoomType: any;
-
-  @ApiProperty({ description: 'Average compliance score' })
-  averageComplianceScore: number;
-
-  @ApiPropertyOptional({ description: 'Compliance trends' })
-  complianceTrends?: any[];
-}
-
 
 // Timer DTOs that were missing
 export class TaskTimerStatsDto {
@@ -1095,4 +1078,16 @@ export class AutomationRuleToggleResultDto {
 
   @ApiPropertyOptional({ description: 'Operation message' })
   message?: string;
+}
+
+// Quality Standards Statistics DTO
+export class QualityStandardsStatisticsDto {
+  @ApiProperty({ description: 'Total number of quality standards' })
+  totalStandards: number;
+
+  @ApiProperty({ description: 'Number of active quality standards' })
+  activeStandards: number;
+
+  @ApiProperty({ description: 'Average quality score across all standards' })
+  averageScore: number;
 }

@@ -107,10 +107,6 @@ export class UpdateAutomationSettingsDto extends BaseHousekeepingRequestDto {
 }
 
 export class ToggleAutomationDto extends BaseHousekeepingRequestDto {
-  @ApiProperty({ description: 'Automation type to toggle', enum: ['CHECKOUT', 'CHECKIN', 'AUTO_ASSIGN', 'AUTO_CREATE'] })
-  @IsEnum(['CHECKOUT', 'CHECKIN', 'AUTO_ASSIGN', 'AUTO_CREATE'])
-  automationType: string;
-
   @ApiProperty({ description: 'Enable or disable automation' })
   @IsBoolean()
   enabled: boolean;

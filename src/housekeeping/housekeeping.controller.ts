@@ -14,7 +14,7 @@ import {
 } from '@nestjs/common';
 import { ApiBody } from '@nestjs/swagger';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
-import { HousekeepingService, PhotoResponse, PerformanceMetrics } from './housekeeping.service';
+import { HousekeepingService, PhotoResponse, PerformanceMetrics, QualityStandardResponse } from './housekeeping.service';
 import { firstValueFrom } from 'rxjs';
 import { CreateAmenityDto } from './dtos/create-amenity.dto';
 import { UpdateAmenityDto } from './dtos/update-amenity.dto';
@@ -153,6 +153,8 @@ import {
   CleaningTaskResponseDto,
   CleaningTaskStatsDto,
   QualityStandardResponseDto,
+  QualityStandardDto,
+  QualityStandardsStatisticsDto,
   DashboardSummaryResponseDto,
   OperationResultDto,
   AutomationStatusDto,
@@ -1036,7 +1038,19 @@ export class HousekeepingController {
 
   @Get('quality-standards')
   @ApiOperation({ summary: 'Get all quality standards with optional filtering' })
-  @ApiResponse({ status: 200, description: 'Quality standards retrieved successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Quality standards retrieved successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        data: { type: 'array', items: { $ref: '#/components/schemas/QualityStandardDto' } },
+        total: { type: 'number' },
+        page: { type: 'number' },
+        limit: { type: 'number' },
+      },
+    },
+  })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
   @ApiQuery({ name: 'roomType', required: false, description: 'Filter by room type' })
@@ -1057,7 +1071,11 @@ export class HousekeepingController {
 
   @Get('quality-standards/statistics')
   @ApiOperation({ summary: 'Get quality standards statistics' })
-  @ApiResponse({ status: 200, description: 'Statistics retrieved successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Statistics retrieved successfully',
+    type: QualityStandardsStatisticsDto,
+  })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
   @ApiQuery({ name: 'startDate', required: false, type: Date, description: 'Start date for statistics (ISO format)' })
@@ -1067,7 +1085,7 @@ export class HousekeepingController {
   async getQualityStandardsStatistics(
     @Query() query: GetQualityStandardsStatisticsQueryDto,
     @Req() req: any,
-  ): Promise<any> {
+  ): Promise<QualityStandardsStatisticsDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await firstValueFrom(
       this.housekeepingService.getQualityStandardsStatistics(tenantId, hotelId, query),
@@ -1117,7 +1135,11 @@ export class HousekeepingController {
 
   @Patch('quality-standards/:id')
   @ApiOperation({ summary: 'Update quality standard' })
-  @ApiResponse({ status: 200, description: 'Quality standard updated successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Quality standard updated successfully',
+    type: QualityStandardResponseDto,
+  })
   @ApiResponse({ status: 400, description: 'Bad request - validation failed' })
   @ApiResponse({ status: 404, description: 'Quality standard not found' })
   @ApiParam({ name: 'id', description: 'Quality standard ID' })
@@ -1127,7 +1149,7 @@ export class HousekeepingController {
     @Param('id') id: string,
     @Body() updateData: UpdateQualityStandardDto,
     @Req() req: any,
-  ): Promise<any> {
+  ): Promise<QualityStandardResponse> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, updateData);
 
     // Map API Gateway DTO to housekeeping service DTO structure
@@ -1157,7 +1179,11 @@ export class HousekeepingController {
 
   @Patch('quality-standards/:id/deactivate')
   @ApiOperation({ summary: 'Deactivate quality standard' })
-  @ApiResponse({ status: 200, description: 'Quality standard deactivated successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Quality standard deactivated successfully',
+    type: OperationResultDto,
+  })
   @ApiResponse({ status: 404, description: 'Quality standard not found' })
   @ApiParam({ name: 'id', description: 'Quality standard ID' })
   @Resource(CasbinResource.CLEANING_TASK)
@@ -1166,7 +1192,7 @@ export class HousekeepingController {
     @Param('id') id: string,
     @Query() query: GetQualityStandardByIdQueryDto,
     @Req() req: any,
-  ): Promise<any> {
+  ): Promise<OperationResultDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await firstValueFrom(this.housekeepingService.deactivateQualityStandard(id, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to deactivate quality standard', HttpStatus.BAD_REQUEST);
@@ -1174,7 +1200,11 @@ export class HousekeepingController {
 
   @Delete('quality-standards/:id')
   @ApiOperation({ summary: 'Delete quality standard' })
-  @ApiResponse({ status: 204, description: 'Quality standard deleted successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Quality standard deleted successfully',
+    type: OperationResultDto,
+  })
   @ApiResponse({ status: 404, description: 'Quality standard not found' })
   @ApiParam({ name: 'id', description: 'Quality standard ID' })
   @Resource(CasbinResource.CLEANING_TASK)
@@ -1183,7 +1213,7 @@ export class HousekeepingController {
     @Param('id') id: string,
     @Query() query: GetQualityStandardByIdQueryDto,
     @Req() req: any,
-  ) {
+  ): Promise<OperationResultDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await firstValueFrom(this.housekeepingService.deleteQualityStandard(id, tenantId, hotelId));
     return handleNatsResponse(response, 'Failed to delete quality standard', HttpStatus.BAD_REQUEST);
