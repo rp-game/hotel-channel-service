@@ -116,14 +116,31 @@ export class BookingResponseDto {
 }
 
 export class PendingCheckinsResponseDto {
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'List of bookings pending check-in',
-    type: [BookingDto] 
+    type: [BookingDto]
   })
   bookings: BookingDto[];
 
   @ApiProperty({ description: 'Total number of pending check-ins' })
   total: number;
+
+  @ApiProperty({ description: 'Current page number', example: 1 })
+  page: number;
+
+  @ApiProperty({ description: 'Number of items per page', example: 10 })
+  limit: number;
+}
+
+export class CheckOutResponseDto {
+  @ApiProperty({
+    description: 'Updated booking after check-out',
+    type: BookingDto
+  })
+  booking: BookingDto;
+
+  @ApiProperty({ description: 'Success message', example: 'Check-out completed successfully' })
+  message: string;
 }
 
 export class BookingConflictDto {

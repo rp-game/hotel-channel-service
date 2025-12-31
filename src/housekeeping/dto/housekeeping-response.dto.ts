@@ -1091,3 +1091,100 @@ export class QualityStandardsStatisticsDto {
   @ApiProperty({ description: 'Average quality score across all standards' })
   averageScore: number;
 }
+
+// Analytics Metric Response DTOs - Record types documented in schemas
+
+export class MetricResultDto {
+  @ApiProperty({ description: 'Metric type' })
+  metricType: string;
+
+  @ApiProperty({ description: 'Metric value' })
+  value: number;
+
+  @ApiPropertyOptional({ description: 'Unit of measurement' })
+  unit?: string;
+
+  @ApiPropertyOptional({ description: 'Metric breakdown details' })
+  breakdown?: Record<string, any>;
+}
+
+export class QueryMetricsResultDto {
+  @ApiProperty({ description: 'List of metrics', type: [MetricResultDto] })
+  metrics: MetricResultDto[];
+
+  @ApiPropertyOptional({ description: 'Grouping dimension (if applied)' })
+  groupedBy?: string;
+}
+
+export class TrendAnalysisDto {
+  @ApiProperty({ description: 'Linear regression slope' })
+  slope: number;
+
+  @ApiProperty({ description: 'Linear regression intercept' })
+  intercept: number;
+
+  @ApiProperty({ description: 'Trend direction', enum: ['INCREASING', 'DECREASING', 'STABLE'] })
+  trend: 'INCREASING' | 'DECREASING' | 'STABLE';
+
+  @ApiProperty({
+    description: 'Trend data points',
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'Data point date (YYYY-MM-DD)' },
+        value: { type: 'number', description: 'Data point value' }
+      }
+    }
+  })
+  dataPoints: Array<{ date: string; value: number }>;
+}
+
+export class ComparisonMetricDto {
+  @ApiProperty({ description: 'Metric type' })
+  metricType: string;
+
+  @ApiProperty({ description: 'Number of metric records' })
+  count: number;
+}
+
+export class ComparisonTrendDto {
+  @ApiProperty({ description: 'Trend direction', enum: ['UP', 'DOWN', 'STABLE'] })
+  direction: 'UP' | 'DOWN' | 'STABLE';
+
+  @ApiProperty({ description: 'Absolute change value' })
+  change: number;
+
+  @ApiProperty({ description: 'Percentage change' })
+  changePercentage: number;
+}
+
+export class ComparisonResultDto {
+  @ApiProperty({ description: 'Total number of metrics in period' })
+  totalMetrics: number;
+
+  @ApiProperty({ description: 'Number of days/periods covered' })
+  periodsCovered: number;
+
+  @ApiProperty({
+    description: 'Count of metrics by type',
+    example: { 'TASK_COMPLETION_RATE': 5, 'QUALITY_SCORE': 5 }
+  })
+  metricTypes: Record<string, number>;
+
+  @ApiProperty({
+    description: 'Average values by metric type',
+    example: { 'TASK_COMPLETION_RATE': 85.5, 'QUALITY_SCORE': 88.2 }
+  })
+  averageValues: Record<string, number>;
+
+  @ApiProperty({
+    description: 'Trend analysis by metric type',
+    type: 'object',
+    additionalProperties: true,
+    example: {
+      'TASK_COMPLETION_RATE': { direction: 'UP', change: 2.5, changePercentage: 3.2 }
+    }
+  })
+  trends: Record<string, ComparisonTrendDto>;
+}

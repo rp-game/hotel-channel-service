@@ -58,6 +58,8 @@ import {
   BookingConflictsResponseDto,
   CalendarDataResponseDto,
   BookingOperationResponseDto,
+  BookingDto,
+  CheckOutResponseDto,
 } from './dto/booking-response.dto';
 
 // Import all response DTOs for proper ApiResponse types
@@ -406,10 +408,10 @@ export class BookingController {
       }
     }
   })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'Booking checked in successfully',
-    type: BookingResponseDto 
+    type: BookingDto
   })
   @ApiResponse({ status: 400, description: 'Invalid check-in data or booking not found' })
   @ApiResponse({ status: 403, description: 'Insufficient permissions to check in booking' })
@@ -437,7 +439,11 @@ export class BookingController {
   @ApiOperation({ summary: 'Check out a booking' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
   @ApiBody({ description: 'Check-out data' })
-  @ApiResponse({ status: 200, description: 'Booking checked out successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Booking checked out successfully',
+    type: CheckOutResponseDto
+  })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CHECK_OUT)
   async checkOutBooking(@Param('id') id: string, @Body() checkOutData: CheckOutBookingDto, @Req() req: any) {
