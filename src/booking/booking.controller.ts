@@ -442,11 +442,15 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Booking checked out successfully',
-    type: CheckOutResponseDto
+    type: BookingDto
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CHECK_OUT)
-  async checkOutBooking(@Param('id') id: string, @Body() checkOutData: CheckOutBookingDto, @Req() req: any) {
+  async checkOutBooking(
+    @Param('id') id: string,
+    @Body() checkOutData: CheckOutBookingDto,
+    @Req() req: any
+  ): Promise<BookingDto> {
     // Auto-inject metadata from token and URL param
     if (!checkOutData.tenantId && req.user?.tenantId) {
       checkOutData.tenantId = req.user.tenantId;

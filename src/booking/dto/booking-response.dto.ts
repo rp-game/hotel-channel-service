@@ -143,6 +143,51 @@ export class CheckOutResponseDto {
   message: string;
 }
 
+export class AdditionalServiceDto {
+  @ApiProperty({ description: 'Service ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Service name' })
+  serviceName: string;
+
+  @ApiProperty({ description: 'Quantity' })
+  quantity: number;
+
+  @ApiProperty({ description: 'Unit price' })
+  unitPrice: string;
+
+  @ApiProperty({ description: 'Total price' })
+  totalPrice: string;
+
+  @ApiProperty({ description: 'Service date' })
+  date: string;
+
+  @ApiProperty({ description: 'Payment status', enum: ['PENDING', 'PAID'] })
+  status: 'PENDING' | 'PAID';
+}
+
+export class BillItemDto {
+  @ApiProperty({ description: 'Item description' })
+  description: string;
+
+  @ApiProperty({ description: 'Quantity' })
+  quantity: number;
+
+  @ApiProperty({ description: 'Unit price' })
+  unitPrice: string;
+
+  @ApiProperty({ description: 'Total price' })
+  totalPrice: string;
+
+  @ApiProperty({ description: 'Item category', enum: ['ROOM', 'SERVICE', 'TAX', 'DEPOSIT'] })
+  category: 'ROOM' | 'SERVICE' | 'TAX' | 'DEPOSIT';
+}
+
+export class CheckoutBookingDto extends BookingDto {
+  @ApiProperty({ description: 'Additional services', type: [AdditionalServiceDto] })
+  additionalServices: AdditionalServiceDto[];
+}
+
 export class BookingConflictDto {
   @ApiProperty({ description: 'Conflict ID' })
   id: string;
