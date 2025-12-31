@@ -2,55 +2,31 @@
 // Handles mapping between NATS notification service responses and API Gateway DTOs
 
 import { NotificationDto, GetNotificationsResponseDto } from '../dto/notification-response.dto';
-
-export interface NatsNotificationResponse {
-  id: string;
-  recipientId: string;
-  title: string;
-  message: string;
-  type: string;
-  priority: string;
-  isRead: boolean;
-  createdAt: Date | string;
-  readAt?: Date | string;
-  relatedTask?: {
-    id: string;
-    roomNumber: string;
-    taskType: string;
-  };
-  data?: Record<string, unknown>;
-}
-
-export interface NatsNotificationListResponse {
-  notifications: NatsNotificationResponse[];
-  total: number;
-  page?: number;
-  limit?: number;
-}
+import { NotificationsListData, Notification } from '@hotel/contracts/housekeeping/nats';
 
 export class NotificationTransformUtil {
   /**
-   * Transform NATS notification to API Gateway DTO format
+   * Transform NATS Notification to API Gateway DTO format
+   * Notification from contracts already has all required fields
    */
-  static transformNotification(natsNotification: NatsNotificationResponse): NotificationDto {
+  static transformNotification(notification: Notification): NotificationDto {
     return {
-      id: natsNotification.id,
-      recipientId: natsNotification.recipientId,
-      title: natsNotification.title,
-      message: natsNotification.message,
-      type: natsNotification.type.toLowerCase() as any,
-      priority: natsNotification.priority.toLowerCase() as any,
-      isRead: natsNotification.isRead,
-      createdAt: typeof natsNotification.createdAt === 'string' 
-        ? natsNotification.createdAt 
-        : natsNotification.createdAt.toISOString(),
-      readAt: natsNotification.readAt 
-        ? (typeof natsNotification.readAt === 'string' 
-            ? natsNotification.readAt 
-            : natsNotification.readAt.toISOString())
+      id: notification.id,
+      recipientId: notification.recipientId,
+      title: notification.title,
+      message: notification.message,
+      type: notification.type.toLowerCase() as any,
+      priority: notification.priority.toLowerCase() as any,
+      isRead: notification.isRead,
+      createdAt: typeof notification.createdAt === 'string'
+        ? notification.createdAt
+        : notification.createdAt.toISOString(),
+      readAt: notification.readAt
+        ? (typeof notification.readAt === 'string'
+            ? notification.readAt
+            : notification.readAt.toISOString())
         : undefined,
-      relatedTask: natsNotification.relatedTask,
-      data: natsNotification.data
+      data: notification.data
     };
   }
 
@@ -58,12 +34,12 @@ export class NotificationTransformUtil {
    * Transform NATS notification list response to match frontend expectations
    */
   static transformNotificationListResponse(
-    natsResponse: NatsNotificationListResponse,
+    natsResponse: NotificationsListData,
     page: number = 1,
     limit: number = 10
   ): GetNotificationsResponseDto {
-    const transformedNotifications = natsResponse.notifications.map(
-      notification => this.transformNotification(notification)
+    const transformedNotifications = natsResponse.data.map(
+      (notification) => this.transformNotification(notification)
     );
 
     return {
@@ -96,7 +72,7 @@ export class NotificationTransformUtil {
   /**
    * Calculate unread count from notification list
    */
-  static calculateUnreadCount(notifications: NatsNotificationResponse[]): number {
+  static calculateUnreadCount(notifications: Notification[]): number {
     return notifications.filter(notification => !notification.isRead).length;
   }
 
@@ -104,7 +80,7 @@ export class NotificationTransformUtil {
    * Transform notification response to match frontend NotificationListResponse interface
    */
   static transformToFrontendFormat(
-    natsResponse: NatsNotificationListResponse,
+    natsResponse: NotificationsListData,
     page: number = 1,
     limit: number = 10
   ): {
@@ -122,27 +98,27 @@ export class NotificationTransformUtil {
     unreadCount: number;
     currentPage: number;
   } {
-    const transformedNotifications = natsResponse.notifications.map(notification => ({
+    const transformedNotifications = natsResponse.data.map(notification => ({
       id: notification.id,
       type: notification.type,
       title: notification.title,
       message: notification.message,
       priority: this.transformPriority(notification.priority),
       isRead: notification.isRead,
-      createdAt: typeof notification.createdAt === 'string' 
-        ? notification.createdAt 
-        : notification.createdAt.toISOString(),
-      readAt: notification.readAt 
-        ? (typeof notification.readAt === 'string' 
-            ? notification.readAt 
-            : notification.readAt.toISOString())
+      createdAt: typeof notification.createdAt === 'string'
+        ? notification.createdAt
+        : (notification.createdAt instanceof Date ? notification.createdAt.toISOString() : String(notification.createdAt)),
+      readAt: notification.readAt
+        ? (typeof notification.readAt === 'string'
+            ? notification.readAt
+            : (notification.readAt instanceof Date ? notification.readAt.toISOString() : String(notification.readAt)))
         : undefined,
     }));
 
     return {
       notifications: transformedNotifications,
       totalCount: natsResponse.total,
-      unreadCount: this.calculateUnreadCount(natsResponse.notifications),
+      unreadCount: this.calculateUnreadCount(natsResponse.data),
       currentPage: natsResponse.page || page
     };
   }

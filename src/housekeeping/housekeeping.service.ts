@@ -9,100 +9,139 @@ import { UpdateCleaningTaskDto } from './dtos/update-cleaning-task.dto';
 import { CreateHousekeepingStaffDto } from './dtos/create-staff.dto';
 import { UpdateTaskStatusDto } from './dtos/update-task-status.dto';
 import { HousekeepingDataTransform } from './utils/data-transform.util';
-import { NotificationTransformUtil, NatsNotificationListResponse } from './utils/notification-transform.util';
+import { NotificationTransformUtil } from './utils/notification-transform.util';
 import { CleaningTask, CleaningTaskType, CleaningTaskStatus, CleaningTaskPriority } from '../shared-types/housekeeping';
-import { GetAutomationEventsNatsRequest, GetAutomationEventsNatsResponse, CleaningTaskStatsData, CleaningTaskStatsNatsResponse } from '@hotel/contracts/housekeeping/nats';
+import {
+  GetAutomationEventsNatsRequest,
+  GetAutomationEventsNatsResponse,
+  CleaningTaskStatsData,
+  CleaningTaskStatsNatsResponse,
+  CalculateMetricNatsRequest,
+  CalculateMetricNatsResponse,
+  QueryMetricsNatsRequest,
+  QueryMetricsNatsResponse,
+  CreateNotificationNatsRequest,
+  CreateNotificationNatsResponse,
+  SendNotificationFromTemplateNatsRequest,
+  SendNotificationFromTemplateNatsResponse,
+  SendBulkNotificationsNatsRequest,
+  SendBulkNotificationsNatsResponse,
+  MarkAsReadNatsRequest,
+  MarkAsReadNatsResponse,
+  NotificationsListData,
+  CreateQualityStandardNatsRequest,
+  CreateQualityStandardNatsResponse,
+  FindAllQualityStandardsNatsRequest,
+  FindAllQualityStandardsNatsResponse,
+  FindByRoomTypeNatsRequest,
+  FindByRoomTypeNatsResponse,
+  FindOneQualityStandardNatsRequest,
+  FindOneQualityStandardNatsResponse,
+  UpdateQualityStandardNatsRequest,
+  UpdateQualityStandardNatsResponse,
+  DeactivateQualityStandardNatsRequest,
+  DeactivateQualityStandardNatsResponse,
+  DeleteQualityStandardNatsRequest,
+  DeleteQualityStandardNatsResponse,
+  QualityStandardsStatisticsNatsRequest,
+  QualityStandardsStatisticsNatsResponse,
+  GetDashboardSummaryNatsRequest,
+  GetDashboardSummaryNatsResponse,
+  GetKPIsNatsRequest,
+  GetKPIsNatsResponse,
+  GeneratePerformanceReportNatsRequest,
+  GeneratePerformanceReportNatsResponse,
+  GetTrendsNatsRequest,
+  GetTrendsNatsResponse,
+  GetComparisonNatsRequest,
+  GetComparisonNatsResponse,
+  CreateAmenityNatsRequest,
+  CreateAmenityNatsResponse,
+  FindAllAmenitiesNatsRequest,
+  FindAllAmenitiesNatsResponse,
+  FindOneAmenityNatsRequest,
+  FindOneAmenityNatsResponse,
+  UpdateAmenityNatsRequest,
+  UpdateAmenityNatsResponse,
+  RemoveAmenityNatsRequest,
+  RemoveAmenityNatsResponse,
+  AmenitiesListData,
+  FindByRecipientNatsRequest,
+  FindByRecipientNatsResponse,
+  GetUnreadCountNatsRequest,
+  GetUnreadCountNatsResponse,
+  GetNotificationStatsNatsRequest,
+  GetNotificationStatsNatsResponse,
+  MarkAllAsReadNatsRequest,
+  MarkAllAsReadNatsResponse,
+  DeleteNotificationNatsRequest,
+  DeleteNotificationNatsResponse,
+  UploadTaskPhotosNatsRequest,
+  UploadTaskPhotosNatsResponse,
+  GetTaskPhotosNatsRequest,
+  GetTaskPhotosNatsResponse,
+  GetPhotoByIdNatsRequest,
+  GetPhotoByIdNatsResponse,
+  UpdatePhotoNatsRequest,
+  UpdatePhotoNatsResponse,
+  ReviewPhotoNatsRequest,
+  ReviewPhotoNatsResponse,
+  DeletePhotoNatsRequest,
+  DeletePhotoNatsResponse,
+  GetPhotoStatisticsNatsRequest,
+  GetPhotoStatisticsNatsResponse,
+  StartTimerNatsRequest,
+  StartTimerNatsResponse,
+  PauseTimerNatsRequest,
+  PauseTimerNatsResponse,
+  ResumeTimerNatsRequest,
+  ResumeTimerNatsResponse,
+  StopTimerNatsRequest,
+  StopTimerNatsResponse,
+  GetTimerStatsNatsRequest,
+  GetTimerStatsNatsResponse,
+  GetTaskTimersNatsRequest,
+  GetTaskTimersNatsResponse,
+  ReviewTimerNatsRequest,
+  ReviewTimerNatsResponse,
+  GetTimerReportNatsRequest,
+  GetTimerReportNatsResponse,
+} from '@hotel/contracts/housekeeping/nats';
 import { StaffDto } from '@hotel/contracts/user/nats';
 
-// Quality Standards DTOs
-export interface CreateQualityStandardDto {
-  name: string;
-  description?: string;
-  roomType: string;
-  version: number;
-  isActive: boolean;
-  items: QualityStandardItemDto[];
-  createdBy: string;
-  tenantId: string;
-  hotelId: string;
-}
+// DTOs are imported from @hotel/contracts/housekeeping/nats for NATS communication
+// Local REST-specific DTOs can be added here if needed for input validation
 
-export interface QualityStandardItemDto {
-  name: string;
-  description?: string;
-  category: string;
-  isRequired: boolean;
-  points: number;
-  order: number;
-}
-
-export interface UpdateQualityStandardDto {
-  name?: string;
-  description?: string;
-  roomType?: string;
-  isActive?: boolean;
-  items?: QualityStandardItemDto[];
-  updatedBy: string;
-}
-
-// Notification DTOs
-export interface CreateNotificationDto {
-  recipientId: string;
-  title: string;
-  message: string;
-  type: string; // Allow any string for database enum values
-  priority: string; // Allow any string for database enum values
-  data?: Record<string, unknown>;
-  scheduledFor?: Date;
-  tenantId: string;
-  hotelId: string;
-}
-
+// Local DTOs for API Gateway that don't have contract equivalents
 export interface SendNotificationFromTemplateDto {
-  templateId?: string;
+  templateId: string;
   recipientId: string;
-  variables: Record<string, unknown>;
-  tenantId: string;
-  hotelId: string;
+  templateData?: Record<string, any>;
+  priority?: string;
+  channels?: string[];
 }
 
-export interface SendBulkNotificationsDto {
-  recipientIds: string[];
-  title: string;
-  message: string;
-  type: 'INFO' | 'WARNING' | 'ERROR' | 'SUCCESS';
-  priority: string; // Allow any string for database enum values
-  tenantId: string;
-  hotelId: string;
+export interface SendBulkNotificationsServiceDto {
+  notifications: Array<{
+    recipientId: string;
+    recipientRole?: string;
+    type: string;
+    priority?: string;
+    title: string;
+    message: string;
+    data?: Record<string, any>;
+    channels: string[];
+    scheduledFor?: string;
+    expiresAt?: string;
+    referenceId?: string;
+    referenceType?: string;
+  }>;
+  immediate?: boolean;
+  campaignId?: string;
 }
 
 export interface MarkAsReadDto {
   isRead: boolean;
-  readAt?: Date;
-}
-
-// Analytics DTOs
-export interface CalculateMetricDto {
-  metricType: 'TASK_COMPLETION_RATE' | 'QUALITY_SCORE' | 'EFFICIENCY' | 'STAFF_PERFORMANCE';
-  dateRange: {
-    startDate: string;
-    endDate: string;
-  };
-  filters?: Record<string, unknown>;
-  tenantId: string;
-  hotelId: string;
-}
-
-export interface MetricsQueryDto {
-  metricTypes: string[];
-  dateRange: {
-    startDate: string;
-    endDate: string;
-  };
-  groupBy?: string;
-  filters?: Record<string, unknown>;
-  tenantId: string;
-  hotelId: string;
 }
 
 export interface DashboardSummaryFilters {
@@ -124,7 +163,21 @@ export interface AnalyticsFilters {
   limit?: number;
 }
 
-// Timer DTOs
+export interface CreateNotificationDto {
+  recipientId: string;
+  recipientRole?: string;
+  title: string;
+  message: string;
+  type: string;
+  priority?: string;
+  data?: Record<string, unknown>;
+  channels: string[];
+  scheduledFor?: string;
+  expiresAt?: string;
+  referenceId?: string;
+  referenceType?: string;
+}
+
 export interface StartTimerDto {
   staffId: string;
   startTime?: string;
@@ -134,21 +187,65 @@ export interface StartTimerDto {
 export interface PauseTimerDto {
   pauseTime?: string;
   notes?: string;
-  staffId: string;
+  staffId?: string;
   reason?: string;
 }
 
 export interface ResumeTimerDto {
   resumeTime?: string;
   notes?: string;
-  staffId: string;
+  staffId?: string;
 }
 
 export interface StopTimerDto {
   stopTime?: string;
   notes?: string;
   qualityRating?: number;
-  staffId: string;
+  staffId?: string;
+}
+
+export interface CreateQualityStandardDto {
+  name: string;
+  description?: string;
+  roomType: string;
+  passingScore: number;
+  createdBy: string;
+  items: Array<{
+    name: string;
+    description?: string;
+    category: string;
+    points: number;
+    isCritical?: boolean;
+    sortOrder: number;
+    isActive?: boolean;
+    instructions?: Record<string, any>;
+    inspectorNotes?: string;
+  }>;
+  configuration?: Record<string, any>;
+  effectiveDate?: string;
+  expiryDate?: string;
+}
+
+export interface UpdateQualityStandardDto {
+  name?: string;
+  description?: string;
+  roomType?: string;
+  passingScore?: number;
+  configuration?: Record<string, any>;
+  effectiveDate?: string;
+  expiryDate?: string;
+  updatedBy?: string;
+  items?: Array<{
+    name: string;
+    description?: string;
+    category: string;
+    points: number;
+    isCritical?: boolean;
+    sortOrder: number;
+    isActive?: boolean;
+    instructions?: Record<string, any>;
+    inspectorNotes?: string;
+  }>;
 }
 
 export interface ReviewTimerDto {
@@ -442,12 +539,19 @@ export class HousekeepingService {
   // All HTTP methods have been converted to NATS patterns!
 
   // Amenity Endpoints - NATS
-  async createAmenity(createAmenityDto: CreateAmenityDto) {
+  async createAmenity(createAmenityDto: CreateAmenityDto): Promise<CreateAmenityNatsResponse> {
     this.logger.log(`Creating amenity for tenant ${createAmenityDto.tenantId}`);
+    const payload: CreateAmenityNatsRequest = {
+      name: createAmenityDto.name,
+      description: createAmenityDto.description,
+      category: createAmenityDto.category,
+      tenantId: createAmenityDto.tenantId,
+      hotelId: createAmenityDto.hotelId,
+    };
     return await firstValueFrom(
-      this.housekeepingClient.send<NatsResponse<AmenityResponse>, CreateAmenityDto>(
+      this.housekeepingClient.send<CreateAmenityNatsResponse, CreateAmenityNatsRequest>(
         'housekeeping.amenities.create',
-        createAmenityDto,
+        payload,
       ),
     );
   }
@@ -457,43 +561,70 @@ export class HousekeepingService {
     hotelId: string,
     category?: string,
     options?: { page?: number; limit?: number },
-  ) {
+  ): Promise<FindAllAmenitiesNatsResponse> {
     this.logger.log(`Finding amenities for tenant ${tenantId}, hotel ${hotelId}`);
+    const payload: FindAllAmenitiesNatsRequest = {
+      tenantId,
+      hotelId,
+      category,
+      page: options?.page,
+      limit: options?.limit,
+    };
     return await firstValueFrom(
-      this.housekeepingClient.send<
-        NatsResponse<{ data: AmenityResponse[]; total: number; page: number; limit: number }>,
-        { tenantId: string; hotelId: string; category?: string; page?: number; limit?: number }
-      >('housekeeping.amenities.findAll', { tenantId, hotelId, category, ...options }),
-    );
-  }
-
-  async findOneAmenity(id: string, tenantId: string, hotelId: string) {
-    this.logger.log(`Finding amenity ${id} for tenant ${tenantId}`);
-    return await firstValueFrom(
-      this.housekeepingClient.send<NatsResponse<AmenityResponse>, { id: string; tenantId: string; hotelId: string }>(
-        'housekeeping.amenities.findOne',
-        { id, tenantId, hotelId },
+      this.housekeepingClient.send<FindAllAmenitiesNatsResponse, FindAllAmenitiesNatsRequest>(
+        'housekeeping.amenities.findAll',
+        payload,
       ),
     );
   }
 
-  async updateAmenity(id: string, updateAmenityDto: UpdateAmenityDto, tenantId: string, hotelId: string) {
-    this.logger.log(`Updating amenity ${id} for tenant ${tenantId}`);
+  async findOneAmenity(id: string, tenantId: string, hotelId: string): Promise<FindOneAmenityNatsResponse> {
+    this.logger.log(`Finding amenity ${id} for tenant ${tenantId}`);
+    const payload: FindOneAmenityNatsRequest = {
+      id,
+      tenantId,
+      hotelId,
+    };
     return await firstValueFrom(
-      this.housekeepingClient.send<
-        NatsResponse<AmenityResponse>,
-        { id: string; updateAmenityDto: UpdateAmenityDto; tenantId: string; hotelId: string }
-      >('housekeeping.amenities.update', { id, updateAmenityDto, tenantId, hotelId }),
+      this.housekeepingClient.send<FindOneAmenityNatsResponse, FindOneAmenityNatsRequest>(
+        'housekeeping.amenities.findOne',
+        payload,
+      ),
     );
   }
 
-  async removeAmenity(id: string, tenantId: string, hotelId: string) {
-    this.logger.log(`Removing amenity ${id} for tenant ${tenantId}`);
+  async updateAmenity(id: string, updateAmenityDto: UpdateAmenityDto, tenantId: string, hotelId: string): Promise<UpdateAmenityNatsResponse> {
+    this.logger.log(`Updating amenity ${id} for tenant ${tenantId}`);
+    const payload: UpdateAmenityNatsRequest = {
+      id,
+      updateAmenityDto: {
+        name: updateAmenityDto.name,
+        description: updateAmenityDto.description,
+        category: updateAmenityDto.category,
+      },
+      tenantId,
+      hotelId,
+    };
     return await firstValueFrom(
-      this.housekeepingClient.send<
-        NatsResponse<{ success: boolean; message: string }>,
-        { id: string; tenantId: string; hotelId: string }
-      >('housekeeping.amenities.remove', { id, tenantId, hotelId }),
+      this.housekeepingClient.send<UpdateAmenityNatsResponse, UpdateAmenityNatsRequest>(
+        'housekeeping.amenities.update',
+        payload,
+      ),
+    );
+  }
+
+  async removeAmenity(id: string, tenantId: string, hotelId: string): Promise<RemoveAmenityNatsResponse> {
+    this.logger.log(`Removing amenity ${id} for tenant ${tenantId}`);
+    const payload: RemoveAmenityNatsRequest = {
+      id,
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<RemoveAmenityNatsResponse, RemoveAmenityNatsRequest>(
+        'housekeeping.amenities.remove',
+        payload,
+      ),
     );
   }
 
@@ -671,7 +802,7 @@ export class HousekeepingService {
   }
 
   // Create staff via user service using NATS
-  createStaffViaUserService(createStaffDto: CreateHousekeepingStaffDto): Observable<NatsResponse<StaffDto>> {
+  async createStaffViaUserService(createStaffDto: CreateHousekeepingStaffDto): Promise<NatsResponse<StaffDto>> {
     this.logger.log(`Creating staff via user service for tenant ${createStaffDto.tenantId}`);
 
     const userData = {
@@ -685,7 +816,9 @@ export class HousekeepingService {
       staffStatus: createStaffDto.status || 'ACTIVE',
     };
 
-    return this.userClient.send<NatsResponse<StaffDto>, typeof userData>('users.staff.create', userData);
+    return await firstValueFrom(
+      this.userClient.send<NatsResponse<StaffDto>, typeof userData>('users.staff.create', userData),
+    );
   }
 
   // Staff methods - delegate to User Service via NATS
@@ -709,149 +842,171 @@ export class HousekeepingService {
     );
   }
 
-  removeStaff(
+  async removeStaff(
     id: string,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<{ success: boolean; message: string }>> {
+  ): Promise<NatsResponse<{ success: boolean; message: string }>> {
     this.logger.log(`Removing staff member ${id} for tenant ${tenantId}, hotel ${hotelId}`);
-    return this.userClient.send<
-      NatsResponse<{ success: boolean; message: string }>,
-      { id: string; tenantId: string; hotelId: string }
-    >('users.staff.remove', { id, tenantId, hotelId });
+    return await firstValueFrom(
+      this.userClient.send<
+        NatsResponse<{ success: boolean; message: string }>,
+        { id: string; tenantId: string; hotelId: string }
+      >('users.staff.remove', { id, tenantId, hotelId }),
+    );
   }
 
   // Automation Endpoints - NATS-based
-  handleCheckoutAutomation(
+  async handleCheckoutAutomation(
     roomId: string,
     tenantId: string,
     hotelId: string,
     checkoutTime: string,
     config?: Record<string, unknown>,
-  ): Observable<NatsResponse<AutomationResult>> {
+  ): Promise<NatsResponse<AutomationResult>> {
     this.logger.log(`Handling checkout automation for room ${roomId}`);
-    return this.housekeepingClient.send<NatsResponse<AutomationResult>, CheckoutAutomationPayload>(
-      'housekeeping.automation.checkout',
-      { tenantId, hotelId, roomId, checkoutTime, config },
+    return await firstValueFrom(
+      this.housekeepingClient.send<NatsResponse<AutomationResult>, CheckoutAutomationPayload>(
+        'housekeeping.automation.checkout',
+        { tenantId, hotelId, roomId, checkoutTime, config },
+      ),
     );
   }
 
-  handleCheckinAutomation(
+  async handleCheckinAutomation(
     roomId: string,
     tenantId: string,
     hotelId: string,
     checkinTime: string,
     config?: Record<string, unknown>,
-  ): Observable<NatsResponse<AutomationResult>> {
+  ): Promise<NatsResponse<AutomationResult>> {
     this.logger.log(`Handling checkin automation for room ${roomId}`);
-    return this.housekeepingClient.send<NatsResponse<AutomationResult>, CheckinAutomationPayload>(
-      'housekeeping.automation.checkin',
-      { tenantId, hotelId, roomId, checkinTime, config },
+    return await firstValueFrom(
+      this.housekeepingClient.send<NatsResponse<AutomationResult>, CheckinAutomationPayload>(
+        'housekeeping.automation.checkin',
+        { tenantId, hotelId, roomId, checkinTime, config },
+      ),
     );
   }
 
-  autoAssignTask(
+  async autoAssignTask(
     taskId: string,
     tenantId: string,
     hotelId: string,
     strategy?: string,
-  ): Observable<NatsResponse<AutomationResult>> {
+  ): Promise<NatsResponse<AutomationResult>> {
     this.logger.log(`Auto assigning task ${taskId}`);
-    return this.housekeepingClient.send<NatsResponse<AutomationResult>, AutoAssignPayload>(
-      'housekeeping.automation.assign',
-      { tenantId, hotelId, taskId, strategy },
+    return await firstValueFrom(
+      this.housekeepingClient.send<NatsResponse<AutomationResult>, AutoAssignPayload>(
+        'housekeeping.automation.assign',
+        { tenantId, hotelId, taskId, strategy },
+      ),
     );
   }
 
-  triggerAutoAssignment(tenantId: string, hotelId: string): Observable<NatsResponse<AutomationResult>> {
+  async triggerAutoAssignment(tenantId: string, hotelId: string): Promise<NatsResponse<AutomationResult>> {
     this.logger.log(`Triggering auto assignment for tenant ${tenantId}, hotel ${hotelId}`);
-    return this.housekeepingClient.send<NatsResponse<AutomationResult>, TriggerAutomationPayload>(
-      'housekeeping.automation.trigger.assignment',
-      { tenantId, hotelId },
+    return await firstValueFrom(
+      this.housekeepingClient.send<NatsResponse<AutomationResult>, TriggerAutomationPayload>(
+        'housekeeping.automation.trigger.assignment',
+        { tenantId, hotelId },
+      ),
     );
   }
 
-  triggerAutoTaskCreation(tenantId: string, hotelId: string): Observable<NatsResponse<AutomationResult>> {
+  async triggerAutoTaskCreation(tenantId: string, hotelId: string): Promise<NatsResponse<AutomationResult>> {
     this.logger.log(`Triggering auto task creation for tenant ${tenantId}, hotel ${hotelId}`);
-    return this.housekeepingClient.send<NatsResponse<AutomationResult>, TriggerAutomationPayload>(
-      'housekeeping.automation.trigger.creation',
-      { tenantId, hotelId },
+    return await firstValueFrom(
+      this.housekeepingClient.send<NatsResponse<AutomationResult>, TriggerAutomationPayload>(
+        'housekeeping.automation.trigger.creation',
+        { tenantId, hotelId },
+      ),
     );
   }
 
-  getAutomationStatus(tenantId: string, hotelId: string): Observable<NatsResponse<AutomationStatusResult>> {
-    return this.housekeepingClient.send<NatsResponse<AutomationStatusResult>, AutomationStatusPayload>(
-      'housekeeping.automation.status',
-      {
-        tenantId,
-        hotelId,
-      },
+  async getAutomationStatus(tenantId: string, hotelId: string): Promise<NatsResponse<AutomationStatusResult>> {
+    return await firstValueFrom(
+      this.housekeepingClient.send<NatsResponse<AutomationStatusResult>, AutomationStatusPayload>(
+        'housekeeping.automation.status',
+        {
+          tenantId,
+          hotelId,
+        },
+      ),
     );
   }
 
-  getAutomationSettings(tenantId: string, hotelId: string): Observable<NatsResponse<object>> {
-    return this.housekeepingClient.send<NatsResponse<object>, AutomationSettingsPayload>(
-      'housekeeping.automation.settings.get',
-      {
-        tenantId,
-        hotelId,
-      },
+  async getAutomationSettings(tenantId: string, hotelId: string): Promise<NatsResponse<object>> {
+    return await firstValueFrom(
+      this.housekeepingClient.send<NatsResponse<object>, AutomationSettingsPayload>(
+        'housekeeping.automation.settings.get',
+        {
+          tenantId,
+          hotelId,
+        },
+      ),
     );
   }
 
-  updateAutomationSettings(
+  async updateAutomationSettings(
     tenantId: string,
     hotelId: string,
     settings: AutomationSettings,
-  ): Observable<NatsResponse<{ success: boolean; message: string }>> {
-    return this.housekeepingClient.send<
-      NatsResponse<{ success: boolean; message: string }>,
-      { tenantId: string; hotelId: string; settings: AutomationSettings }
-    >('housekeeping.automation.settings.update', {
-      tenantId,
-      hotelId,
-      settings,
-    });
+  ): Promise<NatsResponse<{ success: boolean; message: string }>> {
+    return await firstValueFrom(
+      this.housekeepingClient.send<
+        NatsResponse<{ success: boolean; message: string }>,
+        { tenantId: string; hotelId: string; settings: AutomationSettings }
+      >('housekeeping.automation.settings.update', {
+        tenantId,
+        hotelId,
+        settings,
+      }),
+    );
   }
 
-  toggleAutomation(
+  async toggleAutomation(
     tenantId: string,
     hotelId: string,
     enabled: boolean,
-  ): Observable<NatsResponse<{ success: boolean; enabled: boolean }>> {
-    return this.housekeepingClient.send<
-      NatsResponse<{ success: boolean; enabled: boolean }>,
-      { tenantId: string; hotelId: string; enabled: boolean }
-    >('housekeeping.automation.settings.toggle', {
-      tenantId,
-      hotelId,
-      enabled,
-    });
+  ): Promise<NatsResponse<{ success: boolean; enabled: boolean }>> {
+    return await firstValueFrom(
+      this.housekeepingClient.send<
+        NatsResponse<{ success: boolean; enabled: boolean }>,
+        { tenantId: string; hotelId: string; enabled: boolean }
+      >('housekeeping.automation.settings.toggle', {
+        tenantId,
+        hotelId,
+        enabled,
+      }),
+    );
   }
 
-  toggleAutomationRule(
+  async toggleAutomationRule(
     tenantId: string,
     hotelId: string,
     ruleKey: string,
     enabled: boolean,
-  ): Observable<NatsResponse<{ success: boolean; ruleKey: string; enabled: boolean }>> {
-    return this.housekeepingClient.send<
-      NatsResponse<{ success: boolean; ruleKey: string; enabled: boolean }>,
-      { tenantId: string; hotelId: string; ruleKey: string; enabled: boolean }
-    >('housekeeping.automation.rule.toggle', {
-      tenantId,
-      hotelId,
-      ruleKey,
-      enabled,
-    });
+  ): Promise<NatsResponse<{ success: boolean; ruleKey: string; enabled: boolean }>> {
+    return await firstValueFrom(
+      this.housekeepingClient.send<
+        NatsResponse<{ success: boolean; ruleKey: string; enabled: boolean }>,
+        { tenantId: string; hotelId: string; ruleKey: string; enabled: boolean }
+      >('housekeeping.automation.rule.toggle', {
+        tenantId,
+        hotelId,
+        ruleKey,
+        enabled,
+      }),
+    );
   }
 
-  getAutomationStatistics(
+  async getAutomationStatistics(
     tenantId: string,
     hotelId: string,
     startDate?: string,
     endDate?: string,
-  ): Observable<
+  ): Promise<
     NatsResponse<{
       totalAutomations: number;
       successRate: number;
@@ -860,21 +1015,23 @@ export class HousekeepingService {
       errorCount: number;
     }>
   > {
-    return this.housekeepingClient.send<
-      NatsResponse<{
-        totalAutomations: number;
-        successRate: number;
-        averageProcessingTime: number;
-        tasksByType: Record<string, number>;
-        errorCount: number;
-      }>,
-      { tenantId: string; hotelId: string; startDate?: string; endDate?: string }
-    >('housekeeping.automation.statistics', {
-      tenantId,
-      hotelId,
-      startDate,
-      endDate,
-    });
+    return await firstValueFrom(
+      this.housekeepingClient.send<
+        NatsResponse<{
+          totalAutomations: number;
+          successRate: number;
+          averageProcessingTime: number;
+          tasksByType: Record<string, number>;
+          errorCount: number;
+        }>,
+        { tenantId: string; hotelId: string; startDate?: string; endDate?: string }
+      >('housekeeping.automation.statistics', {
+        tenantId,
+        hotelId,
+        startDate,
+        endDate,
+      }),
+    );
   }
 
   // Automation Events
@@ -886,14 +1043,16 @@ export class HousekeepingService {
   }
 
   // --- NATS-based methods for Week 6 frontend ---
-  getHousekeepingTasks(hotelId: string, date: string): Observable<NatsResponse<TaskSummaryResponse>> {
+  async getHousekeepingTasks(hotelId: string, date: string): Promise<NatsResponse<TaskSummaryResponse>> {
     this.logger.log(`Getting housekeeping tasks for hotel ${hotelId} on ${date}`);
-    return this.housekeepingClient.send<NatsResponse<TaskSummaryResponse>, { hotelId: string; date: string }>(
-      'housekeeping.tasks',
-      {
-        hotelId,
-        date,
-      },
+    return await firstValueFrom(
+      this.housekeepingClient.send<NatsResponse<TaskSummaryResponse>, { hotelId: string; date: string }>(
+        'housekeeping.tasks',
+        {
+          hotelId,
+          date,
+        },
+      ),
     );
   }
 
@@ -929,91 +1088,148 @@ export class HousekeepingService {
     return natsResponse;
   }
 
-  assignTask(taskId: string, staffId: string): Observable<NatsResponse<TaskData>> {
+  async assignTask(taskId: string, staffId: string): Promise<NatsResponse<TaskData>> {
     this.logger.log(`Assigning task ${taskId} to staff ${staffId}`);
-    return this.housekeepingClient.send<NatsResponse<TaskData>, { taskId: string; staffId: string }>(
-      'housekeeping.tasks.assign',
-      { taskId, staffId },
+    return await firstValueFrom(
+      this.housekeepingClient.send<NatsResponse<TaskData>, { taskId: string; staffId: string }>(
+        'housekeeping.tasks.assign',
+        { taskId, staffId },
+      ),
     );
   }
 
-  uploadTaskPhotos(
+  async uploadTaskPhotos(
     taskId: string,
     photos: TaskPhotoDto[],
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<PhotoResponse[]>> {
+  ): Promise<UploadTaskPhotosNatsResponse> {
     this.logger.log(`Uploading photos for task ${taskId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<PhotoResponse[]>,
-      { taskId: string; photos: TaskPhotoDto[]; tenantId: string; hotelId: string }
-    >('housekeeping.tasks.photos.upload', { taskId, photos, tenantId, hotelId });
+    const payload: UploadTaskPhotosNatsRequest = {
+      taskId,
+      photos,
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<UploadTaskPhotosNatsResponse, UploadTaskPhotosNatsRequest>(
+        'housekeeping.tasks.photos.upload',
+        payload,
+      ),
+    );
   }
 
-  getTaskPhotos(
+  async getTaskPhotos(
     taskId: string,
     tenantId: string,
     hotelId: string,
     category?: string,
-  ): Observable<NatsResponse<PhotoResponse[]>> {
+  ): Promise<GetTaskPhotosNatsResponse> {
     this.logger.log(`Getting photos for task ${taskId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<PhotoResponse[]>,
-      { taskId: string; tenantId: string; hotelId: string; category?: string }
-    >('housekeeping.tasks.photos.get', { taskId, tenantId, hotelId, category });
+    const payload: GetTaskPhotosNatsRequest = {
+      taskId,
+      tenantId,
+      hotelId,
+      category,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<GetTaskPhotosNatsResponse, GetTaskPhotosNatsRequest>(
+        'housekeeping.tasks.photos.get',
+        payload,
+      ),
+    );
   }
 
-  getPhotoById(photoId: string, tenantId: string, hotelId: string): Observable<NatsResponse<PhotoResponse>> {
+  async getPhotoById(photoId: string, tenantId: string, hotelId: string): Promise<GetPhotoByIdNatsResponse> {
     this.logger.log(`Getting photo ${photoId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<PhotoResponse>,
-      { photoId: string; tenantId: string; hotelId: string }
-    >('housekeeping.tasks.photos.getById', { photoId, tenantId, hotelId });
+    const payload: GetPhotoByIdNatsRequest = {
+      photoId,
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<GetPhotoByIdNatsResponse, GetPhotoByIdNatsRequest>(
+        'housekeeping.tasks.photos.getById',
+        payload,
+      ),
+    );
   }
 
-  updatePhoto(
+  async updatePhoto(
     photoId: string,
     updateData: UpdatePhotoDto,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<PhotoResponse>> {
+  ): Promise<UpdatePhotoNatsResponse> {
     this.logger.log(`Updating photo ${photoId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<PhotoResponse>,
-      { photoId: string; updateData: UpdatePhotoDto; tenantId: string; hotelId: string }
-    >('housekeeping.tasks.photos.update', { photoId, updateData, tenantId, hotelId });
+    const payload: UpdatePhotoNatsRequest = {
+      photoId,
+      updateData: {
+        description: updateData.description,
+        category: updateData.category,
+      },
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<UpdatePhotoNatsResponse, UpdatePhotoNatsRequest>(
+        'housekeeping.tasks.photos.update',
+        payload,
+      ),
+    );
   }
 
-  reviewPhoto(
+  async reviewPhoto(
     photoId: string,
     reviewData: ReviewPhotoDto,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<PhotoResponse>> {
+  ): Promise<ReviewPhotoNatsResponse> {
     this.logger.log(`Reviewing photo ${photoId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<PhotoResponse>,
-      { photoId: string; reviewData: ReviewPhotoDto; tenantId: string; hotelId: string }
-    >('housekeeping.tasks.photos.review', { photoId, reviewData, tenantId, hotelId });
+    const payload: ReviewPhotoNatsRequest = {
+      photoId,
+      reviewData: {
+        approved: reviewData.approved,
+        reviewNotes: reviewData.reviewNotes,
+        reviewedBy: reviewData.reviewedBy,
+      },
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<ReviewPhotoNatsResponse, ReviewPhotoNatsRequest>(
+        'housekeeping.tasks.photos.review',
+        payload,
+      ),
+    );
   }
 
-  deletePhoto(
+  async deletePhoto(
     photoId: string,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<{ success: boolean; message: string }>> {
+  ): Promise<DeletePhotoNatsResponse> {
     this.logger.log(`Deleting photo ${photoId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<{ success: boolean; message: string }>,
-      { photoId: string; tenantId: string; hotelId: string }
-    >('housekeeping.tasks.photos.delete', { photoId, tenantId, hotelId });
+    const payload: DeletePhotoNatsRequest = {
+      photoId,
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<DeletePhotoNatsResponse, DeletePhotoNatsRequest>(
+        'housekeeping.tasks.photos.delete',
+        payload,
+      ),
+    );
   }
 
-  getPerformanceMetrics(hotelId: string, date: string): Observable<NatsResponse<PerformanceMetrics>> {
+  async getPerformanceMetrics(hotelId: string, date: string): Promise<NatsResponse<PerformanceMetrics>> {
     this.logger.log(`Getting performance metrics for hotel ${hotelId} on ${date}`);
-    return this.housekeepingClient.send<NatsResponse<PerformanceMetrics>, { hotelId: string; date: string }>(
-      'housekeeping.performance',
-      { hotelId, date },
+    return await firstValueFrom(
+      this.housekeepingClient.send<NatsResponse<PerformanceMetrics>, { hotelId: string; date: string }>(
+        'housekeeping.performance',
+        { hotelId, date },
+      ),
     );
   }
 
@@ -1029,305 +1245,446 @@ export class HousekeepingService {
   }
 
   // --- Quality Standards Methods - NATS enabled ---
-  createQualityStandard(
+  async createQualityStandard(
     createData: CreateQualityStandardDto,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<QualityStandardResponse>> {
+  ): Promise<CreateQualityStandardNatsResponse> {
     this.logger.log(`Creating quality standard for tenant ${tenantId}, hotel ${hotelId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<QualityStandardResponse>,
-      { createData: CreateQualityStandardDto; tenantId: string; hotelId: string }
-    >('housekeeping.quality-standards.create', { createData, tenantId, hotelId });
+    const payload: CreateQualityStandardNatsRequest = {
+      createData: {
+        name: createData.name,
+        description: createData.description,
+        roomType: createData.roomType,
+        passingScore: createData.passingScore,
+        createdBy: createData.createdBy,
+        items: createData.items,
+        configuration: createData.configuration,
+        effectiveDate: createData.effectiveDate,
+        expiryDate: createData.expiryDate,
+      },
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<CreateQualityStandardNatsResponse, CreateQualityStandardNatsRequest>(
+        'housekeeping.quality-standards.create',
+        payload,
+      ),
+    );
   }
 
-  getAllQualityStandards(
+  async getAllQualityStandards(
     tenantId: string,
     hotelId: string,
     filters: { roomType?: string; isActive?: boolean; page?: number; limit?: number },
-  ): Observable<NatsResponse<{ data: QualityStandardResponse[]; total: number; page: number; limit: number }>> {
+  ): Promise<FindAllQualityStandardsNatsResponse> {
     this.logger.log(`Getting quality standards for tenant ${tenantId}, hotel ${hotelId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<{ data: QualityStandardResponse[]; total: number; page: number; limit: number }>,
-      {
-        tenantId: string;
-        hotelId: string;
-        filters: { roomType?: string; isActive?: boolean; page?: number; limit?: number };
-      }
-    >('housekeeping.quality-standards.find-all', { tenantId, hotelId, filters });
+    const payload: FindAllQualityStandardsNatsRequest = {
+      tenantId,
+      hotelId,
+      filters: {
+        roomType: filters.roomType,
+        isActive: filters.isActive,
+        page: filters.page,
+        limit: filters.limit,
+      },
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<FindAllQualityStandardsNatsResponse, FindAllQualityStandardsNatsRequest>(
+        'housekeeping.quality-standards.find-all',
+        payload,
+      ),
+    );
   }
 
-  getQualityStandardsStatistics(
+  async getQualityStandardsStatistics(
     tenantId: string,
     hotelId: string,
     filters: { dateRange?: { startDate: string; endDate: string }; roomType?: string },
-  ): Observable<NatsResponse<{ totalStandards: number; activeStandards: number; averageScore: number }>> {
+  ): Promise<QualityStandardsStatisticsNatsResponse> {
     this.logger.log(`Getting quality standards statistics for tenant ${tenantId}, hotel ${hotelId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<{ totalStandards: number; activeStandards: number; averageScore: number }>,
-      {
-        tenantId: string;
-        hotelId: string;
-        filters: { dateRange?: { startDate: string; endDate: string }; roomType?: string };
-      }
-    >('housekeeping.quality-standards.statistics', { tenantId, hotelId, filters });
+    const payload: QualityStandardsStatisticsNatsRequest = {
+      tenantId,
+      hotelId,
+      filters: {
+        dateRange: filters.dateRange,
+        roomType: filters.roomType,
+      },
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<QualityStandardsStatisticsNatsResponse, QualityStandardsStatisticsNatsRequest>(
+        'housekeeping.quality-standards.statistics',
+        payload,
+      ),
+    );
   }
 
-  getActiveQualityStandardByRoomType(
+  async getActiveQualityStandardByRoomType(
     roomType: string,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<QualityStandardResponse>> {
+  ): Promise<FindByRoomTypeNatsResponse> {
     this.logger.log(`Getting active quality standard for room type ${roomType}`);
-    return this.housekeepingClient.send<
-      NatsResponse<QualityStandardResponse>,
-      { roomType: string; tenantId: string; hotelId: string }
-    >('housekeeping.quality-standards.find-by-room-type', { roomType, tenantId, hotelId });
+    const payload: FindByRoomTypeNatsRequest = {
+      roomType,
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<FindByRoomTypeNatsResponse, FindByRoomTypeNatsRequest>(
+        'housekeeping.quality-standards.find-by-room-type',
+        payload,
+      ),
+    );
   }
 
-  getQualityStandardById(
+  async getQualityStandardById(
     id: string,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<QualityStandardResponse>> {
+  ): Promise<FindOneQualityStandardNatsResponse> {
     this.logger.log(`Getting quality standard ${id}`);
-    return this.housekeepingClient.send<
-      NatsResponse<QualityStandardResponse>,
-      { id: string; tenantId: string; hotelId: string }
-    >('housekeeping.quality-standards.find-one', { id, tenantId, hotelId });
+    const payload: FindOneQualityStandardNatsRequest = {
+      id,
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<FindOneQualityStandardNatsResponse, FindOneQualityStandardNatsRequest>(
+        'housekeeping.quality-standards.find-one',
+        payload,
+      ),
+    );
   }
 
-  updateQualityStandard(
+  async updateQualityStandard(
     id: string,
     updateData: UpdateQualityStandardDto,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<QualityStandardResponse>> {
+  ): Promise<UpdateQualityStandardNatsResponse> {
     this.logger.log(`Updating quality standard ${id}`);
-    return this.housekeepingClient.send<
-      NatsResponse<QualityStandardResponse>,
-      { id: string; updateData: UpdateQualityStandardDto; tenantId: string; hotelId: string }
-    >('housekeeping.quality-standards.update', { id, updateData, tenantId, hotelId });
+    const payload: UpdateQualityStandardNatsRequest = {
+      id,
+      updateData: {
+        name: updateData.name,
+        description: updateData.description,
+        roomType: updateData.roomType,
+        passingScore: updateData.passingScore,
+        configuration: updateData.configuration,
+        effectiveDate: updateData.effectiveDate,
+        expiryDate: updateData.expiryDate,
+        updatedBy: updateData.updatedBy,
+        items: updateData.items,
+      },
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<UpdateQualityStandardNatsResponse, UpdateQualityStandardNatsRequest>(
+        'housekeeping.quality-standards.update',
+        payload,
+      ),
+    );
   }
 
-  deactivateQualityStandard(
+  async deactivateQualityStandard(
     id: string,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<{ success: boolean; message: string }>> {
+  ): Promise<DeactivateQualityStandardNatsResponse> {
     this.logger.log(`Deactivating quality standard ${id}`);
-    return this.housekeepingClient.send<
-      NatsResponse<{ success: boolean; message: string }>,
-      { id: string; tenantId: string; hotelId: string }
-    >('housekeeping.quality-standards.deactivate', { id, tenantId, hotelId });
+    const payload: DeactivateQualityStandardNatsRequest = {
+      id,
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<DeactivateQualityStandardNatsResponse, DeactivateQualityStandardNatsRequest>(
+        'housekeeping.quality-standards.deactivate',
+        payload,
+      ),
+    );
   }
 
-  deleteQualityStandard(
+  async deleteQualityStandard(
     id: string,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<{ success: boolean; message: string }>> {
+  ): Promise<DeleteQualityStandardNatsResponse> {
     this.logger.log(`Deleting quality standard ${id}`);
-    return this.housekeepingClient.send<
-      NatsResponse<{ success: boolean; message: string }>,
-      { id: string; tenantId: string; hotelId: string }
-    >('housekeeping.quality-standards.delete', { id, tenantId, hotelId });
+    const payload: DeleteQualityStandardNatsRequest = {
+      id,
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<DeleteQualityStandardNatsResponse, DeleteQualityStandardNatsRequest>(
+        'housekeeping.quality-standards.delete',
+        payload,
+      ),
+    );
   }
 
   // --- Timer Methods - NATS ---
-  startTaskTimer(
+  async startTaskTimer(
     taskId: string,
     startData: StartTimerDto,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<TimerResponse>> {
+  ): Promise<StartTimerNatsResponse> {
     this.logger.log(`Starting timer for task ${taskId}`);
 
-    // Map to the structure expected by NATS handler
-    const timerPayload = {
+    const payload: StartTimerNatsRequest = {
       taskId,
       staffId: startData.staffId,
       tenantId,
       hotelId,
-      notes: startData.notes, // Pass notes if needed by future implementations
     };
 
-    return this.housekeepingClient.send<NatsResponse<TimerResponse>, typeof timerPayload>(
-      'housekeeping.timers.start',
-      timerPayload,
+    return await firstValueFrom(
+      this.housekeepingClient.send<StartTimerNatsResponse, StartTimerNatsRequest>(
+        'housekeeping.timers.start',
+        payload,
+      ),
     );
   }
 
-  pauseTaskTimer(
+  async pauseTaskTimer(
     taskId: string,
     pauseData: PauseTimerDto,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<TimerResponse>> {
+  ): Promise<PauseTimerNatsResponse> {
     this.logger.log(`Pausing timer for task ${taskId}`);
 
-    // Map to the structure expected by NATS handler
-    const pausePayload = {
+    const payload: PauseTimerNatsRequest = {
       taskId,
-      staffId: pauseData.staffId,
+      staffId: pauseData.staffId || '',
       tenantId,
       hotelId,
-      notes: pauseData.notes || pauseData.reason, // Map both notes and reason
+      notes: pauseData.notes || pauseData.reason,
     };
 
-    return this.housekeepingClient.send<NatsResponse<TimerResponse>, typeof pausePayload>(
-      'housekeeping.timers.pause',
-      pausePayload,
+    return await firstValueFrom(
+      this.housekeepingClient.send<PauseTimerNatsResponse, PauseTimerNatsRequest>(
+        'housekeeping.timers.pause',
+        payload,
+      ),
     );
   }
 
-  resumeTaskTimer(
+  async resumeTaskTimer(
     taskId: string,
     resumeData: ResumeTimerDto,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<TimerResponse>> {
+  ): Promise<ResumeTimerNatsResponse> {
     this.logger.log(`Resuming timer for task ${taskId}`);
 
-    // Map to the structure expected by NATS handler
-    const resumePayload = {
+    const payload: ResumeTimerNatsRequest = {
       taskId,
-      staffId: resumeData.staffId,
+      staffId: resumeData.staffId || '',
       tenantId,
       hotelId,
-      notes: resumeData.notes,
     };
 
-    return this.housekeepingClient.send<NatsResponse<TimerResponse>, typeof resumePayload>(
-      'housekeeping.timers.resume',
-      resumePayload,
+    return await firstValueFrom(
+      this.housekeepingClient.send<ResumeTimerNatsResponse, ResumeTimerNatsRequest>(
+        'housekeeping.timers.resume',
+        payload,
+      ),
     );
   }
 
   // Timer methods - NATS enabled
-  stopTaskTimer(
+  async stopTaskTimer(
     taskId: string,
     stopData: StopTimerDto,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<TimerResponse>> {
+  ): Promise<StopTimerNatsResponse> {
     this.logger.log(`Stopping timer for task ${taskId}`);
 
-    // Map to the structure expected by NATS handler
-    const stopPayload = {
+    const payload: StopTimerNatsRequest = {
       taskId,
-      staffId: stopData.staffId,
+      staffId: stopData.staffId || '',
       tenantId,
       hotelId,
-      stopData,
+      stopData: {
+        stopTime: stopData.stopTime,
+        notes: stopData.notes,
+        qualityRating: stopData.qualityRating,
+      },
     };
 
-    return this.housekeepingClient.send<NatsResponse<TimerResponse>, typeof stopPayload>(
-      'housekeeping.timers.stop',
-      stopPayload,
+    return await firstValueFrom(
+      this.housekeepingClient.send<StopTimerNatsResponse, StopTimerNatsRequest>(
+        'housekeeping.timers.stop',
+        payload,
+      ),
     );
   }
 
-  getTaskTimerStats(
+  async getTaskTimerStats(
     taskId: string,
     staffId: string,
     tenantId: string,
     hotelId: string,
-  ): Observable<
-    NatsResponse<{ elapsedSeconds: number; pausedSeconds: number; activeSeconds: number; efficiency: number }>
-  > {
+  ): Promise<GetTimerStatsNatsResponse> {
     this.logger.log(`Getting timer stats for task ${taskId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<{ elapsedSeconds: number; pausedSeconds: number; activeSeconds: number; efficiency: number }>,
-      { taskId: string; staffId: string; tenantId: string; hotelId: string }
-    >('housekeeping.timers.stats', { taskId, staffId, tenantId, hotelId });
+    const payload: GetTimerStatsNatsRequest = {
+      taskId,
+      staffId,
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<GetTimerStatsNatsResponse, GetTimerStatsNatsRequest>(
+        'housekeeping.timers.stats',
+        payload,
+      ),
+    );
   }
 
-  getTaskTimers(
+  async getTaskTimers(
     taskId: string,
     tenantId: string,
     hotelId: string,
     filters: TimerFilters,
-  ): Observable<NatsResponse<TimerResponse[]>> {
+  ): Promise<GetTaskTimersNatsResponse> {
     this.logger.log(`Getting timer history for task ${taskId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<TimerResponse[]>,
-      { taskId: string; tenantId: string; hotelId: string; filters: TimerFilters }
-    >('housekeeping.timers.history', { taskId, tenantId, hotelId, filters });
+    const payload: GetTaskTimersNatsRequest = {
+      taskId,
+      tenantId,
+      hotelId,
+      ...filters,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<GetTaskTimersNatsResponse, GetTaskTimersNatsRequest>(
+        'housekeeping.timers.history',
+        payload,
+      ),
+    );
   }
 
-  reviewTimer(
+  async reviewTimer(
     timerId: string,
     reviewData: ReviewTimerDto,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<TimerResponse>> {
+  ): Promise<ReviewTimerNatsResponse> {
     this.logger.log(`Reviewing timer ${timerId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<TimerResponse>,
-      { timerId: string; reviewData: ReviewTimerDto; tenantId: string; hotelId: string }
-    >('housekeeping.timers.review', { timerId, reviewData, tenantId, hotelId });
+    const payload: ReviewTimerNatsRequest = {
+      timerId,
+      reviewData: {
+        reviewedBy: reviewData.reviewedBy,
+        approved: reviewData.approved,
+        reviewNotes: reviewData.reviewNotes,
+        adjustedMinutes: reviewData.adjustedMinutes,
+      },
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<ReviewTimerNatsResponse, ReviewTimerNatsRequest>(
+        'housekeeping.timers.review',
+        payload,
+      ),
+    );
   }
 
-  getTimerReport(
+  async getTimerReport(
     tenantId: string,
     hotelId: string,
     filters: TimerFilters,
-  ): Observable<
-    NatsResponse<{
-      totalTasks: number;
-      averageTime: number;
-      efficiencyRating: number;
-      byStaff: Array<{ staffId: string; staffName: string; totalHours: number; efficiency: number }>;
-    }>
-  > {
+  ): Promise<GetTimerReportNatsResponse> {
     this.logger.log(`Getting timer report for hotel ${hotelId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<{
-        totalTasks: number;
-        averageTime: number;
-        efficiencyRating: number;
-        byStaff: Array<{ staffId: string; staffName: string; totalHours: number; efficiency: number }>;
-      }>,
-      { tenantId: string; hotelId: string; filters: TimerFilters }
-    >('housekeeping.timers.report', { tenantId, hotelId, filters });
+    const payload: GetTimerReportNatsRequest = {
+      tenantId,
+      hotelId,
+      ...filters,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<GetTimerReportNatsResponse, GetTimerReportNatsRequest>(
+        'housekeeping.timers.report',
+        payload,
+      ),
+    );
   }
 
   // --- Notification Methods - NATS enabled ---
-  createNotification(
+  async createNotification(
     createData: CreateNotificationDto,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<NotificationResponse>> {
+  ): Promise<CreateNotificationNatsResponse> {
     this.logger.log(`Creating notification for hotel ${hotelId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<NotificationResponse>,
-      { createData: CreateNotificationDto; tenantId: string; hotelId: string }
-    >('housekeeping.notifications.create', { createData, tenantId, hotelId });
+    const payload: CreateNotificationNatsRequest = {
+      createData: {
+        recipientId: createData.recipientId,
+        title: createData.title,
+        message: createData.message,
+        type: createData.type,
+        priority: createData.priority,
+        data: createData.data,
+        channels: createData.channels,
+      },
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<CreateNotificationNatsResponse, CreateNotificationNatsRequest>(
+        'housekeeping.notifications.create',
+        payload,
+      ),
+    );
   }
 
-  sendNotificationFromTemplate(
+  async sendNotificationFromTemplate(
     sendData: SendNotificationFromTemplateDto,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<{ success: boolean; notificationId: string }>> {
+  ): Promise<SendNotificationFromTemplateNatsResponse> {
     this.logger.log(`Sending notification from template for hotel ${hotelId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<{ success: boolean; notificationId: string }>,
-      { sendData: SendNotificationFromTemplateDto; tenantId: string; hotelId: string }
-    >('housekeeping.notifications.send-from-template', { sendData, tenantId, hotelId });
+    const payload: SendNotificationFromTemplateNatsRequest = {
+      sendData: {
+        templateId: sendData.templateId,
+        recipientIds: [sendData.recipientId], // Convert single to array
+        templateData: sendData.templateData,
+        priority: sendData.priority,
+      },
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<SendNotificationFromTemplateNatsResponse, SendNotificationFromTemplateNatsRequest>(
+        'housekeeping.notifications.send-from-template',
+        payload,
+      ),
+    );
   }
 
-  sendBulkNotifications(
-    bulkData: SendBulkNotificationsDto,
+  async sendBulkNotifications(
+    bulkData: SendBulkNotificationsServiceDto,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<{ success: boolean; sentCount: number; failedCount: number }>> {
+  ): Promise<SendBulkNotificationsNatsResponse> {
     this.logger.log(`Sending bulk notifications for hotel ${hotelId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<{ success: boolean; sentCount: number; failedCount: number }>,
-      { bulkData: SendBulkNotificationsDto; tenantId: string; hotelId: string }
-    >('housekeeping.notifications.send-bulk', { bulkData, tenantId, hotelId });
+    const payload: SendBulkNotificationsNatsRequest = {
+      bulkData: {
+        notifications: bulkData.notifications,
+      },
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<SendBulkNotificationsNatsResponse, SendBulkNotificationsNatsRequest>(
+        'housekeeping.notifications.send-bulk',
+        payload,
+      ),
+    );
   }
 
   async getNotifications(
@@ -1335,22 +1692,28 @@ export class HousekeepingService {
     tenantId: string,
     hotelId: string,
     filters: { isRead?: boolean; type?: string; priority?: string; page?: number; limit?: number },
-  ) {
+  ): Promise<FindByRecipientNatsResponse> {
     this.logger.log(`Getting notifications for recipient ${recipientId}`);
+    const payload: FindByRecipientNatsRequest = {
+      recipientId,
+      tenantId,
+      hotelId,
+      filters: {
+        isRead: filters.isRead,
+        type: filters.type,
+        page: filters.page,
+        limit: filters.limit,
+      },
+    };
 
     const natsResponse = await firstValueFrom(
-      this.housekeepingClient.send<
-        NatsResponse<NatsNotificationListResponse>,
-        {
-          recipientId: string;
-          tenantId: string;
-          hotelId: string;
-          filters: { isRead?: boolean; type?: string; priority?: string; page?: number; limit?: number };
-        }
-      >('housekeeping.notifications.find-by-recipient', { recipientId, tenantId, hotelId, filters }),
+      this.housekeepingClient.send<FindByRecipientNatsResponse, FindByRecipientNatsRequest>(
+        'housekeeping.notifications.find-by-recipient',
+        payload,
+      ),
     );
 
-    // Transform NATS response to API Gateway format
+    // Transform NATS response to API Gateway format if needed
     if (natsResponse?.success && natsResponse.data) {
       const transformedResponse = NotificationTransformUtil.transformNotificationListResponse(
         natsResponse.data,
@@ -1361,228 +1724,230 @@ export class HousekeepingService {
       return {
         success: true,
         data: transformedResponse,
-      };
+      } as any;
     }
 
     return natsResponse;
   }
 
-  getUnreadNotificationCount(recipientId: string, tenantId: string, hotelId: string): Observable<NatsResponse<number>> {
+  async getUnreadNotificationCount(recipientId: string, tenantId: string, hotelId: string): Promise<GetUnreadCountNatsResponse> {
     this.logger.log(`Getting unread notification count for recipient ${recipientId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<number>,
-      { recipientId: string; tenantId: string; hotelId: string }
-    >('housekeeping.notifications.unread-count', { recipientId, tenantId, hotelId });
+    const payload: GetUnreadCountNatsRequest = {
+      recipientId,
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<GetUnreadCountNatsResponse, GetUnreadCountNatsRequest>(
+        'housekeeping.notifications.unread-count',
+        payload,
+      ),
+    );
   }
 
-  getNotificationStats(
+  async getNotificationStats(
     recipientId: string,
     tenantId: string,
     hotelId: string,
     filters: { dateRange?: { startDate: string; endDate: string } },
-  ): Observable<
-    NatsResponse<{
-      totalSent: number;
-      totalRead: number;
-      totalUnread: number;
-      byType: Record<string, number>;
-      byPriority: Record<string, number>;
-    }>
-  > {
+  ): Promise<GetNotificationStatsNatsResponse> {
     this.logger.log(`Getting notification stats for recipient ${recipientId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<{
-        totalSent: number;
-        totalRead: number;
-        totalUnread: number;
-        byType: Record<string, number>;
-        byPriority: Record<string, number>;
-      }>,
-      {
-        recipientId: string;
-        tenantId: string;
-        hotelId: string;
-        filters: { dateRange?: { startDate: string; endDate: string } };
-      }
-    >('housekeeping.notifications.stats', { recipientId, tenantId, hotelId, filters });
+    const payload: GetNotificationStatsNatsRequest = {
+      recipientId,
+      tenantId,
+      hotelId,
+      filters,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<GetNotificationStatsNatsResponse, GetNotificationStatsNatsRequest>(
+        'housekeeping.notifications.stats',
+        payload,
+      ),
+    );
   }
 
-  markNotificationAsRead(
+  async markNotificationAsRead(
     id: string,
     readData: MarkAsReadDto,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<{ success: boolean; updatedAt: Date }>> {
+  ): Promise<MarkAsReadNatsResponse> {
     this.logger.log(`Marking notification ${id} as read`);
-    return this.housekeepingClient.send<
-      NatsResponse<{ success: boolean; updatedAt: Date }>,
-      { id: string; readData: MarkAsReadDto; tenantId: string; hotelId: string }
-    >('housekeeping.notifications.mark-read', { id, readData, tenantId, hotelId });
+    const payload: MarkAsReadNatsRequest = {
+      id,
+      readData: {
+        isRead: true,
+      },
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<MarkAsReadNatsResponse, MarkAsReadNatsRequest>(
+        'housekeeping.notifications.mark-read',
+        payload,
+      ),
+    );
   }
 
-  markAllNotificationsAsRead(
+  async markAllNotificationsAsRead(
     recipientId: string,
     tenantId: string,
     hotelId: string,
     filters: { type?: string; priority?: string; olderThan?: Date },
-  ): Observable<NatsResponse<{ success: boolean; updatedCount: number }>> {
+  ): Promise<MarkAllAsReadNatsResponse> {
     this.logger.log(`Marking all notifications as read for recipient ${recipientId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<{ success: boolean; updatedCount: number }>,
-      {
-        recipientId: string;
-        tenantId: string;
-        hotelId: string;
-        filters: { type?: string; priority?: string; olderThan?: Date };
-      }
-    >('housekeeping.notifications.mark-all-read', { recipientId, tenantId, hotelId, filters });
+    const payload: MarkAllAsReadNatsRequest = {
+      recipientId,
+      tenantId,
+      hotelId,
+      filters,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<MarkAllAsReadNatsResponse, MarkAllAsReadNatsRequest>(
+        'housekeeping.notifications.mark-all-read',
+        payload,
+      ),
+    );
   }
 
-  deleteNotification(
+  async deleteNotification(
     id: string,
     tenantId: string,
     hotelId: string,
-  ): Observable<NatsResponse<{ success: boolean; message: string }>> {
+  ): Promise<DeleteNotificationNatsResponse> {
     this.logger.log(`Deleting notification ${id}`);
-    return this.housekeepingClient.send<
-      NatsResponse<{ success: boolean; message: string }>,
-      { id: string; tenantId: string; hotelId: string }
-    >('housekeeping.notifications.delete', { id, tenantId, hotelId });
+    const payload: DeleteNotificationNatsRequest = {
+      id,
+      tenantId,
+      hotelId,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<DeleteNotificationNatsResponse, DeleteNotificationNatsRequest>(
+        'housekeeping.notifications.delete',
+        payload,
+      ),
+    );
   }
 
   // --- Analytics Methods - NATS enabled ---
-  calculateMetric(
-    calculateData: CalculateMetricDto,
-    tenantId: string,
-    hotelId: string,
-  ): Observable<NatsResponse<AnalyticsMetric>> {
-    this.logger.log(`Calculating metric for hotel ${hotelId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<AnalyticsMetric>,
-      { calculateData: CalculateMetricDto; tenantId: string; hotelId: string }
-    >('housekeeping.analytics.calculate-metric', { calculateData, tenantId, hotelId });
+  async calculateMetric(
+    payload: CalculateMetricNatsRequest,
+  ): Promise<CalculateMetricNatsResponse> {
+    this.logger.log(`Calculating metric for hotel ${payload.hotelId}`);
+    return await firstValueFrom(
+      this.housekeepingClient.send<CalculateMetricNatsResponse, CalculateMetricNatsRequest>(
+        'housekeeping.analytics.calculate-metric',
+        payload,
+      ),
+    );
   }
 
-  queryMetrics(
-    queryData: MetricsQueryDto,
-    tenantId: string,
-    hotelId: string,
-  ): Observable<NatsResponse<AnalyticsMetric[]>> {
-    this.logger.log(`Querying metrics for hotel ${hotelId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<AnalyticsMetric[]>,
-      { queryData: MetricsQueryDto; tenantId: string; hotelId: string }
-    >('housekeeping.analytics.query-metrics', { queryData, tenantId, hotelId });
+  async queryMetrics(
+    payload: QueryMetricsNatsRequest,
+  ): Promise<QueryMetricsNatsResponse> {
+    this.logger.log(`Querying metrics for hotel ${payload.hotelId}`);
+    return await firstValueFrom(
+      this.housekeepingClient.send<QueryMetricsNatsResponse, QueryMetricsNatsRequest>(
+        'housekeeping.analytics.query-metrics',
+        payload,
+      ),
+    );
   }
 
-  getAnalyticsDashboardSummary(
+  async getAnalyticsDashboardSummary(
     tenantId: string,
     hotelId: string,
     filters: DashboardSummaryFilters,
-  ): Observable<
-    NatsResponse<{
-      totalTasks: number;
-      completedTasks: number;
-      averageCompletionTime: number;
-      qualityScore: number;
-      topPerformers: Array<{ staffId: string; score: number; name: string }>;
-    }>
-  > {
+  ): Promise<GetDashboardSummaryNatsResponse> {
     this.logger.log(`Getting analytics dashboard summary for hotel ${hotelId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<{
-        totalTasks: number;
-        completedTasks: number;
-        averageCompletionTime: number;
-        qualityScore: number;
-        topPerformers: Array<{ staffId: string; score: number; name: string }>;
-      }>,
-      { tenantId: string; hotelId: string; filters: DashboardSummaryFilters }
-    >('housekeeping.analytics.dashboard-summary', { tenantId, hotelId, filters });
+    const payload: GetDashboardSummaryNatsRequest = {
+      tenantId,
+      hotelId,
+      ...filters,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<GetDashboardSummaryNatsResponse, GetDashboardSummaryNatsRequest>(
+        'housekeeping.analytics.dashboard-summary',
+        payload,
+      ),
+    );
   }
 
-  getAnalyticsKPIs(
+  async getAnalyticsKPIs(
     tenantId: string,
     hotelId: string,
     filters: AnalyticsFilters,
-  ): Observable<
-    NatsResponse<{
-      efficiency: number;
-      quality: number;
-      productivity: number;
-      customerSatisfaction: number;
-      costPerRoom: number;
-    }>
-  > {
+  ): Promise<GetKPIsNatsResponse> {
     this.logger.log(`Getting analytics KPIs for hotel ${hotelId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<{
-        efficiency: number;
-        quality: number;
-        productivity: number;
-        customerSatisfaction: number;
-        costPerRoom: number;
-      }>,
-      { tenantId: string; hotelId: string; filters: AnalyticsFilters }
-    >('housekeeping.analytics.kpis', { tenantId, hotelId, filters });
+    const payload: GetKPIsNatsRequest = {
+      tenantId,
+      hotelId,
+      ...filters,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<GetKPIsNatsResponse, GetKPIsNatsRequest>(
+        'housekeeping.analytics.kpis',
+        payload,
+      ),
+    );
   }
 
-  generatePerformanceReport(
+  async generatePerformanceReport(
     tenantId: string,
     hotelId: string,
     filters: AnalyticsFilters,
-  ): Observable<
-    NatsResponse<{
-      reportId: string;
-      generatedAt: Date;
-      summary: { totalTasks: number; completionRate: number; averageTime: number };
-      details: Array<{ date: string; metrics: Record<string, number> }>;
-    }>
-  > {
+  ): Promise<GeneratePerformanceReportNatsResponse> {
     this.logger.log(`Generating performance report for hotel ${hotelId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<{
-        reportId: string;
-        generatedAt: Date;
-        summary: { totalTasks: number; completionRate: number; averageTime: number };
-        details: Array<{ date: string; metrics: Record<string, number> }>;
-      }>,
-      { tenantId: string; hotelId: string; filters: AnalyticsFilters }
-    >('housekeeping.analytics.performance-report', { tenantId, hotelId, filters });
+    const payload: GeneratePerformanceReportNatsRequest = {
+      tenantId,
+      hotelId,
+      ...filters,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<GeneratePerformanceReportNatsResponse, GeneratePerformanceReportNatsRequest>(
+        'housekeeping.analytics.performance-report',
+        payload,
+      ),
+    );
   }
 
-  getAnalyticsTrends(
+  async getAnalyticsTrends(
     metricType: string,
     tenantId: string,
     hotelId: string,
     filters: AnalyticsFilters,
-  ): Observable<NatsResponse<Array<{ date: string; value: number; change: number; trend: 'up' | 'down' | 'stable' }>>> {
+  ): Promise<GetTrendsNatsResponse> {
     this.logger.log(`Getting analytics trends for metric ${metricType}`);
-    return this.housekeepingClient.send<
-      NatsResponse<Array<{ date: string; value: number; change: number; trend: 'up' | 'down' | 'stable' }>>,
-      { metricType: string; tenantId: string; hotelId: string; filters: AnalyticsFilters }
-    >('housekeeping.analytics.trends', { metricType, tenantId, hotelId, filters });
+    const payload: GetTrendsNatsRequest = {
+      metricType,
+      tenantId,
+      hotelId,
+      ...filters,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<GetTrendsNatsResponse, GetTrendsNatsRequest>(
+        'housekeeping.analytics.trends',
+        payload,
+      ),
+    );
   }
 
-  getAnalyticsComparison(
+  async getAnalyticsComparison(
     tenantId: string,
     hotelId: string,
     filters: AnalyticsFilters,
-  ): Observable<
-    NatsResponse<{
-      currentPeriod: Record<string, number>;
-      previousPeriod: Record<string, number>;
-      changes: Record<string, { value: number; percentage: number; trend: 'up' | 'down' | 'stable' }>;
-    }>
-  > {
+  ): Promise<GetComparisonNatsResponse> {
     this.logger.log(`Getting analytics comparison for hotel ${hotelId}`);
-    return this.housekeepingClient.send<
-      NatsResponse<{
-        currentPeriod: Record<string, number>;
-        previousPeriod: Record<string, number>;
-        changes: Record<string, { value: number; percentage: number; trend: 'up' | 'down' | 'stable' }>;
-      }>,
-      { tenantId: string; hotelId: string; filters: AnalyticsFilters }
-    >('housekeeping.analytics.comparison', { tenantId, hotelId, filters });
+    const payload: GetComparisonNatsRequest = {
+      tenantId,
+      hotelId,
+      ...filters,
+    };
+    return await firstValueFrom(
+      this.housekeepingClient.send<GetComparisonNatsResponse, GetComparisonNatsRequest>(
+        'housekeeping.analytics.comparison',
+        payload,
+      ),
+    );
   }
 }
