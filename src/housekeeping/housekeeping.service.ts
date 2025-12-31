@@ -280,19 +280,6 @@ export interface ReviewPhotoDto {
   reviewedBy: string;
 }
 
-export interface PhotoResponse {
-  id: string;
-  taskId: string;
-  url: string;
-  description?: string;
-  category: string;
-  uploadedBy: string;
-  uploadedAt: Date;
-  reviewStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
-  reviewedBy?: string;
-  reviewNotes?: string;
-}
-
 // Amenity DTOs
 export interface AmenityResponse {
   id: string;
@@ -348,32 +335,6 @@ export interface AutomationSettings {
 // Using common NatsResponse interface from utils
 
 // Response Types
-export interface QualityStandardResponse {
-  id: string;
-  name: string;
-  description?: string;
-  roomType: string;
-  version: number;
-  isActive: boolean;
-  items: QualityStandardItemResponse[];
-  createdAt: Date;
-  updatedAt: Date;
-  createdBy: string;
-  updatedBy?: string;
-  tenantId: string;
-  hotelId: string;
-}
-
-export interface QualityStandardItemResponse {
-  id: string;
-  name: string;
-  description?: string;
-  category: string;
-  isRequired: boolean;
-  points: number;
-  order: number;
-}
-
 export interface NotificationResponse {
   id: string;
   recipientId: string;

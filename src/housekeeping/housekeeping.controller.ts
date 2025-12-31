@@ -15,7 +15,7 @@ import {
 } from '@nestjs/common';
 import { ApiBody } from '@nestjs/swagger';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
-import { HousekeepingService, PhotoResponse, PerformanceMetrics, QualityStandardResponse } from './housekeeping.service';
+import { HousekeepingService, PerformanceMetrics } from './housekeeping.service';
 import { firstValueFrom } from 'rxjs';
 import { CreateAmenityDto } from './dtos/create-amenity.dto';
 import { UpdateAmenityDto } from './dtos/update-amenity.dto';
