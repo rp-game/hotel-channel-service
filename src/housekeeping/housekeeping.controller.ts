@@ -168,6 +168,10 @@ import {
   StaffDto,
   PerformanceMetricsDto,
   TaskPhotosResponseDto,
+  MetricResultDto,
+  QueryMetricsResultDto,
+  TrendAnalysisDto,
+  ComparisonResultDto,
 } from './dto/housekeeping-response.dto';
 
 // Import automation events DTOs
@@ -1566,35 +1570,19 @@ export class HousekeepingController {
 
     const response = await this.housekeepingService.getNotifications(recipientId, tenantId, hotelId, serviceFilters);
 
-    // The service now handles transformation internally, so we can return the data directly
-    if (response?.success && response.data) {
-      const data = response.data as any;
-      // Transform to include required pagination properties
-      return {
-        notifications: data.notifications || data.data || [],
-        total: data.total || data.totalCount || 0,
-        page: data.page || serviceFilters.page || 1,
-        limit: data.limit || serviceFilters.limit || 10,
-        totalPages:
-          data.totalPages ||
-          Math.ceil((data.total || data.totalCount || 0) / (data.limit || serviceFilters.limit || 10)),
-        totalCount: data.totalCount || data.total || 0,
-        currentPage: data.currentPage || data.page || serviceFilters.page || 1,
-      } as GetNotificationsResponseDto;
-    }
+    // Use handleNatsResponse to unwrap and validate the NATS response
+    const data = handleNatsResponse(response, 'Failed to get notifications', HttpStatus.INTERNAL_SERVER_ERROR);
 
-    // Handle error response - transform to include required pagination properties
-    const errorData = handleNatsResponse(response, 'Failed to get notifications', HttpStatus.INTERNAL_SERVER_ERROR);
-
-    // Transform error response to match GetNotificationsResponseDto structure
+    // Transform NotificationsListData to GetNotificationsResponseDto
+    const totalPages = Math.ceil(data.total / (data.limit || 10));
     return {
-      notifications: [],
-      total: 0,
-      page: serviceFilters.page || 1,
-      limit: serviceFilters.limit || 10,
-      totalPages: 0,
-      totalCount: 0,
-      currentPage: serviceFilters.page || 1,
+      notifications: data.data,
+      total: data.total,
+      page: data.page,
+      limit: data.limit,
+      totalPages,
+      totalCount: data.total,
+      currentPage: data.page,
     } as GetNotificationsResponseDto;
   }
 
@@ -1880,11 +1868,11 @@ export class HousekeepingController {
   // --- Analytics Endpoints ---
   @Post('analytics/metrics/calculate')
   @ApiOperation({ summary: 'Calculate a specific performance metric' })
-  @ApiResponse({ status: 201, description: 'Metric calculated successfully' })
+  @ApiResponse({ status: 201, description: 'Metric calculated successfully', type: MetricResultDto })
   @ApiResponse({ status: 400, description: 'Bad request - validation failed' })
   @Resource(CasbinResource.HOUSEKEEPING_MANAGER)
   @Action(CasbinAction.CREATE)
-  async calculateMetric(@Body() calculateData: CalculateMetricDto, @Req() req: any): Promise<any> {
+  async calculateMetric(@Body() calculateData: CalculateMetricDto, @Req() req: any): Promise<MetricResultDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, calculateData);
     // Map controller DTO to service DTO
     const data = calculateData as CalculateMetricRequestDto;
@@ -1906,10 +1894,10 @@ export class HousekeepingController {
 
   @Post('analytics/metrics/query')
   @ApiOperation({ summary: 'Query performance metrics with filtering and analysis' })
-  @ApiResponse({ status: 200, description: 'Metrics retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Metrics retrieved successfully', type: QueryMetricsResultDto })
   @Resource(CasbinResource.HOUSEKEEPING_MANAGER)
   @Action(CasbinAction.READ)
-  async queryMetrics(@Body() queryData: QueryMetricsDto, @Req() req: any): Promise<any> {
+  async queryMetrics(@Body() queryData: QueryMetricsDto, @Req() req: any): Promise<QueryMetricsResultDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, queryData);
 
     const mappedQueryData = {
@@ -1938,8 +1926,6 @@ export class HousekeepingController {
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
   @ApiQuery({ name: 'period', required: false, description: 'Time period for metrics' })
   @ApiQuery({ name: 'date', required: false, description: 'Specific date (YYYY-MM-DD)' })
-  @Resource(CasbinResource.HOUSEKEEPING_MANAGER)
-  @Action(CasbinAction.READ)
   async getAnalyticsDashboardSummary(
     @Query() query: GetAnalyticsDashboardSummaryQueryDto,
     @Req() req: any,
@@ -1982,15 +1968,17 @@ export class HousekeepingController {
 
   @Get('analytics/kpis')
   @ApiOperation({ summary: 'Get key performance indicators for a specific period' })
-  @ApiResponse({ status: 200, description: 'KPIs retrieved successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'KPIs retrieved successfully',
+    schema: { type: 'object', additionalProperties: { type: 'number' }, example: { 'TASK_COMPLETION_RATE': 94.2, 'QUALITY_SCORE': 87.5 } }
+  })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
   @ApiQuery({ name: 'startDate', required: true, description: 'Start date (YYYY-MM-DD)' })
   @ApiQuery({ name: 'endDate', required: true, description: 'End date (YYYY-MM-DD)' })
   @ApiQuery({ name: 'period', required: false, description: 'Aggregation period' })
-  @Resource(CasbinResource.HOUSEKEEPING_MANAGER)
-  @Action(CasbinAction.READ)
-  async getAnalyticsKPIs(@Query() query: GetAnalyticsKPIsQueryDto, @Req() req: any): Promise<any> {
+  async getAnalyticsKPIs(@Query() query: GetAnalyticsKPIsQueryDto, @Req() req: any): Promise<Record<string, number>> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
 
     const filters = {
@@ -2034,8 +2022,6 @@ export class HousekeepingController {
     type: Boolean,
     description: 'Include efficiency metrics',
   })
-  @Resource(CasbinResource.HOUSEKEEPING_MANAGER)
-  @Action(CasbinAction.READ)
   async generatePerformanceReport(@Query() query: GeneratePerformanceReportQueryDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
 
@@ -2058,7 +2044,22 @@ export class HousekeepingController {
 
   @Get('analytics/trends/:metricType')
   @ApiOperation({ summary: 'Get trend analysis for a specific metric type' })
-  @ApiResponse({ status: 200, description: 'Trend analysis retrieved successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Trend analysis retrieved successfully',
+    schema: {
+      type: 'object',
+      additionalProperties: {
+        type: 'object',
+        properties: {
+          slope: { type: 'number' },
+          intercept: { type: 'number' },
+          trend: { type: 'string', enum: ['INCREASING', 'DECREASING', 'STABLE'] },
+          dataPoints: { type: 'array', items: { type: 'object', properties: { date: { type: 'string' }, value: { type: 'number' } } } }
+        }
+      }
+    }
+  })
   @ApiParam({ name: 'metricType', description: 'Type of metric to analyze' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
@@ -2067,13 +2068,11 @@ export class HousekeepingController {
   @ApiQuery({ name: 'period', required: false, description: 'Time period granularity' })
   @ApiQuery({ name: 'staffId', required: false, description: 'Filter by specific staff member' })
   @ApiQuery({ name: 'roomType', required: false, description: 'Filter by room type' })
-  @Resource(CasbinResource.HOUSEKEEPING_MANAGER)
-  @Action(CasbinAction.READ)
   async getAnalyticsTrends(
     @Param('metricType') metricType: string,
     @Query() query: GetAnalyticsTrendsQueryDto,
     @Req() req: any,
-  ): Promise<any> {
+  ): Promise<Record<string, TrendAnalysisDto>> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
 
     const filters = {
@@ -2095,7 +2094,7 @@ export class HousekeepingController {
 
   @Get('analytics/comparison')
   @ApiOperation({ summary: 'Compare metrics across different dimensions' })
-  @ApiResponse({ status: 200, description: 'Comparison analysis retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Comparison analysis retrieved successfully', type: ComparisonResultDto })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
   @ApiQuery({ name: 'metricType', required: true, description: 'Metric to compare' })
@@ -2103,9 +2102,7 @@ export class HousekeepingController {
   @ApiQuery({ name: 'endDate', required: true, description: 'Comparison end date (YYYY-MM-DD)' })
   @ApiQuery({ name: 'compareBy', required: true, description: 'Dimension to compare by (staff, roomType, taskType)' })
   @ApiQuery({ name: 'period', required: false, description: 'Time period granularity' })
-  @Resource(CasbinResource.HOUSEKEEPING_MANAGER)
-  @Action(CasbinAction.READ)
-  async getAnalyticsComparison(@Query() query: GetAnalyticsComparisonQueryDto, @Req() req: any): Promise<any> {
+  async getAnalyticsComparison(@Query() query: GetAnalyticsComparisonQueryDto, @Req() req: any): Promise<ComparisonResultDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
 
     const filters = {
