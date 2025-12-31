@@ -450,7 +450,7 @@ export class BookingController {
     @Param('id') id: string,
     @Body() checkOutData: CheckOutBookingDto,
     @Req() req: any
-  ): Promise<BookingDto> {
+  ) {
     // Auto-inject metadata from token and URL param
     if (!checkOutData.tenantId && req.user?.tenantId) {
       checkOutData.tenantId = req.user.tenantId;
