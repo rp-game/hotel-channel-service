@@ -572,7 +572,7 @@ export class StaffMobileController {
 
   @Get('checkout/stats/today')
   @ApiOperation({ summary: 'Get today\'s checkout statistics' })
-  @ApiResponse({ status: 200, description: 'Today\'s checkout stats retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Today\'s checkout stats retrieved successfully', type: () => require('./dto/mobile-checkout-response.dto').CheckoutStatsDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getTodayCheckoutStats(
@@ -587,7 +587,7 @@ export class StaffMobileController {
   @ApiOperation({ summary: 'Get checkout history' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page' })
-  @ApiResponse({ status: 200, description: 'Checkout history retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Checkout history retrieved successfully', type: () => require('./dto/mobile-checkout-response.dto').CheckoutHistoryResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getCheckoutHistory(
@@ -596,14 +596,14 @@ export class StaffMobileController {
     @Query('page') page = 1,
     @Query('limit') limit = 20
   ) {
-    const response = await this.staffMobileService.getCheckoutHistory(tenantId, hotelId, page, limit);
+    const response = await this.staffMobileService.getCheckoutHistory('', tenantId, hotelId, page, limit);
     return handleNatsResponse(response, 'Failed to get checkout history', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('checkout/search')
   @ApiOperation({ summary: 'Search checkouts' })
   @ApiQuery({ name: 'q', required: true, description: 'Search query' })
-  @ApiResponse({ status: 200, description: 'Checkout search results retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Checkout search results retrieved successfully', type: () => require('./dto/mobile-checkout-response.dto').SearchCheckoutsResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async searchCheckouts(
@@ -618,13 +618,14 @@ export class StaffMobileController {
   @Post('checkout/validate-qr')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Validate QR code for checkout' })
-  @ApiResponse({ status: 200, description: 'QR code validation result' })
+  @ApiBody({ type: () => require('./dto/mobile-checkout-request.dto').ValidateQRCodeDto })
+  @ApiResponse({ status: 200, description: 'QR code validation result', type: () => require('./dto/mobile-checkout-response.dto').QRValidationResultDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async validateQRCode(
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
-    @Body() qrDto: { qrCode: string }
+    @Body() qrDto: any
   ) {
     const response = await this.staffMobileService.validateQRCode(tenantId, hotelId, qrDto.qrCode);
     return handleNatsResponse(response, 'Invalid QR code', HttpStatus.BAD_REQUEST);
@@ -632,7 +633,7 @@ export class StaffMobileController {
 
   @Get('rooms/ready-for-checkout')
   @ApiOperation({ summary: 'Get rooms ready for checkout' })
-  @ApiResponse({ status: 200, description: 'Rooms ready for checkout retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Rooms ready for checkout retrieved successfully', type: () => require('./dto/mobile-checkout-response.dto').ReadyRoomsResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getRoomsReadyForCheckout(
@@ -643,53 +644,54 @@ export class StaffMobileController {
     return handleNatsResponse(response, 'Failed to get rooms ready for checkout', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
-  @Get('checkout/items')
-  @ApiOperation({ summary: 'Get checkout items for today' })
-  @ApiResponse({ status: 200, description: 'Checkout items retrieved successfully' })
+  @Get('checkout/items/:bookingId')
+  @ApiOperation({ summary: 'Get checkout items and charges for a booking' })
+  @ApiParam({ name: 'bookingId', description: 'Booking ID' })
+  @ApiResponse({ status: 200, description: 'Checkout items retrieved successfully', type: () => require('./dto/mobile-checkout-response.dto').CheckoutItemsResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getCheckoutItems(
+    @Param('bookingId') bookingId: string,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string
   ) {
-    const response = await this.staffMobileService.getCheckoutItems(tenantId, hotelId);
+    const response = await this.staffMobileService.getCheckoutItems(bookingId, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to get checkout items', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
-  @Post('rooms/:roomNumber/start-checkout')
+  @Post('checkout/start')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Start checkout process for a room' })
-  @ApiParam({ name: 'roomNumber', description: 'Room number to start checkout for' })
-  @ApiResponse({ status: 200, description: 'Checkout process started successfully' })
+  @ApiOperation({ summary: 'Start checkout process for a booking' })
+  @ApiBody({ type: () => require('./dto/mobile-checkout-request.dto').StartCheckoutRequestDto })
+  @ApiResponse({ status: 200, description: 'Checkout process started successfully', type: () => require('./dto/mobile-checkout-response.dto').StartCheckoutResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
   async startCheckout(
-    @Param('roomNumber') roomNumber: string,
+    @Body() body: any,
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    const response = await this.staffMobileService.startCheckout(roomNumber, staffId, tenantId, hotelId);
+    const response = await this.staffMobileService.startCheckout(body.bookingId, staffId, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to start checkout', HttpStatus.BAD_REQUEST);
   }
 
-  @Post('rooms/:roomNumber/complete-checkout')
+  @Post('checkout/complete')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Complete checkout process for a room' })
-  @ApiParam({ name: 'roomNumber', description: 'Room number to complete checkout for' })
-  @ApiResponse({ status: 200, description: 'Checkout process completed successfully' })
+  @ApiOperation({ summary: 'Complete checkout process for a booking' })
+  @ApiBody({ type: () => require('./dto/mobile-checkout-request.dto').CompleteCheckoutDto })
+  @ApiResponse({ status: 200, description: 'Checkout process completed successfully', type: () => require('./dto/mobile-checkout-response.dto').CompleteCheckoutResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
   async completeCheckout(
-    @Param('roomNumber') roomNumber: string,
+    @Body() checkoutData: any,
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
-    @Headers('X-Hotel-ID') hotelId: string,
-    @Body() checkoutData: CompleteCheckoutDto
+    @Headers('X-Hotel-ID') hotelId: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    const response = await this.staffMobileService.completeCheckout(roomNumber, staffId, tenantId, hotelId, checkoutData);
+    const response = await this.staffMobileService.completeCheckout(checkoutData.bookingId, staffId, tenantId, hotelId, checkoutData);
     return handleNatsResponse(response, 'Failed to complete checkout', HttpStatus.BAD_REQUEST);
   }
 

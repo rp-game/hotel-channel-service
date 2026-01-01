@@ -1,6 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BookingStatus } from './booking-query.dto';
 
+// Re-export contract DTOs for internal use
+export {
+  BookingResponseDto,
+  BookingRoomResponseDto,
+  BookingGuestResponseDto,
+  BookingPaymentResponseDto,
+  BookingServiceResponseDto,
+} from '@hotel/contracts/booking';
+
 export class BookingDto {
   @ApiProperty({ description: 'Booking ID' })
   id: string;
@@ -86,10 +95,10 @@ export class BookingDto {
 
 export class BookingListResponseDto {
   @ApiProperty({ 
-    description: 'List of bookings',
+    description: 'List of bookings summary',
     type: [BookingDto] 
   })
-  bookings: BookingDto[];
+  bookings: any[]; // Array of booking summaries from booking service
 
   @ApiProperty({ description: 'Total number of bookings' })
   total: number;
@@ -104,16 +113,8 @@ export class BookingListResponseDto {
   totalPages: number;
 }
 
-export class BookingResponseDto {
-  @ApiProperty({ 
-    description: 'Booking details',
-    type: BookingDto 
-  })
-  booking: BookingDto;
-
-  @ApiPropertyOptional({ description: 'Success message' })
-  message?: string;
-}
+// BookingResponseDto is now re-exported from @hotel/contracts (see line 6)
+// The local class has been removed to avoid conflicts with contract definition
 
 export class PendingCheckinsResponseDto {
   @ApiProperty({

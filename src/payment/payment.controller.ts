@@ -455,7 +455,48 @@ export class PaymentController {
   // Offline Payments (Manual Payment Recording)
   @Post('offline-payments')
   @ApiOperation({ summary: 'Create offline payment (cash/bank transfer)' })
-  @ApiResponse({ status: 201, description: 'Offline payment recorded successfully', type: OfflinePaymentResponseDto })
+  @ApiBody({ 
+    type: CreateOfflinePaymentDto,
+    description: 'Offline payment details (cash or bank transfer)',
+    examples: {
+      cash: {
+        summary: 'Cash payment',
+        value: {
+          bookingId: '550e8400-e29b-41d4-a716-446655440000',
+          method: 'CASH',
+          amount: 500,
+          currency: 'USD',
+          receiptNumber: 'CASH-20250827-001',
+          notes: 'Payment received at reception'
+        }
+      },
+      bankTransfer: {
+        summary: 'Bank transfer payment',
+        value: {
+          bookingId: '550e8400-e29b-41d4-a716-446655440000',
+          method: 'BANK_TRANSFER',
+          amount: 1000,
+          currency: 'USD',
+          referenceNumber: 'TRF123456789',
+          receiptNumber: 'BANK-20250827-001',
+          notes: 'Wire transfer from guest company'
+        }
+      }
+    }
+  })
+  @ApiResponse({ 
+    status: 201, 
+    description: 'Offline payment recorded successfully',
+    type: OfflinePaymentResponseDto 
+  })
+  @ApiResponse({ 
+    status: 400,
+    description: 'Invalid request - validation error or booking not found'
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Server error - failed to create offline payment'
+  })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.CREATE)
   async createOfflinePayment(@Body() paymentData: CreateOfflinePaymentDto, @Req() req: any) {

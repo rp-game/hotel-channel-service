@@ -3,6 +3,10 @@ import { ClientProxy } from '@nestjs/microservices';
 import { Observable } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
 import type { NatsResponse } from '@hotel/contracts/common';
+import {
+  CreateBookingRequest,
+  CreateBookingNatsResponse,
+} from '@hotel/contracts/booking';
 
 export { NatsResponse } from '@hotel/contracts/common';
 
@@ -75,47 +79,6 @@ export interface FindBookingsRequest {
   limit?: number;
 }
 
-export interface CreateBookingRequest {
-  tenantId?: string;
-  hotelId?: string;
-  guestId?: string;
-  guestInfo: {
-    firstName: string;
-    lastName: string;
-    email: string;
-    phone: string;
-    nationality?: string;
-    idType?: string;
-    idNumber?: string;
-  };
-  bookingDetails: {
-    checkInDate: string;
-    checkOutDate: string;
-    bookingType: 'OVERNIGHT' | 'HOURLY';
-    startTime?: string;
-    endTime?: string;
-    totalAmount: number;
-    currency?: string;
-    source: string;
-    specialRequests?: string;
-    createdBy: string;
-    rooms: Array<{
-      roomTypeId: string;
-      roomTypeName: string;
-      quantity: number;
-      pricePerUnit: number;
-      adultCount: number;
-      childCount: number;
-      totalUnits: number;
-    }>;
-  };
-  paymentInfo?: {
-    paymentMethodId?: string;
-    depositAmount?: number;
-    paymentStatus: string;
-  };
-  updatedBy?: string;
-}
 
 export interface UpdateBookingRequest {
   tenantId?: string;
@@ -236,8 +199,8 @@ export class BookingService {
   constructor(@Inject(NATS_SERVICE) private readonly natsClient: ClientProxy) {}
 
   // Booking Management
-  createBooking(bookingData: CreateBookingRequest): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<NatsResponse<Booking>, CreateBookingRequest>('booking.create', bookingData);
+  createBooking(bookingData: CreateBookingRequest): Observable<CreateBookingNatsResponse> {
+    return this.natsClient.send<CreateBookingNatsResponse, CreateBookingRequest>('booking.create', bookingData);
   }
 
   findBookings(params: FindBookingsRequest): Observable<
@@ -246,6 +209,7 @@ export class BookingService {
       total: number;
       page: number;
       limit: number;
+      totalPages: number;
     }>
   > {
     return this.natsClient.send<
@@ -254,6 +218,7 @@ export class BookingService {
         total: number;
         page: number;
         limit: number;
+        totalPages: number;
       }>,
       FindBookingsRequest
     >('booking.find_all', params);

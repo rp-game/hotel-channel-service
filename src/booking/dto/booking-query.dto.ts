@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsUUID, IsString, IsNumber, IsDateString, IsEnum, IsBoolean, IsNotEmpty, Min, Max } from 'class-validator';
+import { IsOptional, IsUUID, IsString, IsNumber, IsDateString, IsEnum, IsBoolean, IsNotEmpty, Min, Max, Matches } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export enum BookingStatus {
@@ -108,12 +108,12 @@ export class PendingCheckinsQueryDto {
   @IsUUID()
   hotelId: string;
 
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Check-in date (YYYY-MM-DD), defaults to today',
-    example: '2025-08-26' 
+    example: '2025-08-26'
   })
   @IsOptional()
-  @IsDateString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'date must be in YYYY-MM-DD format' })
   date?: string;
 
   @ApiPropertyOptional({ description: 'Tenant ID' })

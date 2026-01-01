@@ -2,12 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsUUID, IsString, IsNumber, IsDateString, IsOptional, IsEnum, IsArray, ValidateNested, Min, IsNumberString, IsNotEmpty, ValidateIf, Matches } from 'class-validator';
 import { Type } from 'class-transformer';
 import { BookingStatus } from './booking-query.dto';
-
-// Booking type enum
-enum BookingType {
-  OVERNIGHT = 'OVERNIGHT',
-  HOURLY = 'HOURLY',
-}
+import { BookingType } from '@hotel/contracts/booking';
 
 // Nested DTOs for consistent structure with frontend and NATS handlers
 export class GuestInfoDto {
@@ -41,6 +36,11 @@ export class GuestInfoDto {
   @IsOptional()
   @IsString()
   idNumber?: string;
+
+  @ApiPropertyOptional({ description: 'Guest special requests' })
+  @IsOptional()
+  @IsString()
+  specialRequests?: string;
 }
 
 export class BookingRoomDto {
@@ -56,10 +56,10 @@ export class BookingRoomDto {
   @IsNumber()
   quantity: number;
 
-  @ApiPropertyOptional({ description: 'Price per unit (night or hour, auto-calculated if not provided)' })
-  @IsOptional()
+  @ApiProperty({ description: 'Price per unit (night or hour)' })
   @IsNumber()
-  pricePerUnit?: number;
+  @IsNotEmpty()
+  pricePerUnit: number;
 
   @ApiProperty({ description: 'Number of adults' })
   @IsNumber()
@@ -83,8 +83,8 @@ export class BookingDetailsDto {
   @IsDateString()
   checkOutDate: string;
 
-  @ApiProperty({ description: 'Booking type (OVERNIGHT for nights, HOURLY for hours)', enum: ['OVERNIGHT', 'HOURLY'] })
-  @IsEnum(['OVERNIGHT', 'HOURLY'])
+  @ApiProperty({ description: 'Booking type (OVERNIGHT for nights, HOURLY for hours)', enum: [BookingType.OVERNIGHT, BookingType.HOURLY] })
+  @IsEnum(BookingType)
   bookingType: BookingType;
 
   @ApiPropertyOptional({ description: 'Start time for hourly bookings (HH:00 format)', example: '09:00' })
@@ -103,22 +103,18 @@ export class BookingDetailsDto {
   @IsNumber()
   totalAmount: number;
 
-  @ApiPropertyOptional({ description: 'Currency' })
-  @IsOptional()
+  @ApiProperty({ description: 'Currency', example: 'USD' })
+  @IsNotEmpty()
   @IsString()
-  currency?: string;
+  currency: string;
 
   @ApiProperty({ description: 'Booking source', enum: ['DIRECT', 'ONLINE', 'PHONE', 'WALK_IN', 'AGENT'] })
   @IsEnum(['DIRECT', 'ONLINE', 'PHONE', 'WALK_IN', 'AGENT'])
   source: string;
 
-  @ApiPropertyOptional({ description: 'Special requests from guest' })
-  @IsOptional()
-  @IsString()
-  specialRequests?: string;
-
   @ApiProperty({ description: 'User ID who created the booking' })
   @IsString()
+  @IsNotEmpty()
   createdBy: string;
 
   @ApiProperty({ description: 'Room booking details' })

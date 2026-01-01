@@ -16,7 +16,8 @@ import {
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
-import { BookingService, Booking, BookingConflict, CreateBookingRequest } from './booking.service';
+import { BookingService, Booking, BookingConflict } from './booking.service';
+import { CreateBookingRequest, CreateBookingResponse, CreateBookingNatsResponse } from '@hotel/contracts/booking';
 import { PricingService } from '../pricing/pricing.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ApiTags, ApiOperation, ApiQuery, ApiBody, ApiResponse, ApiParam } from '@nestjs/swagger';
@@ -76,14 +77,50 @@ export class BookingController {
 
   @Post()
   @ApiOperation({ summary: 'Create a new booking' })
+  @ApiBody({
+    type: CreateBookingDto,
+    description: 'Booking creation data with guest info and booking details',
+  })
   @ApiResponse({
     status: 201,
     description: 'Booking created successfully',
-    type: BookingOperationResponseDto,
+    schema: {
+      type: 'object',
+      properties: {
+        bookingId: { type: 'string' },
+        bookingCode: { type: 'string' },
+        status: { type: 'string' },
+        totalAmount: { type: 'number' },
+        currency: { type: 'string' },
+        roomAssignments: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              roomId: { type: 'string' },
+              roomNumber: { type: 'string' },
+              roomTypeId: { type: 'string' },
+              checkInDate: { type: 'string' },
+              checkOutDate: { type: 'string' },
+            },
+          },
+        },
+        createdAt: { type: 'string' },
+        guest: {
+          type: 'object',
+          properties: {
+            guestId: { type: 'string' },
+            firstName: { type: 'string' },
+            lastName: { type: 'string' },
+            email: { type: 'string' },
+          },
+        },
+      },
+    },
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CREATE)
-  async createBooking(@Body() bookingData: CreateBookingDto, @Req() req: any): Promise<Booking> {
+  async createBooking(@Body() bookingData: CreateBookingDto, @Req() req: any): Promise<CreateBookingResponse> {
     // Auto-inject tenantId from token if not provided
     if (!bookingData.tenantId && req.user?.tenantId) {
       bookingData.tenantId = req.user.tenantId;
@@ -152,17 +189,36 @@ export class BookingController {
       }
     }
 
-    // Convert DTO to proper CreateBookingRequest format
-    const bookingRequest: CreateBookingRequest = this.transformToCreateBookingRequest(bookingData);
-    const response = await firstValueFrom(this.bookingService.createBooking(bookingRequest));
+    // Pass booking data directly to service (type matches contract)
+    const response = await firstValueFrom(
+      this.bookingService.createBooking(bookingData)
+    );
     return handleNatsResponse(response, 'Failed to create booking', HttpStatus.BAD_REQUEST);
   }
 
   @Get()
-  @ApiOperation({ summary: 'Find bookings with filters' })
+  @ApiOperation({ summary: 'Find bookings with filters and pagination' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (UUID)', example: '550e8400-e29b-41d4-a716-446655440000' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (UUID)', example: '550e8400-e29b-41d4-a716-446655440001' })
+  @ApiQuery({ name: 'status', required: false, description: 'Booking status filter', enum: ['pending', 'confirmed', 'checked_in', 'checked_out', 'cancelled', 'completed'] })
+  @ApiQuery({ name: 'source', required: false, description: 'Booking source (WEB, OTA, PHONE, etc.)' })
+  @ApiQuery({ name: 'paymentStatus', required: false, description: 'Payment status filter', enum: ['PENDING', 'PARTIAL', 'COMPLETED', 'FAILED', 'CANCELLED', 'REFUNDED'] })
+  @ApiQuery({ name: 'guestName', required: false, description: 'Search by guest name (substring match)' })
+  @ApiQuery({ name: 'bookingReference', required: false, description: 'Search by booking reference/code' })
+  @ApiQuery({ name: 'customerId', required: false, description: 'Filter by customer ID (UUID)' })
+  @ApiQuery({ name: 'guestId', required: false, description: 'Filter by guest ID (UUID)' })
+  @ApiQuery({ name: 'checkInDate', required: false, description: 'Filter by check-in date (YYYY-MM-DD)', example: '2025-08-27' })
+  @ApiQuery({ name: 'checkInDateStart', required: false, description: 'Check-in date range start (YYYY-MM-DD)', example: '2025-08-01' })
+  @ApiQuery({ name: 'checkInDateEnd', required: false, description: 'Check-in date range end (YYYY-MM-DD)', example: '2025-08-31' })
+  @ApiQuery({ name: 'checkOutDateStart', required: false, description: 'Check-out date range start (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'checkOutDateEnd', required: false, description: 'Check-out date range end (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'page', required: false, description: 'Page number (1-indexed)', example: 1 })
+  @ApiQuery({ name: 'limit', required: false, description: 'Items per page (1-100)', example: 10 })
+  @ApiQuery({ name: 'sortBy', required: false, description: 'Sort field', enum: ['createdAt', 'checkIn', 'checkOut', 'guestName', 'bookingReference', 'status'], example: 'createdAt' })
+  @ApiQuery({ name: 'sortOrder', required: false, description: 'Sort order', enum: ['ASC', 'DESC'], example: 'DESC' })
   @ApiResponse({
     status: 200,
-    description: 'Returns filtered bookings',
+    description: 'Returns filtered bookings with pagination',
     type: BookingListResponseDto,
   })
   @Resource(CasbinResource.BOOKING)
@@ -170,7 +226,7 @@ export class BookingController {
   async findBookings(
     @Query() query: FindBookingsQueryDto,
     @Req() req: any,
-  ): Promise<{ bookings: Booking[]; total: number; page: number; limit: number }> {
+  ): Promise<BookingListResponseDto> {
     // Auto-inject tenantId from token if not provided
     if (!query.tenantId && req.user?.tenantId) {
       query.tenantId = req.user.tenantId;
@@ -294,7 +350,7 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Returns booking details',
-    type: BookingResponseDto,
+    type: BookingDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
@@ -627,8 +683,9 @@ export class BookingController {
     if (!bookingData.bookingDetails.createdBy && req.user?.id) {
       bookingData.bookingDetails.createdBy = req.user.id;
     }
-    const bookingRequest: CreateBookingRequest = this.transformToCreateBookingRequest(bookingData);
-    const response = await firstValueFrom(this.bookingService.createQuickBooking(bookingRequest));
+    const response = await firstValueFrom(
+      this.bookingService.createQuickBooking(bookingData)
+    );
     return handleNatsResponse(response, 'Failed to create quick booking', HttpStatus.BAD_REQUEST);
   }
 
@@ -737,8 +794,7 @@ export class BookingController {
     if (!bookingData.bookingDetails.createdBy && req.user?.id) {
       bookingData.bookingDetails.createdBy = req.user.id;
     }
-    const bookingRequest: CreateBookingRequest = this.transformToCreateBookingRequest(bookingData);
-    const response = await firstValueFrom(this.bookingService.createSmartBooking(bookingRequest));
+    const response = await firstValueFrom(this.bookingService.createSmartBooking(bookingData));
     return handleNatsResponse(response, 'Failed to create smart booking', HttpStatus.BAD_REQUEST);
   }
 
@@ -890,21 +946,4 @@ export class BookingController {
    * Transform CreateBookingDto to CreateBookingRequest format
    * Ensures all required fields are properly typed
    */
-  private transformToCreateBookingRequest(dto: CreateBookingDto): CreateBookingRequest {
-    return {
-      tenantId: dto.tenantId,
-      hotelId: dto.hotelId,
-      guestId: dto.guestId,
-      guestInfo: dto.guestInfo,
-      bookingDetails: {
-        ...dto.bookingDetails,
-        rooms: dto.bookingDetails.rooms.map(room => ({
-          ...room,
-          // Ensure pricePerUnit is always a number (should be set by pricing logic above)
-          pricePerUnit: room.pricePerUnit || 0,
-        })),
-      },
-      paymentInfo: dto.paymentInfo,
-    };
-  }
 }

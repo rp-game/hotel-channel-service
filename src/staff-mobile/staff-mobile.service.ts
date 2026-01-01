@@ -880,66 +880,66 @@ export class StaffMobileService {
   }
 
   async getTodayCheckoutStats(tenantId: string, hotelId: string): Promise<ServiceResponse<any>> {
-    // TODO: Implement booking service call
+    const result = await this.bookingClient.getTodayCheckoutStats(tenantId, hotelId);
     return {
       statusCode: 200,
-      data: { total: 0, completed: 0, pending: 0 },
+      data: result.data,
     };
   }
 
-  async getCheckoutHistory(tenantId: string, hotelId: string, page: number, limit: number): Promise<ServiceResponse<any>> {
-    // TODO: Implement booking service call
+  async getCheckoutHistory(staffId: string = '', tenantId: string, hotelId: string, page: number, limit: number): Promise<ServiceResponse<any>> {
+    const result = await this.bookingClient.getCheckoutHistory(tenantId, hotelId, staffId || 'system', { page, limit });
     return {
       statusCode: 200,
-      data: { data: [], total: 0, page, limit },
+      data: result.data,
     };
   }
 
   async searchCheckouts(tenantId: string, hotelId: string, query: string): Promise<ServiceResponse<any>> {
-    // TODO: Implement booking service call
+    const result = await this.bookingClient.searchCheckouts(tenantId, hotelId, query, {});
     return {
       statusCode: 200,
-      data: { data: [], total: 0 },
+      data: result.data,
     };
   }
 
   async validateQRCode(tenantId: string, hotelId: string, qrCode: string): Promise<ServiceResponse<any>> {
-    // TODO: Implement booking service call
+    const result = await this.bookingClient.validateQRCode(qrCode, tenantId, hotelId);
     return {
       statusCode: 200,
-      data: { valid: true, roomNumber: '101' },
+      data: result.data,
     };
   }
 
   async getRoomsReadyForCheckout(tenantId: string, hotelId: string): Promise<ServiceResponse<any>> {
-    // TODO: Implement booking service call
+    const result = await this.bookingClient.getRoomsReadyForCheckout(tenantId, hotelId);
     return {
       statusCode: 200,
-      data: { data: [], total: 0 },
+      data: result.data,
     };
   }
 
-  async getCheckoutItems(tenantId: string, hotelId: string): Promise<ServiceResponse<any>> {
-    // TODO: Implement booking service call
+  async getCheckoutItems(bookingId: string, tenantId: string, hotelId: string) {
+    const result = await this.bookingClient.getCheckoutItems(bookingId, tenantId, hotelId);
     return {
       statusCode: 200,
-      data: { data: [], total: 0 },
+      data: result.data,
     };
   }
 
-  async startCheckout(roomNumber: string, staffId: string, tenantId: string, hotelId: string): Promise<ServiceResponse<any>> {
-    // TODO: Implement booking service call
+  async startCheckout(bookingId: string, staffId: string, tenantId: string, hotelId: string) {
+    const result = await this.bookingClient.startCheckout(bookingId, staffId, tenantId, hotelId);
     return {
       statusCode: 200,
-      data: { roomNumber, status: 'checkout_started' },
+      data: result.data,
     };
   }
 
-  async completeCheckout(roomNumber: string, staffId: string, tenantId: string, hotelId: string, checkoutData: any): Promise<ServiceResponse<any>> {
-    // TODO: Implement booking service call
+  async completeCheckout(bookingId: string, staffId: string, tenantId: string, hotelId: string, checkoutData: any) {
+    const result = await this.bookingClient.completeCheckout(bookingId, staffId, tenantId, hotelId, checkoutData);
     return {
       statusCode: 200,
-      data: { roomNumber, status: 'checkout_completed' },
+      data: result.data,
     };
   }
 

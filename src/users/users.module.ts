@@ -4,8 +4,6 @@ import { ClientsModule, Transport } from '@nestjs/microservices';
 import { CasbinModule } from '../casbin/casbin.module';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
-import { TenantsController } from './tenants.controller';
-import { TenantsService } from './tenants.service';
 import { NATS_SERVICE } from '../config/services';
 
 @Module({
@@ -26,8 +24,8 @@ import { NATS_SERVICE } from '../config/services';
     ]),
     CasbinModule.register(),
   ],
-  controllers: [UsersController, TenantsController],
-  providers: [UsersService, TenantsService],
-  exports: [UsersService, TenantsService],
+  controllers: [UsersController],
+  providers: [UsersService],
+  exports: [UsersService],
 })
 export class UsersModule {}

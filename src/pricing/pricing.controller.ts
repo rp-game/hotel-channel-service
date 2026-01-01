@@ -123,6 +123,7 @@ export class PricingController {
 
   @Post('rates/calculate')
   @ApiOperation({ summary: 'Calculate real-time rates based on input parameters' })
+  @ApiBody({ type: CalculateRateRequestDto, description: 'Rate calculation parameters' })
   @ApiResponse({
     status: 200,
     description: 'Returns calculated rates',
@@ -144,7 +145,7 @@ export class PricingController {
   })
   async calculateRate(
     @Body() calculateRateDto: CalculateRateRequestDto,
-  ) {
+  ): Promise<CalculatedRateResponseDto> {
     const tenantId = calculateRateDto.tenantId;
     const response = await this.pricingService.calculateRate(tenantId, calculateRateDto);
     // pricingService.calculateRate() returns the data object directly (not wrapped in NATS response)
