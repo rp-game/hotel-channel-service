@@ -17,7 +17,19 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { BookingService, Booking, BookingConflict } from './booking.service';
-import { CreateBookingRequest, CreateBookingResponse, CreateBookingNatsResponse } from '@hotel/contracts/booking';
+import {
+  CreateBookingRequest,
+  CreateBookingResponse,
+  CreateBookingNatsResponse,
+  GetCalendarDataRequest,
+  GetCalendarDataResponse,
+  GetBookingByIdRequest,
+  GetBookingByIdResponse,
+  UpdateBookingRequest,
+  UpdateBookingResponse,
+  MoveBookingRequest,
+  MoveBookingResponse,
+} from '@hotel/contracts/booking';
 import { PricingService } from '../pricing/pricing.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ApiTags, ApiOperation, ApiQuery, ApiBody, ApiResponse, ApiParam } from '@nestjs/swagger';
@@ -330,7 +342,80 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Calendar booking data',
-    type: CalendarDataResponseDto,
+    schema: {
+      type: 'object',
+      properties: {
+        calendar: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              bookingCode: { type: 'string' },
+              guestName: { type: 'string' },
+              guestEmail: { type: 'string', format: 'email' },
+              roomNumber: { type: 'string' },
+              roomType: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  id: { type: 'string', format: 'uuid', nullable: true },
+                },
+              },
+              checkInDate: { type: 'string', format: 'date' },
+              checkOutDate: { type: 'string', format: 'date' },
+              status: { type: 'string' },
+              totalAmount: { type: 'string' },
+              adultCount: { type: 'number' },
+              childCount: { type: 'number' },
+              roomId: { type: 'string', format: 'uuid', nullable: true },
+              assignmentStatus: { type: 'string' },
+              specialRequests: { type: 'string' },
+              source: { type: 'string' },
+              createdAt: { type: 'string', format: 'date-time' },
+            },
+          },
+        },
+        events: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              bookingCode: { type: 'string' },
+              guestName: { type: 'string' },
+              guestEmail: { type: 'string', format: 'email' },
+              roomNumber: { type: 'string' },
+              roomType: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  id: { type: 'string', format: 'uuid', nullable: true },
+                },
+              },
+              checkInDate: { type: 'string', format: 'date' },
+              checkOutDate: { type: 'string', format: 'date' },
+              status: { type: 'string' },
+              adultCount: { type: 'number' },
+              childCount: { type: 'number' },
+              roomId: { type: 'string', format: 'uuid', nullable: true },
+              assignmentStatus: { type: 'string' },
+              source: { type: 'string' },
+              createdAt: { type: 'string', format: 'date-time' },
+            },
+          },
+        },
+        occupancy: {
+          type: 'object',
+          properties: {
+            totalRooms: { type: 'number' },
+            occupiedRooms: { type: 'number' },
+            occupancyRate: { type: 'number' },
+            averageOccupancy: { type: 'number' },
+          },
+        },
+      },
+    },
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
@@ -350,7 +435,58 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Returns booking details',
-    type: BookingDto,
+    schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', format: 'uuid' },
+        bookingCode: { type: 'string' },
+        status: { type: 'string' },
+        checkInDate: { type: 'string', format: 'date-time' },
+        checkOutDate: { type: 'string', format: 'date-time' },
+        guestName: { type: 'string' },
+        rooms: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              roomId: { type: 'string', format: 'uuid' },
+              roomNumber: { type: 'string' },
+              roomTypeId: { type: 'string', format: 'uuid' },
+              status: { type: 'string' },
+              pricePerNight: { type: 'number' },
+              totalPrice: { type: 'number' },
+            },
+          },
+        },
+        guests: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              guestId: { type: 'string', format: 'uuid' },
+              firstName: { type: 'string' },
+              lastName: { type: 'string' },
+              email: { type: 'string', format: 'email' },
+              phoneNumber: { type: 'string' },
+              isMainGuest: { type: 'boolean' },
+            },
+          },
+        },
+        payments: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              paymentId: { type: 'string', format: 'uuid' },
+              amount: { type: 'number' },
+              status: { type: 'string' },
+              paymentDate: { type: 'string', format: 'date-time' },
+              method: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
@@ -373,7 +509,45 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Booking updated successfully',
-    type: BookingOperationResponseDto,
+    schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', format: 'uuid' },
+        bookingCode: { type: 'string' },
+        status: { type: 'string' },
+        checkInDate: { type: 'string', format: 'date-time' },
+        checkOutDate: { type: 'string', format: 'date-time' },
+        totalAmount: { type: 'number' },
+        rooms: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              roomId: { type: 'string', format: 'uuid' },
+              roomNumber: { type: 'string' },
+              roomTypeId: { type: 'string', format: 'uuid' },
+              status: { type: 'string' },
+              pricePerNight: { type: 'number' },
+              totalPrice: { type: 'number' },
+            },
+          },
+        },
+        guests: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              guestId: { type: 'string', format: 'uuid' },
+              firstName: { type: 'string' },
+              lastName: { type: 'string' },
+              email: { type: 'string', format: 'email' },
+              phoneNumber: { type: 'string' },
+              isMainGuest: { type: 'boolean' },
+            },
+          },
+        },
+      },
+    },
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
@@ -667,43 +841,57 @@ export class BookingController {
 
   // Advanced Booking Features
 
-  @Post('quick-create')
-  @ApiOperation({ summary: 'Create quick booking' })
-  @ApiBody({ description: 'Quick booking data' })
-  @ApiResponse({ status: 201, description: 'Quick booking created successfully' })
-  @Resource(CasbinResource.BOOKING)
-  @Action(CasbinAction.CREATE)
-  async createQuickBooking(@Body() bookingData: CreateBookingDto, @Req() req: any) {
-    if (!bookingData.tenantId && req.user?.tenantId) {
-      bookingData.tenantId = req.user.tenantId;
-    }
-    if (!bookingData.hotelId && req.user?.hotelId) {
-      bookingData.hotelId = req.user.hotelId;
-    }
-    if (!bookingData.bookingDetails.createdBy && req.user?.id) {
-      bookingData.bookingDetails.createdBy = req.user.id;
-    }
-    const response = await firstValueFrom(
-      this.bookingService.createQuickBooking(bookingData)
-    );
-    return handleNatsResponse(response, 'Failed to create quick booking', HttpStatus.BAD_REQUEST);
-  }
-
   @Patch(':id/move')
   @ApiOperation({ summary: 'Move booking to different dates or room' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
   @ApiBody({ description: 'Move booking data' })
-  @ApiResponse({ status: 200, description: 'Booking moved successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Booking moved successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', format: 'uuid' },
+        bookingCode: { type: 'string' },
+        status: { type: 'string' },
+        checkInDate: { type: 'string', format: 'date-time' },
+        checkOutDate: { type: 'string', format: 'date-time' },
+        guestName: { type: 'string' },
+        totalAmount: { type: 'number' },
+        rooms: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              roomId: { type: 'string', format: 'uuid' },
+              roomNumber: { type: 'string' },
+              roomTypeId: { type: 'string', format: 'uuid' },
+              pricePerNight: { type: 'number' },
+              totalPrice: { type: 'number' },
+            },
+          },
+        },
+        numberOfNights: { type: 'number' },
+        movedAt: { type: 'string', format: 'date-time' },
+        movedBy: { type: 'string', format: 'uuid' },
+      },
+    },
+  })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
-  async moveBooking(@Param('id') id: string, @Body() moveData: BookingMoveDto, @Req() req: any) {
+  async moveBooking(
+    @Param('id') id: string,
+    @Body() moveData: BookingMoveDto,
+    @Req() req: any,
+  ): Promise<MoveBookingResponse> {
     if (!moveData.tenantId && req.user?.tenantId) {
       moveData.tenantId = req.user.tenantId;
     }
     if (!moveData.updatedBy && req.user?.id) {
       moveData.updatedBy = req.user.id;
     }
-    const response = await firstValueFrom(this.bookingService.moveBooking(id, moveData));
+    const hotelId = req.user?.hotelId;
+    const response = await firstValueFrom(this.bookingService.moveBooking(id, moveData, hotelId));
     return handleNatsResponse(response, 'Failed to move booking', HttpStatus.BAD_REQUEST);
   }
 

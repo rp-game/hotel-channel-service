@@ -11,6 +11,7 @@ import {
   UpdateRoomTypeRequest,
   GetAlternativeRoomsRequest,
 } from './inventory.service';
+import { FindAllRoomsResponse } from '@hotel/contracts/inventory';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Public } from '../auth/decorators/public.decorator';
 import { ApiTags, ApiOperation, ApiQuery, ApiBody, ApiResponse } from '@nestjs/swagger';
@@ -51,7 +52,42 @@ export class InventoryController {
 
   @Get('rooms')
   @ApiOperation({ summary: 'Get all rooms' })
-  @ApiResponse({ status: 200, description: 'Returns list of all rooms', type: RoomListResponseDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns list of all rooms',
+    schema: {
+      type: 'object',
+      properties: {
+        data: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              roomNumber: { type: 'string' },
+              floor: { type: 'number' },
+              roomTypeId: { type: 'string', format: 'uuid' },
+              roomType: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string', format: 'uuid' },
+                  name: { type: 'string' },
+                },
+              },
+              status: { type: 'string' },
+              amenities: { type: 'array', items: { type: 'string' } },
+              features: { type: 'object' },
+              createdAt: { type: 'string', format: 'date-time' },
+              updatedAt: { type: 'string', format: 'date-time' },
+            },
+          },
+        },
+        total: { type: 'number' },
+        page: { type: 'number' },
+        limit: { type: 'number' },
+      },
+    },
+  })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
   async getAllRooms(
@@ -59,7 +95,7 @@ export class InventoryController {
     @Query('hotelId') hotelId?: string,
     @Query('status') status?: string,
     @Req() req?: any,
-  ) {
+  ): Promise<FindAllRoomsResponse> {
     const params = {
       tenantId: tenantId || req.user?.tenantId,
       hotelId: hotelId || req.user?.hotelId,

@@ -6,6 +6,8 @@ import type { NatsResponse } from '@hotel/contracts/common';
 import {
   CreateBookingRequest,
   CreateBookingNatsResponse,
+  MoveBookingRequest,
+  MoveBookingResponse,
 } from '@hotel/contracts/booking';
 
 export { NatsResponse } from '@hotel/contracts/common';
@@ -563,18 +565,27 @@ export class BookingService {
   }
 
   // Booking Move
-  moveBooking(bookingId: string, moveData: BookingMoveRequest): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<NatsResponse<Booking>, { bookingId: string; moveData: BookingMoveRequest }>(
+  moveBooking(
+    id: string,
+    moveData: BookingMoveRequest,
+    hotelId: string,
+  ): Observable<NatsResponse<MoveBookingResponse>> {
+    return this.natsClient.send<NatsResponse<MoveBookingResponse>, MoveBookingRequest>(
       'booking.move',
-      { bookingId, moveData },
+      {
+        id,
+        tenantId: moveData.tenantId,
+        hotelId,
+        checkInDate: moveData.newCheckInDate,
+        checkOutDate: moveData.newCheckOutDate,
+        roomId: moveData.newRoomId,
+        transferReason: moveData.reason,
+        movedBy: moveData.updatedBy,
+      } as MoveBookingRequest,
     );
   }
 
   // Quick Booking
-  createQuickBooking(bookingData: CreateBookingRequest): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<NatsResponse<Booking>, CreateBookingRequest>('booking.quick.create', bookingData);
-  }
-
   // Smart Search
   smartBookingSearch(searchData: SmartSearchRequest): Observable<
     NatsResponse<{

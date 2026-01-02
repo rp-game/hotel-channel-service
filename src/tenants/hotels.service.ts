@@ -26,6 +26,7 @@ export interface Hotel {
   status?: string;
   roomCount?: number;
   analytics?: any;
+  operationSettings?: any;
 }
 
 export interface Room {
@@ -258,23 +259,19 @@ export class HotelsService {
     try {
       this.logger.log(`Updating settings for hotel ${hotelId}:`, settings);
 
-      // Update hotel settings via tenant service
-      const updatedSettings = await firstValueFrom(
-        this.userClient.send<NatsResponse<HotelSettings>, { hotelId: string; settings: any }>(
-          'tenants.settings.update',
-          { hotelId, settings },
-        ),
-      );
-
-      // Notify inventory service about settings change
-      await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<{ success: boolean }>, { hotelId: string; settings: any }>(
+      // Update hotel operation settings via inventory service
+      const result = await firstValueFrom(
+        this.inventoryClient.send<NatsResponse<{ message: string }>, { hotelId: string; settings: any }>(
           'hotels.settings.updated',
           { hotelId, settings },
         ),
       );
 
-      return updatedSettings?.data || null;
+      if (!result?.success) {
+        throw new Error('Failed to update hotel settings');
+      }
+
+      return settings;
     } catch (error) {
       this.logger.error(`Failed to update settings for hotel ${hotelId}:`, error);
       throw error;
@@ -285,11 +282,16 @@ export class HotelsService {
     try {
       this.logger.log(`Fetching settings for hotel ${hotelId}`);
 
-      const settings = await firstValueFrom(
-        this.userClient.send<NatsResponse<HotelSettings>, { hotelId: string }>('tenants.settings.get', { hotelId }),
+      // Get the hotel and return its operation settings
+      const hotel = await firstValueFrom(
+        this.inventoryClient.send<NatsResponse<Hotel>, { id: string }>('hotels.findOne', { id: hotelId }),
       );
 
-      return settings?.data || null;
+      if (!hotel?.data) {
+        throw new Error(`Hotel with ID ${hotelId} not found`);
+      }
+
+      return hotel.data.operationSettings || null;
     } catch (error) {
       this.logger.error(`Failed to fetch settings for hotel ${hotelId}:`, error);
       throw error;
