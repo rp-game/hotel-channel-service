@@ -1,4 +1,4 @@
-import { Controller, Inject, OnModuleInit, Get, Post, Patch, Delete, Param, Body, Query, UseGuards, HttpCode, HttpStatus, ParseUUIDPipe, BadRequestException, Request } from '@nestjs/common';
+import { Controller, Inject, OnModuleInit, Get, Post, Patch, Delete, Param, Body, Query, UseGuards, HttpCode, HttpStatus, ParseUUIDPipe, BadRequestException, Request, Req } from '@nestjs/common';
 import { IsString, IsUUID, IsOptional, IsNumber, IsEnum, IsArray, IsDateString, IsEmail, IsNotEmpty, IsInt, Min, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ClientProxy } from '@nestjs/microservices';
@@ -7,6 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { JwtPayload } from '../auth/interfaces/jwt-payload.interface';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Permissions } from '../casbin/decorators/permissions.decorator';
 import { RoomsService } from './rooms.service';
@@ -21,7 +22,11 @@ import {
 import {
   RoomTimelineResponseDto,
   RoomStatusUpdateResponseDto,
+  RoomStatusUpdateDto,
+  RoomStatusHistoryDto,
+  StatusHistoryItemDto,
   RoomStatusOverviewResponseDto,
+  RoomStatusOverviewDto,
   QuickBookingResponseDto,
   RoomsAvailableRoomsResponseDto,
   OptimizedRoomAssignmentResponseDto,
@@ -32,6 +37,8 @@ import {
   UpdateCleaningConfigurationResponseDto,
   RoomSettingsResponseDto,
   UpdateRoomSettingsResponseDto,
+  HotelTimelineSettingsResponseDto,
+  UpdateHotelTimelineSettingsResponseDto,
   RoomsAvailabilityResponseDto,
   AvailableRoomDto
 } from './dto/rooms-response.dto';
@@ -262,10 +269,11 @@ export class RoomsController implements OnModuleInit {
   @ApiOperation({ summary: 'Update room status' })
   @ApiParam({ name: 'roomId', description: 'Room ID' })
   @ApiBody({ type: UpdateRoomStatusDto })
-  @ApiResponse({ status: 200, description: 'Room status updated successfully.', type: RoomStatusUpdateResponseDto })
+  @ApiResponse({ status: 200, description: 'Room status updated successfully', type: RoomStatusUpdateDto })
   async updateRoomStatus(
     @Param('roomId', ParseUUIDPipe) roomId: string,
     @Body() updateDto: UpdateRoomStatusDto,
+    @Req() req: { user?: JwtPayload | null },
   ) {
     const response = await firstValueFrom(
       this.roomsService.updateRoomStatus({
@@ -273,6 +281,7 @@ export class RoomsController implements OnModuleInit {
         status: updateDto.status,
         reason: updateDto.reason,
         estimatedDuration: updateDto.estimatedDuration,
+        updatedBy: req.user?.sub || 'SYSTEM',
       })
     );
     return handleNatsResponse(response, 'Failed to update room status', HttpStatus.BAD_REQUEST);
@@ -284,6 +293,7 @@ export class RoomsController implements OnModuleInit {
   @ApiParam({ name: 'roomId', description: 'Room ID' })
   @ApiQuery({ name: 'from', required: false, description: 'Start date (YYYY-MM-DD)' })
   @ApiQuery({ name: 'to', required: false, description: 'End date (YYYY-MM-DD)' })
+  @ApiResponse({ status: 200, description: 'Room status history retrieved successfully', type: RoomStatusHistoryDto })
   async getRoomStatusHistory(
     @Param('roomId', ParseUUIDPipe) roomId: string,
     @Query('from') from?: string,
@@ -309,8 +319,8 @@ export class RoomsController implements OnModuleInit {
   @ApiQuery({ name: 'status', required: false, description: 'Filter by room status (AVAILABLE, OCCUPIED, CLEANING, MAINTENANCE, OUT_OF_ORDER)' })
   @ApiResponse({
     status: 200,
-    description: 'Room status overview retrieved successfully.',
-    type: RoomStatusOverviewResponseDto,
+    description: 'Room status overview retrieved successfully',
+    type: RoomStatusOverviewDto,
   })
   async getRoomStatusOverview(
     @Query('hotelId', ParseUUIDPipe) hotelId: string,
@@ -820,7 +830,7 @@ export class RoomsController implements OnModuleInit {
   @Permissions('rooms.settings.read')
   @ApiOperation({ summary: 'Get room management settings for a hotel' })
   @ApiParam({ name: 'hotelId', description: 'Hotel ID' })
-  @ApiResponse({ status: 200, description: 'Room settings retrieved successfully.', type: RoomSettingsResponseDto })
+  @ApiResponse({ status: 200, description: 'Room settings retrieved successfully (unwrapped hotel timeline settings).', type: HotelTimelineSettingsResponseDto })
   async getRoomSettings(@Param('hotelId', ParseUUIDPipe) hotelId: string) {
     const response = await firstValueFrom(
       this.roomsService.getRoomSettings({ hotelId })
@@ -832,7 +842,7 @@ export class RoomsController implements OnModuleInit {
   @Permissions('rooms.settings.update')
   @ApiOperation({ summary: 'Update hotel timeline settings' })
   @ApiBody({ type: HotelTimelineSettingsDto })
-  @ApiResponse({ status: 200, description: 'Timeline settings updated successfully.', type: UpdateRoomSettingsResponseDto })
+  @ApiResponse({ status: 200, description: 'Timeline settings updated successfully (unwrapped hotel timeline settings).', type: UpdateHotelTimelineSettingsResponseDto })
   async updateRoomSettings(@Body() settingsData: HotelTimelineSettingsDto) {
     // Restructure data for NATS payload - extract hotelId and put everything else in settings object
     const { hotelId, ...settings } = settingsData;

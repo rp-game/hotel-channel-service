@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class RoomsBaseResponseDto {
   @ApiProperty({ description: 'Response status' })
@@ -120,18 +120,79 @@ export class RoomTimelineResponseDto extends RoomsBaseResponseDto {
   data: RoomTimelineDto;
 }
 
+/**
+ * Unwrapped DTO for Room Status Update (used in Swagger @ApiResponse)
+ * Note: This matches the NATS contract return type after handleNatsResponse unwraps it
+ */
+export class RoomStatusUpdateDto {
+  @ApiProperty({ description: 'Room ID' })
+  roomId: string;
+
+  @ApiProperty({ description: 'Room number (e.g., "101", "A-205")' })
+  roomNumber: string;
+
+  @ApiProperty({ description: 'Previous status before update' })
+  oldStatus: string;
+
+  @ApiProperty({ description: 'New status after update' })
+  newStatus: string;
+
+  @ApiProperty({ description: 'User ID who updated the status' })
+  updatedBy: string;
+
+  @ApiProperty({ description: 'Timestamp of status update (ISO format)' })
+  updatedAt: string;
+
+  @ApiProperty({ description: 'Reason for status change', required: false })
+  reason?: string;
+
+  @ApiProperty({ description: 'Estimated availability time (ISO timestamp)', required: false })
+  estimatedAvailability?: string;
+}
+
+/**
+ * Wrapped DTO for Room Status Update (kept for backward compatibility)
+ * @deprecated Use RoomStatusUpdateDto directly with handleNatsResponse
+ */
 export class RoomStatusUpdateResponseDto extends RoomsBaseResponseDto {
-  @ApiProperty({ description: 'Room status update result' })
-  data: {
-    roomId: string;
-    roomNumber: string;
-    previousStatus: string;
-    newStatus: string;
-    updatedBy: string;
-    updatedAt: string;
-    reason?: string;
-    estimatedAvailability?: string;
-  };
+  @ApiProperty({ type: RoomStatusUpdateDto, description: 'Room status update result' })
+  data: RoomStatusUpdateDto;
+}
+
+/**
+ * Status History Item DTO
+ * Represents a single status change in room history
+ */
+export class StatusHistoryItemDto {
+  @ApiProperty({ description: 'Room status at this point' })
+  status: string;
+
+  @ApiProperty({ description: 'When status changed (ISO timestamp)' })
+  changedAt: string;
+
+  @ApiProperty({ description: 'User who changed status', required: false })
+  changedBy?: string;
+
+  @ApiProperty({ description: 'Reason for status change', required: false })
+  reason?: string;
+
+  @ApiProperty({ description: 'Duration in this status (minutes)' })
+  duration: number;
+}
+
+/**
+ * Unwrapped DTO for Room Status History (used in Swagger @ApiResponse)
+ * Note: This matches the NATS contract return type after handleNatsResponse unwraps it
+ */
+export class RoomStatusHistoryDto {
+  @ApiProperty({ description: 'Room ID' })
+  roomId: string;
+
+  @ApiProperty({
+    type: [StatusHistoryItemDto],
+    description: 'List of status changes over time'
+  })
+  statusChanges: StatusHistoryItemDto[];
 }
 
 export class RoomStatusDetailDto {
@@ -443,6 +504,132 @@ export class RoomSettingsResponseDto extends RoomsBaseResponseDto {
 export class UpdateRoomSettingsResponseDto extends RoomsBaseResponseDto {
   @ApiProperty({ type: RoomSettingsDto, description: 'Updated room settings' })
   data: RoomSettingsDto;
+}
+
+/**
+ * Timeline Preferences DTO (matches NATS contract TimelinePreferences)
+ * Defines hotel-wide timeline management settings
+ */
+export class TimelinePreferencesDto {
+  @ApiPropertyOptional({
+    description: 'Cleaning times configuration in minutes',
+    type: 'object',
+    properties: {
+      default: { type: 'number', description: 'Default cleaning time in minutes' },
+      checkout: { type: 'number', description: 'Checkout cleaning time in minutes' },
+      maintenance: { type: 'number', description: 'Maintenance cleaning time in minutes' },
+      deep: { type: 'number', description: 'Deep cleaning time in minutes' },
+      inspection: { type: 'number', description: 'Inspection time in minutes' },
+    }
+  })
+  cleaningTimes?: {
+    default?: number;
+    checkout?: number;
+    maintenance?: number;
+    deep?: number;
+    inspection?: number;
+  };
+
+  @ApiPropertyOptional({
+    description: 'Status colors mapping (e.g., AVAILABLE: #10b981)',
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    example: { AVAILABLE: '#10b981', OCCUPIED: '#ef4444', CLEANING: '#f59e0b', MAINTENANCE: '#6366f1' }
+  })
+  statusColors?: Record<string, string>;
+
+  @ApiPropertyOptional({
+    description: 'Working hours for main reception',
+    type: 'object',
+    properties: {
+      start: { type: 'string', example: '06:00' },
+      end: { type: 'string', example: '23:00' },
+    }
+  })
+  workingHours?: {
+    start: string;
+    end: string;
+  };
+
+  @ApiPropertyOptional({
+    description: 'Working hours by department',
+    type: 'object',
+    properties: {
+      reception: { type: 'object', properties: { start: { type: 'string' }, end: { type: 'string' } } },
+      housekeeping: { type: 'object', properties: { start: { type: 'string' }, end: { type: 'string' } } },
+      maintenance: { type: 'object', properties: { start: { type: 'string' }, end: { type: 'string' } } },
+    }
+  })
+  workingHoursByDepartment?: {
+    reception?: { start: string; end: string };
+    housekeeping?: { start: string; end: string };
+    maintenance?: { start: string; end: string };
+  };
+
+  @ApiPropertyOptional({
+    description: 'View preferences for timeline display',
+    type: 'object',
+    additionalProperties: true
+  })
+  viewPreferences?: Record<string, any>;
+
+  @ApiPropertyOptional({
+    description: 'Notification settings for timeline events',
+    type: 'object',
+    additionalProperties: true
+  })
+  notificationSettings?: Record<string, any>;
+
+  @ApiPropertyOptional({
+    description: 'Auto status transition rules',
+    type: 'object',
+    additionalProperties: true
+  })
+  autoStatusTransitions?: Record<string, any>;
+}
+
+/**
+ * Hotel Timeline Settings Data DTO (matches NATS contract RoomSettings)
+ * Response format for hotel-wide timeline settings
+ */
+export class HotelTimelineSettingsDataDto {
+  @ApiProperty({ description: 'Hotel ID', format: 'uuid' })
+  hotelId: string;
+
+  @ApiProperty({ description: 'Enable automatic room assignment' })
+  autoAssignment: boolean;
+
+  @ApiProperty({ description: 'Cleaning buffer time in minutes' })
+  cleaningBuffer: number;
+
+  @ApiProperty({ description: 'Maintenance buffer time in minutes' })
+  maintenanceBuffer: number;
+
+  @ApiProperty({ description: 'Overbooking policy setting' })
+  overbookingPolicy: string;
+
+  @ApiProperty({ type: TimelinePreferencesDto, description: 'Timeline preferences configuration' })
+  preferences: TimelinePreferencesDto;
+}
+
+/**
+ * GET Response: Unwrapped hotel timeline settings
+ * This is the direct response from GET /api/rooms/settings/:hotelId
+ * (handleNatsResponse extracts data from the NatsResponse wrapper)
+ */
+export class HotelTimelineSettingsResponseDto extends HotelTimelineSettingsDataDto {
+  // Inherits all fields from HotelTimelineSettingsDataDto
+  // This is the UNWRAPPED response format
+}
+
+/**
+ * POST Response: Unwrapped updated hotel timeline settings
+ * This is the direct response from POST /api/rooms/settings
+ * (handleNatsResponse extracts data from the NatsResponse wrapper)
+ */
+export class UpdateHotelTimelineSettingsResponseDto extends HotelTimelineSettingsDataDto {
+  // Inherits all fields from HotelTimelineSettingsDataDto
+  // This is the UNWRAPPED response format
 }
 
 export class RoomConflictDto {
