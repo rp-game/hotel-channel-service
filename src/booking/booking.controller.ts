@@ -253,6 +253,11 @@ export class BookingController {
     // Remove customerId as booking service doesn't use it
     delete serviceParams.customerId;
 
+    // Convert status to uppercase if provided (query parameters come as lowercase)
+    if (serviceParams.status && typeof serviceParams.status === 'string') {
+      serviceParams.status = serviceParams.status.toUpperCase();
+    }
+
     const response = await firstValueFrom(this.bookingService.findBookings(serviceParams));
     return handleNatsResponse(response, 'Failed to find bookings', HttpStatus.INTERNAL_SERVER_ERROR);
   }

@@ -21,6 +21,7 @@ import {
 } from '@hotel/contracts/booking/nats';
 import {
   RoomTimelineResponseDto,
+  RoomTimelineDto,
   RoomStatusUpdateResponseDto,
   RoomStatusUpdateDto,
   RoomStatusHistoryDto,
@@ -33,6 +34,7 @@ import {
   MaintenanceResponseDto,
   RoomAssignmentResponseDto,
   AutoAssignmentResponseDto,
+  AutoAssignmentResponseDataDto,
   RoomUnassignmentResponseDto,
   UpdateCleaningConfigurationResponseDto,
   RoomSettingsResponseDto,
@@ -40,7 +42,8 @@ import {
   HotelTimelineSettingsResponseDto,
   UpdateHotelTimelineSettingsResponseDto,
   RoomsAvailabilityResponseDto,
-  AvailableRoomDto
+  AvailableRoomDto,
+  UnassignedBookingItemDto
 } from './dto/rooms-response.dto';
 import {
   RoomAssignmentOptimizationDto,
@@ -232,7 +235,7 @@ export class RoomsController implements OnModuleInit {
   @Get('timeline')
   @Permissions('rooms.timeline.read')
   @ApiOperation({ summary: 'Get room timeline data for calendar view' })
-  @ApiResponse({ status: 200, description: 'Room timeline data retrieved successfully.', type: RoomTimelineResponseDto })
+  @ApiResponse({ status: 200, description: 'Room timeline data retrieved successfully (unwrapped timeline data)', type: RoomTimelineDto })
   async getRoomTimeline(@Query() query: RoomTimelineQueryDto, @Request() req: any) {
     const response = await firstValueFrom(
       this.roomsService.getRoomTimeline({
@@ -724,6 +727,11 @@ export class RoomsController implements OnModuleInit {
       required: ['bookings', 'hotelId']
     }
   })
+  @ApiResponse({
+    status: 200,
+    description: 'Bookings auto assigned successfully (unwrapped auto assignment response)',
+    type: AutoAssignmentResponseDataDto
+  })
   async autoAssignBookings(@Body() autoAssignmentData: AutoAssignmentDto, @Request() req: any) {
     const response = await firstValueFrom(
       this.roomsService.autoAssignBookings({
@@ -799,6 +807,11 @@ export class RoomsController implements OnModuleInit {
   @ApiQuery({ name: 'hotelId', required: true })
   @ApiQuery({ name: 'startDate', required: false, description: 'Start date filter (YYYY-MM-DD)' })
   @ApiQuery({ name: 'endDate', required: false, description: 'End date filter (YYYY-MM-DD)' })
+  @ApiResponse({
+    status: 200,
+    description: 'Unassigned bookings retrieved successfully (unwrapped array of unassigned booking items)',
+    type: [UnassignedBookingItemDto]
+  })
   async getUnassignedBookings(
     @Query('hotelId', ParseUUIDPipe) hotelId: string,
     @Query('startDate') startDate?: string,

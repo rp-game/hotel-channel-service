@@ -33,6 +33,7 @@ import {
   ProviderStatusDto,
   CreateProviderConfigDto,
   UpdateProviderConfigDto,
+  ChannelProviderDto,
 
   // Mapping DTOs
   RoomMappingDto,
@@ -115,8 +116,8 @@ export class ChannelManagementController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Returns list of configured providers',
-    type: [ProviderConfigurationDto]
+    description: 'Returns list of configured providers (unwrapped array of provider entities)',
+    type: [ChannelProviderDto]
   })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Filter by tenant ID' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Filter by hotel ID' })
@@ -130,7 +131,7 @@ export class ChannelManagementController {
     @Query('providerType') providerType?: string,
     @Query('status') status?: string,
     @Req() req?: any
-  ): Promise<ProviderConfigurationDto[]> {
+  ): Promise<ChannelProviderDto[]> {
     const query = {
       tenantId: tenantId || req.user?.tenantId,
       hotelId: hotelId || req.user?.hotelId,
@@ -290,6 +291,25 @@ export class ChannelManagementController {
     return this.channelManagementService.createRoomMapping(createMappingDto);
   }
 
+  @Get('room-mappings/:mappingId')
+  @ApiOperation({
+    summary: 'Get room mapping by ID',
+    description: 'Retrieve a specific room mapping by its ID'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns room mapping',
+    type: RoomMappingDto
+  })
+  @ApiParam({ name: 'mappingId', description: 'Room mapping ID' })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.READ)
+  async getRoomMapping(
+    @Param('mappingId', ParseUUIDPipe) mappingId: string
+  ): Promise<RoomMappingDto> {
+    return this.channelManagementService.getRoomMapping(mappingId);
+  }
+
   @Put('room-mappings/:mappingId')
   @ApiOperation({
     summary: 'Update room mapping',
@@ -311,12 +331,48 @@ export class ChannelManagementController {
     return this.channelManagementService.updateRoomMapping(mappingId, updateMappingDto);
   }
 
+  @Post('room-mappings/bulk')
+  @ApiOperation({
+    summary: 'Bulk create room mappings',
+    description: 'Create multiple room mappings at once'
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Room mappings created successfully',
+    type: [RoomMappingDto]
+  })
+  @ApiBody({ type: [CreateRoomMappingDto] })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.CREATE)
+  async bulkCreateRoomMappings(
+    @Body() createMappingDtos: CreateRoomMappingDto[],
+    @Req() req: any
+  ): Promise<RoomMappingDto[]> {
+    // Inject tenantId/hotelId from JWT if not provided
+    const mappingsWithContext = createMappingDtos.map(dto => ({
+      ...dto,
+      tenantId: dto.tenantId || req.user?.tenantId,
+      hotelId: dto.hotelId || req.user?.hotelId
+    }));
+
+    return this.channelManagementService.bulkCreateRoomMappings(mappingsWithContext);
+  }
+
   @Delete('room-mappings/:mappingId')
   @ApiOperation({
     summary: 'Delete room mapping',
     description: 'Remove a room mapping (this will stop sync for this room to the provider)'
   })
-  @ApiResponse({ status: 200, description: 'Room mapping deleted successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Room mapping deleted successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        message: { type: 'string' }
+      }
+    }
+  })
   @ApiParam({ name: 'mappingId', description: 'Room mapping ID' })
   @Resource(CasbinResource.CHANNEL_MANAGEMENT)
   @Action(CasbinAction.DELETE)
@@ -348,6 +404,25 @@ export class ChannelManagementController {
       hotelId: query.hotelId || req.user?.hotelId
     };
     return this.channelManagementService.getRateMappings(mappingQuery);
+  }
+
+  @Get('rate-mappings/:mappingId')
+  @ApiOperation({
+    summary: 'Get rate mapping by ID',
+    description: 'Retrieve a specific rate mapping by its ID'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns rate mapping',
+    type: RateMappingDto
+  })
+  @ApiParam({ name: 'mappingId', description: 'Rate mapping ID' })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.READ)
+  async getRateMapping(
+    @Param('mappingId', ParseUUIDPipe) mappingId: string
+  ): Promise<RateMappingDto> {
+    return this.channelManagementService.getRateMapping(mappingId);
   }
 
   @Post('rate-mappings')
@@ -395,6 +470,33 @@ export class ChannelManagementController {
     @Body() updateMappingDto: UpdateRateMappingDto
   ): Promise<RateMappingDto> {
     return this.channelManagementService.updateRateMapping(mappingId, updateMappingDto);
+  }
+
+  @Post('rate-mappings/bulk')
+  @ApiOperation({
+    summary: 'Bulk create rate mappings',
+    description: 'Create multiple rate mappings at once'
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Rate mappings created successfully',
+    type: [RateMappingDto]
+  })
+  @ApiBody({ type: [CreateRateMappingDto] })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.CREATE)
+  async bulkCreateRateMappings(
+    @Body() createMappingDtos: CreateRateMappingDto[],
+    @Req() req: any
+  ): Promise<RateMappingDto[]> {
+    // Inject tenantId/hotelId from JWT if not provided
+    const mappingsWithContext = createMappingDtos.map(dto => ({
+      ...dto,
+      tenantId: dto.tenantId || req.user?.tenantId,
+      hotelId: dto.hotelId || req.user?.hotelId
+    }));
+
+    return this.channelManagementService.bulkCreateRateMappings(mappingsWithContext);
   }
 
   @Delete('rate-mappings/:mappingId')
@@ -592,6 +694,62 @@ export class ChannelManagementController {
       syncRequestDto.hotelId = req.user.hotelId;
     }
     return this.channelManagementService.syncDynamicRates(syncRequestDto);
+  }
+
+  @Post('sync/cancel/:syncId')
+  @ApiOperation({
+    summary: 'Cancel running sync operation',
+    description: 'Cancels an in-progress sync operation'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Sync operation cancelled successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        syncId: { type: 'string' },
+        status: { type: 'string' },
+        message: { type: 'string' },
+        cancelledAt: { type: 'string', format: 'date-time' }
+      }
+    }
+  })
+  @ApiParam({ name: 'syncId', description: 'Sync operation ID' })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.UPDATE)
+  async cancelSyncOperation(
+    @Param('syncId', ParseUUIDPipe) syncId: string,
+    @Req() req: any
+  ): Promise<any> {
+    return this.channelManagementService.cancelSyncOperation(
+      syncId,
+      req.user?.tenantId,
+      req.user?.hotelId
+    );
+  }
+
+  @Post('sync/retry/:syncId')
+  @ApiOperation({
+    summary: 'Retry failed sync operation',
+    description: 'Retries a previously failed sync operation with the same parameters'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Sync retry initiated successfully',
+    type: SyncResponseDto
+  })
+  @ApiParam({ name: 'syncId', description: 'Failed sync operation ID' })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.CREATE)
+  async retrySyncOperation(
+    @Param('syncId', ParseUUIDPipe) syncId: string,
+    @Req() req: any
+  ): Promise<SyncResponseDto> {
+    return this.channelManagementService.retrySyncOperation(
+      syncId,
+      req.user?.tenantId,
+      req.user?.hotelId
+    );
   }
 
   // =====================================
@@ -1153,7 +1311,7 @@ export class ChannelManagementController {
   @ApiResponse({
     status: 200,
     description: 'Chain configuration applied to hotel successfully',
-    type: ProviderConfigurationDto
+    type: ChainHotelConfigurationDto
   })
   @ApiParam({ name: 'chainId', description: 'Hotel Chain ID' })
   @ApiBody({ type: ApplyChainConfigDto })
@@ -1162,7 +1320,7 @@ export class ChannelManagementController {
   async applyChainToHotel(
     @Param('chainId', ParseUUIDPipe) chainId: string,
     @Body() applyChainDto: ApplyChainConfigDto
-  ): Promise<ProviderConfigurationDto> {
+  ): Promise<ChainHotelConfigurationDto> {
     return this.channelManagementService.applyChainToHotel(chainId, applyChainDto);
   }
 
@@ -1184,7 +1342,7 @@ export class ChannelManagementController {
     @Param('chainId', ParseUUIDPipe) chainId: string,
     @Query('includeInactive') includeInactive?: boolean
   ): Promise<ChainHotelConfigurationDto[]> {
-    return this.channelManagementService.getChainHotelsConfiguration(chainId, { includeInactive });
+    return this.channelManagementService.getChainHotelsConfiguration(chainId, { includeInactive } as any);
   }
 
   @Post('chains/:chainId/sync-to-hotels')
@@ -1205,6 +1363,6 @@ export class ChannelManagementController {
     @Param('chainId', ParseUUIDPipe) chainId: string,
     @Body() syncChainDto: SyncChainConfigDto
   ): Promise<ChainSyncResponseDto> {
-    return this.channelManagementService.syncChainToHotels(chainId, syncChainDto);
+    return this.channelManagementService.syncChainToHotels(chainId, syncChainDto) as Promise<ChainSyncResponseDto>;
   }
 }

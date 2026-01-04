@@ -9,6 +9,7 @@ import {
   ProviderStatusDto,
   CreateProviderConfigDto,
   UpdateProviderConfigDto,
+  ChannelProviderDto,
 
   // Mapping DTOs
   RoomMappingDto,
@@ -53,7 +54,19 @@ import {
   ABTestConfigurationDto,
   CreateABTestDto,
   ProviderComparisonDto,
-  GetProviderComparisonQueryDto
+  GetProviderComparisonQueryDto,
+
+  // OTA Account DTOs
+  OTAAccountConfigurationDto,
+  OTAConnectionTestDto,
+
+  // Chain Management DTOs
+  ChainChannelConfigurationDto,
+  UpdateChainConfigurationDto,
+  ApplyChainConfigDto,
+  ChainHotelConfigurationDto,
+  SyncChainConfigDto,
+  ChainSyncResponseDto,
 } from './dto';
 import {
   // Provider contracts
@@ -75,12 +88,16 @@ import {
   // Mapping contracts
   GetRoomMappingsNatsRequest,
   GetRoomMappingsNatsResponse,
+  GetRoomMappingNatsRequest,
+  GetRoomMappingNatsResponse,
   UpsertRoomMappingNatsRequest,
   UpsertRoomMappingNatsResponse,
   UpdateRoomMappingNatsRequest,
   UpdateRoomMappingNatsResponse,
   DeleteRoomMappingNatsRequest,
   DeleteRoomMappingNatsResponse,
+  BulkCreateRoomMappingsNatsRequest,
+  BulkCreateRoomMappingsNatsResponse,
   GetRateMappingsNatsRequest,
   GetRateMappingsNatsResponse,
   UpsertRateMappingNatsRequest,
@@ -89,6 +106,10 @@ import {
   UpdateRateMappingNatsResponse,
   DeleteRateMappingNatsRequest,
   DeleteRateMappingNatsResponse,
+  GetRateMappingNatsRequest,
+  GetRateMappingNatsResponse,
+  BulkCreateRateMappingsNatsRequest,
+  BulkCreateRateMappingsNatsResponse,
 
   // Inventory sync contracts
   TriggerSyncNatsRequest,
@@ -155,6 +176,14 @@ import {
   SyncChainNatsRequest,
   SyncChainNatsResponse,
 } from '@hotel/contracts/channel';
+import {
+  // Chain Configuration Types
+  GetChainConfigResponse,
+  UpdateChainConfigRequest,
+  ApplyChainResponse,
+  ListChainHotelsResponse,
+  ChainSyncResult,
+} from '@hotel/contracts/channel/types';
 
 @Injectable()
 export class ChannelManagementService {
@@ -174,7 +203,7 @@ export class ChannelManagementService {
   // Provider Configuration Management
   // =====================================
 
-  async getProviders(query: any): Promise<ProviderConfigurationDto[]> {
+  async getProviders(query: any): Promise<ChannelProviderDto[]> {
     this.logger.log(`Getting providers with query: ${JSON.stringify(query)}`);
 
     const response = await firstValueFrom(
@@ -269,7 +298,7 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to get room mappings', HttpStatus.INTERNAL_SERVER_ERROR) as any;
+    return handleNatsResponse(response, 'Failed to get room mappings', HttpStatus.INTERNAL_SERVER_ERROR) as RoomMappingDto[];
   }
 
   async createRoomMapping(createMappingDto: CreateRoomMappingDto): Promise<RoomMappingDto> {
@@ -282,7 +311,20 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to create room mapping', HttpStatus.BAD_REQUEST) as any;
+    return handleNatsResponse(response, 'Failed to create room mapping', HttpStatus.BAD_REQUEST) as RoomMappingDto;
+  }
+
+  async getRoomMapping(mappingId: string): Promise<RoomMappingDto> {
+    this.logger.log(`Getting room mapping: ${mappingId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send<GetRoomMappingNatsResponse, GetRoomMappingNatsRequest>(
+        'inventory.mapping.get',
+        { mappingId }
+      )
+    );
+
+    return handleNatsResponse(response, 'Failed to get room mapping', HttpStatus.NOT_FOUND) as RoomMappingDto;
   }
 
   async updateRoomMapping(mappingId: string, updateMappingDto: UpdateRoomMappingDto): Promise<RoomMappingDto> {
@@ -298,7 +340,7 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to update room mapping', HttpStatus.BAD_REQUEST) as any;
+    return handleNatsResponse(response, 'Failed to update room mapping', HttpStatus.BAD_REQUEST) as RoomMappingDto;
   }
 
   async deleteRoomMapping(mappingId: string): Promise<{ message: string }> {
@@ -311,7 +353,20 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to delete room mapping', HttpStatus.BAD_REQUEST) as any;
+    return handleNatsResponse(response, 'Failed to delete room mapping', HttpStatus.BAD_REQUEST) as { message: string };
+  }
+
+  async bulkCreateRoomMappings(createMappingDtos: CreateRoomMappingDto[]): Promise<RoomMappingDto[]> {
+    this.logger.log(`Bulk creating ${createMappingDtos.length} room mappings`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send<BulkCreateRoomMappingsNatsResponse, BulkCreateRoomMappingsNatsRequest>(
+        'inventory.mappings.bulk_create',
+        { mappings: createMappingDtos }
+      )
+    );
+
+    return handleNatsResponse(response, 'Failed to bulk create room mappings', HttpStatus.BAD_REQUEST) as RoomMappingDto[];
   }
 
   async getRateMappings(query: GetMappingsQueryDto): Promise<RateMappingDto[]> {
@@ -324,7 +379,7 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to get rate mappings', HttpStatus.INTERNAL_SERVER_ERROR) as any;
+    return handleNatsResponse(response, 'Failed to get rate mappings', HttpStatus.INTERNAL_SERVER_ERROR) as RateMappingDto[];
   }
 
   async createRateMapping(createMappingDto: CreateRateMappingDto): Promise<RateMappingDto> {
@@ -337,7 +392,7 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to create rate mapping', HttpStatus.BAD_REQUEST) as any;
+    return handleNatsResponse(response, 'Failed to create rate mapping', HttpStatus.BAD_REQUEST) as RateMappingDto;
   }
 
   async updateRateMapping(mappingId: string, updateMappingDto: UpdateRateMappingDto): Promise<RateMappingDto> {
@@ -353,7 +408,7 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to update rate mapping', HttpStatus.BAD_REQUEST) as any;
+    return handleNatsResponse(response, 'Failed to update rate mapping', HttpStatus.BAD_REQUEST) as RateMappingDto;
   }
 
   async deleteRateMapping(mappingId: string): Promise<{ message: string }> {
@@ -366,7 +421,33 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to delete rate mapping', HttpStatus.BAD_REQUEST) as any;
+    return handleNatsResponse(response, 'Failed to delete rate mapping', HttpStatus.BAD_REQUEST) as { message: string };
+  }
+
+  async getRateMapping(mappingId: string): Promise<RateMappingDto> {
+    this.logger.log(`Getting rate mapping: ${mappingId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send<GetRateMappingNatsResponse, GetRateMappingNatsRequest>(
+        'inventory.rate_mapping.get',
+        { mappingId }
+      )
+    );
+
+    return handleNatsResponse(response, 'Failed to get rate mapping', HttpStatus.NOT_FOUND) as RateMappingDto;
+  }
+
+  async bulkCreateRateMappings(createMappingDtos: CreateRateMappingDto[]): Promise<RateMappingDto[]> {
+    this.logger.log(`Bulk creating ${createMappingDtos.length} rate mappings`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send<BulkCreateRateMappingsNatsResponse, BulkCreateRateMappingsNatsRequest>(
+        'inventory.rate_mappings.bulk_create',
+        { mappings: createMappingDtos }
+      )
+    );
+
+    return handleNatsResponse(response, 'Failed to bulk create rate mappings', HttpStatus.BAD_REQUEST) as RateMappingDto[];
   }
 
   // =====================================
@@ -468,6 +549,48 @@ export class ChannelManagementService {
     return handleNatsResponse(response, 'Failed to sync dynamic rates', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  async cancelSyncOperation(
+    syncId: string,
+    tenantId: string,
+    hotelId: string
+  ): Promise<any> {
+    this.logger.log(`Cancelling sync operation: ${syncId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send<any, any>(
+        'inventory.sync.cancel',
+        { syncId, tenantId, hotelId }
+      )
+    );
+
+    return handleNatsResponse(
+      response,
+      'Failed to cancel sync operation',
+      HttpStatus.BAD_REQUEST
+    );
+  }
+
+  async retrySyncOperation(
+    syncId: string,
+    tenantId: string,
+    hotelId: string
+  ): Promise<SyncResponseDto> {
+    this.logger.log(`Retrying sync operation: ${syncId}`);
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send<any, any>(
+        'inventory.sync.retry',
+        { syncId, tenantId, hotelId }
+      )
+    );
+
+    return handleNatsResponse(
+      response,
+      'Failed to retry sync operation',
+      HttpStatus.BAD_REQUEST
+    );
+  }
+
   // =====================================
   // Multi-Provider Operations
   // =====================================
@@ -554,7 +677,7 @@ export class ChannelManagementService {
     return handleNatsResponse(response, 'Failed to get analytics dashboard', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
-  async getRealTimeMetrics(query: any): Promise<any> {
+  async getRealTimeMetrics(query: GetAnalyticsQueryDto): Promise<RealTimeMetricsDto> {
     this.logger.log(`Getting real-time metrics`);
 
     const response = await firstValueFrom(
@@ -685,7 +808,7 @@ export class ChannelManagementService {
 
   // ========== OTA ACCOUNT MANAGEMENT ==========
 
-  async getOTAAccounts(query: any): Promise<any[]> {
+  async getOTAAccounts(query: any) {
     try {
       const response = await firstValueFrom(
         this.channelServiceClient.send<ListOTAAccountsNatsResponse, ListOTAAccountsNatsRequest>(
@@ -700,9 +823,17 @@ export class ChannelManagementService {
     }
   }
 
-  async configureOTAAccount(otaName: string, config: any): Promise<any> {
+  async configureOTAAccount(otaName: string, config: any) {
     try {
-      const payload = { otaName, ...config };
+      // Transform snake_case DTO to camelCase NATS request
+      const payload: ConfigureOTAAccountNatsRequest = {
+        otaName,
+        providerId: config.provider_id,
+        tenantId: config.tenant_id,
+        hotelId: config.hotel_id,
+        credentials: config.credentials,
+        enabled: config.enabled
+      };
       const response = await firstValueFrom(
         this.channelServiceClient.send<ConfigureOTAAccountNatsResponse, ConfigureOTAAccountNatsRequest>(
           'channel.ota.accounts.configure',
@@ -716,9 +847,15 @@ export class ChannelManagementService {
     }
   }
 
-  async testOTAConnection(otaName: string, config: any): Promise<any> {
+  async testOTAConnection(otaName: string, config: any): Promise<OTAConnectionTestDto> {
     try {
-      const payload = { otaName, ...config };
+      // Transform snake_case DTO to camelCase NATS request
+      const payload: TestOTAAccountNatsRequest = {
+        otaName,
+        providerId: config.provider_id,
+        tenantId: config.tenant_id,
+        hotelId: config.hotel_id
+      };
       const response = await firstValueFrom(
         this.channelServiceClient.send<TestOTAAccountNatsResponse, TestOTAAccountNatsRequest>(
           'channel.ota.accounts.test',
@@ -732,7 +869,7 @@ export class ChannelManagementService {
     }
   }
 
-  async disableOTAAccount(otaName: string, query: any): Promise<any> {
+  async disableOTAAccount(otaName: string, query: any): Promise<{ message: string }> {
     try {
       const payload = { otaName, ...query };
       const response = await firstValueFrom(
@@ -750,7 +887,7 @@ export class ChannelManagementService {
 
   // ========== CHAIN CONFIGURATION MANAGEMENT ==========
 
-  async getChainConfiguration(chainId: string): Promise<any> {
+  async getChainConfiguration(chainId: string): Promise<ChainChannelConfigurationDto> {
     try {
       const response = await firstValueFrom(
         this.channelServiceClient.send<GetChainConfigNatsResponse, GetChainConfigNatsRequest>(
@@ -758,71 +895,178 @@ export class ChannelManagementService {
           { chainId }
         )
       );
-      return handleNatsResponse(response);
+      const natsData = handleNatsResponse<any>(response);
+      return {
+        chain_id: natsData.chain_id || chainId,
+        chain_name: natsData.chain_name || chainId,
+        provider_templates: (natsData.provider_templates || []).map((pt: any) => ({
+          provider_type: pt.provider_type as any,
+          provider_name: pt.provider_name,
+          api_credentials_template: {},
+          endpoints: {},
+          default_settings: {},
+          ota_account_templates: {},
+          active: pt.active
+        })),
+        inheritance_rules: {
+          required_settings: natsData.inheritance_rules?.required_settings || [],
+          optional_settings: natsData.inheritance_rules?.optional_settings || [],
+          hotel_overrides_allowed: natsData.inheritance_rules?.hotel_overrides_allowed || [],
+          force_inheritance: natsData.inheritance_rules?.force_inheritance || false
+        },
+        global_settings: {},
+        created_at: natsData.created_at,
+        updated_at: natsData.updated_at
+      };
     } catch (error) {
       this.logger.error('Failed to get chain configuration', error);
       throw new HttpException('Failed to get chain configuration', HttpStatus.INTERNAL_SERVER_ERROR);
     }
   }
 
-  async updateChainConfiguration(chainId: string, configuration: any): Promise<any> {
+  async updateChainConfiguration(
+    chainId: string,
+    configuration: UpdateChainConfigurationDto
+  ): Promise<ChainChannelConfigurationDto> {
     try {
-      const payload = { chainId, configuration };
       const response = await firstValueFrom(
         this.channelServiceClient.send<UpdateChainConfigNatsResponse, UpdateChainConfigNatsRequest>(
           'channel.chains.config.update',
-          payload
+          {
+            chainId,
+            configuration: {
+              chainId,
+              provider_templates: configuration.provider_templates?.map(pt => ({
+                provider_type: pt.provider_type,
+                provider_name: pt.provider_name,
+                active: pt.active
+              })) || [],
+              inheritance_rules: configuration.inheritance_rules
+            } as any
+          }
         )
       );
-      return handleNatsResponse(response);
+      const natsData = handleNatsResponse<any>(response);
+      return {
+        chain_id: natsData.chain_id || chainId,
+        chain_name: natsData.chain_name || chainId,
+        provider_templates: (natsData.provider_templates || []).map((pt: any) => ({
+          provider_type: pt.provider_type as any,
+          provider_name: pt.provider_name,
+          api_credentials_template: {},
+          endpoints: {},
+          default_settings: {},
+          ota_account_templates: {},
+          active: pt.active
+        })),
+        inheritance_rules: {
+          required_settings: natsData.inheritance_rules?.required_settings || [],
+          optional_settings: natsData.inheritance_rules?.optional_settings || [],
+          hotel_overrides_allowed: natsData.inheritance_rules?.hotel_overrides_allowed || [],
+          force_inheritance: natsData.inheritance_rules?.force_inheritance || false
+        },
+        global_settings: configuration.global_settings,
+        created_at: natsData.created_at,
+        updated_at: natsData.updated_at
+      };
     } catch (error) {
       this.logger.error('Failed to update chain configuration', error);
       throw new HttpException('Failed to update chain configuration', HttpStatus.INTERNAL_SERVER_ERROR);
     }
   }
 
-  async applyChainToHotel(chainId: string, config: any): Promise<any> {
+  async applyChainToHotel(
+    chainId: string,
+    config: ApplyChainConfigDto,
+    tenantId?: string
+  ): Promise<ChainHotelConfigurationDto> {
     try {
-      const payload = { chainId, ...config };
       const response = await firstValueFrom(
         this.channelServiceClient.send<ApplyChainToHotelNatsResponse, ApplyChainToHotelNatsRequest>(
           'channel.chains.apply',
-          payload
+          {
+            chainId,
+            hotelId: config.hotel_id,
+            tenantId: tenantId || '',
+            overrideSettings: config.override_settings,
+            inheritSettings: config.inherit_settings?.length > 0
+          }
         )
       );
-      return handleNatsResponse(response);
+      const natsData = handleNatsResponse<ApplyChainResponse>(response);
+      return {
+        hotel_id: natsData.hotelId,
+        hotel_name: config.hotel_id,
+        inherits_from_chain: true,
+        inherited_settings: config.inherit_settings || [],
+        hotel_overrides: config.override_settings || {},
+        active_providers: [],
+        status: 'ACTIVE',
+        last_chain_sync: natsData.appliedAt
+      };
     } catch (error) {
       this.logger.error('Failed to apply chain to hotel', error);
       throw new HttpException('Failed to apply chain to hotel', HttpStatus.INTERNAL_SERVER_ERROR);
     }
   }
 
-  async getChainHotelsConfiguration(chainId: string, options: any = {}): Promise<any[]> {
+  async getChainHotelsConfiguration(
+    chainId: string,
+    options?: { includeInactive?: boolean },
+    tenantId?: string
+  ): Promise<ChainHotelConfigurationDto[]> {
     try {
-      const payload = { chainId, ...options };
       const response = await firstValueFrom(
         this.channelServiceClient.send<ListChainHotelsNatsResponse, ListChainHotelsNatsRequest>(
           'channel.chains.hotels.list',
-          payload
+          { chainId, tenantId: tenantId || '' }
         )
       );
-      return handleNatsResponse(response);
+      const natsData = handleNatsResponse<ListChainHotelsResponse>(response);
+      return (natsData?.data || []).map(hotel => ({
+        hotel_id: hotel.hotelId,
+        hotel_name: hotel.hotelName,
+        inherits_from_chain: true,
+        inherited_settings: [],
+        hotel_overrides: hotel.overrideSettings || {},
+        active_providers: [],
+        status: 'ACTIVE',
+        last_chain_sync: hotel.appliedAt
+      }));
     } catch (error) {
       this.logger.error('Failed to get chain hotels configuration', error);
       throw new HttpException('Failed to get chain hotels configuration', HttpStatus.INTERNAL_SERVER_ERROR);
     }
   }
 
-  async syncChainToHotels(chainId: string, config: any): Promise<any> {
+  async syncChainToHotels(
+    chainId: string,
+    config: SyncChainConfigDto,
+    tenantId?: string
+  ): Promise<ChainSyncResponseDto> {
     try {
-      const payload = { chainId, ...config };
       const response = await firstValueFrom(
         this.channelServiceClient.send<SyncChainNatsResponse, SyncChainNatsRequest>(
           'channel.chains.sync',
-          payload
+          {
+            chainId,
+            tenantId: tenantId || '',
+            hotelIds: config.hotel_ids,
+            dryRun: config.force_override
+          }
         )
       );
-      return handleNatsResponse(response);
+      const natsData = handleNatsResponse<any>(response);
+      return {
+        chain_id: natsData.chain_id || chainId,
+        sync_id: `sync-${Date.now()}`,
+        success: natsData.success !== false,
+        total_hotels: natsData.total_hotels || 0,
+        successful_syncs: natsData.successful_syncs || 0,
+        failed_syncs: natsData.failed_syncs || 0,
+        results: natsData.results || [],
+        timestamp: new Date().toISOString()
+      };
     } catch (error) {
       this.logger.error('Failed to sync chain to hotels', error);
       throw new HttpException('Failed to sync chain to hotels', HttpStatus.INTERNAL_SERVER_ERROR);

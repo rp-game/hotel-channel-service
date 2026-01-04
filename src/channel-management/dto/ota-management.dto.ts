@@ -47,9 +47,9 @@ export class OTACredentialsDto {
 }
 
 export class OTAAccountConfigurationDto {
-  @ApiProperty({ description: 'OTA name', enum: OTAName })
-  @IsEnum(OTAName)
-  ota_name: OTAName;
+  @ApiProperty({ description: 'OTA name' })
+  @IsString()
+  ota_name: string;
 
   @ApiProperty({ description: 'Provider ID' })
   @IsUUID()

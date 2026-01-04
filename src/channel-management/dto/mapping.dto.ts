@@ -107,6 +107,10 @@ export class RoomMappingDto {
   @ApiProperty({ description: 'Whether the mapping is active' })
   isActive: boolean;
 
+  @IsOptional()
+  @ApiPropertyOptional({ description: 'Last sync timestamp' })
+  lastSyncedAt?: Date;
+
   @ApiProperty({ description: 'Mapping creation timestamp' })
   createdAt: Date;
 
@@ -160,6 +164,10 @@ export class RateMappingDto {
   @IsBoolean()
   @ApiProperty({ description: 'Whether the mapping is active' })
   isActive: boolean;
+
+  @IsOptional()
+  @ApiPropertyOptional({ description: 'Last sync timestamp' })
+  lastSyncedAt?: Date;
 
   @ApiProperty({ description: 'Mapping creation timestamp' })
   createdAt: Date;

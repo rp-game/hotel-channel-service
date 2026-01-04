@@ -664,3 +664,160 @@ export class RoomsAvailabilityResponseDto extends RoomsBaseResponseDto {
   @ApiProperty({ type: RoomAvailabilityDto, description: 'Room availability data' })
   data: RoomAvailabilityDto;
 }
+
+/**
+ * Assignment Data DTO - Single assignment result
+ * Represents a booking assigned to a room
+ */
+export class AssignmentDataDto {
+  @ApiProperty({ description: 'Booking ID', format: 'uuid' })
+  bookingId: string;
+
+  @ApiProperty({ description: 'Room ID', format: 'uuid' })
+  roomId: string;
+
+  @ApiPropertyOptional({ description: 'Room number for display purposes' })
+  roomNumber?: string;
+
+  @ApiProperty({ description: 'Timestamp when assignment was created (ISO format)' })
+  assignedAt: string;
+}
+
+/**
+ * Auto Assignment Summary DTO
+ * Statistics about auto assignment operation
+ */
+export class AutoAssignmentSummaryDto {
+  @ApiProperty({ description: 'Total number of bookings processed' })
+  total: number;
+
+  @ApiProperty({ description: 'Number of successfully assigned bookings' })
+  assigned: number;
+
+  @ApiProperty({ description: 'Number of failed assignments' })
+  failed: number;
+}
+
+/**
+ * Auto Assignment Unassigned Item DTO
+ * Information about a booking that failed to assign
+ */
+export class AutoAssignmentUnassignedItemDto {
+  @ApiProperty({ description: 'Booking ID that could not be assigned', format: 'uuid' })
+  bookingId: string;
+
+  @ApiProperty({ description: 'Reason why the booking could not be assigned' })
+  reason: string;
+}
+
+/**
+ * Auto Assignment Response DTO - UNWRAPPED
+ * Response from POST /api/rooms/assignment/auto
+ * This is the unwrapped response after handleNatsResponse processes the NATS message
+ */
+export class AutoAssignmentResponseDataDto {
+  @ApiProperty({
+    type: [AssignmentDataDto],
+    description: 'Array of successfully assigned bookings'
+  })
+  assigned: AssignmentDataDto[];
+
+  @ApiProperty({
+    type: [AutoAssignmentUnassignedItemDto],
+    description: 'Array of bookings that could not be assigned'
+  })
+  unassigned: AutoAssignmentUnassignedItemDto[];
+
+  @ApiProperty({
+    type: AutoAssignmentSummaryDto,
+    description: 'Summary statistics of the auto assignment operation'
+  })
+  summary: AutoAssignmentSummaryDto;
+}
+
+/**
+ * Unassigned Booking Item DTO
+ * Represents a single unassigned booking
+ */
+export class UnassignedBookingItemDto {
+  @ApiProperty({ description: 'Booking ID', format: 'uuid' })
+  bookingId: string;
+
+  @ApiProperty({ description: 'Guest name' })
+  guestName: string;
+
+  @ApiProperty({ description: 'Room type name' })
+  roomType: string;
+
+  @ApiProperty({ description: 'Room type ID', format: 'uuid' })
+  roomTypeId: string;
+
+  @ApiProperty({ description: 'Check-in date/time (ISO format)' })
+  checkIn: string | Date;
+
+  @ApiProperty({ description: 'Check-out date/time (ISO format)' })
+  checkOut: string | Date;
+
+  @ApiProperty({ description: 'Duration of stay in days' })
+  duration: number;
+
+  @ApiProperty({ description: 'Number of guests' })
+  guestCount: number;
+
+  @ApiPropertyOptional({ description: 'Special requests from the guest' })
+  specialRequests?: string;
+
+  @ApiProperty({ description: 'Assignment status (e.g., UNASSIGNED, PENDING, CANCELLED)' })
+  assignmentStatus: string;
+
+  @ApiProperty({ description: 'Type of booking (e.g., DIRECT, ONLINE, AGENCY, etc.)' })
+  bookingType: string;
+}
+
+/**
+ * Hotel Operation Settings DTO
+ * Contains operational configuration for a hotel
+ */
+export class HotelOperationSettingsDto {
+  @ApiProperty({ description: 'Hotel ID', format: 'uuid' })
+  hotelId: string;
+
+  @ApiPropertyOptional({ description: 'Default check-in time (HH:mm format)' })
+  defaultCheckInTime?: string;
+
+  @ApiPropertyOptional({ description: 'Default check-out time (HH:mm format)' })
+  defaultCheckOutTime?: string;
+
+  @ApiPropertyOptional({ description: 'Early check-in allowed' })
+  earlyCheckInAllowed?: boolean;
+
+  @ApiPropertyOptional({ description: 'Early check-in fee in currency units' })
+  earlyCheckInFee?: number;
+
+  @ApiPropertyOptional({ description: 'Late check-out allowed' })
+  lateCheckOutAllowed?: boolean;
+
+  @ApiPropertyOptional({ description: 'Late check-out fee in currency units' })
+  lateCheckOutFee?: number;
+
+  @ApiPropertyOptional({ description: 'Default cleaning time in minutes' })
+  defaultCleaningTime?: number;
+
+  @ApiPropertyOptional({ description: 'Default maintenance buffer in minutes' })
+  defaultMaintenanceBuffer?: number;
+
+  @ApiPropertyOptional({ description: 'Currency code (e.g., USD, EUR, VND)' })
+  currency?: string;
+
+  @ApiPropertyOptional({ description: 'Language code for the hotel' })
+  language?: string;
+
+  @ApiPropertyOptional({ description: 'Timezone for the hotel' })
+  timezone?: string;
+
+  @ApiPropertyOptional({ description: 'Additional custom settings', type: 'object', additionalProperties: true })
+  customSettings?: Record<string, any>;
+
+  @ApiPropertyOptional({ description: 'Timestamp when settings were last updated' })
+  updatedAt?: string;
+}

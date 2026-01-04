@@ -36,6 +36,8 @@ import {
   GetRoomTypesResponseDto,
   CreateRoomTypeResponseDto,
   UpdateRoomTypeResponseDto,
+  DeleteRoomTypeResponseDto,
+  RoomTypeDto,
   AlternativeRoomsResponseDto,
 } from './dto/inventory-response.dto';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
@@ -52,41 +54,15 @@ export class InventoryController {
 
   @Get('rooms')
   @ApiOperation({ summary: 'Get all rooms' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiQuery({ name: 'status', required: false, description: 'Filter by room status (AVAILABLE, OCCUPIED, MAINTENANCE, etc)' })
+  @ApiQuery({ name: 'page', required: false, description: 'Page number for pagination (default: 1)' })
+  @ApiQuery({ name: 'limit', required: false, description: 'Items per page (default: 50)' })
   @ApiResponse({
     status: 200,
-    description: 'Returns list of all rooms',
-    schema: {
-      type: 'object',
-      properties: {
-        data: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              id: { type: 'string', format: 'uuid' },
-              roomNumber: { type: 'string' },
-              floor: { type: 'number' },
-              roomTypeId: { type: 'string', format: 'uuid' },
-              roomType: {
-                type: 'object',
-                properties: {
-                  id: { type: 'string', format: 'uuid' },
-                  name: { type: 'string' },
-                },
-              },
-              status: { type: 'string' },
-              amenities: { type: 'array', items: { type: 'string' } },
-              features: { type: 'object' },
-              createdAt: { type: 'string', format: 'date-time' },
-              updatedAt: { type: 'string', format: 'date-time' },
-            },
-          },
-        },
-        total: { type: 'number' },
-        page: { type: 'number' },
-        limit: { type: 'number' },
-      },
-    },
+    description: 'Returns list of all rooms with pagination',
+    type: RoomListResponseDto,
   })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
@@ -108,7 +84,12 @@ export class InventoryController {
 
   @Post('rooms')
   @ApiOperation({ summary: 'Create a new room' })
-  @ApiResponse({ status: 201, description: 'Room created successfully', type: CreateRoomResponseDto })
+  @ApiBody({ type: CreateRoomDto, description: 'Room creation data' })
+  @ApiResponse({
+    status: 201,
+    description: 'Room created successfully',
+    type: RoomDetailsResponseDto,
+  })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.CREATE)
   async createRoom(@Body() roomData: CreateRoomDto, @Req() req: any) {
@@ -132,7 +113,15 @@ export class InventoryController {
 
   @Put('rooms/:id')
   @ApiOperation({ summary: 'Update a room' })
-  @ApiResponse({ status: 200, description: 'Room updated successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Room updated successfully',
+    type: RoomDetailsResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Room not found',
+  })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.UPDATE)
   async updateRoom(
@@ -154,7 +143,21 @@ export class InventoryController {
 
   @Delete('rooms/:id')
   @ApiOperation({ summary: 'Delete a room' })
-  @ApiResponse({ status: 200, description: 'Room deleted successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Room deleted successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean', description: 'Whether the deletion was successful' },
+        message: { type: 'string', description: 'Deletion confirmation message' },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Cannot delete room (may have active bookings)',
+  })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.DELETE)
   async deleteRoom(@Param('id') id: string, @Query('tenantId') tenantId?: string, @Req() req?: any) {
@@ -318,7 +321,7 @@ export class InventoryController {
 
   @Post('room-types')
   @ApiOperation({ summary: 'Create a new room type' })
-  @ApiResponse({ status: 201, description: 'Room type created successfully' })
+  @ApiResponse({ status: 201, description: 'Room type created successfully', type: RoomTypeDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.CREATE)
   async createRoomType(@Body() roomTypeData: CreateRoomTypeDto, @Req() req: any) {
@@ -338,7 +341,7 @@ export class InventoryController {
 
   @Put('room-types/:id')
   @ApiOperation({ summary: 'Update a room type' })
-  @ApiResponse({ status: 200, description: 'Room type updated successfully' })
+  @ApiResponse({ status: 200, description: 'Room type updated successfully', type: RoomTypeDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.UPDATE)
   async updateRoomType(@Param('id') id: string, @Body() roomTypeData: UpdateRoomTypeDto, @Req() req: any) {
@@ -355,7 +358,7 @@ export class InventoryController {
 
   @Delete('room-types/:id')
   @ApiOperation({ summary: 'Delete a room type' })
-  @ApiResponse({ status: 200, description: 'Room type deleted successfully' })
+  @ApiResponse({ status: 200, description: 'Room type deleted successfully', type: DeleteRoomTypeResponseDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.DELETE)
   async deleteRoomType(

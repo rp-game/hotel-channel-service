@@ -179,6 +179,9 @@ export class RoomTypeDto {
   @ApiProperty({ description: 'Base rate per night' })
   baseRate: number;
 
+  @ApiProperty({ description: 'Base price per night (alias for baseRate for contract compatibility)', required: false })
+  basePrice?: number;
+
   @ApiProperty({ description: 'Currency code', example: 'VND' })
   currency: string;
 
@@ -190,6 +193,12 @@ export class RoomTypeDto {
 
   @ApiProperty({ description: 'Total capacity' })
   totalCapacity: number;
+
+  @ApiProperty({ description: 'Maximum occupancy (alias for totalCapacity for frontend compatibility)', required: false })
+  maxOccupancy?: number;
+
+  @ApiProperty({ description: 'Total capacity (alias for totalCapacity for contract compatibility)', required: false })
+  capacity?: number;
 
   @ApiProperty({ description: 'Room size in square meters' })
   roomSize: number;
@@ -241,6 +250,11 @@ export class CreateRoomTypeResponseDto extends InventoryBaseResponseDto {
 export class UpdateRoomTypeResponseDto extends InventoryBaseResponseDto {
   @ApiProperty({ type: RoomTypeDto, description: 'Updated room type data' })
   data: RoomTypeDto;
+}
+
+export class DeleteRoomTypeResponseDto {
+  @ApiProperty({ description: 'Success message' })
+  message: string;
 }
 
 export class AlternativeRoomsResponseDto extends InventoryBaseResponseDto {

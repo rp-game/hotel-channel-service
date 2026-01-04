@@ -14,6 +14,7 @@ import {
   CreateHotelResponseDto,
   UpdateHotelResponseDto,
 } from './dto/hotels.dto';
+import { HotelOperationSettingsDto } from '../rooms/dto/rooms-response.dto';
 
 @ApiTags('hotels')
 @ApiBearerAuth('JWT-auth')
@@ -159,7 +160,11 @@ export class HotelsController {
   @Action(CasbinAction.READ)
   @ApiOperation({ summary: 'Get hotel operational settings' })
   @ApiParam({ name: 'id', description: 'Hotel ID' })
-  @ApiResponse({ status: 200, description: 'Return hotel settings' })
+  @ApiResponse({
+    status: 200,
+    description: 'Hotel operational settings retrieved successfully',
+    type: HotelOperationSettingsDto
+  })
   async getSettings(@Param('id') id: string) {
     const response = await this.hotelsService.getSettings(id);
     return response;
