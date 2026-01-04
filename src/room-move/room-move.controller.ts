@@ -571,6 +571,24 @@ export class RoomMoveController {
   @Roles('PORTER', 'HOUSEKEEPING', 'FRONT_DESK', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Start a room move with location tracking' })
   @ApiParam({ name: 'id', description: 'Room move request ID' })
+  @ApiBody({
+    schema: {
+      properties: {
+        staffId: { type: 'string', description: 'Staff member ID' },
+        location: {
+          type: 'object',
+          properties: {
+            lat: { type: 'number' },
+            lng: { type: 'number' },
+            accuracy: { type: 'number' },
+            timestamp: { type: 'string' }
+          }
+        },
+        notes: { type: 'string', required: false }
+      },
+      required: ['staffId']
+    }
+  })
   @ApiResponse({ status: 200, description: 'Room move started successfully' })
   async startMobileRoomMove(
     @Param('id', ParseUUIDPipe) id: string,
@@ -602,6 +620,29 @@ export class RoomMoveController {
   @Roles('PORTER', 'HOUSEKEEPING', 'FRONT_DESK', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Complete a room move with location and completion details' })
   @ApiParam({ name: 'id', description: 'Room move request ID' })
+  @ApiBody({
+    schema: {
+      properties: {
+        staffId: { type: 'string', description: 'Staff member ID' },
+        location: {
+          type: 'object',
+          properties: {
+            lat: { type: 'number' },
+            lng: { type: 'number' },
+            accuracy: { type: 'number' },
+            timestamp: { type: 'string' }
+          }
+        },
+        actualDuration: { type: 'number', required: false },
+        completionNotes: { type: 'string', required: false },
+        issuesEncountered: { type: 'array', required: false },
+        guestSatisfied: { type: 'boolean', required: false },
+        additionalServices: { type: 'array', required: false },
+        photos: { type: 'array', required: false }
+      },
+      required: ['staffId']
+    }
+  })
   @ApiResponse({ status: 200, description: 'Room move completed successfully' })
   async completeMobileRoomMove(
     @Param('id', ParseUUIDPipe) id: string,
@@ -634,6 +675,16 @@ export class RoomMoveController {
   @Roles('PORTER', 'HOUSEKEEPING', 'FRONT_DESK', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Update mobile room move status' })
   @ApiParam({ name: 'id', description: 'Room move request ID' })
+  @ApiBody({
+    schema: {
+      properties: {
+        status: { type: 'string', description: 'New status' },
+        staffId: { type: 'string', description: 'Staff member ID' },
+        notes: { type: 'string', required: false }
+      },
+      required: ['status', 'staffId']
+    }
+  })
   @ApiResponse({ status: 200, description: 'Room move status updated successfully' })
   async updateMobileRoomMoveStatus(
     @Param('id', ParseUUIDPipe) id: string,
