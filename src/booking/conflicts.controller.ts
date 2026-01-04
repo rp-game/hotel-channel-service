@@ -33,6 +33,16 @@ import {
   CreateConflictDto,
   UpdateConflictDto,
 } from './dto/conflict-query.dto';
+import {
+  ConflictSwaggerDto,
+  ConflictListSwaggerDto,
+  ConflictStatsSwaggerDto,
+} from './dto/conflict-swagger.dto';
+import {
+  ConflictListResponseDto,
+  ConflictResponseDto,
+  ConflictStatsResponseDto,
+} from '@hotel/contracts/booking';
 
 /**
  * Conflict Management Controller
@@ -94,65 +104,20 @@ export class ConflictsController {
   @ApiResponse({
     status: 200,
     description: 'List of conflicts retrieved successfully',
-    schema: {
-      type: 'object',
-      properties: {
-        data: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              id: { type: 'string', format: 'uuid' },
-              tenantId: { type: 'string', format: 'uuid' },
-              hotelId: { type: 'string', format: 'uuid' },
-              conflictType: { type: 'string', enum: ['DOUBLE_BOOKING', 'MAINTENANCE_OVERLAP'] },
-              severity: { type: 'string', enum: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] },
-              status: { type: 'string', enum: ['PENDING', 'IN_PROGRESS', 'RESOLVED', 'ESCALATED', 'CANCELLED'] },
-              roomId: { type: 'string', format: 'uuid' },
-              roomNumber: { type: 'string' },
-              conflictDate: { type: 'string', format: 'date' },
-              primaryBookingId: { type: 'string', format: 'uuid' },
-              conflictingBookingIds: { type: 'array', items: { type: 'string', format: 'uuid' } },
-              totalGuestsAffected: { type: 'number' },
-              hoursUntilImpact: { type: 'number' },
-              detectedAt: { type: 'string', format: 'date-time' },
-              detectedBy: { type: 'string' },
-              resolutionType: { type: 'string', enum: ['UPGRADE', 'RELOCATE', 'COMPENSATE'], nullable: true },
-              resolvedAt: { type: 'string', format: 'date-time', nullable: true },
-              resolvedBy: { type: 'string', format: 'uuid', nullable: true },
-              estimatedCost: { type: 'number', nullable: true },
-              actualCost: { type: 'number', nullable: true },
-              createdAt: { type: 'string', format: 'date-time' },
-              updatedAt: { type: 'string', format: 'date-time' },
-            },
-          },
-        },
-        pagination: {
-          type: 'object',
-          properties: {
-            page: { type: 'number' },
-            limit: { type: 'number' },
-            total: { type: 'number' },
-            totalPages: { type: 'number' },
-          },
-        },
-      },
-    },
+    type: ConflictListSwaggerDto,
   })
   @Resource(CasbinResource.ROOMS_BOOKING_CONFLICT)
   @Action(CasbinAction.READ)
-  async getConflicts(@Query() query: ConflictQueryDto, @Req() req: any) {
+  async getConflicts(@Query() query: ConflictQueryDto, @Req() req: any): Promise<ConflictListResponseDto> {
     const tenantId = query.tenantId || req.user?.tenantId;
     const hotelId = query.hotelId || req.user?.hotelId;
 
     const response = await firstValueFrom(
       this.bookingService.getBookingConflicts({ ...query, tenantId, hotelId }),
     );
-    return handleNatsResponse(
-      response,
-      'Failed to get conflicts',
-      HttpStatus.INTERNAL_SERVER_ERROR,
-    );
+    // NATS response uses camelCase, REST API returns snake_case
+    // The data structure is the same, just field names differ
+    return response.data ? { data: response.data, total: response.total, page: response.page, limit: response.limit } as unknown as ConflictListResponseDto : { data: [], total: 0, page: 1, limit: 0 } as unknown as ConflictListResponseDto;
   }
 
   @Get('pending')
@@ -170,37 +135,17 @@ export class ConflictsController {
   @ApiResponse({
     status: 200,
     description: 'Pending conflicts retrieved successfully with priority scoring',
-    schema: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          id: { type: 'string', format: 'uuid' },
-          conflictType: { type: 'string' },
-          severity: { type: 'string' },
-          status: { type: 'string' },
-          roomNumber: { type: 'string' },
-          conflictDate: { type: 'string' },
-          hoursUntilImpact: { type: 'number' },
-          priority: { type: 'number', description: 'Calculated priority score' },
-          urgency: { type: 'string', description: 'Urgency level (CRITICAL, HIGH, MEDIUM, LOW)' },
-          resolutionDeadline: { type: 'string', format: 'date-time' },
-        },
-      },
-    },
+    type: ConflictListSwaggerDto,
   })
   @Resource(CasbinResource.ROOMS_BOOKING_CONFLICT)
   @Action(CasbinAction.READ)
-  async getPendingConflicts(@Query('hotelId') hotelId: string, @Req() req: any) {
+  async getPendingConflicts(@Query('hotelId') hotelId: string, @Req() req: any): Promise<ConflictListResponseDto> {
     const actualHotelId = hotelId || req.user?.hotelId;
+    const tenantId = req.user?.tenantId;
     const response = await firstValueFrom(
-      this.bookingService.getPendingConflicts(actualHotelId),
+      this.bookingService.getPendingConflicts({ hotelId: actualHotelId, tenantId }),
     );
-    return handleNatsResponse(
-      response,
-      'Failed to get pending conflicts',
-      HttpStatus.INTERNAL_SERVER_ERROR,
-    );
+    return response.data ? { data: response.data, total: response.total, page: response.page, limit: response.limit } as unknown as ConflictListResponseDto : { data: [], total: 0, page: 1, limit: 0 } as unknown as ConflictListResponseDto;
   }
 
   @Get('critical')
@@ -217,19 +162,17 @@ export class ConflictsController {
   @ApiResponse({
     status: 200,
     description: 'Critical conflicts retrieved successfully',
+    type: ConflictListSwaggerDto,
   })
   @Resource(CasbinResource.ROOMS_BOOKING_CONFLICT)
   @Action(CasbinAction.READ)
-  async getCriticalConflicts(@Query('hotelId') hotelId: string, @Req() req: any) {
+  async getCriticalConflicts(@Query('hotelId') hotelId: string, @Req() req: any): Promise<ConflictListResponseDto> {
     const actualHotelId = hotelId || req.user?.hotelId;
+    const tenantId = req.user?.tenantId;
     const response = await firstValueFrom(
-      this.bookingService.getCriticalConflicts(actualHotelId),
+      this.bookingService.getCriticalConflicts({ hotelId: actualHotelId, tenantId }),
     );
-    return handleNatsResponse(
-      response,
-      'Failed to get critical conflicts',
-      HttpStatus.INTERNAL_SERVER_ERROR,
-    );
+    return response.data ? { data: response.data, total: response.total, page: response.page, limit: response.limit } as unknown as ConflictListResponseDto : { data: [], total: 0, page: 1, limit: 0 } as unknown as ConflictListResponseDto;
   }
 
   @Get('stats')
@@ -246,30 +189,17 @@ export class ConflictsController {
   @ApiResponse({
     status: 200,
     description: 'Statistics retrieved successfully',
-    schema: {
-      type: 'object',
-      properties: {
-        pending: { type: 'number', description: 'Number of pending conflicts' },
-        inProgress: { type: 'number', description: 'Number of conflicts in progress' },
-        resolved: { type: 'number', description: 'Number of resolved conflicts' },
-        critical: { type: 'number', description: 'Number of critical severity conflicts' },
-        total: { type: 'number', description: 'Total number of conflicts' },
-      },
-    },
+    type: ConflictStatsSwaggerDto,
   })
   @Resource(CasbinResource.ROOMS_BOOKING_CONFLICT)
   @Action(CasbinAction.READ)
-  async getConflictStats(@Query('hotelId') hotelId: string, @Req() req: any) {
+  async getConflictStats(@Query('hotelId') hotelId: string, @Req() req: any): Promise<ConflictStatsResponseDto> {
     const actualHotelId = hotelId || req.user?.hotelId;
     const tenantId = req.user?.tenantId;
     const response = await firstValueFrom(
-      this.bookingService.getConflictStats(actualHotelId, tenantId),
+      this.bookingService.getConflictStats({ hotelId: actualHotelId, tenantId }),
     );
-    return handleNatsResponse(
-      response,
-      'Failed to get conflict statistics',
-      HttpStatus.INTERNAL_SERVER_ERROR,
-    );
+    return response.data as unknown as ConflictStatsResponseDto;
   }
 
   @Get(':id')
@@ -286,6 +216,7 @@ export class ConflictsController {
   @ApiResponse({
     status: 200,
     description: 'Conflict details retrieved successfully',
+    type: ConflictSwaggerDto,
   })
   @ApiResponse({
     status: 404,
@@ -293,9 +224,10 @@ export class ConflictsController {
   })
   @Resource(CasbinResource.ROOMS_BOOKING_CONFLICT)
   @Action(CasbinAction.READ)
-  async getConflictById(@Param('id') id: string) {
-    const response = await firstValueFrom(this.bookingService.getConflictById(id));
-    return handleNatsResponse(response, 'Conflict not found', HttpStatus.NOT_FOUND);
+  async getConflictById(@Param('id') id: string, @Req() req: any): Promise<ConflictResponseDto> {
+    const tenantId = req.user?.tenantId;
+    const response = await firstValueFrom(this.bookingService.getConflictById({ id, tenantId }));
+    return response.data as unknown as ConflictResponseDto;
   }
 
   @Post('detect')
@@ -331,45 +263,32 @@ export class ConflictsController {
   @ApiResponse({
     status: 201,
     description: 'Conflicts detected and created successfully',
-    schema: {
-      type: 'object',
-      properties: {
-        conflicts: {
-          type: 'array',
-          items: { type: 'object' },
-          description: 'Array of detected conflicts',
-        },
-        totalConflicts: { type: 'number' },
-        highSeverityCount: { type: 'number' },
-        summary: {
-          type: 'object',
-          properties: {
-            doubleBookings: { type: 'number' },
-            maintenanceOverlaps: { type: 'number' },
-            totalRoomsAffected: { type: 'number' },
-          },
-        },
-      },
-    },
+    type: ConflictListSwaggerDto,
   })
   @Resource(CasbinResource.ROOMS_BOOKING_CONFLICT)
   @Action(CasbinAction.CREATE)
-  async detectConflicts(@Body() dto: DetectConflictDto, @Req() req: any) {
+  async detectConflicts(@Body() dto: DetectConflictDto, @Req() req: any): Promise<ConflictListResponseDto> {
     const tenantId = dto.tenantId || req.user?.tenantId;
     const hotelId = dto.hotelId || req.user?.hotelId;
 
     const response = await firstValueFrom(
-      this.bookingService.detectConflicts(tenantId, hotelId, {
-        start: dto.startDate,
-        end: dto.endDate,
+      this.bookingService.detectConflicts({
+        tenantId,
+        hotelId,
+        startDate: dto.startDate,
+        endDate: dto.endDate,
         roomIds: dto.roomIds,
       }),
     );
-    return handleNatsResponse(
-      response,
-      'Failed to detect conflicts',
-      HttpStatus.BAD_REQUEST,
-    );
+    if (response.success && response.data) {
+      return {
+        data: response.data,
+        total: response.data.length,
+        page: 1,
+        limit: response.data.length,
+      };
+    }
+    return { data: [], total: 0, page: 1, limit: 0 };
   }
 
   @Post()
@@ -384,19 +303,16 @@ export class ConflictsController {
   @ApiResponse({
     status: 201,
     description: 'Conflict created successfully',
+    type: ConflictSwaggerDto,
   })
   @Resource(CasbinResource.ROOMS_BOOKING_CONFLICT)
   @Action(CasbinAction.CREATE)
-  async createConflict(@Body() dto: CreateConflictDto, @Req() req: any) {
+  async createConflict(@Body() dto: CreateConflictDto, @Req() req: any): Promise<ConflictResponseDto> {
     const tenantId = dto.tenantId || req.user?.tenantId;
     const response = await firstValueFrom(
       this.bookingService.createConflict({ ...dto, tenantId }),
     );
-    return handleNatsResponse(
-      response,
-      'Failed to create conflict',
-      HttpStatus.BAD_REQUEST,
-    );
+    return response.data as unknown as ConflictResponseDto;
   }
 
   @Put(':id')
@@ -434,6 +350,7 @@ export class ConflictsController {
   @ApiResponse({
     status: 200,
     description: 'Conflict updated successfully',
+    type: ConflictSwaggerDto,
   })
   @Resource(CasbinResource.ROOMS_BOOKING_CONFLICT)
   @Action(CasbinAction.UPDATE)
@@ -441,7 +358,7 @@ export class ConflictsController {
     @Param('id') id: string,
     @Body() dto: UpdateConflictDto,
     @Req() req: any,
-  ) {
+  ): Promise<ConflictResponseDto> {
     if (!dto.resolvedBy && req.user?.id) {
       dto.resolvedBy = req.user.id;
     }
@@ -449,11 +366,7 @@ export class ConflictsController {
     const response = await firstValueFrom(
       this.bookingService.updateConflict(id, dto),
     );
-    return handleNatsResponse(
-      response,
-      'Failed to update conflict',
-      HttpStatus.BAD_REQUEST,
-    );
+    return response.data as unknown as ConflictResponseDto;
   }
 
   @Delete(':id')
@@ -469,11 +382,13 @@ export class ConflictsController {
   @ApiResponse({
     status: 200,
     description: 'Conflict deleted successfully',
+    schema: { type: 'object', properties: { deleted: { type: 'boolean' } } },
   })
   @Resource(CasbinResource.ROOMS_BOOKING_CONFLICT)
   @Action(CasbinAction.DELETE)
-  async deleteConflict(@Param('id') id: string) {
-    const response = await firstValueFrom(this.bookingService.deleteConflict(id));
+  async deleteConflict(@Param('id') id: string, @Req() req: any): Promise<{ deleted: boolean }> {
+    const tenantId = req.user?.tenantId;
+    const response = await firstValueFrom(this.bookingService.deleteConflict(id, tenantId));
     return handleNatsResponse(
       response,
       'Failed to delete conflict',

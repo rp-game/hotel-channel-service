@@ -4,6 +4,10 @@ import { firstValueFrom, Observable } from 'rxjs';
 import { fromZonedTime } from 'date-fns-tz';
 import { BOOKING_SERVICE, CRM_SERVICE, SERVICES } from '../config/services';
 import { natsMessageError, natsMessageSuccess, NatsResponse } from '../common/utils/nats-response.util';
+import {
+  GetServiceBookingStatsNatsRequest,
+  GetServiceBookingStatsNatsResponse,
+} from '@hotel/contracts/crm';
 // All DTOs are now defined locally to match NATS handlers
 // Import the external DTOs for type compatibility
 import {
@@ -945,17 +949,33 @@ export class GuestServicesService {
     }
   }
 
-  async getServiceBookingStats(tenantId: string, hotelId?: string, startDate?: string, endDate?: string) {
+  async getServiceBookingStats(
+    tenantId: string,
+    hotelId?: string,
+    startDate?: string,
+    endDate?: string,
+  ): Promise<GetServiceBookingStatsNatsResponse> {
     try {
-      this.logger.log(`Getting service booking stats for tenant ${tenantId}${hotelId ? `, hotel ${hotelId}` : ' (all hotels)'}`);
+      this.logger.log(
+        `Getting service booking stats for tenant ${tenantId}${hotelId ? `, hotel ${hotelId}` : ' (all hotels)'}`,
+      );
+      const request: GetServiceBookingStatsNatsRequest = {
+        tenantId,
+        hotelId,
+        startDate,
+        endDate,
+      };
       return await firstValueFrom(
-        this.crmClient.send<
-          NatsResponse<object>,
-          { tenantId: string; hotelId?: string; startDate?: string; endDate?: string }
-        >('guest_services.bookings.stats', { tenantId, hotelId, startDate, endDate }),
+        this.crmClient.send<GetServiceBookingStatsNatsResponse, GetServiceBookingStatsNatsRequest>(
+          'guest_services.bookings.stats',
+          request,
+        ),
       );
     } catch (error) {
-      this.logger.error(`Failed to get service booking stats: ${(error as Error).message}`, (error as Error).stack);
+      this.logger.error(
+        `Failed to get service booking stats: ${(error as Error).message}`,
+        (error as Error).stack,
+      );
       return natsMessageError(error, 'Failed to get service booking stats');
     }
   }

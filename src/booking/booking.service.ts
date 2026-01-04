@@ -8,6 +8,15 @@ import {
   CreateBookingNatsResponse,
   MoveBookingRequest,
   MoveBookingResponse,
+  GetConflictsNatsResponse,
+  GetPendingConflictsNatsResponse,
+  GetCriticalConflictsNatsResponse,
+  GetConflictStatsNatsResponse,
+  GetConflictByIdNatsResponse,
+  DetectConflictsNatsResponse,
+  CreateConflictNatsResponse,
+  UpdateConflictNatsResponse,
+  DeleteConflictNatsResponse,
 } from '@hotel/contracts/booking';
 
 export { NatsResponse } from '@hotel/contracts/common';
@@ -318,104 +327,97 @@ export class BookingService {
     status?: string;
     page?: number;
     limit?: number;
-  }): Observable<
-    NatsResponse<{
-      conflicts: BookingConflict[];
-      total: number;
-      page: number;
-      limit: number;
-    }>
-  > {
-    return this.natsClient.send<
-      NatsResponse<{
-        conflicts: BookingConflict[];
-        total: number;
-        page: number;
-        limit: number;
-      }>,
-      {
-        tenantId?: string;
-        hotelId?: string;
-        status?: string;
-        page?: number;
-        limit?: number;
-      }
-    >('booking.conflicts.get', params);
-  }
-
-  resolveConflict(
-    conflictId: string,
-    resolutionData: ConflictResolutionRequest,
-  ): Observable<NatsResponse<BookingConflict>> {
-    return this.natsClient.send<
-      NatsResponse<BookingConflict>,
-      { conflictId: string; resolutionData: ConflictResolutionRequest }
-    >('booking.conflict.resolve', { conflictId, resolutionData });
-  }
-
-  getPendingConflicts(hotelId: string): Observable<NatsResponse<any[]>> {
-    return this.natsClient.send<NatsResponse<any[]>, { hotelId: string }>(
-      'booking.conflicts.pending',
-      { hotelId }
+  }): Observable<GetConflictsNatsResponse> {
+    return this.natsClient.send<GetConflictsNatsResponse, typeof params>(
+      'booking.conflicts.get',
+      params,
     );
   }
 
-  getCriticalConflicts(hotelId: string): Observable<NatsResponse<any[]>> {
-    return this.natsClient.send<NatsResponse<any[]>, { hotelId: string }>(
-      'booking.conflicts.critical',
-      { hotelId }
-    );
-  }
-
-  getConflictStats(hotelId: string, tenantId?: string): Observable<NatsResponse<{
-    pending: number;
-    inProgress: number;
-    resolved: number;
-    critical: number;
-    total: number;
-  }>> {
-    return this.natsClient.send<NatsResponse<any>, { hotelId: string; tenantId?: string }>(
-      'booking.conflicts.stats',
-      { hotelId, tenantId }
-    );
-  }
-
-  getConflictById(id: string): Observable<NatsResponse<any>> {
-    return this.natsClient.send<NatsResponse<any>, { id: string }>(
-      'booking.conflict.get_by_id',
-      { id }
-    );
-  }
-
-  detectConflicts(
-    tenantId: string,
-    hotelId: string,
-    params: { start: string; end: string; roomIds?: string[] }
-  ): Observable<NatsResponse<any>> {
-    return this.natsClient.send<NatsResponse<any>, any>(
+  detectConflicts(params: {
+    tenantId: string;
+    hotelId: string;
+    startDate?: string;
+    endDate?: string;
+    roomIds?: string[];
+  }): Observable<DetectConflictsNatsResponse> {
+    return this.natsClient.send<DetectConflictsNatsResponse, typeof params>(
       'booking.conflicts.detect',
-      { tenantId, hotelId, dateRange: params }
+      params,
     );
   }
 
-  createConflict(dto: any): Observable<NatsResponse<any>> {
-    return this.natsClient.send<NatsResponse<any>, any>(
+  createConflict(params: any): Observable<CreateConflictNatsResponse> {
+    return this.natsClient.send<CreateConflictNatsResponse, typeof params>(
       'booking.conflict.create',
-      dto
+      params,
     );
   }
 
-  updateConflict(id: string, dto: any): Observable<NatsResponse<any>> {
-    return this.natsClient.send<NatsResponse<any>, { id: string; updateData: any }>(
+  updateConflict(id: string, params: any): Observable<UpdateConflictNatsResponse> {
+    return this.natsClient.send<UpdateConflictNatsResponse, typeof params>(
       'booking.conflict.update',
-      { id, updateData: dto }
+      { id, ...params },
     );
   }
 
-  deleteConflict(id: string): Observable<NatsResponse<{ success: boolean }>> {
-    return this.natsClient.send<NatsResponse<{ success: boolean }>, { id: string }>(
+  deleteConflict(id: string, tenantId: string): Observable<DeleteConflictNatsResponse> {
+    return this.natsClient.send<DeleteConflictNatsResponse, { id: string; tenantId: string }>(
       'booking.conflict.delete',
-      { id }
+      { id, tenantId },
+    );
+  }
+
+  getPendingConflicts(params: {
+    tenantId?: string;
+    hotelId?: string;
+  }): Observable<GetPendingConflictsNatsResponse> {
+    return this.natsClient.send<GetPendingConflictsNatsResponse, typeof params>(
+      'booking.conflicts.pending',
+      params,
+    );
+  }
+
+  getCriticalConflicts(params: {
+    tenantId?: string;
+    hotelId?: string;
+  }): Observable<GetCriticalConflictsNatsResponse> {
+    return this.natsClient.send<GetCriticalConflictsNatsResponse, typeof params>(
+      'booking.conflicts.critical',
+      params,
+    );
+  }
+
+  getConflictStats(params: {
+    tenantId?: string;
+    hotelId?: string;
+    startDate?: string;
+    endDate?: string;
+  }): Observable<GetConflictStatsNatsResponse> {
+    return this.natsClient.send<GetConflictStatsNatsResponse, typeof params>(
+      'booking.conflicts.stats',
+      params,
+    );
+  }
+
+  getConflictById(params: {
+    id: string;
+    tenantId?: string;
+  }): Observable<GetConflictByIdNatsResponse> {
+    return this.natsClient.send<GetConflictByIdNatsResponse, typeof params>(
+      'booking.conflict.get_by_id',
+      params,
+    );
+  }
+
+  autoResolveConflicts(params: {
+    tenantId: string;
+    hotelId?: string;
+    dryRun?: boolean;
+  }): Observable<DetectConflictsNatsResponse> {
+    return this.natsClient.send<DetectConflictsNatsResponse, typeof params>(
+      'booking.conflicts.auto_resolve',
+      params,
     );
   }
 

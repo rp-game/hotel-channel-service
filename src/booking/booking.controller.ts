@@ -61,7 +61,6 @@ import {
   AddPaymentDto,
   RoomReassignDto,
   BookingMoveDto,
-  ConflictResolutionDto,
   SmartSearchDto,
 } from './dto/booking-request.dto';
 import {
@@ -898,58 +897,6 @@ export class BookingController {
     const hotelId = req.user?.hotelId;
     const response = await firstValueFrom(this.bookingService.moveBooking(id, moveData, hotelId));
     return handleNatsResponse(response, 'Failed to move booking', HttpStatus.BAD_REQUEST);
-  }
-
-  // Booking Conflicts Management
-
-  @Post('conflicts/:id/auto-resolve')
-  @ApiOperation({ summary: 'Auto-resolve booking conflict' })
-  @ApiParam({ name: 'id', description: 'Conflict ID' })
-  @ApiResponse({ status: 200, description: 'Conflict auto-resolved' })
-  @Resource(CasbinResource.BOOKING)
-  @Action(CasbinAction.UPDATE)
-  async autoResolveConflict(@Param('id') id: string, @Req() req: any) {
-    const tenantId = req.user?.tenantId;
-    const resolvedBy = req.user?.id;
-    const response = await firstValueFrom(
-      this.bookingService.resolveConflict(id, { action: 'auto', tenantId, resolvedBy }),
-    );
-    return handleNatsResponse(response, 'Failed to auto-resolve conflict', HttpStatus.BAD_REQUEST);
-  }
-
-  @Post('conflicts/:id/resolve')
-  @ApiOperation({ summary: 'Manually resolve booking conflict' })
-  @ApiParam({ name: 'id', description: 'Conflict ID' })
-  @ApiBody({ description: 'Resolution data' })
-  @ApiResponse({ status: 200, description: 'Conflict resolved' })
-  @Resource(CasbinResource.BOOKING)
-  @Action(CasbinAction.UPDATE)
-  async resolveConflict(@Param('id') id: string, @Body() resolutionData: ConflictResolutionDto, @Req() req: any) {
-    if (!resolutionData.tenantId && req.user?.tenantId) {
-      resolutionData.tenantId = req.user.tenantId;
-    }
-    if (!resolutionData.resolvedBy && req.user?.id) {
-      resolutionData.resolvedBy = req.user.id;
-    }
-    const response = await firstValueFrom(
-      this.bookingService.resolveConflict(id, { ...resolutionData, tenantId: req.user?.tenantId }),
-    );
-    return handleNatsResponse(response, 'Failed to resolve conflict', HttpStatus.BAD_REQUEST);
-  }
-
-  @Patch('conflicts/:id/ignore')
-  @ApiOperation({ summary: 'Ignore booking conflict' })
-  @ApiParam({ name: 'id', description: 'Conflict ID' })
-  @ApiResponse({ status: 200, description: 'Conflict ignored' })
-  @Resource(CasbinResource.BOOKING)
-  @Action(CasbinAction.UPDATE)
-  async ignoreConflict(@Param('id') id: string, @Req() req: any) {
-    const tenantId = req.user?.tenantId;
-    const ignoredBy = req.user?.id;
-    const response = await firstValueFrom(
-      this.bookingService.resolveConflict(id, { action: 'ignore', tenantId, resolvedBy: ignoredBy }),
-    );
-    return handleNatsResponse(response, 'Failed to ignore conflict', HttpStatus.BAD_REQUEST);
   }
 
   // Smart Booking Features

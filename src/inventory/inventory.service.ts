@@ -22,6 +22,7 @@ import {
   CheckRoomAvailabilityRequest,
   RoomAvailabilityResponse,
   GetRoomStatusByDateResponse,
+  RoomStatusSummary,
 } from '@hotel/contracts/inventory/nats';
 
 import {
@@ -193,29 +194,13 @@ export class InventoryService {
     >('inventory.availability.check', params);
   }
 
-  getRoomStatusByDate(params: GetRoomStatusRequest): Observable<
-    NatsResponse<{
-      roomStatuses: RoomAvailability[];
-      summary: {
-        available: number;
-        occupied: number;
-        maintenance: number;
-        outOfOrder: number;
-      };
-    }>
-  > {
-    return this.natsClient.send<
-      NatsResponse<{
-        roomStatuses: RoomAvailability[];
-        summary: {
-          available: number;
-          occupied: number;
-          maintenance: number;
-          outOfOrder: number;
-        };
-      }>,
-      GetRoomStatusRequest
-    >('rooms.status.get', params);
+  getRoomStatusByDate(
+    params: GetRoomStatusRequest,
+  ): Observable<NatsResponse<RoomStatusSummary>> {
+    return this.natsClient.send<NatsResponse<RoomStatusSummary>, GetRoomStatusRequest>(
+      'rooms.status.get',
+      params,
+    );
   }
 
   // Room Booking

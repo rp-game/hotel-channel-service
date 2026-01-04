@@ -19,6 +19,7 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBody, ApiParam, ApiQuery, ApiBea
 import { GuestServicesService } from './guest-services.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { TenantGuard } from '../auth/guards/tenant.guard';
+import { ServiceBookingStatsData } from '@hotel/contracts/crm';
 import {
   GetAmenityRequestsQueryDto,
   GetServicesQueryDto,
@@ -1012,7 +1013,7 @@ export class GuestServicesController {
   @ApiResponse({
     status: 200,
     description: 'Booking statistics retrieved successfully',
-    type: ServiceBookingStatsDataDto
+    type: ServiceBookingStatsDataDto,
   })
   @ApiResponse({
     status: 400,
@@ -1024,10 +1025,21 @@ export class GuestServicesController {
   })
   async getServiceBookingStats(
     @Query() query: GetServiceBookingStatsQueryDto,
-  ): Promise<ServiceBookingStatsDataDto> {
-    this.logger.log(`Getting service booking stats for tenant: ${query.tenantId}, hotel: ${query.hotelId}${query.startDate ? `, from: ${query.startDate}` : ''}${query.endDate ? `, to: ${query.endDate}` : ''}`);
-    const response = await this.guestServicesService.getServiceBookingStats(query.tenantId, query.hotelId, query.startDate, query.endDate);
-    return handleNatsResponse(response, 'Failed to get service booking stats', HttpStatus.INTERNAL_SERVER_ERROR) as ServiceBookingStatsDataDto;
+  ): Promise<ServiceBookingStatsData> {
+    this.logger.log(
+      `Getting service booking stats for tenant: ${query.tenantId}, hotel: ${query.hotelId}${query.startDate ? `, from: ${query.startDate}` : ''}${query.endDate ? `, to: ${query.endDate}` : ''}`,
+    );
+    const response = await this.guestServicesService.getServiceBookingStats(
+      query.tenantId,
+      query.hotelId,
+      query.startDate,
+      query.endDate,
+    );
+    return handleNatsResponse(
+      response,
+      'Failed to get service booking stats',
+      HttpStatus.INTERNAL_SERVER_ERROR,
+    ) as ServiceBookingStatsData;
   }
 
   async getServiceBookingById(

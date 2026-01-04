@@ -12,6 +12,7 @@ import {
   GetAlternativeRoomsRequest,
 } from './inventory.service';
 import { FindAllRoomsResponse } from '@hotel/contracts/inventory';
+import { RoomStatusSummary } from '@hotel/contracts/inventory/nats';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Public } from '../auth/decorators/public.decorator';
 import { ApiTags, ApiOperation, ApiQuery, ApiBody, ApiResponse } from '@nestjs/swagger';
@@ -33,6 +34,8 @@ import {
   BookingConfirmationResponseDto,
   CancellationResponseDto,
   RoomStatusResponseDto,
+  RoomStatusDataDto,
+  RoomStatusSummaryDto,
   GetRoomTypesResponseDto,
   CreateRoomTypeResponseDto,
   UpdateRoomTypeResponseDto,
@@ -268,10 +271,17 @@ export class InventoryController {
 
   @Get('rooms/status')
   @ApiOperation({ summary: 'Get room status by date' })
-  @ApiResponse({ status: 200, description: 'Returns status of rooms for the specified date' })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns status of rooms for the specified date',
+    type: RoomStatusSummaryDto,
+  })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
-  async getRoomStatusByDate(@Query() query: GetRoomStatusDto, @Req() req: any) {
+  async getRoomStatusByDate(
+    @Query() query: GetRoomStatusDto,
+    @Req() req: any,
+  ): Promise<RoomStatusSummary> {
     // Nếu tenantId không được cung cấp trong query, sử dụng từ token
     const tenantId = query.tenantId || req.user?.tenantId;
     const hotelId = query.hotelId || req.user?.hotelId;
