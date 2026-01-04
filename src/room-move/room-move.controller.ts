@@ -35,6 +35,19 @@ export class RoomMoveController {
   @Post('initiate')
   @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Initiate a room move request' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        bookingId: { type: 'string', description: 'Booking ID' },
+        currentRoomId: { type: 'string', description: 'Current room ID' },
+        targetRoomId: { type: 'string', description: 'Target room ID' },
+        reason: { type: 'string', description: 'Reason for room move' },
+        priority: { type: 'string', enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'], description: 'Move priority level' }
+      },
+      required: ['bookingId', 'currentRoomId', 'targetRoomId', 'reason']
+    }
+  })
   @ApiResponse({ status: 201, description: 'Room move request created successfully' })
   @ApiResponse({ status: 400, description: 'Invalid request data' })
   @ApiResponse({ status: 404, description: 'Booking not found' })
@@ -242,6 +255,16 @@ export class RoomMoveController {
   @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Quick room transfer (immediate move)' })
   @ApiParam({ name: 'bookingId', description: 'Booking ID to transfer' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        newRoomId: { type: 'string', description: 'New room ID to transfer to' },
+        notes: { type: 'string', description: 'Optional notes about the transfer' }
+      },
+      required: ['newRoomId']
+    }
+  })
   @ApiResponse({ status: 201, description: 'Room transferred successfully' })
   @ApiResponse({ status: 400, description: 'Invalid transfer request' })
   async transferRoom(
@@ -431,6 +454,18 @@ export class RoomMoveController {
   @Post('pricing/calculate')
   @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Calculate pricing for room move' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        bookingId: { type: 'string', description: 'Booking ID' },
+        targetRoomId: { type: 'string', description: 'Target room ID' },
+        checkInDate: { type: 'string', format: 'date-time', description: 'Check-in date (ISO 8601)' },
+        checkOutDate: { type: 'string', format: 'date-time', description: 'Check-out date (ISO 8601)' }
+      },
+      required: ['bookingId', 'targetRoomId']
+    }
+  })
   @ApiResponse({ status: 200, description: 'Pricing calculated successfully' })
   async calculateMovePricing(
     @Body() request: {
