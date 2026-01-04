@@ -530,4 +530,135 @@ export class RoomMoveController {
       );
     }
   }
+
+  // --- Mobile Staff Operations ---
+
+  @Get('mobile/staff')
+  @Roles('PORTER', 'HOUSEKEEPING', 'FRONT_DESK', 'MANAGER', 'ADMIN')
+  @ApiOperation({ summary: 'Get room moves assigned to current staff' })
+  @ApiQuery({ name: 'staffId', required: true, type: 'string', description: 'Staff ID' })
+  @ApiQuery({ name: 'page', required: false, type: 'number', description: 'Page number' })
+  @ApiQuery({ name: 'limit', required: false, type: 'number', description: 'Items per page' })
+  @ApiResponse({ status: 200, description: 'Staff room moves retrieved successfully' })
+  async getMobileRoomMoves(
+    @Headers('tenant-id') tenantId: string,
+    @Headers('hotel-id') hotelId: string,
+    @Query('staffId') staffId: string,
+    @Query('page', new ParseIntPipe({ optional: true })) page?: number,
+    @Query('limit', new ParseIntPipe({ optional: true })) limit?: number
+  ) {
+    try {
+      this.logger.log(`Getting mobile room moves for staff ${staffId}`);
+
+      return await this.roomMoveService.getMobileRoomMoves(
+        staffId,
+        tenantId,
+        hotelId,
+        page || 1,
+        limit || 20
+      );
+
+    } catch (error) {
+      this.logger.error(`Failed to get mobile room moves: ${error.message}`, error.stack);
+      throw new HttpException(
+        error.message || 'Failed to get mobile room moves',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Post(':id/mobile/start')
+  @Roles('PORTER', 'HOUSEKEEPING', 'FRONT_DESK', 'MANAGER', 'ADMIN')
+  @ApiOperation({ summary: 'Start a room move with location tracking' })
+  @ApiParam({ name: 'id', description: 'Room move request ID' })
+  @ApiResponse({ status: 200, description: 'Room move started successfully' })
+  async startMobileRoomMove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(ValidationPipe) dto: any,
+    @Headers('tenant-id') tenantId: string,
+    @Headers('hotel-id') hotelId: string
+  ) {
+    try {
+      this.logger.log(`Starting mobile room move ${id} for staff ${dto.staffId}`);
+
+      return await this.roomMoveService.startMobileRoomMove(
+        id,
+        dto.staffId,
+        tenantId,
+        hotelId,
+        dto.notes
+      );
+
+    } catch (error) {
+      this.logger.error(`Failed to start mobile room move: ${error.message}`, error.stack);
+      throw new HttpException(
+        error.message || 'Failed to start mobile room move',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Post(':id/mobile/complete')
+  @Roles('PORTER', 'HOUSEKEEPING', 'FRONT_DESK', 'MANAGER', 'ADMIN')
+  @ApiOperation({ summary: 'Complete a room move with location and completion details' })
+  @ApiParam({ name: 'id', description: 'Room move request ID' })
+  @ApiResponse({ status: 200, description: 'Room move completed successfully' })
+  async completeMobileRoomMove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(ValidationPipe) dto: any,
+    @Headers('tenant-id') tenantId: string,
+    @Headers('hotel-id') hotelId: string
+  ) {
+    try {
+      this.logger.log(`Completing mobile room move ${id} for staff ${dto.staffId}`);
+
+      return await this.roomMoveService.completeMobileRoomMove(
+        id,
+        dto.staffId,
+        tenantId,
+        hotelId,
+        dto.actualDuration,
+        dto.completionNotes || dto.notes
+      );
+
+    } catch (error) {
+      this.logger.error(`Failed to complete mobile room move: ${error.message}`, error.stack);
+      throw new HttpException(
+        error.message || 'Failed to complete mobile room move',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Put(':id/mobile/status')
+  @Roles('PORTER', 'HOUSEKEEPING', 'FRONT_DESK', 'MANAGER', 'ADMIN')
+  @ApiOperation({ summary: 'Update mobile room move status' })
+  @ApiParam({ name: 'id', description: 'Room move request ID' })
+  @ApiResponse({ status: 200, description: 'Room move status updated successfully' })
+  async updateMobileRoomMoveStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(ValidationPipe) dto: any,
+    @Headers('tenant-id') tenantId: string,
+    @Headers('hotel-id') hotelId: string
+  ) {
+    try {
+      this.logger.log(`Updating mobile room move status for ${id}`);
+
+      return await this.roomMoveService.updateMobileRoomMoveStatus(
+        id,
+        dto.status,
+        dto.staffId,
+        tenantId,
+        hotelId,
+        dto.notes
+      );
+
+    } catch (error) {
+      this.logger.error(`Failed to update mobile room move status: ${error.message}`, error.stack);
+      throw new HttpException(
+        error.message || 'Failed to update mobile room move status',
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
 }
