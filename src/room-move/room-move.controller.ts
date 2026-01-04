@@ -584,7 +584,7 @@ export class RoomMoveController {
             timestamp: { type: 'string' }
           }
         },
-        notes: { type: 'string', required: false }
+        notes: { type: 'string' }
       },
       required: ['staffId']
     }
@@ -633,12 +633,12 @@ export class RoomMoveController {
             timestamp: { type: 'string' }
           }
         },
-        actualDuration: { type: 'number', required: false },
-        completionNotes: { type: 'string', required: false },
-        issuesEncountered: { type: 'array', required: false },
-        guestSatisfied: { type: 'boolean', required: false },
-        additionalServices: { type: 'array', required: false },
-        photos: { type: 'array', required: false }
+        actualDuration: { type: 'number' },
+        completionNotes: { type: 'string' },
+        issuesEncountered: { type: 'array' },
+        guestSatisfied: { type: 'boolean' },
+        additionalServices: { type: 'array' },
+        photos: { type: 'array' }
       },
       required: ['staffId']
     }
@@ -680,7 +680,7 @@ export class RoomMoveController {
       properties: {
         status: { type: 'string', description: 'New status' },
         staffId: { type: 'string', description: 'Staff member ID' },
-        notes: { type: 'string', required: false }
+        notes: { type: 'string' }
       },
       required: ['status', 'staffId']
     }
