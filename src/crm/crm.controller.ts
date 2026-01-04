@@ -77,6 +77,11 @@ import {
   RecalculateAllCustomerBookingStatsNatsRequest,
   RecalculateAllCustomerBookingStatsNatsResponse
 } from '@hotel/contracts/crm/nats';
+import {
+  FindAllTransactionsByProgramRequest,
+  LoyaltyTransactionDto as ContractLoyaltyTransactionDto,
+  LoyaltyTransactionsListResponse,
+} from '@hotel/contracts/loyalty';
 
 // Import new Response DTOs
 import {
@@ -1399,6 +1404,44 @@ export class CrmController implements OnModuleInit {
       result,
       'No loyalty member found for this customer. The customer is not enrolled in any loyalty program.',
       HttpStatus.NOT_FOUND,
+    );
+  }
+
+  // Route to get transactions for a specific loyalty program
+  // Path: /crm/tenants/:tenantId/loyalty-programs/:programId/transactions
+  @Get('loyalty-programs/:programId/transactions')
+  @Permissions('crm.loyalty_transaction.list_for_program')
+  @ApiOperation({ summary: 'List all loyalty transactions for a specific loyalty program' })
+  @ApiParam({ name: 'programId', description: 'Loyalty Program ID', type: String })
+  @ApiQuery({ name: 'type', required: false, type: String, description: 'Filter by transaction type (e.g., EARN_POINTS, REDEEM_POINTS)' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
+  @ApiResponse({ status: 200, description: 'List of loyalty transactions for the program.' })
+  @ApiResponse({ status: 404, description: 'Loyalty program not found.' })
+  async findAllLoyaltyTransactionsForProgram(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('programId', ParseUUIDPipe) programId: string,
+    @Query('type') type?: string,
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+  ) {
+    const request: FindAllTransactionsByProgramRequest = {
+      tenantId,
+      programId,
+      type: type as any, // Type assertion for string to LoyaltyTransactionType
+      page,
+      limit
+    };
+    const result = await firstValueFrom(
+      this.client.send<
+        NatsResponse<LoyaltyTransactionsListResponse>,
+        FindAllTransactionsByProgramRequest
+      >('crm.loyalty_transaction.findAllByProgram', request),
+    );
+    return handleNatsResponse(
+      result,
+      'Error getting loyalty program transactions',
+      HttpStatus.BAD_REQUEST,
     );
   }
 
