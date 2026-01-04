@@ -933,7 +933,29 @@ export class GuestServicesController {
   @ApiResponse({
     status: 200,
     description: 'Service bookings retrieved successfully',
-    type: ServiceBookingListDataDto
+    type: ServiceBookingListDataDto,
+    schema: {
+      example: {
+        data: [
+          {
+            id: '550e8400-e29b-41d4-a716-446655440000',
+            serviceId: '550e8400-e29b-41d4-a716-446655440003',
+            guestId: '550e8400-e29b-41d4-a716-446655440005',
+            bookingDateTime: '2024-01-20T14:00:00Z',
+            numberOfGuests: 2,
+            status: 'CONFIRMED',
+            totalPrice: 300.00,
+            specialRequests: 'Vegetarian meal preferred',
+            createdAt: '2024-01-15T10:00:00Z',
+            updatedAt: '2024-01-15T10:00:00Z'
+          }
+        ],
+        total: 5,
+        page: 1,
+        limit: 10,
+        totalPages: 1
+      }
+    }
   })
   @ApiResponse({
     status: 400,
