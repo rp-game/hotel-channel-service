@@ -129,6 +129,11 @@ export class UpdateGatewayDto {
   @IsEnum(['stripe', 'paypal', 'square', 'braintree', 'onepay', 'vnpay'])
   type: string;
 
+  @ApiPropertyOptional({ description: 'API Key (for database column)' })
+  @IsOptional()
+  @IsString()
+  apiKey?: string;
+
   @ApiProperty({ description: 'Gateway configuration' })
   @IsObject()
   configuration: {
