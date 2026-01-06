@@ -129,10 +129,20 @@ export class UpdateGatewayDto {
   @IsEnum(['stripe', 'paypal', 'square', 'braintree', 'onepay', 'vnpay'])
   type: string;
 
-  @ApiPropertyOptional({ description: 'API Key (for database column)' })
+  @ApiPropertyOptional({ description: 'Merchant ID (database column)' })
+  @IsOptional()
+  @IsString()
+  merchantId?: string;
+
+  @ApiPropertyOptional({ description: 'API Key / Access Code (database column)' })
   @IsOptional()
   @IsString()
   apiKey?: string;
+
+  @ApiPropertyOptional({ description: 'Secret Key (database column)' })
+  @IsOptional()
+  @IsString()
+  secretKey?: string;
 
   @ApiProperty({ description: 'Gateway configuration' })
   @IsObject()
