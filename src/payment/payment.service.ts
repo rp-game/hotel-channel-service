@@ -276,11 +276,17 @@ export class PaymentService {
   // Payment Gateway Management
   async getPaymentGateways(params: { tenantId: string; hotelId?: string; provider?: string; isActive?: boolean }) {
     try {
+      // Use hotel-level gateway lookup with inheritance resolution
+      // This respects the 3-level inheritance: PLATFORM -> CHAIN -> HOTEL
       const result = await firstValueFrom(
         this.paymentClient.send<
           NatsResponse<PaymentGateway[]>,
-          { tenantId: string; hotelId?: string; provider?: string; isActive?: boolean }
-        >('gateway.findAll', params),
+          { tenantId: string; hotelId: string; resolveInheritance: boolean }
+        >('gateway.findHotel', {
+          tenantId: params.tenantId,
+          hotelId: params.hotelId || '',
+          resolveInheritance: true
+        }),
       );
       return result;
     } catch (error) {
@@ -324,11 +330,46 @@ export class PaymentService {
     gatewayData: Partial<PaymentGateway> & { tenantId: string; hotelId: string },
   ) {
     try {
+      // Transform to match gateway.update handler expectations
+      const data = gatewayData as any;
+
+      // Extract root-level fields (should NOT be nested in configuration)
+      const { merchantId, apiKey, secretKey } = data.configuration || {};
+
+      const transformedData = {
+        id: gatewayId,
+        tenantId: data.tenantId,
+        hotelId: data.hotelId,
+        isEnabled: data.isActive,
+        // Root level credentials from database columns
+        merchantId: data.merchantId || merchantId,
+        apiKey: data.apiKey || apiKey,
+        secretKey: data.secretKey || secretKey,
+        configuration: {
+          webhook: data.configuration?.webhookUrl,
+          environment: data.configuration?.environment,
+          currencies: data.supportedCurrencies,
+          supportedMethods: data.configuration?.paymentMethods,
+          // Spread configuration but exclude root-level fields to avoid duplication
+          ...Object.fromEntries(
+            Object.entries(data.configuration || {}).filter(
+              ([key]) => !['merchantId', 'apiKey', 'secretKey'].includes(key)
+            )
+          ),
+        },
+        fees: {
+          percentage: data.feeConfiguration?.percentageFee,
+          fixedAmount: data.feeConfiguration?.fixedFee,
+          minimumFee: data.feeConfiguration?.minimumFee,
+          maximumFee: data.feeConfiguration?.maximumFee,
+        },
+      };
+
       const result = await firstValueFrom(
         this.paymentClient.send<
           NatsResponse<PaymentGateway>,
-          { gatewayId: string } & Partial<PaymentGateway> & { tenantId: string; hotelId: string }
-        >('gateway.updateHotel', { gatewayId, ...gatewayData }),
+          typeof transformedData
+        >('gateway.update', transformedData),
       );
       return result;
     } catch (error) {
@@ -342,11 +383,46 @@ export class PaymentService {
     gatewayData: Partial<PaymentGateway> & { tenantId: string; chainId: string },
   ) {
     try {
+      // Transform to match gateway.update handler expectations
+      const data = gatewayData as any;
+
+      // Extract root-level fields (should NOT be nested in configuration)
+      const { merchantId, apiKey, secretKey } = data.configuration || {};
+
+      const transformedData = {
+        id: gatewayId,
+        tenantId: data.tenantId,
+        chainId: data.chainId,
+        isEnabled: data.isActive,
+        // Root level credentials from database columns
+        merchantId: data.merchantId || merchantId,
+        apiKey: data.apiKey || apiKey,
+        secretKey: data.secretKey || secretKey,
+        configuration: {
+          webhook: data.configuration?.webhookUrl,
+          environment: data.configuration?.environment,
+          currencies: data.supportedCurrencies,
+          supportedMethods: data.configuration?.paymentMethods,
+          // Spread configuration but exclude root-level fields to avoid duplication
+          ...Object.fromEntries(
+            Object.entries(data.configuration || {}).filter(
+              ([key]) => !['merchantId', 'apiKey', 'secretKey'].includes(key)
+            )
+          ),
+        },
+        fees: {
+          percentage: data.feeConfiguration?.percentageFee,
+          fixedAmount: data.feeConfiguration?.fixedFee,
+          minimumFee: data.feeConfiguration?.minimumFee,
+          maximumFee: data.feeConfiguration?.maximumFee,
+        },
+      };
+
       const result = await firstValueFrom(
         this.paymentClient.send<
           NatsResponse<PaymentGateway>,
-          { gatewayId: string } & Partial<PaymentGateway> & { tenantId: string; chainId: string }
-        >('gateway.updateChain', { gatewayId, ...gatewayData }),
+          typeof transformedData
+        >('gateway.update', transformedData),
       );
       return result;
     } catch (error) {
@@ -449,6 +525,97 @@ export class PaymentService {
       throw error;
     }
   }
+
+  // ============================================================================
+  // OnePay Payment Methods
+  // ============================================================================
+
+  /**
+   * Create OnePay payment link and return redirect URL
+   * Pattern: payment.onepay.create
+   */
+  async createOnePayPayment(data: any): Promise<NatsResponse<any>> {
+    try {
+      const result = await firstValueFrom(
+        this.paymentClient.send('payment.onepay.create', data),
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to create OnePay payment: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Verify OnePay payment callback
+   * Pattern: payment.onepay.verify
+   */
+  async verifyOnePayPayment(data: any): Promise<NatsResponse<any>> {
+    try {
+      const result = await firstValueFrom(
+        this.paymentClient.send('payment.onepay.verify', data),
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to verify OnePay payment: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Query OnePay payment status
+   * Pattern: payment.onepay.query
+   */
+  async queryOnePayPayment(data: any): Promise<NatsResponse<any>> {
+    try {
+      const result = await firstValueFrom(
+        this.paymentClient.send('payment.onepay.query', data),
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to query OnePay payment: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Refund OnePay payment
+   * Pattern: payment.onepay.refund
+   */
+  async refundOnePayPayment(data: any): Promise<NatsResponse<any>> {
+    try {
+      const result = await firstValueFrom(
+        this.paymentClient.send('payment.onepay.refund', data),
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to refund OnePay payment: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Get payment status by ID (for polling during webhook verification)
+   */
+  async getPaymentStatus(data: {
+    paymentId: string;
+    tenantId: string;
+    hotelId: string;
+  }): Promise<NatsResponse<any>> {
+    try {
+      const result = await firstValueFrom(
+        this.paymentClient.send('payment.get_status', data),
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to get payment status: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
+  // ============================================================================
+  // End OnePay Payment Methods
+  // ============================================================================
 }
 
 // Offline Payment Interface

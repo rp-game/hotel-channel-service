@@ -452,6 +452,309 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to update payment settings', HttpStatus.BAD_REQUEST);
   }
 
+  // ============================================================================
+  // OnePay Payment Endpoints
+  // ============================================================================
+
+  @Post('onepay/create')
+  @ApiOperation({ summary: 'Create OnePay payment link and get redirect URL' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        bookingId: { type: 'string', format: 'uuid', description: 'Booking ID' },
+        amount: { type: 'number', description: 'Payment amount in VND' },
+        currency: { type: 'string', default: 'VND', description: 'Currency code' },
+        customerInfo: {
+          type: 'object',
+          properties: {
+            email: { type: 'string', description: 'Customer email (required)' },
+            name: { type: 'string', description: 'Customer name (required)' },
+            phone: { type: 'string', description: 'Customer phone (optional)' },
+          },
+        },
+        orderInfo: { type: 'string', description: 'Order/Invoice description' },
+        returnUrl: { type: 'string', description: 'URL to redirect after payment' },
+      },
+      required: ['amount', 'customerInfo', 'orderInfo', 'returnUrl'],
+    },
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'OnePay payment link created',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        data: {
+          type: 'object',
+          properties: {
+            paymentId: { type: 'string' },
+            paymentUrl: { type: 'string' },
+            expiresAt: { type: 'string' },
+          },
+        },
+      },
+    },
+  })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.CREATE)
+  async createOnePayPayment(@Body() paymentData: any, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, paymentData);
+    const chainId = req.user?.chainId;
+
+    const response = await this.paymentService.createOnePayPayment({
+      ...paymentData,
+      tenantId,
+      hotelId,
+      chainId,
+    });
+
+    return handleNatsResponse(
+      response,
+      'Failed to create OnePay payment',
+      HttpStatus.BAD_REQUEST
+    );
+  }
+
+  @Post('onepay/verify')
+  @ApiOperation({ summary: 'Verify OnePay payment callback' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        paymentId: { type: 'string', description: 'Payment ID to verify' },
+        gatewayParams: {
+          type: 'object',
+          description: 'VPC parameters from OnePay callback',
+          additionalProperties: { type: 'string' },
+        },
+      },
+      required: ['paymentId', 'gatewayParams'],
+    },
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Payment verified',
+    schema: {
+      type: 'object',
+      properties: {
+        paymentId: { type: 'string' },
+        status: { type: 'string', enum: ['COMPLETED', 'FAILED'] },
+        transactionId: { type: 'string' },
+        amount: { type: 'number' },
+        gatewayTransactionId: { type: 'string' },
+        card: { type: 'string' },
+        authCode: { type: 'string' },
+        verifiedAt: { type: 'string' },
+      },
+    },
+  })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.READ)
+  async verifyOnePayPayment(@Body() verifyData: any, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, verifyData);
+
+    const response = await this.paymentService.verifyOnePayPayment({
+      ...verifyData,
+      tenantId,
+      hotelId,
+    });
+
+    return handleNatsResponse(
+      response,
+      'Failed to verify OnePay payment',
+      HttpStatus.BAD_REQUEST
+    );
+  }
+
+  @Get('onepay/status/:transactionId')
+  @ApiOperation({ summary: 'Query OnePay payment status' })
+  @ApiParam({ name: 'transactionId', description: 'OnePay transaction ID' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Payment status',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        data: {
+          type: 'object',
+          properties: {
+            transactionId: { type: 'string' },
+            status: { type: 'string' },
+            amount: { type: 'number' },
+          },
+        },
+      },
+    },
+  })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.READ)
+  async queryOnePayPayment(
+    @Param('transactionId') transactionId: string,
+    @Query() query: any,
+    @Req() req: any
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+
+    const response = await this.paymentService.queryOnePayPayment({
+      transactionId,
+      tenantId,
+      hotelId,
+    });
+
+    return handleNatsResponse(
+      response,
+      'Failed to query OnePay payment',
+      HttpStatus.INTERNAL_SERVER_ERROR
+    );
+  }
+
+  @Post('onepay/refund/:paymentId')
+  @ApiOperation({ summary: 'Refund OnePay payment' })
+  @ApiParam({ name: 'paymentId', description: 'Payment ID to refund' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        transactionId: {
+          type: 'string',
+          description: 'OnePay transaction ID to refund',
+        },
+        amount: { type: 'number', description: 'Refund amount (defaults to full)' },
+        reason: { type: 'string', description: 'Reason for refund' },
+      },
+      required: ['transactionId', 'reason'],
+    },
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Refund processed',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        data: {
+          type: 'object',
+          properties: {
+            refundId: { type: 'string' },
+            status: { type: 'string' },
+            amount: { type: 'number' },
+          },
+        },
+      },
+    },
+  })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.UPDATE)
+  async refundOnePayPayment(
+    @Param('paymentId') paymentId: string,
+    @Body() refundData: any,
+    @Query() query: any,
+    @Req() req: any
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+
+    const response = await this.paymentService.refundOnePayPayment({
+      paymentId,
+      ...refundData,
+      tenantId,
+      hotelId,
+    });
+
+    return handleNatsResponse(
+      response,
+      'Failed to refund OnePay payment',
+      HttpStatus.BAD_REQUEST
+    );
+  }
+
+  @Get('onepay/payment/:paymentId/status')
+  @ApiOperation({ summary: 'Get OnePay payment status by ID (for polling)' })
+  @ApiParam({ name: 'paymentId', description: 'Payment ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Payment status retrieved',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        data: {
+          type: 'object',
+          properties: {
+            paymentId: { type: 'string' },
+            status: { type: 'string', enum: ['PENDING', 'COMPLETED', 'FAILED'] },
+            amount: { type: 'number' },
+            currency: { type: 'string' },
+            bookingId: { type: 'string' },
+            paidAt: { type: 'string' },
+            transactionId: { type: 'string' },
+          },
+        },
+      },
+    },
+  })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.READ)
+  async getOnePayPaymentStatus(
+    @Param('paymentId') paymentId: string,
+    @Query() query: any,
+    @Req() req: any
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+
+    const response = await this.paymentService.getPaymentStatus({
+      paymentId,
+      tenantId,
+      hotelId,
+    });
+
+    return handleNatsResponse(
+      response,
+      'Failed to get payment status',
+      HttpStatus.INTERNAL_SERVER_ERROR
+    );
+  }
+
+  @Get('onepay/config')
+  @ApiOperation({ summary: 'Get OnePay payment configuration (webhook mode detection)' })
+  @ApiResponse({
+    status: 200,
+    description: 'OnePay configuration',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        data: {
+          type: 'object',
+          properties: {
+            webhookMode: { type: 'boolean', description: 'True if webhook mode enabled' },
+            returnUrl: { type: 'string', description: 'OnePay return URL if configured' },
+          },
+        },
+      },
+    },
+  })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.READ)
+  async getOnePayConfig() {
+    const webhookMode = !!process.env.ONEPAY_RETURN_URL;
+    return {
+      success: true,
+      data: {
+        webhookMode,
+        returnUrl: process.env.ONEPAY_RETURN_URL || null,
+      },
+    };
+  }
+
+  // ============================================================================
+  // End OnePay Payment Endpoints
+  // ============================================================================
+
   // Offline Payments (Manual Payment Recording)
   @Post('offline-payments')
   @ApiOperation({ summary: 'Create offline payment (cash/bank transfer)' })
