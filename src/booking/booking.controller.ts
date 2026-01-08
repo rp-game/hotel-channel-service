@@ -672,7 +672,7 @@ export class BookingController {
   @Post(':id/check-out')
   @ApiOperation({ summary: 'Check out a booking' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
-  @ApiBody({ description: 'Check-out data' })
+  @ApiBody({ type: CheckOutBookingDto })
   @ApiResponse({
     status: 200,
     description: 'Booking checked out successfully',
