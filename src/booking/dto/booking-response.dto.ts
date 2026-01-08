@@ -14,8 +14,8 @@ export class BookingDto {
   @ApiProperty({ description: 'Booking ID' })
   id: string;
 
-  @ApiProperty({ description: 'Booking reference number' })
-  bookingReference: string;
+  @ApiProperty({ description: 'Booking code/reference number' })
+  bookingCode: string;
 
   @ApiProperty({ description: 'Tenant ID' })
   tenantId: string;
