@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuards, HttpStatus } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuards, HttpStatus, Req } from '@nestjs/common';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -31,11 +31,29 @@ export class HotelChainsController {
   @ApiQuery({ name: 'status', required: false, description: 'Filter by status' })
   @ApiResponse({ status: 200, description: 'Return all hotel chains' })
   async findAll(
+    @Req() req: any,
     @Query('country') country?: string,
     @Query('region') region?: string,
     @Query('status') status?: string,
   ) {
-    const response = await this.hotelChainsService.findAll({ country, region, status });
+    // Auto-inject tenantId based on user role
+    let tenantId: string | undefined;
+
+    const userRoles = req.user?.roles || [];
+    const isPlatformAdmin = userRoles.includes('PLATFORM_ADMIN');
+
+    // PLATFORM_ADMIN sees all chains (no filter)
+    // CHAIN_OWNER sees only their chain
+    if (!isPlatformAdmin && req.user?.tenantId) {
+      tenantId = req.user.tenantId;
+    }
+
+    const response = await this.hotelChainsService.findAll({
+      country,
+      region,
+      status,
+      tenantId,
+    });
     return response;
   }
 
