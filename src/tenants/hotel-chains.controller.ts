@@ -14,7 +14,7 @@ import {
   BrandStandardsDto,
   HotelChainListResponseDto
 } from './dto/hotel-chains-request.dto';
-import { CreateHotelDto, HotelDto } from './dto/hotels.dto';
+import { CreateHotelDto, HotelDto, HotelListResponseDto } from './dto/hotels.dto';
 
 @ApiTags('hotel-chains')
 @ApiBearerAuth('JWT-auth')
@@ -134,7 +134,7 @@ export class HotelChainsController {
   @ApiQuery({ name: 'city', required: false, description: 'Filter by city' })
   @ApiQuery({ name: 'country', required: false, description: 'Filter by country' })
   @ApiQuery({ name: 'status', required: false, description: 'Filter by status' })
-  @ApiResponse({ status: 200, description: 'Return hotels in the chain' })
+  @ApiResponse({ status: 200, description: 'Return hotels in the chain', type: HotelListResponseDto })
   async getChainHotels(
     @Param('id') chainId: string,
     @Query('city') city?: string,
