@@ -226,3 +226,93 @@ export class BrandStandardsDto {
     suppliers?: string[];
   };
 }
+
+// Hotel chain response DTO
+export class HotelChainResponseDto {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty()
+  tenantId: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty()
+  brandName: string;
+
+  @ApiPropertyOptional()
+  description?: string;
+
+  @ApiPropertyOptional()
+  headquartersCountry?: string;
+
+  @ApiPropertyOptional()
+  headquartersCity?: string;
+
+  @ApiPropertyOptional()
+  headquartersAddress?: string;
+
+  @ApiProperty()
+  phone: string;
+
+  @ApiProperty()
+  email: string;
+
+  @ApiProperty()
+  status: HotelChainStatus;
+
+  @ApiProperty({ type: [String] })
+  regions: string[];
+
+  @ApiProperty({ type: [String] })
+  operatingRegions: string[];
+
+  @ApiProperty({ type: [String] })
+  marketSegments: string[];
+
+  @ApiProperty({ type: [String] })
+  targetMarkets: string[];
+
+  @ApiProperty({ type: [String] })
+  amenities: string[];
+
+  @ApiPropertyOptional()
+  totalProperties?: number;
+
+  @ApiPropertyOptional()
+  totalRooms?: number;
+
+  @ApiProperty()
+  createdAt: string;
+
+  @ApiProperty()
+  updatedAt: string;
+
+  @ApiPropertyOptional()
+  hotelCount?: number;
+
+  @ApiProperty({ type: [String] })
+  countries: string[];
+
+  @ApiProperty({ type: [String] })
+  cities: string[];
+}
+
+// Hotel chains list response DTO
+export class HotelChainListResponseDto {
+  @ApiProperty({ type: [HotelChainResponseDto] })
+  data: HotelChainResponseDto[];
+
+  @ApiProperty()
+  total: number;
+
+  @ApiProperty()
+  page: number;
+
+  @ApiProperty()
+  limit: number;
+
+  @ApiProperty()
+  totalPages: number;
+}

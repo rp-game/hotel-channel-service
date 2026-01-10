@@ -11,7 +11,8 @@ import { HotelChainsService } from './hotel-chains.service';
 import {
   CreateHotelChainDto,
   UpdateHotelChainDto,
-  BrandStandardsDto
+  BrandStandardsDto,
+  HotelChainListResponseDto
 } from './dto/hotel-chains-request.dto';
 import { CreateHotelDto, HotelDto } from './dto/hotels.dto';
 
@@ -29,7 +30,7 @@ export class HotelChainsController {
   @ApiQuery({ name: 'country', required: false, description: 'Filter by country' })
   @ApiQuery({ name: 'region', required: false, description: 'Filter by region' })
   @ApiQuery({ name: 'status', required: false, description: 'Filter by status' })
-  @ApiResponse({ status: 200, description: 'Return all hotel chains' })
+  @ApiResponse({ status: 200, description: 'Return all hotel chains', type: HotelChainListResponseDto })
   async findAll(
     @Req() req: any,
     @Query('country') country?: string,
