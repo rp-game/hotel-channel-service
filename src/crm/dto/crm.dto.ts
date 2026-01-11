@@ -117,9 +117,9 @@ export class CommunicationPreferencesDto {
 // Customer DTOs
 export class CreateCustomerDto {
   @ApiProperty({ description: 'Tenant ID' })
-  @IsNotEmpty()
+  @IsOptional()  // Will be injected from URL param
   @IsUUID()
-  tenantId: string;
+  tenantId?: string;
 
   @ApiProperty({ maxLength: 100 })
   @IsString()

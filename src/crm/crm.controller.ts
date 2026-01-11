@@ -166,13 +166,21 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Create a new customer' })
   @ApiResponse({ status: 201, description: 'Customer created successfully.', type: CustomerDto })
   async createCustomer(
+    @Req() req: any,
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createCustomerDto: CreateCustomerDto,
   ): Promise<CustomerDto> {
-    // Auto-inject tenantId from URL param into DTO
-    createCustomerDto.tenantId = tenantId;
+    // Logic: JWT tenantId > Body tenantId > URL param tenantId
+    const jwtTenantId = req.user?.tenantId;
+    const resolvedTenantId = jwtTenantId || createCustomerDto.tenantId || tenantId;
 
-    if (createCustomerDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
+    if (!resolvedTenantId) {
+      throw new BadRequestException('Tenant ID is required (from JWT, body, or URL)');
+    }
+
+    // Set tenantId in DTO from resolved source
+    createCustomerDto.tenantId = resolvedTenantId;
+
     const result = await firstValueFrom(
       this.client.send<NatsResponse<CustomerDto>, CreateCustomerDto>('crm.customer.create', createCustomerDto),
     );
