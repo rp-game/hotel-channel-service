@@ -141,8 +141,16 @@ export class HotelChainsController {
     @Query('country') country?: string,
     @Query('status') status?: string,
   ) {
-    const response = await this.hotelChainsService.getChainHotels(chainId, { city, country, status });
-    return response;
+    // Service returns Hotel[] array (no pagination support yet)
+    const hotels = await this.hotelChainsService.getChainHotels(chainId, { city, country, status });
+    // Wrap in HotelListResponseDto format for frontend
+    return {
+      data: hotels || [],
+      total: hotels?.length || 0,
+      page: 1,
+      limit: hotels?.length || 0,
+      totalPages: 1
+    };
   }
 
   @Post(':id/hotels')

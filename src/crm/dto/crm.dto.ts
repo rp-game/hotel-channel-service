@@ -474,6 +474,17 @@ export class CreateLoyaltyTierDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(1)
   multiplier?: number;
+
+  @ApiPropertyOptional({ description: 'Display order of the tier', minimum: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  order?: number;
+
+  @ApiPropertyOptional({ description: 'Whether the tier is active (default: true)', default: true })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
 }
 
 export class UpdateLoyaltyTierDto {
@@ -504,6 +515,17 @@ export class UpdateLoyaltyTierDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(1)
   multiplier?: number;
+
+  @ApiPropertyOptional({ description: 'Display order of the tier', minimum: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  order?: number;
+
+  @ApiPropertyOptional({ description: 'Whether the tier is active' })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
 }
 
 export class CreateLoyaltyProgramDto {
@@ -511,6 +533,11 @@ export class CreateLoyaltyProgramDto {
   @IsNotEmpty()
   @IsUUID()
   tenantId: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID (optional, can be provided from frontend context)' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
 
   @ApiProperty({ description: 'Name of the loyalty program', maxLength: 255 })
   @IsNotEmpty()
@@ -580,6 +607,11 @@ export class UpdateLoyaltyProgramDto {
   @IsOptional()
   @IsUUID()
   tenantId?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
 
   @ApiPropertyOptional({ description: 'Name of the loyalty program', maxLength: 255 })
   @IsOptional()

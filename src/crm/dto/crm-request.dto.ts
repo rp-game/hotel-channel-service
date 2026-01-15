@@ -19,27 +19,7 @@ import {
   Length,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-
-// Loyalty Campaign Enums
-export enum CampaignType {
-  BONUS_POINTS = 'BONUS_POINTS',
-  DOUBLE_POINTS = 'DOUBLE_POINTS',
-  TIER_BONUS = 'TIER_BONUS',
-  REFERRAL = 'REFERRAL',
-  BIRTHDAY = 'BIRTHDAY',
-  ANNIVERSARY = 'ANNIVERSARY',
-  SEASONAL = 'SEASONAL',
-  SPEND_THRESHOLD = 'SPEND_THRESHOLD',
-}
-
-export enum CampaignStatus {
-  DRAFT = 'DRAFT',
-  SCHEDULED = 'SCHEDULED',
-  ACTIVE = 'ACTIVE',
-  PAUSED = 'PAUSED',
-  COMPLETED = 'COMPLETED',
-  CANCELLED = 'CANCELLED',
-}
+import { CampaignType, CampaignStatus } from '@hotel/contracts/crm/nats';
 
 // Marketing DTOs
 export class CreateEmailCampaignDto {
@@ -277,6 +257,87 @@ export class UpdateCustomerSegmentDto {
   tags?: string[];
 }
 
+// Campaign Rules DTO
+export class CampaignRulesDto {
+  @ApiPropertyOptional({ description: 'Points multiplier' })
+  @IsOptional()
+  @IsNumber()
+  multiplier?: number;
+
+  @ApiPropertyOptional({ description: 'Bonus points' })
+  @IsOptional()
+  @IsNumber()
+  bonus_points?: number;
+
+  @ApiPropertyOptional({ description: 'Minimum spend threshold' })
+  @IsOptional()
+  @IsNumber()
+  min_spend?: number;
+
+  @ApiPropertyOptional({ description: 'Maximum bonus' })
+  @IsOptional()
+  @IsNumber()
+  max_bonus?: number;
+
+  @ApiPropertyOptional({ description: 'Eligible tier IDs' })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  eligible_tiers?: string[];
+
+  @ApiPropertyOptional({ description: 'Eligible service types' })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  eligible_services?: string[];
+
+  @ApiPropertyOptional({ description: 'Maximum uses per customer' })
+  @IsOptional()
+  @IsNumber()
+  max_uses_per_customer?: number;
+
+  @ApiPropertyOptional({ description: 'Total budget' })
+  @IsOptional()
+  @IsNumber()
+  total_budget?: number;
+}
+
+// Campaign Conditions DTO
+export class CampaignConditionsDto {
+  @ApiPropertyOptional({ description: 'Target customer segments', type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  customer_segments?: string[];
+
+  @ApiPropertyOptional({ description: 'Target booking types', type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  booking_types?: string[];
+
+  @ApiPropertyOptional({ description: 'Target room categories', type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  room_categories?: string[];
+
+  @ApiPropertyOptional({ description: 'Minimum nights requirement' })
+  @IsOptional()
+  @IsNumber()
+  minimum_nights?: number;
+
+  @ApiPropertyOptional({ description: 'Advance booking days requirement' })
+  @IsOptional()
+  @IsNumber()
+  advance_booking_days?: number;
+
+  @ApiPropertyOptional({ description: 'Exclude corporate bookings' })
+  @IsOptional()
+  @IsBoolean()
+  exclude_corporate?: boolean;
+}
+
 // Loyalty Campaign DTOs
 export class CreateLoyaltyCampaignDto {
   @ApiProperty({ description: 'Campaign name' })
@@ -300,9 +361,16 @@ export class CreateLoyaltyCampaignDto {
   @IsDateString()
   endDate: string;
 
-  @ApiProperty({ description: 'Campaign rules and conditions' })
-  @IsObject()
-  rules: any;
+  @ApiProperty({ description: 'Campaign rules and mechanics' })
+  @ValidateNested()
+  @Type(() => CampaignRulesDto)
+  rules: CampaignRulesDto;
+
+  @ApiPropertyOptional({ description: 'Campaign conditions and targeting' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CampaignConditionsDto)
+  conditions?: CampaignConditionsDto;
 
   @ApiPropertyOptional({ description: 'Target loyalty program ID' })
   @IsOptional()
@@ -321,10 +389,10 @@ export class CreateLoyaltyCampaignDto {
   @Min(0)
   budget?: number;
 
-  @ApiPropertyOptional({ description: 'Whether the campaign is active', default: true })
+  @ApiPropertyOptional({ description: 'Auto-apply when conditions are met' })
   @IsOptional()
   @IsBoolean()
-  isActive?: boolean;
+  isAutoApply?: boolean;
 }
 
 export class UpdateLoyaltyCampaignDto {
@@ -364,10 +432,17 @@ export class UpdateLoyaltyCampaignDto {
   @IsDateString()
   endDate?: string;
 
-  @ApiPropertyOptional({ description: 'Campaign rules and conditions' })
+  @ApiPropertyOptional({ description: 'Campaign rules and mechanics' })
   @IsOptional()
-  @IsObject()
-  rules?: any;
+  @ValidateNested()
+  @Type(() => CampaignRulesDto)
+  rules?: CampaignRulesDto;
+
+  @ApiPropertyOptional({ description: 'Campaign conditions and targeting' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CampaignConditionsDto)
+  conditions?: CampaignConditionsDto;
 
   @ApiPropertyOptional({ description: 'Target loyalty program ID' })
   @IsOptional()
@@ -386,10 +461,21 @@ export class UpdateLoyaltyCampaignDto {
   @Min(0)
   budget?: number;
 
-  @ApiPropertyOptional({ description: 'Whether the campaign is active' })
+  @ApiPropertyOptional({ description: 'Auto-apply when conditions are met' })
   @IsOptional()
   @IsBoolean()
-  isActive?: boolean;
+  isAutoApply?: boolean;
+}
+
+export class ApplyCampaignDto {
+  @ApiProperty({ description: 'Member ID', format: 'uuid' })
+  @IsUUID()
+  memberId: string;
+
+  @ApiProperty({ description: 'Transaction amount in VND', minimum: 0 })
+  @IsNumber()
+  @Min(0)
+  transactionAmount: number;
 }
 
 // Points Expiration DTOs

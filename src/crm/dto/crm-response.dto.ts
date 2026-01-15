@@ -546,6 +546,9 @@ export class LoyaltyProgramDto {
   @ApiProperty({ description: 'Tenant ID' })
   tenantId: string;
 
+  @ApiPropertyOptional({ description: 'Hotel ID (optional, null if program is tenant-level)' })
+  hotelId?: string;
+
   @ApiProperty({ description: 'Program name' })
   name: string;
 
@@ -638,7 +641,7 @@ export class LoyaltyProgramStatsDto {
 
 export class LoyaltyProgramsListResponseDto {
   @ApiProperty({ description: 'List of loyalty programs', type: [LoyaltyProgramDto] })
-  programs: LoyaltyProgramDto[];
+  data: LoyaltyProgramDto[];
 
   @ApiProperty({ description: 'Total number of programs' })
   total: number;
@@ -648,9 +651,6 @@ export class LoyaltyProgramsListResponseDto {
 
   @ApiProperty({ description: 'Number of items per page' })
   limit: number;
-
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
 }
 
 export class LoyaltyTiersListResponseDto {
@@ -675,28 +675,37 @@ export class LoyaltyMemberDto {
   @ApiProperty({ description: 'Program ID' })
   programId: string;
 
-  @ApiPropertyOptional({ description: 'Membership ID' })
-  membershipId?: string;
-
-  @ApiProperty({ description: 'Join date' })
-  joinDate: string;
-
-  @ApiProperty({ description: 'Active status' })
-  isActive: boolean;
-
-  @ApiProperty({ description: 'Current points balance' })
-  pointsBalance: number;
+  @ApiProperty({ description: 'Membership ID' })
+  membershipId: string;
 
   @ApiPropertyOptional({ description: 'Current tier ID' })
   currentTierId?: string;
 
-  @ApiPropertyOptional({ description: 'Tier upgrade date' })
-  tierUpgradeDate?: string;
+  @ApiProperty({ description: 'Current points balance' })
+  pointsBalance: number;
 
-  @ApiProperty({ description: 'Creation timestamp' })
+  @ApiProperty({ description: 'Lifetime points accumulated' })
+  lifetimePoints: number;
+
+  @ApiProperty({ description: 'Join date (ISO string)' })
+  joinDate: string;
+
+  @ApiPropertyOptional({ description: 'Tier achieved date (ISO string)' })
+  tierAchievedDate?: string;
+
+  @ApiPropertyOptional({ description: 'Tier expiration date (ISO string)' })
+  tierExpirationDate?: string;
+
+  @ApiPropertyOptional({ description: 'Last activity date (ISO string)' })
+  lastActivityDate?: string;
+
+  @ApiProperty({ description: 'Active status' })
+  isActive: boolean;
+
+  @ApiProperty({ description: 'Creation timestamp (ISO string)' })
   createdAt: string;
 
-  @ApiProperty({ description: 'Last update timestamp' })
+  @ApiProperty({ description: 'Last update timestamp (ISO string)' })
   updatedAt: string;
 
   @ApiPropertyOptional({ description: 'Customer details' })
@@ -715,49 +724,58 @@ export class LoyaltyMemberDto {
   totalPointsRedeemed?: number;
 }
 
-class MembersByTierDto {
+export class MembersByTierDto {
   @ApiProperty({ description: 'Tier ID' })
   tierId: string;
 
+  @ApiProperty({ description: 'Tier name' })
+  tierName: string;
+
   @ApiProperty({ description: 'Number of members' })
-  count: number;
+  memberCount: number;
+
+  @ApiProperty({ description: 'Average points per member' })
+  averagePoints: number;
 }
 
-class MembersByProgramDto {
+export class MembersByProgramDto {
   @ApiProperty({ description: 'Program ID' })
   programId: string;
 
+  @ApiProperty({ description: 'Program name' })
+  programName: string;
+
   @ApiProperty({ description: 'Number of members' })
-  count: number;
+  memberCount: number;
 }
 
 export class LoyaltyMemberStatsDto {
   @ApiProperty({ description: 'Total loyalty members' })
   totalMembers: number;
 
-  @ApiProperty({ description: 'Active members' })
+  @ApiProperty({ description: 'Active members (isActive = true)' })
   activeMembers: number;
 
-  // @ApiProperty({ description: 'New members this month' })
-  // newMembersThisMonth: number;
-
-  @ApiProperty({ description: 'Inactive members' })
+  @ApiProperty({ description: 'Inactive members (isActive = false)' })
   inactiveMembers: number;
 
-  @ApiProperty({ description: 'Average points balance' })
-  averagePointsBalance: number;
+  @ApiProperty({ description: 'Total points distributed across all members' })
+  totalPoints: number;
 
-  @ApiProperty({ description: 'Members by tier breakdown', type: [MembersByTierDto] })
+  @ApiProperty({ description: 'Average points per member' })
+  averagePointsPerMember: number;
+
+  @ApiProperty({
+    description: 'Members breakdown by tier',
+    type: [MembersByTierDto]
+  })
   membersByTier: MembersByTierDto[];
 
-  @ApiProperty({ description: 'Members by program breakdown', type: [MembersByProgramDto] })
+  @ApiProperty({
+    description: 'Members breakdown by program',
+    type: [MembersByProgramDto]
+  })
   membersByProgram: MembersByProgramDto[];
-
-  // @ApiProperty({ description: 'Total points outstanding' })
-  // totalPointsOutstanding: number;
-
-  // @ApiPropertyOptional({ description: 'Member engagement metrics' })
-  // engagementMetrics?: any;
 }
 
 export class LoyaltyMembersListResponseDto {
@@ -788,32 +806,56 @@ export class LoyaltyTransactionDto {
   @ApiProperty({ description: 'Member ID' })
   memberId: string;
 
-  @ApiProperty({ description: 'Transaction type' })
-  transactionType: string;
+  @ApiProperty({ description: 'Program ID' })
+  programId: string;
 
-  @ApiProperty({ description: 'Points earned' })
-  pointsEarned: number;
+  @ApiProperty({ description: 'Customer ID' })
+  customerId: string;
 
-  @ApiPropertyOptional({ description: 'Points redeemed' })
-  pointsRedeemed?: number;
+  @ApiProperty({ description: 'Transaction type (EARN, REDEEM, ADJUST, EXPIRE, BONUS)' })
+  type: string;
 
-  @ApiProperty({ description: 'Transaction date' })
-  transactionDate: string;
+  @ApiProperty({ description: 'Points amount changed (positive or negative)' })
+  pointsAmount: number;
 
   @ApiPropertyOptional({ description: 'Transaction description' })
   description?: string;
 
-  @ApiPropertyOptional({ description: 'Related entity ID' })
-  relatedEntityId?: string;
+  @ApiPropertyOptional({ description: 'Reference ID for the transaction' })
+  referenceId?: string;
 
-  @ApiPropertyOptional({ description: 'Related entity type' })
-  relatedEntityType?: string;
+  @ApiPropertyOptional({ description: 'Reference type for the transaction' })
+  referenceType?: string;
+
+  @ApiProperty({ description: 'Current member points balance' })
+  balance: number;
+
+  @ApiProperty({ description: 'Points balance before this transaction' })
+  balanceBefore: number;
+
+  @ApiProperty({ description: 'Points balance after this transaction' })
+  balanceAfter: number;
+
+  @ApiPropertyOptional({ description: 'Additional metadata' })
+  metadata?: Record<string, any>;
+
+  @ApiProperty({ description: 'Transaction date' })
+  transactionDate: string;
 
   @ApiPropertyOptional({ description: 'Points expiration date' })
-  expirationDate?: string;
+  pointsExpirationDate?: string;
+
+  @ApiPropertyOptional({ description: 'Related interaction ID (e.g., booking, service)' })
+  relatedInteractionId?: string;
+
+  @ApiPropertyOptional({ description: 'Staff member ID who processed the transaction' })
+  staffId?: string;
 
   @ApiProperty({ description: 'Creation timestamp' })
   createdAt: string;
+
+  @ApiProperty({ description: 'Last update timestamp' })
+  updatedAt: string;
 
   @ApiPropertyOptional({ description: 'Member details' })
   member?: LoyaltyMemberDto;
@@ -1798,8 +1840,8 @@ export class LoyaltyCampaignDto {
   @ApiProperty({ description: 'Campaign status' })
   status: string;
 
-  @ApiProperty({ description: 'Active flag' })
-  isActive: boolean;
+  @ApiPropertyOptional({ description: 'Active flag' })
+  isActive?: boolean;
 
   @ApiPropertyOptional({ description: 'Campaign budget (VND)' })
   budget?: number;
@@ -1845,37 +1887,131 @@ export class LoyaltyCampaignsListResponseDto {
 
 export class LoyaltyCampaignStatsDto {
   @ApiProperty({ description: 'Campaign statistics overview' })
-  overview?: {
-    total_campaigns: number;
-    active_campaigns: number;
-    total_points_awarded: number;
-    total_participation: number;
-    total_cost: number;
-  };
+  totalCampaigns?: number;
+
+  @ApiProperty({ description: 'Active campaigns count' })
+  activeCampaigns?: number;
+
+  @ApiProperty({ description: 'Total members impacted' })
+  totalMembersImpacted?: number;
+
+  @ApiProperty({ description: 'Total points awarded' })
+  totalPointsAwarded?: number;
+
+  @ApiProperty({ description: 'Average redemption rate' })
+  averageRedemptionRate?: number;
 
   @ApiProperty({
-    description: 'Active campaigns list',
-    type: [LoyaltyCampaignDto]
-  })
-  active_campaigns?: LoyaltyCampaignDto[];
-
-  @ApiProperty({
-    description: 'Recent campaign performance',
+    description: 'Top campaigns',
     type: [Object]
   })
-  recent_performance?: Array<{
+  topCampaigns?: Array<{
+    id: string;
     name: string;
-    type: string;
-    participation: number;
-    points_awarded: number;
-    status: string;
+    membersImpacted: number;
+    pointsAwarded: number;
   }>;
+}
+
+// Dashboard Campaign Performance DTO
+export class DashboardCampaignPerformanceDto {
+  @ApiProperty({ description: 'Campaign ID' })
+  campaignId: string;
+
+  @ApiProperty({ description: 'Campaign name' })
+  name: string;
+
+  @ApiProperty({ description: 'Engagement rate (0-100)' })
+  engagement: number;
+
+  @ApiProperty({ description: 'Return on investment (ROI) percentage' })
+  roi: number;
+}
+
+// Campaign Dashboard DTO
+export class CampaignDashboardDto {
+  @ApiProperty({ description: 'Number of active campaigns' })
+  activeCampaigns: number;
+
+  @ApiProperty({ description: 'Number of upcoming campaigns' })
+  upcomingCampaigns: number;
+
+  @ApiProperty({ description: 'Total members enrolled in campaigns' })
+  totalMembersEnrolled: number;
+
+  @ApiProperty({ description: 'Total points distributed through campaigns' })
+  totalPointsDistributed: number;
 
   @ApiProperty({
     description: 'Campaign performance metrics',
-    type: [CampaignPerformanceMetricDto]
+    type: [DashboardCampaignPerformanceDto]
   })
-  performanceMetrics?: CampaignPerformanceMetricDto[];
+  @Type(() => DashboardCampaignPerformanceDto)
+  campaignPerformance: DashboardCampaignPerformanceDto[];
+}
+
+// Campaign Template DTO
+export class CampaignTemplateDto {
+  @ApiProperty({ description: 'Template ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Template name' })
+  name: string;
+
+  @ApiProperty({ description: 'Campaign type' })
+  type: string;
+
+  @ApiProperty({ description: 'Template description' })
+  description: string;
+
+  @ApiProperty({ description: 'Campaign rules', type: CampaignRulesDto })
+  @ValidateNested()
+  @Type(() => CampaignRulesDto)
+  rules: CampaignRulesDto;
+
+  @ApiPropertyOptional({ description: 'Campaign conditions', type: CampaignConditionsDto })
+  @ValidateNested()
+  @Type(() => CampaignConditionsDto)
+  conditions?: CampaignConditionsDto;
+}
+
+// Campaign Analytics DTO
+export class CampaignAnalyticsDto {
+  @ApiProperty({ description: 'Campaign ID' })
+  campaignId: string;
+
+  @ApiProperty({ description: 'Campaign name' })
+  name: string;
+
+  @ApiProperty({ description: 'Total members in the program' })
+  totalMembers: number;
+
+  @ApiProperty({ description: 'Total participants in the campaign' })
+  totalParticipants: number;
+
+  @ApiProperty({ description: 'Conversion rate (0-100)' })
+  conversionRate: number;
+
+  @ApiProperty({ description: 'Total points awarded through this campaign' })
+  totalPointsAwarded: number;
+
+  @ApiProperty({ description: 'Average points per member' })
+  averagePointsPerMember: number;
+
+  @ApiProperty({ description: 'Return on investment (ROI) percentage' })
+  roi: number;
+
+  @ApiProperty({ description: 'Engagement rate (0-100)' })
+  engagement: number;
+}
+
+// Active Campaigns List DTO
+export class CampaignActiveDashboardDto {
+  @ApiProperty({ description: 'List of active campaigns', type: [LoyaltyCampaignDto] })
+  data: LoyaltyCampaignDto[];
+
+  @ApiProperty({ description: 'Total number of active campaigns' })
+  total: number;
 }
 
 // Points Expiration DTOs

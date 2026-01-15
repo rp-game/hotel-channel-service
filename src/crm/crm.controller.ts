@@ -23,7 +23,22 @@ import {
 import { Response } from 'express';
 import { handleNatsResponse, NatsResponse } from '../common/utils/nats-response.util';
 import { ClientProxy } from '@nestjs/microservices';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody, ApiBearerAuth, ApiQuery, ApiProduces } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiParam,
+  ApiBody,
+  ApiBearerAuth,
+  ApiQuery,
+  ApiProduces,
+  ApiOkResponse,
+  ApiCreatedResponse,
+  ApiBadRequestResponse,
+  ApiNotFoundResponse,
+  ApiUnauthorizedResponse,
+  ApiForbiddenResponse
+} from '@nestjs/swagger';
 import { firstValueFrom } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -65,6 +80,7 @@ import {
   UpdateCustomerSegmentDto,
   CreateLoyaltyCampaignDto,
   UpdateLoyaltyCampaignDto,
+  ApplyCampaignDto,
   SendPointsExpirationNotificationDto,
   SaveGuestPreferencesDto,
   UpdateCustomerStatsRequestDto,
@@ -75,7 +91,87 @@ import {
   RecalculateCustomerBookingStatsNatsRequest,
   RecalculateCustomerBookingStatsNatsResponse,
   RecalculateAllCustomerBookingStatsNatsRequest,
-  RecalculateAllCustomerBookingStatsNatsResponse
+  RecalculateAllCustomerBookingStatsNatsResponse,
+  // Customer Request Types
+  CreateCustomerNatsRequest,
+  UpdateCustomerNatsRequest,
+  FindAllCustomersNatsRequest,
+  FindOneCustomerNatsRequest,
+  RemoveCustomerNatsRequest,
+  SearchCustomersNatsRequest,
+  UpdateStatsNatsRequest,
+  CustomerStatsNatsRequest,
+  RecalculateBookingStatsNatsRequest,
+  RecalculateAllBookingStatsNatsRequest,
+  ExportCustomersNatsRequest,
+  ExportStatusNatsRequest,
+  ExportDownloadNatsRequest,
+  // Customer Response Types
+  CustomerNatsResponse,
+  CustomerStatsData,
+  RecalculateBookingStatsData,
+  RecalculateAllBookingStatsData,
+  ExportJobData,
+  ExportStatusData,
+  ExportDownloadData,
+  UpdateStatsNatsResponse,
+  RemoveCustomerNatsResponse,
+  // Loyalty Members Request Types
+  EnrollMemberNatsRequest,
+  FindAllByTenantNatsRequest,
+  FindOneByIdNatsRequest,
+  FindByMembershipIdNatsRequest,
+  FindAllByCustomerNatsRequest,
+  UpdateDetailsNatsRequest,
+  RemoveMemberNatsRequest,
+  StatsNatsRequest,
+  // Loyalty Members Response Types
+  LoyaltyMemberNatsResponse,
+  ListLoyaltyMembersData,
+  LoyaltyMemberStatsData,
+  // Loyalty Programs Request Types
+  CreateLoyaltyProgramNatsRequest,
+  CreateLoyaltyTierNatsRequest,
+  FindAllProgramsNatsRequest,
+  FindOneProgramNatsRequest,
+  UpdateProgramNatsRequest,
+  RemoveProgramNatsRequest,
+  ProgramStatsNatsRequest,
+  AddTierNatsRequest,
+  UpdateTierNatsRequest,
+  RemoveTierNatsRequest,
+  FindAllTiersNatsRequest,
+  // Loyalty Programs Response Types
+  LoyaltyProgramNatsResponse,
+  LoyaltyTierNatsResponse,
+  LoyaltyProgramStats,
+  // Loyalty Transactions Request Types
+  FindAllByProgramNatsRequest,
+  // Loyalty Transactions Response Types
+  LoyaltyTransactionNatsResponse,
+  ListLoyaltyTransactionsNatsResponse,
+  // Loyalty Campaigns Request Types
+  CreateCampaignNatsRequest,
+  UpdateCampaignNatsRequest,
+  FindAllCampaignsNatsRequest,
+  FindActiveCampaignsNatsRequest,
+  GetCampaignStatsNatsRequest,
+  GetCampaignDashboardNatsRequest,
+  FindCampaignByIdNatsRequest,
+  GetCampaignAnalyticsNatsRequest,
+  ApplyCampaignNatsRequest,
+  GetCampaignTemplatesNatsRequest,
+  // Loyalty Campaigns Response Types
+  FindAllCampaignsNatsResponse,
+  FindActiveCampaignsNatsResponse,
+  GetCampaignStatsNatsResponse,
+  GetCampaignDashboardNatsResponse,
+  FindCampaignByIdNatsResponse,
+  GetCampaignAnalyticsNatsResponse,
+  ApplyCampaignNatsResponse,
+  GetCampaignTemplatesNatsResponse,
+  CreateCampaignNatsResponse,
+  UpdateCampaignNatsResponse,
 } from '@hotel/contracts/crm/nats';
 import {
   FindAllTransactionsByProgramRequest,
@@ -123,6 +219,11 @@ import {
   AutomationRuleDto,
   CustomerSegmentDto,
   LoyaltyCampaignDto,
+  CampaignActiveDashboardDto,
+  DashboardCampaignPerformanceDto,
+  CampaignDashboardDto,
+  CampaignTemplateDto,
+  CampaignAnalyticsDto,
   GuestPreferencesDto,
   MessageResponseDto,
 } from './dto/crm-response.dto';
@@ -139,6 +240,17 @@ import {
 
 // Import export DTOs
 import { ExportCustomersRequestDto, ExportCustomersResponseDto, ExportJobStatusDto } from './dto/export.dto';
+
+/**
+ * Response wrapper types for API Gateway customer endpoints
+ * Aligned with contract response structures
+ */
+interface CustomersListResponse {
+  data: CustomerNatsResponse[];
+  total: number;
+  page: number;
+  limit: number;
+}
 
 @ApiTags('CRM')
 @ApiBearerAuth()
@@ -164,12 +276,12 @@ export class CrmController implements OnModuleInit {
   @UsePipes()
   @Permissions('crm.customer.create')
   @ApiOperation({ summary: 'Create a new customer' })
-  @ApiResponse({ status: 201, description: 'Customer created successfully.', type: CustomerDto })
+  @ApiResponse({ status: 201, description: 'Customer created successfully.' })
   async createCustomer(
     @Req() req: any,
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Body() createCustomerDto: CreateCustomerDto,
-  ): Promise<CustomerDto> {
+    @Body() createCustomerDto: CreateCustomerNatsRequest,
+  ): Promise<CustomerNatsResponse> {
     // Logic: JWT tenantId > Body tenantId > URL param tenantId
     const jwtTenantId = req.user?.tenantId;
     const resolvedTenantId = jwtTenantId || createCustomerDto.tenantId || tenantId;
@@ -182,7 +294,7 @@ export class CrmController implements OnModuleInit {
     createCustomerDto.tenantId = resolvedTenantId;
 
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<CustomerDto>, CreateCustomerDto>('crm.customer.create', createCustomerDto),
+      this.client.send<NatsResponse<CustomerNatsResponse>, CreateCustomerNatsRequest>('crm.customer.create', createCustomerDto),
     );
     return handleNatsResponse(result, 'Error creating customer', HttpStatus.BAD_REQUEST);
   }
@@ -190,15 +302,15 @@ export class CrmController implements OnModuleInit {
   @Get('customers/stats')
   @Permissions('crm.customer.read_stats')
   @ApiOperation({ summary: 'Get customer statistics for the tenant' })
-  @ApiResponse({ status: 200, description: 'Customer statistics.', type: CustomerStatsDto })
+  @ApiResponse({ status: 200, description: 'Customer statistics.' })
   async getCustomerStats(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query() query: CustomerStatsQueryDto,
-  ): Promise<CustomerStatsDto> {
+  ): Promise<CustomerStatsData> {
     const result = await firstValueFrom(
       this.client.send<
-        NatsResponse<CustomerStatsDto>,
-        { tenantId: string; startDate?: string; endDate?: string; includeDetails?: boolean }
+        NatsResponse<CustomerStatsData>,
+        CustomerStatsNatsRequest
       >('crm.customer.stats', {
         tenantId,
         startDate: query.startDate,
@@ -234,21 +346,21 @@ export class CrmController implements OnModuleInit {
   @ApiQuery({ name: 'phone', required: false, type: String, description: 'Search by exact phone number' })
   @ApiQuery({ name: 'email', required: false, type: String, description: 'Search by exact email address' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of results to return' })
-  @ApiResponse({ status: 200, description: 'Search results.', type: CustomersListResponseDto })
+  @ApiResponse({ status: 200, description: 'Search results.' })
   @ApiResponse({ status: 400, description: 'Bad request - missing or invalid search parameters.' })
   @ApiResponse({ status: 404, description: 'No customers found matching search criteria.' })
   async searchCustomers(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query() query: SearchCustomersQueryDto,
-  ): Promise<CustomersListResponseDto> {
+  ): Promise<CustomersListResponse> {
     if (!query.q && !query.phone && !query.email) {
       throw new BadRequestException('At least one search parameter (q, phone, or email) is required');
     }
 
     const result = await firstValueFrom(
       this.client.send<
-        NatsResponse<CustomersListResponseDto>,
-        { tenantId: string; q?: string; phone?: string; email?: string; limit?: number }
+        NatsResponse<CustomersListResponse>,
+        SearchCustomersNatsRequest
       >('crm.customer.search', {
         tenantId,
         q: query.q,
@@ -264,13 +376,13 @@ export class CrmController implements OnModuleInit {
   @Get('customers')
   @Permissions('crm.customer.list')
   @ApiOperation({ summary: 'List all customers for the tenant' })
-  @ApiResponse({ status: 200, description: 'List of customers.', type: CustomersListResponseDto })
+  @ApiResponse({ status: 200, description: 'List of customers.' })
   async findAllCustomers(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query() query: ListCustomersQueryDto,
-  ): Promise<CustomersListResponseDto> {
+  ): Promise<CustomersListResponse> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<CustomersListResponseDto>, { tenantId: string } & ListCustomersQueryDto>(
+      this.client.send<NatsResponse<CustomersListResponse>, FindAllCustomersNatsRequest>(
         'crm.customer.findAll',
         {
           tenantId,
@@ -284,13 +396,13 @@ export class CrmController implements OnModuleInit {
   @Get('customers/:customerId')
   @Permissions('crm.customer.read')
   @ApiOperation({ summary: 'Get a specific customer by ID' })
-  @ApiResponse({ status: 200, description: 'Customer details.', type: CustomerDto })
+  @ApiResponse({ status: 200, description: 'Customer details.' })
   async findOneCustomer(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('customerId', ParseUUIDPipe) customerId: string,
-  ): Promise<CustomerDto> {
+  ): Promise<CustomerNatsResponse> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<CustomerDto>, { tenantId: string; customerId: string }>('crm.customer.findOne', {
+      this.client.send<NatsResponse<CustomerNatsResponse>, FindOneCustomerNatsRequest>('crm.customer.findOne', {
         tenantId,
         customerId,
       }),
@@ -301,18 +413,18 @@ export class CrmController implements OnModuleInit {
   @Patch('customers/:customerId')
   @Permissions('crm.customer.update')
   @ApiOperation({ summary: 'Update a customer' })
-  @ApiResponse({ status: 200, description: 'Customer updated successfully.', type: CustomerDto })
+  @ApiResponse({ status: 200, description: 'Customer updated successfully.' })
   async updateCustomer(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('customerId', ParseUUIDPipe) customerId: string,
-    @Body() updateCustomerDto: UpdateCustomerDto,
-  ): Promise<CustomerDto> {
+    @Body() updateCustomerDto: UpdateCustomerNatsRequest,
+  ): Promise<CustomerNatsResponse> {
     if (updateCustomerDto.tenantId && updateCustomerDto.tenantId !== tenantId)
       throw new BadRequestException('Tenant ID mismatch');
     const result = await firstValueFrom(
       this.client.send<
-        NatsResponse<CustomerDto>,
-        { customerId: string; tenantId: string; updateDto: UpdateCustomerDto }
+        NatsResponse<CustomerNatsResponse>,
+        UpdateCustomerNatsRequest
       >('crm.customer.update', {
         customerId,
         tenantId,
@@ -332,12 +444,12 @@ export class CrmController implements OnModuleInit {
     @Param('customerId', ParseUUIDPipe) customerId: string,
   ): Promise<void> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<void>, { tenantId: string; customerId: string }>('crm.customer.remove', {
+      this.client.send<NatsResponse<{ success: boolean }>, RemoveCustomerNatsRequest>('crm.customer.remove', {
         tenantId,
         customerId,
       }),
     );
-    return handleNatsResponse(result, 'Error deleting customer', HttpStatus.BAD_REQUEST);
+    handleNatsResponse(result, 'Error deleting customer', HttpStatus.BAD_REQUEST);
   }
 
   @Patch('customers/:customerId/stats')
@@ -346,14 +458,6 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({
     status: 200,
     description: 'Customer statistics updated successfully',
-    schema: {
-      properties: {
-        success: { type: 'boolean' },
-        message: { type: 'string' },
-        updatedAt: { type: 'string', format: 'date-time' },
-        auditId: { type: 'string' },
-      },
-    },
   })
   @ApiResponse({ status: 400, description: 'Bad request - validation failed' })
   @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
@@ -363,7 +467,7 @@ export class CrmController implements OnModuleInit {
     @Param('customerId', ParseUUIDPipe) customerId: string,
     @Body() updateStatsDto: UpdateCustomerStatsRequestDto,
     @Req() request: any,
-  ): Promise<{ success: boolean; message: string; updatedAt: string; auditId: string }> {
+  ): Promise<{ success: boolean; auditId: string }> {
     // Extract user context for audit logging
     const userId = request.user?.id || 'system';
     const userAgent = request.headers['user-agent'] || '';
@@ -372,20 +476,7 @@ export class CrmController implements OnModuleInit {
     const result = await firstValueFrom(
       this.client.send<
         NatsResponse<{ success: boolean; auditId: string }>,
-        {
-          tenantId: string;
-          customerId: string;
-          bookingAmount: string;
-          lastBookingDate?: string;
-          reason?: string;
-          notes?: string;
-          auditContext: {
-            userId: string;
-            ipAddress: string;
-            userAgent: string;
-            timestamp: string;
-          };
-        }
+        UpdateStatsNatsRequest
       >('crm.customer.updateStats', {
         tenantId,
         customerId,
@@ -402,14 +493,7 @@ export class CrmController implements OnModuleInit {
       }),
     );
 
-    const responseData = handleNatsResponse(result, 'Error updating customer statistics', HttpStatus.BAD_REQUEST);
-
-    return {
-      success: true,
-      message: 'Customer statistics updated successfully',
-      updatedAt: new Date().toISOString(),
-      auditId: responseData.auditId,
-    };
+    return handleNatsResponse(result, 'Error updating customer statistics', HttpStatus.BAD_REQUEST);
   }
 
   @Post('customers/:customerId/recalculate-booking-stats')
@@ -422,18 +506,6 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({
     status: 200,
     description: 'Booking statistics recalculated successfully',
-    schema: {
-      type: 'object',
-      properties: {
-        totalBookings: { type: 'number' },
-        totalSpent: { type: 'number' },
-        lastBookingDate: { type: 'string', format: 'date-time', nullable: true },
-        membershipLevel: { type: 'string' },
-        previousTotalBookings: { type: 'number' },
-        previousTotalSpent: { type: 'number' },
-        previousMembershipLevel: { type: 'string' },
-      },
-    },
   })
   @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
   @ApiResponse({ status: 404, description: 'Customer not found' })
@@ -442,17 +514,17 @@ export class CrmController implements OnModuleInit {
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('customerId', ParseUUIDPipe) customerId: string,
     @Req() request: any,
-  ) {
+  ): Promise<RecalculateBookingStatsData> {
     const userId = request.user?.id;
 
-    const payload: RecalculateCustomerBookingStatsNatsRequest = {
+    const payload: RecalculateBookingStatsNatsRequest = {
       tenantId,
       customerId,
       userId,
     };
 
     const result = await firstValueFrom(
-      this.client.send<RecalculateCustomerBookingStatsNatsResponse, RecalculateCustomerBookingStatsNatsRequest>(
+      this.client.send<NatsResponse<RecalculateBookingStatsData>, RecalculateBookingStatsNatsRequest>(
         'crm.customer.recalculateBookingStats',
         payload
       ),
@@ -475,41 +547,21 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({
     status: 200,
     description: 'Bulk recalculation completed',
-    schema: {
-      type: 'object',
-      properties: {
-        totalProcessed: { type: 'number' },
-        successful: { type: 'number' },
-        failed: { type: 'number' },
-        results: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              customerId: { type: 'string' },
-              email: { type: 'string' },
-              success: { type: 'boolean' },
-              error: { type: 'string' },
-            },
-          },
-        },
-      },
-    },
   })
   @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
   async recalculateAllBookingStats(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Req() request: any,
-  ) {
+  ): Promise<RecalculateAllBookingStatsData> {
     const userId = request.user?.id;
 
-    const payload: RecalculateAllCustomerBookingStatsNatsRequest = {
+    const payload: RecalculateAllBookingStatsNatsRequest = {
       tenantId,
       userId,
     };
 
     const result = await firstValueFrom(
-      this.client.send<RecalculateAllCustomerBookingStatsNatsResponse, RecalculateAllCustomerBookingStatsNatsRequest>(
+      this.client.send<NatsResponse<RecalculateAllBookingStatsData>, RecalculateAllBookingStatsNatsRequest>(
         'crm.customer.recalculateAllBookingStats',
         payload
       ),
@@ -530,19 +582,18 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({
     status: 202,
     description: 'Export job created successfully. Use jobId to track progress.',
-    type: ExportCustomersResponseDto,
   })
   async exportCustomers(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() exportRequest: ExportCustomersRequestDto,
-  ): Promise<ExportCustomersResponseDto> {
+  ): Promise<ExportJobData> {
     // Validate chunk size limits
     if (exportRequest.chunkSize && (exportRequest.chunkSize > 10000 || exportRequest.chunkSize < 100)) {
       throw new BadRequestException('Chunk size must be between 100 and 10000');
     }
 
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<ExportCustomersResponseDto>, { tenantId: string } & ExportCustomersRequestDto>(
+      this.client.send<NatsResponse<ExportJobData>, ExportCustomersNatsRequest>(
         'crm.customer.export',
         {
           tenantId,
@@ -559,14 +610,13 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({
     status: 200,
     description: 'Export job status retrieved successfully.',
-    type: ExportJobStatusDto,
   })
   async getExportJobStatus(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('jobId') jobId: string,
-  ): Promise<ExportJobStatusDto> {
+  ): Promise<ExportStatusData> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<ExportJobStatusDto>, { tenantId: string; jobId: string }>(
+      this.client.send<NatsResponse<ExportStatusData>, ExportStatusNatsRequest>(
         'crm.customer.export.status',
         { tenantId, jobId },
       ),
@@ -580,16 +630,12 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({
     status: 200,
     description: 'Export file download',
-    content: {
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': {},
-      'text/csv': {}
-    }
   })
-  async downloadExportFile(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Param('jobId') jobId: string): Promise<{ buffer: Buffer; filename: string; mimeType: string }> {
+  async downloadExportFile(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Param('jobId') jobId: string): Promise<ExportDownloadData> {
     const result = await firstValueFrom(
       this.client.send<
-        NatsResponse<{ buffer: Buffer; filename: string; mimeType: string }>,
-        { tenantId: string; jobId: string }
+        NatsResponse<ExportDownloadData>,
+        ExportDownloadNatsRequest
       >('crm.customer.export.download', { tenantId, jobId }),
     );
     const fileData = handleNatsResponse(result, 'Error downloading export file', HttpStatus.NOT_FOUND);
@@ -700,23 +746,29 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Create a loyalty program' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
   @ApiBody({ type: CreateLoyaltyProgramDto })
-  @ApiResponse({ 
-    status: 201, 
+  @ApiCreatedResponse({
     description: 'Loyalty program created successfully',
-    type: LoyaltyProgramDto 
+    type: LoyaltyProgramDto
   })
-  @ApiResponse({ status: 400, description: 'Bad request' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
+  @ApiBadRequestResponse({ description: 'Bad request - invalid input or duplicate program name' })
+  @ApiUnauthorizedResponse({ description: 'Unauthorized' })
+  @ApiForbiddenResponse({ description: 'Forbidden - Insufficient permissions' })
   async createLoyaltyProgram(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateLoyaltyProgramDto,
-  ): Promise<LoyaltyProgramDto> {
-    if (createDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
+    @Req() req: any,
+  ): Promise<LoyaltyProgramNatsResponse> {
+    // Prefer hotelId from request body (frontend context), fallback to JWT token
+    const hotelId = createDto.hotelId || req.user?.hotelId;
+    const createNatsRequest: CreateLoyaltyProgramNatsRequest = {
+      ...createDto,
+      tenantId,
+      hotelId,
+    };
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyProgramDto>, CreateLoyaltyProgramDto>(
+      this.client.send<NatsResponse<LoyaltyProgramNatsResponse>, CreateLoyaltyProgramNatsRequest>(
         'crm.loyalty_program.create',
-        createDto,
+        createNatsRequest,
       ),
     );
     return handleNatsResponse(result, 'Error creating loyalty program', HttpStatus.BAD_REQUEST);
@@ -726,19 +778,18 @@ export class CrmController implements OnModuleInit {
   @Permissions('crm.loyalty_program.read_stats')
   @ApiOperation({ summary: 'Get loyalty programs statistics for the tenant' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
-  @ApiResponse({ 
-    status: 200, 
-    description: 'Loyalty programs statistics retrieved successfully',
-    type: LoyaltyProgramStatsDto 
+  @ApiResponse({
+    status: 200,
+    description: 'Loyalty programs statistics retrieved successfully'
   })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
   async getLoyaltyProgramsStats(
     @Param('tenantId', ParseUUIDPipe) tenantId: string
-  ): Promise<LoyaltyProgramStatsDto> {
+  ): Promise<LoyaltyProgramStats> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyProgramStatsDto>, { tenantId: string }>('crm.loyalty_program.stats', {
+      this.client.send<NatsResponse<LoyaltyProgramStats>, ProgramStatsNatsRequest>('crm.loyalty_program.stats', {
         tenantId,
       }),
     );
@@ -747,11 +798,14 @@ export class CrmController implements OnModuleInit {
 
   @Get('loyalty-programs')
   @Permissions('crm.loyalty_program.list')
-  @ApiOperation({ summary: 'List loyalty programs' })
+  @ApiOperation({ summary: 'List loyalty programs for a tenant' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
-  @ApiResponse({ status: 200, description: 'Loyalty programs list retrieved successfully', type: LoyaltyProgramsListResponseDto })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination (default: 1)' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page (default: 10)' })
+  @ApiOkResponse({
+    description: 'Loyalty programs list retrieved successfully',
+    type: LoyaltyProgramsListResponseDto
+  })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
@@ -759,11 +813,11 @@ export class CrmController implements OnModuleInit {
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
-  ): Promise<LoyaltyProgramsListResponseDto> {
+  ): Promise<{ data: LoyaltyProgramNatsResponse[]; total: number; page: number; limit: number }> {
     const result = await firstValueFrom(
       this.client.send<
-        NatsResponse<LoyaltyProgramsListResponseDto>,
-        { tenantId: string; page?: number; limit?: number }
+        NatsResponse<{ data: LoyaltyProgramNatsResponse[]; total: number; page: number; limit: number }>,
+        FindAllProgramsNatsRequest
       >('crm.loyalty_program.findAll', { tenantId, page, limit }),
     );
     return handleNatsResponse(result, 'Error getting loyalty programs list', HttpStatus.BAD_REQUEST);
@@ -772,12 +826,21 @@ export class CrmController implements OnModuleInit {
   @Get('loyalty-programs/:programId')
   @Permissions('crm.loyalty_program.read')
   @ApiOperation({ summary: 'Get a loyalty program by ID' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
+  @ApiParam({ name: 'programId', description: 'Loyalty program ID' })
+  @ApiOkResponse({
+    description: 'Loyalty program details retrieved successfully',
+    type: LoyaltyProgramDto
+  })
+  @ApiNotFoundResponse({ description: 'Loyalty program not found' })
+  @ApiUnauthorizedResponse({ description: 'Unauthorized' })
+  @ApiForbiddenResponse({ description: 'Forbidden - Insufficient permissions' })
   async findOneLoyaltyProgram(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('programId', ParseUUIDPipe) programId: string,
-  ) {
+  ): Promise<LoyaltyProgramNatsResponse> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyProgramDto>, { tenantId: string; programId: string }>(
+      this.client.send<NatsResponse<LoyaltyProgramNatsResponse>, FindOneProgramNatsRequest>(
         'crm.loyalty_program.findOne',
         { tenantId, programId },
       ),
@@ -791,25 +854,38 @@ export class CrmController implements OnModuleInit {
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
   @ApiParam({ name: 'programId', description: 'Loyalty program ID' })
   @ApiBody({ type: UpdateLoyaltyProgramDto })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiOkResponse({
     description: 'Loyalty program updated successfully',
-    type: LoyaltyProgramDto 
+    type: LoyaltyProgramDto
   })
-  @ApiResponse({ status: 400, description: 'Bad request' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
+  @ApiBadRequestResponse({ description: 'Bad request - invalid input' })
+  @ApiNotFoundResponse({ description: 'Loyalty program not found' })
+  @ApiUnauthorizedResponse({ description: 'Unauthorized' })
+  @ApiForbiddenResponse({ description: 'Forbidden - Insufficient permissions' })
   async updateLoyaltyProgram(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('programId', ParseUUIDPipe) programId: string,
     @Body() updateDto: UpdateLoyaltyProgramDto,
-  ): Promise<LoyaltyProgramDto> {
-    if (updateDto.tenantId && updateDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
+  ): Promise<LoyaltyProgramNatsResponse> {
+    const updateNatsRequest: UpdateProgramNatsRequest = {
+      programId,
+      tenantId,
+      updateDto: {
+        name: updateDto.name,
+        description: updateDto.description,
+        isActive: updateDto.isActive,
+        startDate: updateDto.startDate,
+        endDate: updateDto.endDate,
+        hotelId: updateDto.hotelId,
+        earningRules: updateDto.earningRules,
+        redemptionRules: updateDto.redemptionRules,
+      },
+    };
     const result = await firstValueFrom(
-      this.client.send<
-        NatsResponse<LoyaltyProgramDto>,
-        { programId: string; tenantId: string; updateDto: UpdateLoyaltyProgramDto }
-      >('crm.loyalty_program.update', { programId, tenantId, updateDto: updateDto }),
+      this.client.send<NatsResponse<LoyaltyProgramNatsResponse>, UpdateProgramNatsRequest>(
+        'crm.loyalty_program.update',
+        updateNatsRequest,
+      ),
     );
     return handleNatsResponse(result, 'Error updating loyalty program', HttpStatus.BAD_REQUEST);
   }
@@ -820,9 +896,9 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Delete a loyalty program' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
   @ApiParam({ name: 'programId', description: 'Loyalty program ID' })
-  @ApiResponse({ 
-    status: 204, 
-    description: 'Loyalty program deleted successfully' 
+  @ApiResponse({
+    status: 204,
+    description: 'Loyalty program deleted successfully'
   })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -832,12 +908,12 @@ export class CrmController implements OnModuleInit {
     @Param('programId', ParseUUIDPipe) programId: string,
   ): Promise<void> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<void>, { tenantId: string; programId: string }>('crm.loyalty_program.remove', {
+      this.client.send<NatsResponse<{ message: string }>, RemoveProgramNatsRequest>('crm.loyalty_program.remove', {
         tenantId,
         programId,
       }),
     );
-    return handleNatsResponse(result, 'Error deleting loyalty program', HttpStatus.BAD_REQUEST);
+    handleNatsResponse(result, 'Error deleting loyalty program', HttpStatus.BAD_REQUEST);
   }
 
   @Get('loyalty-programs/:programId/tiers')
@@ -845,10 +921,9 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Get loyalty tiers for a specific program' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
   @ApiParam({ name: 'programId', description: 'Loyalty program ID' })
-  @ApiResponse({ 
-    status: 200, 
-    description: 'Loyalty tiers retrieved successfully',
-    type: LoyaltyTiersListResponseDto 
+  @ApiResponse({
+    status: 200,
+    description: 'Loyalty tiers retrieved successfully'
   })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -856,11 +931,11 @@ export class CrmController implements OnModuleInit {
   async getProgramTiers(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('programId', ParseUUIDPipe) programId: string,
-  ): Promise<LoyaltyTiersListResponseDto> {
+  ): Promise<{ tiers: LoyaltyTierNatsResponse[]; total: number }> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyTiersListResponseDto>, { tenantId: string; programId: string }>(
-        'crm.loyalty_program.tiers',
-        { tenantId, programId },
+      this.client.send<NatsResponse<{ tiers: LoyaltyTierNatsResponse[]; total: number }>, FindAllTiersNatsRequest>(
+        'crm.loyalty_tier.findAll',
+        { tenantId },
       ),
     );
     return handleNatsResponse(result, 'Error getting loyalty program tiers', HttpStatus.BAD_REQUEST);
@@ -924,82 +999,106 @@ export class CrmController implements OnModuleInit {
 
   // --- Loyalty Tiers (nested under programs) ---
   @Post('loyalty-programs/:programId/tiers')
-  @Permissions('crm.loyalty_tier.create') // or crm.loyalty_program.update_tiers
+  @Permissions('crm.loyalty_tier.create')
   @ApiOperation({ summary: 'Add a tier to a loyalty program' })
+  @ApiResponse({ status: 201, description: 'Loyalty tier added successfully' })
   async addLoyaltyTier(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('programId', ParseUUIDPipe) programId: string,
     @Body() createDto: CreateLoyaltyTierDto,
-  ) {
+  ): Promise<LoyaltyTierNatsResponse> {
+    const createTierNatsDto: CreateLoyaltyTierNatsRequest = {
+      tenantId,
+      programId,
+      name: createDto.name,
+      minimumPoints: createDto.minPoints,
+      pointsMultiplier: createDto.multiplier,
+      benefits: createDto.benefits,
+    };
     const result = await firstValueFrom(
-      this.client.send<
-        NatsResponse<LoyaltyTierDto>,
-        { programId: string; tenantId: string; createTierDto: CreateLoyaltyTierDto }
-      >('crm.loyalty_program.tier.add', { programId, tenantId, createTierDto: createDto }),
+      this.client.send<NatsResponse<LoyaltyTierNatsResponse>, AddTierNatsRequest>(
+        'crm.loyalty_program.tier.add',
+        { programId, tenantId, createTierDto: createTierNatsDto },
+      ),
     );
     return handleNatsResponse(result, 'Error adding loyalty tier', HttpStatus.BAD_REQUEST);
   }
 
   @Patch('loyalty-programs/:programId/tiers/:tierId')
-  @Permissions('crm.loyalty_tier.update') // or crm.loyalty_program.update_tiers
+  @Permissions('crm.loyalty_tier.update')
   @ApiOperation({ summary: 'Update a tier in a loyalty program' })
+  @ApiResponse({ status: 200, description: 'Loyalty tier updated successfully' })
   async updateLoyaltyTier(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('programId', ParseUUIDPipe) programId: string,
     @Param('tierId', ParseUUIDPipe) tierId: string,
     @Body() updateDto: UpdateLoyaltyTierDto,
-  ) {
+  ): Promise<LoyaltyTierNatsResponse> {
+    const updateTierNatsDto: Partial<CreateLoyaltyTierNatsRequest> = {
+      name: updateDto.name,
+      minimumPoints: updateDto.minPoints,
+      pointsMultiplier: updateDto.multiplier,
+      benefits: updateDto.benefits,
+    };
     const result = await firstValueFrom(
-      this.client.send<
-        NatsResponse<LoyaltyTierDto>,
-        { programId: string; tierId: string; tenantId: string; updateTierDto: UpdateLoyaltyTierDto }
-      >('crm.loyalty_program.tier.update', {
-        programId,
-        tierId,
-        tenantId,
-        updateTierDto: updateDto,
-      }),
+      this.client.send<NatsResponse<LoyaltyTierNatsResponse>, UpdateTierNatsRequest>(
+        'crm.loyalty_program.tier.update',
+        {
+          programId,
+          tierId,
+          tenantId,
+          updateTierDto: updateTierNatsDto,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Error updating loyalty tier', HttpStatus.BAD_REQUEST);
   }
 
   @Delete('loyalty-programs/:programId/tiers/:tierId')
-  @Permissions('crm.loyalty_tier.delete') // or crm.loyalty_program.update_tiers
+  @Permissions('crm.loyalty_tier.delete')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Remove a tier from a loyalty program' })
+  @ApiResponse({ status: 204, description: 'Loyalty tier removed successfully' })
   async removeLoyaltyTier(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('programId', ParseUUIDPipe) programId: string,
     @Param('tierId', ParseUUIDPipe) tierId: string,
-  ) {
+  ): Promise<void> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<void>, { tenantId: string; programId: string; tierId: string }>(
+      this.client.send<NatsResponse<{ message: string }>, RemoveTierNatsRequest>(
         'crm.loyalty_program.tier.remove',
         { tenantId, programId, tierId },
       ),
     );
-    return handleNatsResponse(result, 'Error deleting loyalty tier', HttpStatus.BAD_REQUEST);
+    handleNatsResponse(result, 'Error deleting loyalty tier', HttpStatus.BAD_REQUEST);
   }
 
   // --- Loyalty Members ---
   @Post('loyalty-members')
   @HttpCode(HttpStatus.CREATED)
   @Permissions('crm.loyalty_member.create')
-  @ApiOperation({ summary: 'Enroll into a loyalty program (simple enrollment)' })
-  @ApiBody({ type: EnrollLoyaltyMemberDto })
+  @ApiOperation({
+    summary: 'Enroll a customer into a loyalty program',
+    description: 'Create a new loyalty membership for a customer. Returns full member details including points balance, tier status, and all tracking dates.'
+  })
+  @ApiParam({
+    name: 'tenantId',
+    description: 'Tenant ID (UUID)',
+    example: 'tenant-123'
+  })
   @ApiResponse({
     status: 201,
-    description: 'Loyalty member enrolled successfully.',
-    type: LoyaltyMemberDto,
+    description: 'Loyalty member enrolled successfully with full details',
+    type: LoyaltyMemberDto
   })
-  @ApiResponse({ status: 400, description: 'Bad request' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
+  @ApiResponse({ status: 400, description: 'Bad request - validation error' })
+  @ApiResponse({ status: 401, description: 'Unauthorized - missing or invalid auth token' })
+  @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
   async enrollLoyaltyMember(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() enrollDto: EnrollLoyaltyMemberDto,
     @Req() req: { user?: { email?: string } },
-  ): Promise<LoyaltyMemberDto> {
+  ): Promise<LoyaltyMemberNatsResponse> {
     let customerId = enrollDto.customerId;
 
     // If no customerId provided, try to find or create customer
@@ -1061,7 +1160,7 @@ export class CrmController implements OnModuleInit {
     }
 
     // Now enroll in loyalty program
-    const createLoyaltyMemberDto: CreateLoyaltyMemberDto = {
+    const enrollRequest: EnrollMemberNatsRequest = {
       tenantId,
       customerId,
       programId: enrollDto.programId,
@@ -1071,9 +1170,9 @@ export class CrmController implements OnModuleInit {
     };
 
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyMemberDto>, CreateLoyaltyMemberDto>(
+      this.client.send<NatsResponse<LoyaltyMemberNatsResponse>, EnrollMemberNatsRequest>(
         'crm.loyalty_member.enroll',
-        createLoyaltyMemberDto,
+        enrollRequest,
       ),
     );
 
@@ -1112,21 +1211,28 @@ export class CrmController implements OnModuleInit {
 
   @Get('loyalty-members/stats')
   @Permissions('crm.loyalty_member.read_stats')
-  @ApiOperation({ summary: 'Get loyalty members statistics for the tenant' })
-  @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
+  @ApiOperation({
+    summary: 'Get loyalty members statistics',
+    description: 'Retrieve comprehensive statistics including member counts, total points, and distribution by tier and program'
+  })
+  @ApiParam({
+    name: 'tenantId',
+    description: 'Tenant ID (UUID)',
+    example: 'tenant-123'
+  })
   @ApiResponse({
     status: 200,
-    description: 'Loyalty members statistics.',
-    type: LoyaltyMemberStatsDto,
+    description: 'Statistics retrieved successfully with member distribution breakdown',
+    type: LoyaltyMemberStatsDto
   })
-  @ApiResponse({ status: 400, description: 'Bad request' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
+  @ApiResponse({ status: 400, description: 'Bad request - validation error' })
+  @ApiResponse({ status: 401, description: 'Unauthorized - missing or invalid auth token' })
+  @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
   async getLoyaltyMembersStats(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-  ): Promise<LoyaltyMemberStatsDto> {
+  ): Promise<LoyaltyMemberStatsData> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyMemberStatsDto>, { tenantId: string }>('crm.loyalty_member.stats', {
+      this.client.send<NatsResponse<LoyaltyMemberStatsData>, StatsNatsRequest>('crm.loyalty_member.stats', {
         tenantId,
       }),
     );
@@ -1134,30 +1240,36 @@ export class CrmController implements OnModuleInit {
   }
 
   @Get('loyalty-members')
-  @Permissions('crm.loyalty_member.list_all_for_tenant') // Updated permission
-  @ApiOperation({ summary: 'List all loyalty members for the tenant' }) // Updated summary
-  @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
+  @Permissions('crm.loyalty_member.list_all_for_tenant')
+  @ApiOperation({
+    summary: 'List all loyalty members for the tenant',
+    description: 'Retrieve paginated list of loyalty members with filters. Returns member details including points balance, tier status, and activity dates.'
+  })
+  @ApiParam({
+    name: 'tenantId',
+    description: 'Tenant ID (UUID)',
+    example: 'tenant-123'
+  })
   @ApiQuery({ name: 'search', required: false, type: String, description: 'Search by name, email, or membership ID' })
-  @ApiQuery({ name: 'programId', required: false, description: 'Filter by loyalty program ID', type: String })
-  @ApiQuery({ name: 'isActive', required: false, type: String, description: 'Filter by active status (true/false)' })
-  @ApiQuery({ name: 'tierId', required: false, type: String, description: 'Filter by tier ID' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
+  @ApiQuery({ name: 'programId', required: false, description: 'Filter by loyalty program ID (UUID)', type: String })
+  @ApiQuery({ name: 'isActive', required: false, type: String, description: 'Filter by active status (true/false)', example: 'true' })
+  @ApiQuery({ name: 'tierId', required: false, type: String, description: 'Filter by tier ID (UUID)' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination (default: 1)', example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page (default: 10)', example: 10 })
   @ApiResponse({
     status: 200,
-    description: 'List of loyalty members.',
-    type: LoyaltyMembersListResponseDto,
+    description: 'Paginated list of loyalty members retrieved successfully',
+    type: LoyaltyMembersListResponseDto
   })
-  @ApiResponse({ status: 400, description: 'Bad request' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
+  @ApiResponse({ status: 400, description: 'Bad request - validation error' })
+  @ApiResponse({ status: 401, description: 'Unauthorized - missing or invalid auth token' })
+  @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
   async findAllLoyaltyMembersForTenant(
-    // Renamed from findAllLoyaltyMembers
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query() query: ListLoyaltyMembersQueryDto,
-  ): Promise<LoyaltyMembersListResponseDto> {
+  ): Promise<ListLoyaltyMembersData> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyMembersListResponseDto>, { tenantId: string } & ListLoyaltyMembersQueryDto>(
+      this.client.send<NatsResponse<ListLoyaltyMembersData>, FindAllByTenantNatsRequest>(
         'crm.loyalty_member.findAllByTenant',
         {
           tenantId,
@@ -1170,24 +1282,35 @@ export class CrmController implements OnModuleInit {
 
   @Get('loyalty-members/:memberId')
   @Permissions('crm.loyalty_member.read')
-  @ApiOperation({ summary: 'Get a specific loyalty member by ID' })
-  @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
-  @ApiParam({ name: 'memberId', description: 'Loyalty Member ID', type: String })
+  @ApiOperation({
+    summary: 'Get loyalty member by ID',
+    description: 'Retrieve detailed loyalty member information including points balance, tier status, activity dates, and all tracking data'
+  })
+  @ApiParam({
+    name: 'tenantId',
+    description: 'Tenant ID (UUID)',
+    example: 'tenant-123'
+  })
+  @ApiParam({
+    name: 'memberId',
+    description: 'Loyalty Member ID (UUID)',
+    example: 'member-123'
+  })
   @ApiResponse({
     status: 200,
-    description: 'Loyalty member details.',
-    type: LoyaltyMemberDto,
+    description: 'Loyalty member retrieved successfully with full details',
+    type: LoyaltyMemberDto
   })
-  @ApiResponse({ status: 400, description: 'Bad request' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
+  @ApiResponse({ status: 400, description: 'Bad request - validation error' })
+  @ApiResponse({ status: 401, description: 'Unauthorized - missing or invalid auth token' })
+  @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
   @ApiResponse({ status: 404, description: 'Loyalty member not found' })
   async findOneLoyaltyMember(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('memberId', ParseUUIDPipe) memberId: string,
-  ): Promise<LoyaltyMemberDto> {
+  ): Promise<LoyaltyMemberNatsResponse> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyMemberDto>, { tenantId: string; memberId: string }>(
+      this.client.send<NatsResponse<LoyaltyMemberNatsResponse>, FindOneByIdNatsRequest>(
         'crm.loyalty_member.findOneById',
         { tenantId, memberId },
       ),
@@ -1195,26 +1318,37 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Loyalty member not found', HttpStatus.NOT_FOUND);
   }
 
-  @Get('loyalty-members/membership/:membershipId') // New method
+  @Get('loyalty-members/membership/:membershipId')
   @Permissions('crm.loyalty_member.read_by_membership_id')
-  @ApiOperation({ summary: 'Get a loyalty member by their unique Membership ID' })
-  @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
-  @ApiParam({ name: 'membershipId', description: 'Unique Membership ID', type: String })
+  @ApiOperation({
+    summary: 'Get loyalty member by membership ID',
+    description: 'Retrieve member details using the unique membership identifier. Returns full member information including points and tier status.'
+  })
+  @ApiParam({
+    name: 'tenantId',
+    description: 'Tenant ID (UUID)',
+    example: 'tenant-123'
+  })
+  @ApiParam({
+    name: 'membershipId',
+    description: 'Unique Membership ID',
+    example: 'MEM-GOLD-2024-001'
+  })
   @ApiResponse({
     status: 200,
-    description: 'Loyalty member details.',
-    type: LoyaltyMemberDto,
+    description: 'Loyalty member retrieved by membership ID with full details',
+    type: LoyaltyMemberDto
   })
-  @ApiResponse({ status: 400, description: 'Bad request' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
-  @ApiResponse({ status: 404, description: 'Loyalty member not found' })
+  @ApiResponse({ status: 400, description: 'Bad request - validation error' })
+  @ApiResponse({ status: 401, description: 'Unauthorized - missing or invalid auth token' })
+  @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
+  @ApiResponse({ status: 404, description: 'Loyalty member with this membership ID not found' })
   async findLoyaltyMemberByMembershipId(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('membershipId') membershipId: string,
-  ): Promise<LoyaltyMemberDto> {
+  ): Promise<LoyaltyMemberNatsResponse> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyMemberDto>, { tenantId: string; membershipId: string }>(
+      this.client.send<NatsResponse<LoyaltyMemberNatsResponse>, FindByMembershipIdNatsRequest>(
         'crm.loyalty_member.findByMembershipId',
         { tenantId, membershipId },
       ),
@@ -1222,70 +1356,92 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Loyalty member not found', HttpStatus.NOT_FOUND);
   }
 
-  // This defines a route like /crm/tenants/:tenantId/customers/:customerId/loyalty-members
-  @Get('customers/:customerId/loyalty-members') // New method
+  @Get('customers/:customerId/loyalty-members')
   @Permissions('crm.loyalty_member.list_for_customer')
-  @ApiOperation({ summary: 'List loyalty memberships for a specific customer' })
-  @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
-  @ApiParam({ name: 'customerId', description: 'Customer ID', type: String })
-  @ApiQuery({ name: 'programId', required: false, description: 'Filter by loyalty program ID', type: String })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
+  @ApiOperation({
+    summary: 'Get customer loyalty memberships',
+    description: 'List all loyalty program memberships for a specific customer. Returns member details including points balance and tier status for each membership.'
+  })
+  @ApiParam({
+    name: 'tenantId',
+    description: 'Tenant ID (UUID)',
+    example: 'tenant-123'
+  })
+  @ApiParam({
+    name: 'customerId',
+    description: 'Customer ID (UUID)',
+    example: 'customer-123'
+  })
+  @ApiQuery({ name: 'programId', required: false, description: 'Filter by loyalty program ID (UUID)', type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination (default: 1)', example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page (default: 10)', example: 10 })
   @ApiResponse({
     status: 200,
-    description: 'List of customer loyalty memberships.',
-    type: LoyaltyMembersListResponseDto,
+    description: 'Paginated list of customer loyalty memberships retrieved successfully',
+    type: LoyaltyMembersListResponseDto
   })
-  @ApiResponse({ status: 400, description: 'Bad request' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
+  @ApiResponse({ status: 400, description: 'Bad request - validation error' })
+  @ApiResponse({ status: 401, description: 'Unauthorized - missing or invalid auth token' })
+  @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
   async findAllLoyaltyMembersForCustomer(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('customerId', ParseUUIDPipe) customerId: string,
     @Query('programId') programId?: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
-  ): Promise<LoyaltyMembersListResponseDto> {
+  ): Promise<ListLoyaltyMembersData> {
     const result = await firstValueFrom(
-      this.client.send<
-        NatsResponse<LoyaltyMembersListResponseDto>,
-        { tenantId: string; customerId: string; programId?: string; page?: number; limit?: number }
-      >('crm.loyalty_member.findAllByCustomer', { tenantId, customerId, programId, page, limit }),
+      this.client.send<NatsResponse<ListLoyaltyMembersData>, FindAllByCustomerNatsRequest>(
+        'crm.loyalty_member.findAllByCustomer',
+        { tenantId, customerId, programId, page, limit },
+      ),
     );
     return handleNatsResponse(result, 'Error getting customer loyalty memberships', HttpStatus.BAD_REQUEST);
   }
 
   @Patch('loyalty-members/:memberId')
   @Permissions('crm.loyalty_member.update')
-  @ApiOperation({ summary: 'Update a loyalty member' })
-  @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
-  @ApiParam({ name: 'memberId', description: 'Loyalty Member ID', type: String })
-  @ApiBody({ type: UpdateLoyaltyMemberDto })
+  @ApiOperation({
+    summary: 'Update loyalty member details',
+    description: 'Update member information such as tier status, points balance, and activity dates. Returns updated member details.'
+  })
+  @ApiParam({
+    name: 'tenantId',
+    description: 'Tenant ID (UUID)',
+    example: 'tenant-123'
+  })
+  @ApiParam({
+    name: 'memberId',
+    description: 'Loyalty Member ID (UUID)',
+    example: 'member-123'
+  })
+  @ApiBody({
+    type: UpdateLoyaltyMemberDto,
+    description: 'Fields to update (all optional): currentTierId, pointsBalance, tierAchievedDate, tierExpirationDate, lastActivityDate, isActive'
+  })
   @ApiResponse({
     status: 200,
-    description: 'Loyalty member updated successfully.',
-    type: LoyaltyMemberDto,
+    description: 'Loyalty member updated successfully with all changes reflected',
+    type: LoyaltyMemberDto
   })
-  @ApiResponse({ status: 400, description: 'Bad request' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
+  @ApiResponse({ status: 400, description: 'Bad request - validation error' })
+  @ApiResponse({ status: 401, description: 'Unauthorized - missing or invalid auth token' })
+  @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
+  @ApiResponse({ status: 404, description: 'Loyalty member not found' })
   async updateLoyaltyMember(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('memberId', ParseUUIDPipe) memberId: string,
-    @Body() updateLoyaltyMemberDto: UpdateLoyaltyMemberDto, // DTO name updated for clarity
-  ): Promise<LoyaltyMemberDto> {
-    if (updateLoyaltyMemberDto.tenantId && updateLoyaltyMemberDto.tenantId !== tenantId) {
-      throw new BadRequestException('Tenant ID mismatch in API Gateway for loyalty member update.');
-    }
+    @Body() updateLoyaltyMemberDto: UpdateLoyaltyMemberDto,
+  ): Promise<LoyaltyMemberNatsResponse> {
     const result = await firstValueFrom(
-      this.client.send<
-        NatsResponse<LoyaltyMemberDto>,
-        { memberId: string; tenantId: string; updateDto: UpdateLoyaltyMemberDto }
-      >('crm.loyalty_member.updateDetails', {
-        memberId,
-        tenantId,
-        updateDto: updateLoyaltyMemberDto,
-      }),
+      this.client.send<NatsResponse<LoyaltyMemberNatsResponse>, UpdateDetailsNatsRequest>(
+        'crm.loyalty_member.updateDetails',
+        {
+          memberId,
+          tenantId,
+          updateDto: updateLoyaltyMemberDto,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Error updating loyalty member', HttpStatus.BAD_REQUEST);
   }
@@ -1293,25 +1449,42 @@ export class CrmController implements OnModuleInit {
   @Delete('loyalty-members/:memberId')
   @Permissions('crm.loyalty_member.delete')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Remove a loyalty member' })
-  @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
-  @ApiParam({ name: 'memberId', description: 'Loyalty Member ID', type: String })
-  @ApiResponse({ status: 204, description: 'Loyalty member removed successfully.' })
-  @ApiResponse({ status: 400, description: 'Bad request' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
+  @ApiOperation({
+    summary: 'Delete loyalty member',
+    description: 'Remove a loyalty member from the system. This action is permanent and cannot be undone.'
+  })
+  @ApiParam({
+    name: 'tenantId',
+    description: 'Tenant ID (UUID)',
+    example: 'tenant-123'
+  })
+  @ApiParam({
+    name: 'memberId',
+    description: 'Loyalty Member ID (UUID)',
+    example: 'member-123'
+  })
+  @ApiResponse({
+    status: 204,
+    description: 'Loyalty member deleted successfully'
+  })
+  @ApiResponse({ status: 400, description: 'Bad request - validation error' })
+  @ApiResponse({ status: 401, description: 'Unauthorized - missing or invalid auth token' })
+  @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
   @ApiResponse({ status: 404, description: 'Loyalty member not found' })
   async removeLoyaltyMember(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('memberId', ParseUUIDPipe) memberId: string,
   ): Promise<void> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<void>, { tenantId: string; memberId: string }>('crm.loyalty_member.removeMember', {
-        tenantId,
-        memberId,
-      }),
+      this.client.send<NatsResponse<{ message: string }>, RemoveMemberNatsRequest>(
+        'crm.loyalty_member.removeMember',
+        {
+          tenantId,
+          memberId,
+        },
+      ),
     );
-    return handleNatsResponse(result, 'Error removing loyalty member', HttpStatus.BAD_REQUEST);
+    handleNatsResponse(result, 'Error removing loyalty member', HttpStatus.BAD_REQUEST);
   }
 
   // --- Loyalty Transactions ---
@@ -1319,18 +1492,18 @@ export class CrmController implements OnModuleInit {
   @Permissions('crm.loyalty_transaction.create')
   @ApiOperation({ summary: 'Create a loyalty transaction' })
   @ApiBody({ type: CreateLoyaltyTransactionDto })
-  @ApiResponse({ status: 201, description: 'Loyalty transaction created successfully.' })
+  @ApiResponse({ status: 201, description: 'Loyalty transaction created successfully.', type: LoyaltyTransactionDto })
   @ApiResponse({ status: 400, description: 'Bad Request.' })
   async createLoyaltyTransaction(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateLoyaltyTransactionDto,
-  ) {
+  ): Promise<LoyaltyTransactionNatsResponse> {
     if (createDto.tenantId !== tenantId) {
       throw new BadRequestException('Tenant ID mismatch in API Gateway for loyalty transaction creation.');
     }
     // Ensure all required fields for the NATS payload are present in createDto as per crm-service handler
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyTransactionDto>, CreateLoyaltyTransactionDto>(
+      this.client.send<NatsResponse<LoyaltyTransactionNatsResponse>, CreateLoyaltyTransactionDto>(
         'crm.loyalty_transaction.create',
         createDto,
       ),
@@ -1370,14 +1543,14 @@ export class CrmController implements OnModuleInit {
   @Permissions('crm.loyalty_transaction.read')
   @ApiOperation({ summary: 'Get a specific loyalty transaction by ID' })
   @ApiParam({ name: 'transactionId', description: 'Loyalty Transaction ID', type: String })
-  @ApiResponse({ status: 200, description: 'Loyalty transaction details.' })
+  @ApiResponse({ status: 200, description: 'Loyalty transaction details.', type: LoyaltyTransactionDto })
   @ApiResponse({ status: 404, description: 'Loyalty transaction not found.' })
   async findOneLoyaltyTransaction(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('transactionId', ParseUUIDPipe) transactionId: string,
-  ) {
+  ): Promise<LoyaltyTransactionNatsResponse> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyTransactionDto>, { tenantId: string; transactionId: string }>(
+      this.client.send<NatsResponse<LoyaltyTransactionNatsResponse>, { tenantId: string; transactionId: string }>(
         'crm.loyalty_transaction.findOneById',
         { tenantId, transactionId },
       ),
@@ -1433,17 +1606,17 @@ export class CrmController implements OnModuleInit {
     @Query('page') page?: number,
     @Query('limit') limit?: number,
   ) {
-    const request: FindAllTransactionsByProgramRequest = {
+    const request: FindAllByProgramNatsRequest = {
       tenantId,
       programId,
-      type: type as any, // Type assertion for string to LoyaltyTransactionType
+      type: type ? (type as any) : undefined, // Type assertion only if type is provided
       page,
       limit
     };
     const result = await firstValueFrom(
       this.client.send<
-        NatsResponse<LoyaltyTransactionsListResponse>,
-        FindAllTransactionsByProgramRequest
+        NatsResponse<ListLoyaltyTransactionsNatsResponse>,
+        FindAllByProgramNatsRequest
       >('crm.loyalty_transaction.findAllByProgram', request),
     );
     return handleNatsResponse(
@@ -2155,19 +2328,26 @@ export class CrmController implements OnModuleInit {
   @Get('loyalty-campaigns')
   @Permissions('crm.loyalty.list_campaigns')
   @ApiOperation({ summary: 'List loyalty campaigns' })
-  @ApiQuery({ name: 'status', required: false, enum: ['DRAFT', 'SCHEDULED', 'ACTIVE', 'PAUSED', 'COMPLETED', 'CANCELLED'], description: 'Filter by campaign status' })
+  @ApiQuery({ name: 'status', required: false, enum: ['DRAFT', 'SCHEDULED', 'ACTIVE', 'PAUSED', 'COMPLETED', 'ENDED', 'CANCELLED'], description: 'Filter by campaign status' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number (default: 1)' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page (default: 10)' })
   @ApiResponse({ status: 200, description: 'Loyalty campaigns retrieved successfully', type: LoyaltyCampaignsListResponseDto })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async getLoyaltyCampaigns(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Query('status') status?: string) {
+  async getLoyaltyCampaigns(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('status') status?: string,
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+  ) {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyCampaignsListResponseDto>, { tenantId: string; status?: string }>(
+      this.client.send<FindAllCampaignsNatsResponse, FindAllCampaignsNatsRequest>(
         'crm.loyalty.campaigns.findAll',
         {
           tenantId,
-          status,
+          ...(status && { status }),
+          ...(page && { page }),
+          ...(limit && { limit }),
         },
       ),
     );
@@ -2182,34 +2362,177 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async getLoyaltyCampaignStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyCampaignStatsDto>, { tenantId: string }>('crm.loyalty.campaigns.stats', {
+      this.client.send<GetCampaignStatsNatsResponse, GetCampaignStatsNatsRequest>('crm.loyalty.campaigns.stats', {
         tenantId,
       }),
     );
     return handleNatsResponse(result, 'Error getting loyalty campaign statistics', HttpStatus.BAD_REQUEST);
   }
 
+  @Get('loyalty-campaigns/active')
+  @Permissions('crm.loyalty.list_campaigns')
+  @ApiOperation({ summary: 'Get active loyalty campaigns' })
+  @ApiQuery({ name: 'programId', required: false, description: 'Filter by program ID' })
+  @ApiResponse({ status: 200, description: 'Active campaigns retrieved successfully', type: CampaignActiveDashboardDto })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getActiveLoyaltyCampaigns(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('programId') programId?: string,
+  ) {
+    const result = await firstValueFrom(
+      this.client.send<FindActiveCampaignsNatsResponse, FindActiveCampaignsNatsRequest>(
+        'crm.loyalty.campaigns.findActive',
+        {
+          tenantId,
+          ...(programId && { programId }),
+        },
+      ),
+    );
+    return handleNatsResponse(result, 'Error getting active loyalty campaigns', HttpStatus.BAD_REQUEST);
+  }
+
+  @Get('loyalty-campaigns/dashboard')
+  @Permissions('crm.loyalty.read_analytics')
+  @ApiOperation({ summary: 'Get loyalty campaign dashboard' })
+  @ApiResponse({ status: 200, description: 'Campaign dashboard retrieved successfully', type: CampaignDashboardDto })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getLoyaltyCampaignDashboard(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
+    const result = await firstValueFrom(
+      this.client.send<GetCampaignDashboardNatsResponse, GetCampaignDashboardNatsRequest>('crm.loyalty.campaigns.dashboard', {
+        tenantId,
+      }),
+    );
+    return handleNatsResponse(result, 'Error getting loyalty campaign dashboard', HttpStatus.BAD_REQUEST);
+  }
+
+  @Get('loyalty-campaigns/templates')
+  @Permissions('crm.loyalty.read_campaign_templates')
+  @ApiOperation({ summary: 'Get loyalty campaign templates' })
+  @ApiResponse({ status: 200, description: 'Campaign templates retrieved successfully', type: [CampaignTemplateDto] })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getLoyaltyCampaignTemplates(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
+    const result = await firstValueFrom(
+      this.client.send<GetCampaignTemplatesNatsResponse, GetCampaignTemplatesNatsRequest>('crm.loyalty.campaigns.templates', {
+        tenantId,
+      }),
+    );
+    return handleNatsResponse(result, 'Error getting loyalty campaign templates', HttpStatus.BAD_REQUEST);
+  }
+
   @Post('loyalty-campaigns')
   @Permissions('crm.loyalty.create_campaign')
   @ApiOperation({ summary: 'Create loyalty campaign' })
   @ApiBody({ type: CreateLoyaltyCampaignDto, description: 'Campaign details' })
-  @ApiResponse({ status: 201, description: 'Campaign created successfully', type: LoyaltyCampaignDto })
-  @ApiResponse({ status: 400, description: 'Bad request - Validation failed' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiCreatedResponse({ description: 'Campaign created successfully', type: LoyaltyCampaignDto })
+  @ApiBadRequestResponse({ description: 'Bad request - Validation failed' })
+  @ApiUnauthorizedResponse({ description: 'Unauthorized' })
   async createLoyaltyCampaign(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateLoyaltyCampaignDto,
+    @Req() req: any,
   ): Promise<LoyaltyCampaignDto> {
+    if (!req.user?.sub) {
+      throw new BadRequestException('User ID not found in authentication token');
+    }
+
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyCampaignDto>, { tenantId: string } & CreateLoyaltyCampaignDto>(
+      this.client.send<CreateCampaignNatsResponse, CreateCampaignNatsRequest>(
         'crm.loyalty.campaigns.create',
         {
           tenantId,
-          ...createDto,
+          userId: req.user.sub,
+          programId: createDto.targetProgramId || '',
+          name: createDto.name,
+          description: createDto.description,
+          campaignType: createDto.campaignType,
+          startDate: createDto.startDate,
+          endDate: createDto.endDate,
+          rules: createDto.rules,
+          conditions: createDto.conditions,
+          isAutoApply: createDto.isAutoApply !== false,
         },
       ),
     );
     return handleNatsResponse(result, 'Error creating loyalty campaign', HttpStatus.BAD_REQUEST);
+  }
+
+  @Get('loyalty-campaigns/:campaignId/analytics')
+  @Permissions('crm.loyalty.read_analytics')
+  @ApiOperation({ summary: 'Get loyalty campaign analytics' })
+  @ApiParam({ name: 'campaignId', type: 'string', format: 'uuid', description: 'Campaign ID' })
+  @ApiResponse({ status: 200, description: 'Campaign analytics retrieved successfully', type: CampaignAnalyticsDto })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Campaign not found' })
+  async getLoyaltyCampaignAnalytics(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('campaignId', ParseUUIDPipe) campaignId: string,
+  ) {
+    const result = await firstValueFrom(
+      this.client.send<GetCampaignAnalyticsNatsResponse, GetCampaignAnalyticsNatsRequest>(
+        'crm.loyalty.campaigns.analytics',
+        {
+          tenantId,
+          campaignId,
+        },
+      ),
+    );
+    return handleNatsResponse(result, 'Error getting loyalty campaign analytics', HttpStatus.BAD_REQUEST);
+  }
+
+  @Post('loyalty-campaigns/:campaignId/apply')
+  @Permissions('crm.loyalty.apply_campaign')
+  @ApiOperation({ summary: 'Apply loyalty campaign to member' })
+  @ApiParam({ name: 'campaignId', type: 'string', format: 'uuid', description: 'Campaign ID' })
+  @ApiBody({ type: ApplyCampaignDto, description: 'Campaign application details' })
+  @ApiResponse({ status: 200, description: 'Campaign applied successfully', schema: { properties: { success: { type: 'boolean' }, pointsAwarded: { type: 'number' }, message: { type: 'string' } } } })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Campaign or member not found' })
+  async applyLoyaltyCampaign(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('campaignId', ParseUUIDPipe) campaignId: string,
+    @Body() body: ApplyCampaignDto,
+  ) {
+    const result = await firstValueFrom(
+      this.client.send<ApplyCampaignNatsResponse, ApplyCampaignNatsRequest>(
+        'crm.loyalty.campaigns.apply',
+        {
+          tenantId,
+          campaignId,
+          memberId: body.memberId,
+          transactionAmount: body.transactionAmount,
+        },
+      ),
+    );
+    return handleNatsResponse(result, 'Error applying loyalty campaign', HttpStatus.BAD_REQUEST);
+  }
+
+  @Get('loyalty-campaigns/:campaignId')
+  @Permissions('crm.loyalty.read_campaign')
+  @ApiOperation({ summary: 'Get loyalty campaign by ID' })
+  @ApiParam({ name: 'campaignId', type: 'string', format: 'uuid', description: 'Campaign ID' })
+  @ApiResponse({ status: 200, description: 'Campaign retrieved successfully', type: LoyaltyCampaignDto })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Campaign not found' })
+  async getLoyaltyCampaignById(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('campaignId', ParseUUIDPipe) campaignId: string,
+  ): Promise<LoyaltyCampaignDto> {
+    const result = await firstValueFrom(
+      this.client.send<NatsResponse<LoyaltyCampaignDto>, { tenantId: string; campaignId: string }>(
+        'crm.loyalty.campaigns.findById',
+        {
+          tenantId,
+          campaignId,
+        },
+      ),
+    );
+    return handleNatsResponse(result, 'Error getting loyalty campaign', HttpStatus.BAD_REQUEST);
   }
 
   @Patch('loyalty-campaigns/:campaignId')
@@ -2217,24 +2540,39 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Update loyalty campaign' })
   @ApiParam({ name: 'campaignId', type: 'string', format: 'uuid', description: 'Campaign ID' })
   @ApiBody({ type: UpdateLoyaltyCampaignDto, description: 'Campaign updates' })
-  @ApiResponse({ status: 200, description: 'Campaign updated successfully', type: LoyaltyCampaignDto })
-  @ApiResponse({ status: 400, description: 'Bad request - Validation failed' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 404, description: 'Campaign not found' })
+  @ApiOkResponse({ description: 'Campaign updated successfully', type: LoyaltyCampaignDto })
+  @ApiBadRequestResponse({ description: 'Bad request - Validation failed' })
+  @ApiUnauthorizedResponse({ description: 'Unauthorized' })
+  @ApiNotFoundResponse({ description: 'Campaign not found' })
   async updateLoyaltyCampaign(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('campaignId', ParseUUIDPipe) campaignId: string,
     @Body() updateDto: UpdateLoyaltyCampaignDto,
+    @Req() req: any,
   ): Promise<LoyaltyCampaignDto> {
+    if (!req.user?.sub) {
+      throw new BadRequestException('User ID not found in authentication token');
+    }
+
+    const updatePayload: Partial<CreateCampaignNatsRequest> = {
+      ...(updateDto.name !== undefined && { name: updateDto.name }),
+      ...(updateDto.description !== undefined && { description: updateDto.description }),
+      ...(updateDto.campaignType !== undefined && { campaignType: updateDto.campaignType }),
+      ...(updateDto.startDate !== undefined && { startDate: updateDto.startDate }),
+      ...(updateDto.endDate !== undefined && { endDate: updateDto.endDate }),
+      ...(updateDto.rules !== undefined && { rules: updateDto.rules }),
+    };
+
     const result = await firstValueFrom(
-      this.client.send<
-        NatsResponse<LoyaltyCampaignDto>,
-        { tenantId: string; campaignId: string } & UpdateLoyaltyCampaignDto
-      >('crm.loyalty.campaigns.update', {
-        tenantId,
-        campaignId,
-        ...updateDto,
-      }),
+      this.client.send<UpdateCampaignNatsResponse, UpdateCampaignNatsRequest>(
+        'crm.loyalty.campaigns.update',
+        {
+          tenantId,
+          campaignId,
+          userId: req.user.sub,
+          updateDto: updatePayload,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Error updating loyalty campaign', HttpStatus.BAD_REQUEST);
   }
