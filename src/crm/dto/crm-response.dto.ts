@@ -417,6 +417,49 @@ export class LoyaltyTierDto {
   updatedAt: string;
 }
 
+// Loyalty Tier Response DTO (from NATS contract)
+export class LoyaltyTierResponseDto {
+  @ApiProperty({ description: 'Tier ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Tenant ID' })
+  tenantId: string;
+
+  @ApiProperty({ description: 'Program ID' })
+  programId: string;
+
+  @ApiProperty({ description: 'Tier name' })
+  name: string;
+
+  @ApiProperty({ description: 'Minimum points required for this tier', example: 1000 })
+  minimumPoints: number;
+
+  @ApiProperty({ description: 'Points multiplier for this tier', example: 1.5 })
+  pointsMultiplier: number;
+
+  @ApiPropertyOptional({ description: 'Points multiplier (alternative field name)', example: 1.5 })
+  @IsOptional()
+  multiplier?: number;
+
+  @ApiPropertyOptional({ description: 'Tier benefits' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TierBenefitsDto)
+  benefits?: TierBenefitsDto;
+
+  @ApiProperty({ description: 'Display order for this tier', example: 1 })
+  order: number;
+
+  @ApiProperty({ description: 'Whether this tier is active', example: true })
+  isActive: boolean;
+
+  @ApiProperty({ description: 'Creation timestamp (ISO 8601 string)' })
+  createdAt: string;
+
+  @ApiProperty({ description: 'Last update timestamp (ISO 8601 string)' })
+  updatedAt: string;
+}
+
 export class EarningRulesDto {
   @ApiPropertyOptional({ 
     description: 'Points per dollar spent (decimal string for precision)', 

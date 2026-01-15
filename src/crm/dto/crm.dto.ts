@@ -25,7 +25,7 @@ import {
   ValidationArguments,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { EarningRulesDto, RedemptionRulesDto } from './crm-response.dto';
+import { EarningRulesDto, RedemptionRulesDto, LoyaltyTierResponseDto } from './crm-response.dto';
 
 // Custom validator for future dates
 @ValidatorConstraint({ name: 'futureDate', async: false })
@@ -839,3 +839,6 @@ export class EnrollLoyaltyMemberDto {
   @MaxLength(100)
   customerLastName?: string;
 }
+
+// Re-export response DTOs
+export { LoyaltyTierResponseDto } from './crm-response.dto';

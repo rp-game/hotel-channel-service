@@ -59,6 +59,7 @@ import {
   UpdateLoyaltyMemberDto,
   EnrollLoyaltyMemberDto,
   CreateLoyaltyTransactionDto,
+  LoyaltyTierResponseDto,
 } from './dto/crm.dto';
 
 // Import new Query DTOs
@@ -141,6 +142,8 @@ import {
   UpdateTierNatsRequest,
   RemoveTierNatsRequest,
   FindAllTiersNatsRequest,
+  FindOneTierByIdNatsRequest,
+  FindOneTierByIdNatsResponse,
   // Loyalty Programs Response Types
   LoyaltyProgramNatsResponse,
   LoyaltyTierNatsResponse,
@@ -333,6 +336,29 @@ export class CrmController implements OnModuleInit {
       }),
     );
     return handleNatsResponse(result, 'Error getting loyalty tiers', HttpStatus.BAD_REQUEST);
+  }
+
+  @Get('loyalty-tiers/:tierId')
+  @Permissions('crm.loyalty_tier.read')
+  @ApiOperation({ summary: 'Get a specific loyalty tier by ID' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
+  @ApiParam({ name: 'tierId', description: 'Loyalty Tier ID' })
+  @ApiResponse({ status: 200, description: 'Loyalty tier details.', type: LoyaltyTierResponseDto })
+  @ApiResponse({ status: 404, description: 'Tier not found' })
+  async getLoyaltyTierById(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('tierId', ParseUUIDPipe) tierId: string,
+  ): Promise<LoyaltyTierNatsResponse> {
+    const result = await firstValueFrom(
+      this.client.send<NatsResponse<LoyaltyTierNatsResponse>, FindOneTierByIdNatsRequest>(
+        'crm.loyalty_tier.findOneById',
+        {
+          tenantId,
+          tierId,
+        },
+      ),
+    );
+    return handleNatsResponse(result, 'Error getting loyalty tier', HttpStatus.BAD_REQUEST);
   }
 
   @Get('customers/search')
