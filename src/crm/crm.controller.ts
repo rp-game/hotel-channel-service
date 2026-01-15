@@ -208,6 +208,7 @@ import {
   LoyaltyCampaignsListResponseDto,
   LoyaltyCampaignStatsDto,
   PointsExpirationStatsDto,
+  PointsExpirationBatchDto,
   PointsExpirationNotificationResponseDto,
   InteractionDto,
   LoyaltyProgramDto,
@@ -2768,19 +2769,19 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Send points expiration notifications' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
   @ApiBody({ type: SendPointsExpirationNotificationDto })
-  @ApiResponse({ status: 200, description: 'Points expiration notifications sent successfully', type: PointsExpirationNotificationResponseDto })
+  @ApiResponse({ status: 200, description: 'Points expiration notifications sent successfully', type: PointsExpirationBatchDto })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
   async sendPointsExpirationNotifications(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() notificationDto: SendPointsExpirationNotificationDto,
-  ): Promise<PointsExpirationNotificationResponseDto> {
+  ): Promise<PointsExpirationBatchDto> {
     const result = await firstValueFrom(
       this.client.send<
-        PointsExpirationNotificationResponseDto,
+        NatsResponse<PointsExpirationBatchDto>,
         { tenantId: string } & SendPointsExpirationNotificationDto
-      >('crm.loyalty.points_expiration.notify', {
+      >('crm.loyalty.points_expiration.notifications.send_batch', {
         tenantId,
         ...notificationDto,
       }),

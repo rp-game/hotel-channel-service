@@ -2097,6 +2097,74 @@ export class PointsExpirationNotificationResponseDto {
   message?: { en: string; vi: string; [key: string]: string };
 }
 
+export class PointsExpirationBatchDto {
+  @ApiProperty({ description: 'Batch ID' })
+  id: string | number;
+
+  @ApiProperty({ description: 'Tenant ID' })
+  tenantId: string;
+
+  @ApiProperty({ description: 'Batch name/description' })
+  batchName: string;
+
+  @ApiProperty({ description: 'Type of batch operation', enum: ['EXPIRATION_PROCESSING', 'NOTIFICATION_SENDING', 'STATS_CALCULATION'] })
+  batchType: string;
+
+  @ApiProperty({ description: 'Batch status', enum: ['PENDING', 'PROCESSING', 'COMPLETED', 'FAILED'] })
+  status: string;
+
+  @ApiProperty({ description: 'When processing started', type: String, format: 'date-time' })
+  processingDate: string;
+
+  @ApiProperty({ description: 'When batch started', type: String, format: 'date-time' })
+  startedAt: string;
+
+  @ApiPropertyOptional({ description: 'When batch completed', type: String, format: 'date-time' })
+  completedAt?: string;
+
+  @ApiProperty({ description: 'Total records in batch' })
+  totalRecords: number;
+
+  @ApiProperty({ description: 'Records successfully processed' })
+  processedRecords: number;
+
+  @ApiProperty({ description: 'Records processed successfully' })
+  successfulRecords: number;
+
+  @ApiProperty({ description: 'Records that failed' })
+  failedRecords: number;
+
+  @ApiPropertyOptional({ description: 'Records skipped' })
+  skippedRecords?: number;
+
+  @ApiPropertyOptional({ description: 'Processing duration in seconds' })
+  durationSeconds?: number;
+
+  @ApiProperty({ description: 'Source of batch trigger', enum: ['SCHEDULED_JOB', 'MANUAL', 'API_CALL', 'EVENT_TRIGGER'] })
+  triggerSource: string;
+
+  @ApiPropertyOptional({ description: 'User/system who triggered batch' })
+  triggeredBy?: string;
+
+  @ApiPropertyOptional({ description: 'Processing parameters' })
+  processingParameters?: any;
+
+  @ApiPropertyOptional({ description: 'Processing summary/statistics' })
+  processingSummary?: any;
+
+  @ApiPropertyOptional({ description: 'Error summary with details' })
+  errorSummary?: any;
+
+  @ApiPropertyOptional({ description: 'Additional error details' })
+  errorDetails?: any;
+
+  @ApiPropertyOptional({ description: 'Path to batch log file' })
+  logFilePath?: string;
+
+  @ApiProperty({ description: 'When batch was created', type: String, format: 'date-time' })
+  createdAt: string;
+}
+
 // Guest Preferences DTOs
 export class GuestPreferencesDto {
   @ApiProperty({ description: 'Guest email' })
