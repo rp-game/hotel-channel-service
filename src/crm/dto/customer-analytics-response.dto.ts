@@ -374,6 +374,57 @@ export class ChurnAnalysisDto {
   churnPredictions: ChurnPredictionDto[];
 }
 
+// Single Customer Analytics DTO
+export class SingleCustomerAnalyticsDto {
+  @ApiProperty({
+    description: 'Customer ID',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  customerId: string;
+
+  @ApiProperty({
+    description: 'Tenant ID',
+    example: '550e8400-e29b-41d4-a716-446655440001',
+  })
+  tenantId: string;
+
+  @ApiProperty({
+    description: 'Total amount spent as decimal string',
+    example: '5000000.50',
+  })
+  totalSpent: string;
+
+  @ApiProperty({
+    description: 'Total number of bookings',
+    example: 15,
+  })
+  totalBookings: number;
+
+  @ApiProperty({
+    description: 'Average booking value as decimal string',
+    example: '333333.33',
+  })
+  averageBookingValue: string;
+
+  @ApiProperty({
+    description: 'Churn probability (0-1)',
+    example: 0.25,
+  })
+  churnProbability: number;
+
+  @ApiProperty({
+    description: 'Customer segment type',
+    example: 'HIGH_VALUE',
+  })
+  segmentType: string;
+
+  @ApiProperty({
+    description: 'Loyalty status',
+    example: 'PLATINUM',
+  })
+  loyaltyStatus: string;
+}
+
 // Main Response DTO
 export class CustomerAnalyticsResponseDto {
   @ApiProperty({

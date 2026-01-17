@@ -2483,3 +2483,105 @@ export class CustomerAnalyticsDecimalResponseDto {
   @ApiProperty({ description: 'Response message' })
   message: string;
 }
+
+// Loyalty Analytics DTOs (matching contract types)
+
+export class LoyaltyAnalyticsNatsResponseDto {
+  @ApiProperty({ description: 'Total number of loyalty members' })
+  totalMembers: number;
+
+  @ApiProperty({ description: 'Number of active members' })
+  activeMembers: number;
+
+  @ApiProperty({ description: 'Total points in the program' })
+  totalPoints: number;
+
+  @ApiProperty({ description: 'Total points redeemed' })
+  redeemedPoints: number;
+
+  @ApiProperty({ description: 'Average points per member' })
+  avgPointsPerMember: number;
+}
+
+export class LoyaltyTierDataNatsResponseDto {
+  @ApiProperty({ description: 'Tier ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Tier name' })
+  name: string;
+
+  @ApiProperty({ description: 'Number of members in this tier' })
+  memberCount: number;
+
+  @ApiProperty({ description: 'Points required for this tier' })
+  requiredPoints: number;
+
+  @ApiProperty({ description: 'Benefits of this tier', type: [String] })
+  benefits: string[];
+}
+
+export class LoyaltyMemberDataNatsResponseDto {
+  @ApiProperty({ description: 'Member ID' })
+  id: string;
+
+  @ApiProperty({ description: 'First name' })
+  firstName: string;
+
+  @ApiProperty({ description: 'Last name' })
+  lastName: string;
+
+  @ApiProperty({ description: 'Email address' })
+  email: string;
+
+  @ApiProperty({ description: 'Phone number' })
+  phone: string;
+
+  @ApiProperty({ description: 'Current tier' })
+  tier: string;
+
+  @ApiProperty({ description: 'Member status' })
+  status: string;
+
+  @ApiProperty({ description: 'Join date (ISO format)' })
+  joinDate: string;
+
+  @ApiProperty({ description: 'Current points balance' })
+  points: number;
+
+  @ApiProperty({ description: 'Lifetime spending (estimated)' })
+  lifetimeSpend: number;
+
+  @ApiProperty({ description: 'Last activity date (ISO format)' })
+  lastActivity: string;
+
+  @ApiProperty({ description: 'Number of bookings' })
+  bookings: number;
+
+  @ApiProperty({ description: 'Average spend per booking' })
+  averageSpend: number;
+}
+
+export class PaginationInfoDto {
+  @ApiProperty({ description: 'Current page' })
+  page: number;
+
+  @ApiProperty({ description: 'Page limit' })
+  limit: number;
+
+  @ApiProperty({ description: 'Total records' })
+  total: number;
+
+  @ApiProperty({ description: 'Total pages' })
+  pages: number;
+}
+
+export class PaginatedMembersNatsResponseDto {
+  @ApiProperty({ description: 'Array of loyalty members', type: [LoyaltyMemberDataNatsResponseDto] })
+  members: LoyaltyMemberDataNatsResponseDto[];
+
+  @ApiProperty({ description: 'Total count of members' })
+  totalCount: number;
+
+  @ApiProperty({ description: 'Pagination information', type: PaginationInfoDto })
+  pagination: PaginationInfoDto;
+}

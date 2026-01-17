@@ -710,3 +710,72 @@ export class GetCustomerInteractionsQueryDto {
   @IsEnum(['ASC', 'DESC'], { message: 'Sort order must be ASC or DESC' })
   sortOrder?: string = 'DESC';
 }
+
+// Customer Preferences DTOs
+export class SaveCustomerPreferenceDto {
+  @ApiProperty({ description: 'Tenant ID' })
+  @IsUUID()
+  tenantId: string;
+
+  @ApiProperty({ description: 'Hotel ID' })
+  @IsUUID()
+  hotelId: string;
+
+  @ApiProperty({ description: 'Customer ID' })
+  @IsUUID()
+  customerId: string;
+
+  @ApiProperty({ description: 'Preference type' })
+  @IsString()
+  preferenceType: string;
+
+  @ApiProperty({ description: 'Preference value' })
+  @IsString()
+  preferenceValue: string;
+
+  @ApiPropertyOptional({ description: 'Preference description' })
+  @IsOptional()
+  @IsString()
+  preferenceDescription?: string;
+
+  @ApiPropertyOptional({ description: 'Priority level (1-10)' })
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(10)
+  priority?: number;
+
+  @ApiPropertyOptional({ description: 'Is preference active' })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  @ApiPropertyOptional({ description: 'Source of preference' })
+  @IsOptional()
+  @IsString()
+  source?: string;
+
+  @ApiPropertyOptional({ description: 'Created by user ID' })
+  @IsOptional()
+  @IsString()
+  createdBy?: string;
+}
+
+export class ApplyPreferencesToRequestDto {
+  @ApiProperty({ description: 'Tenant ID' })
+  @IsUUID()
+  tenantId: string;
+
+  @ApiProperty({ description: 'Customer ID' })
+  @IsUUID()
+  customerId: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID filter' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+
+  @ApiProperty({ description: 'Request category' })
+  @IsString()
+  requestCategory: string;
+}

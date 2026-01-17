@@ -87,6 +87,8 @@ import {
   UpdateCustomerStatsRequestDto,
   GetCustomerInteractionsQueryDto,
   RespondToFeedbackDto,
+  SaveCustomerPreferenceDto,
+  ApplyPreferencesToRequestDto,
 } from './dto/crm-request.dto';
 import {
   RecalculateCustomerBookingStatsNatsRequest,
@@ -149,10 +151,21 @@ import {
   LoyaltyTierNatsResponse,
   LoyaltyProgramStats,
   // Loyalty Transactions Request Types
+  CreateLoyaltyTransactionNatsRequest,
+  FindAllTransactionsByTenantNatsRequest,
+  FindAllByMemberNatsRequest,
+  FindOneTransactionNatsRequest,
+  FindAllTransactionsByCustomerNatsRequest,
   FindAllByProgramNatsRequest,
   // Loyalty Transactions Response Types
   LoyaltyTransactionNatsResponse,
   ListLoyaltyTransactionsNatsResponse,
+  CreateLoyaltyTransactionNatsResponse,
+  FindAllTransactionsByTenantNatsResponse,
+  FindAllByMemberNatsResponse,
+  FindOneTransactionNatsResponse,
+  FindAllTransactionsByCustomerNatsResponse,
+  FindAllByProgramNatsResponse,
   // Loyalty Campaigns Request Types
   CreateCampaignNatsRequest,
   UpdateCampaignNatsRequest,
@@ -175,6 +188,58 @@ import {
   GetCampaignTemplatesNatsResponse,
   CreateCampaignNatsResponse,
   UpdateCampaignNatsResponse,
+  ManageCampaignStatusNatsRequest,
+  ManageCampaignStatusNatsResponse,
+  CampaignStatus,
+  // Analytics Request Types
+  GetCustomerAnalyticsNatsRequest,
+  GetCustomerAnalyticsNatsResponse,
+  ExportCustomerAnalyticsNatsRequest,
+  ExportCustomerAnalyticsNatsResponse,
+  ExportFormatEnum,
+  DateFormatEnum,
+  // Customer Preferences Request Types
+  GetCustomerPreferencesNatsRequest,
+  GetCustomerPreferencesNatsResponse,
+  GetCustomerPreferencesByTypeNatsRequest,
+  GetCustomerPreferencesByTypeNatsResponse,
+  ApplyPreferencesToRequestNatsRequest,
+  ApplyPreferencesToRequestNatsResponse,
+  SaveCustomerPreferenceNatsRequest,
+  SaveCustomerPreferenceNatsResponse,
+  GetCustomerInteractionsNatsRequest,
+  GetCustomerInteractionsNatsResponse,
+  // Guest Preferences Request Types
+  FindGuestPreferencesNatsRequest,
+  FindGuestPreferencesNatsResponse,
+  SaveGuestPreferencesNatsRequest,
+  SaveGuestPreferencesNatsResponse,
+  // Loyalty Analytics Request Types
+  GetLoyaltyAnalyticsNatsRequest,
+  GetLoyaltyAnalyticsNatsResponse,
+  GetLoyaltyTiersNatsRequest,
+  GetLoyaltyTiersNatsResponse,
+  GetLoyaltyMembersNatsRequest,
+  GetLoyaltyMembersNatsResponse,
+  PaginatedMembersNatsResponse,
+  GetRewardsAnalyticsNatsRequest,
+  GetRewardsAnalyticsNatsResponse,
+  GetEngagementMetricsNatsRequest,
+  GetEngagementMetricsNatsResponse,
+  GetLoyaltyTrendsNatsRequest,
+  GetLoyaltyTrendsNatsResponse,
+  GetProgramPerformanceNatsRequest,
+  GetProgramPerformanceNatsResponse,
+  GetCustomerSegmentsAnalyticsNatsRequest,
+  GetCustomerSegmentsAnalyticsNatsResponse,
+  GetPointsExpirationStatsNatsRequest,
+  GetPointsExpirationStatsNatsResponse,
+  GetTierDistributionNatsRequest,
+  GetTierDistributionNatsResponse,
+  GetRecentTierChangesNatsRequest,
+  GetRecentTierChangesNatsResponse,
+  GetMembersNearAdvancementNatsRequest,
+  GetMembersNearAdvancementNatsResponse,
 } from '@hotel/contracts/crm/nats';
 import {
   FindAllTransactionsByProgramRequest,
@@ -208,6 +273,10 @@ import {
   CustomerInteractionsResponseDto,
   CustomerAnalyticsDto,
   LoyaltyAnalyticsDto,
+  LoyaltyAnalyticsNatsResponseDto,
+  LoyaltyTierDataNatsResponseDto,
+  LoyaltyMemberDataNatsResponseDto,
+  PaginatedMembersNatsResponseDto,
   LoyaltyCampaignsListResponseDto,
   LoyaltyCampaignStatsDto,
   PointsExpirationStatsDto,
@@ -233,7 +302,16 @@ import {
 } from './dto/crm-response.dto';
 
 // Import analytics DTOs
-import { CustomerAnalyticsResponseDto } from './dto/customer-analytics-response.dto';
+import { CustomerAnalyticsResponseDto, SingleCustomerAnalyticsDto } from './dto/customer-analytics-response.dto';
+
+// Import customer preferences DTOs
+import {
+  CustomerPreferenceDto,
+  PreferenceSuggestionDto,
+  ApplyPreferencesResponseDto,
+  PreferencesListResponseDto,
+  CustomerInteractionDto,
+} from './dto/customer-preferences-response.dto';
 
 // Import tier analytics DTOs
 import {
@@ -1211,20 +1289,20 @@ export class CrmController implements OnModuleInit {
 
     // Award initial points if specified
     if (enrollDto.initialPoints && enrollDto.initialPoints > 0) {
-      const pointsDto: CreateLoyaltyTransactionDto = {
+      const pointsNatsRequest: CreateLoyaltyTransactionNatsRequest = {
         tenantId,
         memberId: loyaltyMember.id,
-        transactionType: 'EARN_POINTS',
-        pointsEarned: enrollDto.initialPoints,
+        transactionType: 'EARN_POINTS' as any,
+        pointsChanged: enrollDto.initialPoints,
         description: 'Welcome bonus points',
-        transactionDate: new Date(),
+        transactionDate: new Date().toISOString(),
       };
 
       try {
         await firstValueFrom(
-          this.client.send<NatsResponse<void>, CreateLoyaltyTransactionDto>(
+          this.client.send<CreateLoyaltyTransactionNatsResponse, CreateLoyaltyTransactionNatsRequest>(
             'crm.loyalty_transaction.create',
-            pointsDto,
+            pointsNatsRequest,
           ),
         );
       } catch (pointsError) {
@@ -1528,40 +1606,72 @@ export class CrmController implements OnModuleInit {
     if (createDto.tenantId !== tenantId) {
       throw new BadRequestException('Tenant ID mismatch in API Gateway for loyalty transaction creation.');
     }
-    // Ensure all required fields for the NATS payload are present in createDto as per crm-service handler
+
+    // Map DTO to contract request type
+    // Calculate pointsChanged based on transaction type
+    let pointsChanged = 0;
+    if (createDto.transactionType === 'EARN_POINTS') {
+      pointsChanged = createDto.pointsEarned || 0;
+    } else if (createDto.transactionType === 'REDEEM_POINTS') {
+      pointsChanged = -(createDto.pointsRedeemed || 0);
+    } else {
+      pointsChanged = createDto.pointsEarned || 0;
+    }
+
+    const natsRequest: CreateLoyaltyTransactionNatsRequest = {
+      tenantId: createDto.tenantId,
+      memberId: createDto.memberId,
+      transactionType: createDto.transactionType as any,
+      pointsChanged,
+      transactionDate: createDto.transactionDate instanceof Date
+        ? createDto.transactionDate.toISOString()
+        : String(createDto.transactionDate),
+      description: createDto.description,
+      relatedInteractionId: createDto.relatedEntityId,
+      pointsExpirationDate: createDto.expirationDate instanceof Date
+        ? createDto.expirationDate.toISOString()
+        : (createDto.expirationDate ? String(createDto.expirationDate) : undefined),
+    };
+
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyTransactionNatsResponse>, CreateLoyaltyTransactionDto>(
+      this.client.send<CreateLoyaltyTransactionNatsResponse, CreateLoyaltyTransactionNatsRequest>(
         'crm.loyalty_transaction.create',
-        createDto,
+        natsRequest,
       ),
     );
     return handleNatsResponse(result, 'Error creating loyalty transaction', HttpStatus.BAD_REQUEST);
   }
 
   @Get('loyalty-transactions')
-  @Permissions('crm.loyalty_transaction.list_all_for_tenant') // More specific permission
+  @Permissions('crm.loyalty_transaction.list_all_for_tenant')
   @ApiOperation({ summary: 'List all loyalty transactions for the tenant' })
   @ApiQuery({
     name: 'type',
     required: false,
-    description: 'Filter by transaction type (e.g., EARN_POINTS, REDEEM_POINTS)',
-    type: String,
-  }) // Assuming type is string here, adjust if enum object used
+    description: 'Filter by transaction type',
+    enum: ['EARN_POINTS', 'REDEEM_POINTS', 'ADJUSTMENT_ADD', 'ADJUSTMENT_DEDUCT', 'EXPIRE_POINTS', 'TIER_UPGRADE', 'TIER_DOWNGRADE', 'JOIN_PROGRAM'],
+  })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
   @ApiResponse({ status: 200, description: 'List of loyalty transactions for the tenant.' })
   async findAllLoyaltyTransactionsForTenant(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Query() query: ListLoyaltyTransactionsQueryDto,
-  ): Promise<LoyaltyTransactionsListResponseDto> {
+    @Query('type') type?: string,
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+  ) {
+    const request: FindAllTransactionsByTenantNatsRequest = {
+      tenantId,
+      type: type ? (type as any) : undefined,
+      page,
+      limit,
+    };
+
     const result = await firstValueFrom(
-      this.client.send<
-        NatsResponse<LoyaltyTransactionsListResponseDto>,
-        { tenantId: string } & ListLoyaltyTransactionsQueryDto
-      >('crm.loyalty_transaction.findAllByTenant', {
-        tenantId,
-        ...query,
-      }),
+      this.client.send<FindAllTransactionsByTenantNatsResponse, FindAllTransactionsByTenantNatsRequest>(
+        'crm.loyalty_transaction.findAllByTenant',
+        request,
+      ),
     );
     return handleNatsResponse(result, 'Error getting loyalty transactions list', HttpStatus.BAD_REQUEST);
   }
@@ -1576,10 +1686,12 @@ export class CrmController implements OnModuleInit {
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('transactionId', ParseUUIDPipe) transactionId: string,
   ): Promise<LoyaltyTransactionNatsResponse> {
+    const request: FindOneTransactionNatsRequest = { tenantId, transactionId };
+
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyTransactionNatsResponse>, { tenantId: string; transactionId: string }>(
+      this.client.send<FindOneTransactionNatsResponse, FindOneTransactionNatsRequest>(
         'crm.loyalty_transaction.findOneById',
-        { tenantId, transactionId },
+        request,
       ),
     );
     return handleNatsResponse(result, 'Loyalty transaction not found', HttpStatus.NOT_FOUND);
@@ -1588,7 +1700,7 @@ export class CrmController implements OnModuleInit {
   // Route to get transactions for a specific loyalty member (customer)
   // Path: /crm/tenants/:tenantId/customers/:customerId/loyalty-transactions
   @Get('customers/:customerId/loyalty-transactions')
-  @Permissions('crm.loyalty_transaction.list_for_member') // Or crm.customer.read_loyalty_transactions
+  @Permissions('crm.loyalty_transaction.list_for_member')
   @ApiOperation({ summary: 'List all loyalty transactions for a specific customer (loyalty member)' })
   @ApiParam({ name: 'customerId', description: 'Customer ID (who is the loyalty member)', type: String })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
@@ -1601,12 +1713,18 @@ export class CrmController implements OnModuleInit {
     @Query('page') page?: number,
     @Query('limit') limit?: number,
   ) {
-    // Use the new NATS pattern that finds loyalty member by customerId
+    const request: FindAllTransactionsByCustomerNatsRequest = {
+      tenantId,
+      customerId,
+      page,
+      limit,
+    };
+
     const result = await firstValueFrom(
-      this.client.send<
-        NatsResponse<LoyaltyTransactionsListResponseDto>,
-        { tenantId: string; customerId: string; page?: number; limit?: number }
-      >('crm.loyalty_transaction.findAllByCustomer', { tenantId, customerId, page, limit }),
+      this.client.send<FindAllTransactionsByCustomerNatsResponse, FindAllTransactionsByCustomerNatsRequest>(
+        'crm.loyalty_transaction.findAllByCustomer',
+        request,
+      ),
     );
     return handleNatsResponse(
       result,
@@ -1636,15 +1754,15 @@ export class CrmController implements OnModuleInit {
     const request: FindAllByProgramNatsRequest = {
       tenantId,
       programId,
-      type: type ? (type as any) : undefined, // Type assertion only if type is provided
+      type: type ? (type as any) : undefined,
       page,
       limit
     };
     const result = await firstValueFrom(
-      this.client.send<
-        NatsResponse<ListLoyaltyTransactionsNatsResponse>,
-        FindAllByProgramNatsRequest
-      >('crm.loyalty_transaction.findAllByProgram', request),
+      this.client.send<FindAllByProgramNatsResponse, FindAllByProgramNatsRequest>(
+        'crm.loyalty_transaction.findAllByProgram',
+        request,
+      ),
     );
     return handleNatsResponse(
       result,
@@ -2174,52 +2292,153 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting customer interactions', HttpStatus.BAD_REQUEST);
   }
 
-  // === ANALYTICS ENDPOINTS ===
+  // === CUSTOMER PREFERENCES ENDPOINTS ===
 
-  @Get('customer-analytics')
-  @HttpCode(HttpStatus.OK)
-  @Permissions('crm.analytics.read_customer_analytics')
-  @ApiOperation({ summary: 'Get comprehensive customer analytics' })
-  @ApiQuery({
-    name: 'startDate',
-    required: false,
-    description: 'Start date (YYYY-MM-DD)',
+  @Get('customers/:customerId/preferences')
+  @Permissions('crm.customer_preference.list')
+  @ApiOperation({
+    summary: 'Get all customer preferences',
+    description: 'Retrieve all preferences for a specific customer',
   })
-  @ApiQuery({
-    name: 'endDate',
-    required: false,
-    description: 'End date (YYYY-MM-DD)',
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Optional hotel ID to filter preferences' })
+  @ApiResponse({
+    status: 200,
+    description: 'Customer preferences retrieved successfully.',
+    type: PreferencesListResponseDto,
   })
-  @ApiQuery({
-    name: 'segment',
-    required: false,
-    enum: ['vip', 'frequent', 'corporate', 'leisure', 'all'],
-    description: 'Customer segment filter',
+  @ApiResponse({ status: 400, description: 'Bad Request - Invalid parameters' })
+  @ApiResponse({ status: 404, description: 'Customer not found' })
+  async getCustomerPreferences(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Query('hotelId') hotelId?: string,
+  ): Promise<CustomerPreferenceDto[]> {
+    const result = await firstValueFrom(
+      this.client.send<NatsResponse<CustomerPreferenceDto[]>, GetCustomerPreferencesNatsRequest>(
+        'customer_preferences.find_by_customer',
+        {
+          customerId,
+          tenantId,
+          hotelId,
+        },
+      ),
+    );
+    return handleNatsResponse(result, 'Error getting customer preferences', HttpStatus.BAD_REQUEST);
+  }
+
+  @Get('customers/:customerId/preferences/:type')
+  @Permissions('crm.customer_preference.read')
+  @ApiOperation({
+    summary: 'Get customer preferences by type',
+    description: 'Retrieve preferences of a specific type for a customer',
+  })
+  @ApiParam({ name: 'type', description: 'Preference type (e.g., ROOM_TYPE, BED_TYPE)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Optional hotel ID to filter preferences' })
+  @ApiResponse({
+    status: 200,
+    description: 'Customer preferences of specified type retrieved successfully.',
+    type: [CustomerPreferenceDto],
+  })
+  @ApiResponse({ status: 400, description: 'Bad Request - Invalid parameters' })
+  @ApiResponse({ status: 404, description: 'Customer or preference type not found' })
+  async getCustomerPreferencesByType(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Param('type') preferenceType: string,
+    @Query('hotelId') hotelId?: string,
+  ): Promise<CustomerPreferenceDto[]> {
+    const result = await firstValueFrom(
+      this.client.send<NatsResponse<CustomerPreferenceDto[]>, GetCustomerPreferencesByTypeNatsRequest>(
+        'customer_preferences.find_by_type',
+        {
+          customerId,
+          tenantId,
+          preferenceType,
+          hotelId,
+        },
+      ),
+    );
+    return handleNatsResponse(result, 'Error getting customer preferences by type', HttpStatus.BAD_REQUEST);
+  }
+
+  @Post('customers/:customerId/preferences')
+  @HttpCode(HttpStatus.CREATED)
+  @Permissions('crm.customer_preference.create')
+  @ApiOperation({
+    summary: 'Save a customer preference',
+    description: 'Create or update a customer preference',
+  })
+  @ApiBody({
+    type: SaveCustomerPreferenceDto,
+    description: 'Preference data to save',
+  })
+  @ApiCreatedResponse({
+    description: 'Preference saved successfully.',
+    type: CustomerPreferenceDto,
+  })
+  @ApiResponse({ status: 400, description: 'Bad Request - Invalid preference data' })
+  async saveCustomerPreference(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Body() savePreferenceDto: SaveCustomerPreferenceDto,
+  ): Promise<CustomerPreferenceDto> {
+    const result = await firstValueFrom(
+      this.client.send<NatsResponse<CustomerPreferenceDto>, SaveCustomerPreferenceNatsRequest>(
+        'crm.guest.preferences.save',
+        {
+          tenantId,
+          hotelId: savePreferenceDto.hotelId,
+          customerId,
+          preferenceType: savePreferenceDto.preferenceType,
+          preferenceValue: savePreferenceDto.preferenceValue,
+          preferenceDescription: savePreferenceDto.preferenceDescription,
+          priority: savePreferenceDto.priority,
+          isActive: savePreferenceDto.isActive,
+          source: savePreferenceDto.source,
+          createdBy: savePreferenceDto.createdBy,
+        },
+      ),
+    );
+    return handleNatsResponse(result, 'Error saving customer preference', HttpStatus.BAD_REQUEST);
+  }
+
+  @Post('customers/:customerId/preferences/apply')
+  @Permissions('crm.customer_preference.apply')
+  @ApiOperation({
+    summary: 'Apply customer preferences to a request',
+    description:
+      'Get applicable preferences and suggestions for a specific request category (e.g., ROOM_PREFERENCE, DIETARY_REQUIREMENTS)',
   })
   @ApiResponse({
     status: 200,
-    description: 'Customer analytics retrieved successfully',
-    type: CustomerAnalyticsResponseDto,
+    description: 'Preferences applied successfully with suggestions.',
+    type: ApplyPreferencesResponseDto,
   })
-  async getCustomerAnalytics(
+  @ApiResponse({ status: 400, description: 'Bad Request - Invalid parameters' })
+  @ApiBody({
+    type: ApplyPreferencesToRequestDto,
+    description: 'Request with preference application criteria',
+  })
+  async applyPreferencesToRequest(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string,
-    @Query('segment') segment?: string,
-  ) {
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Body() applyDto: ApplyPreferencesToRequestDto,
+  ): Promise<ApplyPreferencesResponseDto> {
     const result = await firstValueFrom(
-      this.client.send<
-        NatsResponse<CustomerAnalyticsResponseDto>,
-        { tenantId: string; startDate?: string; endDate?: string; segment?: string }
-      >('crm.analytics.customer_analytics', {
-        tenantId,
-        startDate,
-        endDate,
-        segment,
-      }),
+      this.client.send<NatsResponse<ApplyPreferencesResponseDto>, ApplyPreferencesToRequestNatsRequest>(
+        'customer_preferences.apply_to_request',
+        {
+          customerId,
+          tenantId,
+          requestCategory: applyDto.requestCategory,
+          hotelId: applyDto.hotelId,
+        },
+      ),
     );
-    return handleNatsResponse(result, 'Error getting customer analytics', HttpStatus.BAD_REQUEST);
+    return handleNatsResponse(result, 'Error applying customer preferences', HttpStatus.BAD_REQUEST);
   }
+
+  // === ANALYTICS ENDPOINTS ===
 
   @Get('customer-analytics/export')
   @HttpCode(HttpStatus.OK)
@@ -2228,8 +2447,13 @@ export class CrmController implements OnModuleInit {
   @ApiQuery({
     name: 'format',
     required: true,
-    enum: ['csv', 'excel', 'pdf'],
+    enum: ['csv', 'xlsx', 'pdf', 'json'],
     description: 'Export file format',
+  })
+  @ApiQuery({
+    name: 'hotelId',
+    required: false,
+    description: 'Hotel ID filter',
   })
   @ApiQuery({
     name: 'startDate',
@@ -2255,7 +2479,7 @@ export class CrmController implements OnModuleInit {
   @ApiQuery({
     name: 'dateFormat',
     required: false,
-    enum: ['iso', 'display'],
+    enum: ['iso', 'us', 'eu', 'custom'],
     description: 'Date format in export file',
   })
   @ApiQuery({
@@ -2270,58 +2494,49 @@ export class CrmController implements OnModuleInit {
     type: Number,
     description: 'Maximum number of rows to export',
   })
-  @ApiProduces(
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  )
+  @ApiProduces('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
   @ApiProduces('text/csv')
   @ApiProduces('application/pdf')
+  @ApiProduces('application/json')
   @ApiResponse({
     status: 200,
-    description: 'Analytics data exported successfully',
+    description: 'Analytics file exported successfully - response body is binary file content',
+    schema: {
+      type: 'string',
+      format: 'binary',
+      description: 'Binary file content (CSV, XLSX, PDF, or JSON based on format parameter)',
+    },
   })
   async exportCustomerAnalytics(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Query('format') format: 'csv' | 'excel' | 'pdf',
+    @Query('format') format: ExportFormatEnum,
+    @Query('hotelId') hotelId?: string,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
     @Query('segment') segment?: string,
     @Query('preserveDecimals') preserveDecimals?: boolean,
-    @Query('dateFormat') dateFormat?: 'iso' | 'display',
+    @Query('dateFormat') dateFormat?: DateFormatEnum,
     @Query('includeCharts') includeCharts?: boolean,
     @Query('maxRows') maxRows?: number,
     @Res() res?: Response,
   ) {
     try {
       const result = await firstValueFrom(
-        this.client.send<
-          NatsResponse<{
-            buffer: string;
-            filename: string;
-            mimeType: string;
-            size: number;
-          }>,
+        this.client.send<ExportCustomerAnalyticsNatsResponse, ExportCustomerAnalyticsNatsRequest>(
+          'crm.analytics.export_customer_analytics',
           {
-            tenantId: string;
-            format: string;
-            startDate?: string;
-            endDate?: string;
-            segment?: string;
-            preserveDecimals?: boolean;
-            dateFormat?: string;
-            includeCharts?: boolean;
-            maxRows?: number;
-          }
-        >('crm.analytics.export_customer_analytics', {
-          tenantId,
-          format,
-          startDate,
-          endDate,
-          segment,
-          preserveDecimals: preserveDecimals ?? true,
-          dateFormat: dateFormat ?? 'iso',
-          includeCharts: includeCharts ?? false,
-          maxRows: maxRows ? parseInt(maxRows.toString()) : undefined,
-        }),
+            tenantId,
+            hotelId,
+            format,
+            startDate,
+            endDate,
+            segment,
+            preserveDecimals: preserveDecimals ?? true,
+            dateFormat: dateFormat ?? DateFormatEnum.ISO,
+            includeCharts: includeCharts ?? false,
+            maxRows: maxRows ? parseInt(maxRows.toString()) : undefined,
+          } as ExportCustomerAnalyticsNatsRequest,
+        ),
       );
 
       const response = handleNatsResponse(result, 'Error exporting customer analytics', HttpStatus.BAD_REQUEST);
@@ -2348,6 +2563,88 @@ export class CrmController implements OnModuleInit {
       this.logger.error('Export customer analytics failed:', error);
       throw new InternalServerErrorException(`Export failed: ${error.message}`);
     }
+  }
+
+  @Get('customer-analytics/:customerId')
+  @HttpCode(HttpStatus.OK)
+  @Permissions('crm.analytics.read_customer_analytics')
+  @ApiOperation({ summary: 'Get analytics for a specific customer' })
+  @ApiParam({
+    name: 'customerId',
+    description: 'Customer ID',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Customer analytics retrieved successfully',
+    type: SingleCustomerAnalyticsDto,
+  })
+  async getSingleCustomerAnalytics(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('customerId') customerId: string,
+  ) {
+    const result = await firstValueFrom(
+      this.client.send<GetCustomerAnalyticsNatsResponse, GetCustomerAnalyticsNatsRequest>(
+        'crm.analytics.customer_analytics',
+        {
+          tenantId,
+          customerId,
+        } as GetCustomerAnalyticsNatsRequest,
+      ),
+    );
+    return handleNatsResponse(result, 'Error getting customer analytics', HttpStatus.BAD_REQUEST);
+  }
+
+  @Get('customer-analytics')
+  @HttpCode(HttpStatus.OK)
+  @Permissions('crm.analytics.read_customer_analytics')
+  @ApiOperation({ summary: 'Get comprehensive customer analytics for tenant' })
+  @ApiQuery({
+    name: 'hotelId',
+    required: false,
+    description: 'Hotel ID filter',
+  })
+  @ApiQuery({
+    name: 'startDate',
+    required: false,
+    description: 'Start date (YYYY-MM-DD)',
+  })
+  @ApiQuery({
+    name: 'endDate',
+    required: false,
+    description: 'End date (YYYY-MM-DD)',
+  })
+  @ApiQuery({
+    name: 'segment',
+    required: false,
+    enum: ['vip', 'frequent', 'corporate', 'leisure', 'all'],
+    description: 'Customer segment filter',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Comprehensive customer analytics retrieved successfully',
+    type: CustomerAnalyticsResponseDto,
+  })
+  async getCustomerAnalytics(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('hotelId') hotelId?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('segment') segment?: string,
+  ) {
+    const result = await firstValueFrom(
+      this.client.send<GetCustomerAnalyticsNatsResponse, GetCustomerAnalyticsNatsRequest>(
+        'crm.analytics.customer_analytics',
+        {
+          tenantId,
+          hotelId,
+          startDate,
+          endDate,
+          segment,
+        } as GetCustomerAnalyticsNatsRequest,
+      ),
+    );
+    return handleNatsResponse(result, 'Error getting customer analytics', HttpStatus.BAD_REQUEST);
   }
 
   // === LOYALTY CAMPAIGN ENDPOINTS ===
@@ -2617,14 +2914,31 @@ export class CrmController implements OnModuleInit {
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('campaignId', ParseUUIDPipe) campaignId: string,
     @Param('action') action: 'start' | 'pause' | 'stop',
+    @Req() request: any,
   ) {
+    // Extract userId from JWT token in request
+    const userId = request.user?.sub || request.user?.id || request.user?.userId;
+
+    // Map action to CampaignStatus enum (start → ACTIVE, pause → PAUSED, stop → CANCELLED)
+    const statusMap: Record<string, CampaignStatus> = {
+      start: CampaignStatus.ACTIVE,
+      pause: CampaignStatus.PAUSED,
+      stop: CampaignStatus.CANCELLED,
+    };
+    const status = statusMap[action];
+
+    if (!status) {
+      throw new BadRequestException(`Invalid action: ${action}. Must be one of: start, pause, stop`);
+    }
+
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyCampaignDto>, { tenantId: string; campaignId: string; action: string }>(
+      this.client.send<ManageCampaignStatusNatsResponse, ManageCampaignStatusNatsRequest>(
         'crm.loyalty.campaigns.manage_status',
         {
           tenantId,
           campaignId,
-          action,
+          status,
+          userId,
         },
       ),
     );
@@ -2634,13 +2948,13 @@ export class CrmController implements OnModuleInit {
   @Get('loyalty-analytics')
   @Permissions('crm.loyalty.read_analytics')
   @ApiOperation({ summary: 'Get loyalty program analytics' })
-  @ApiQuery({ name: 'startDate', required: false })
-  @ApiQuery({ name: 'endDate', required: false })
-  @ApiQuery({ name: 'programId', required: false })
+  @ApiQuery({ name: 'startDate', required: false, description: 'Start date for analytics (ISO format)' })
+  @ApiQuery({ name: 'endDate', required: false, description: 'End date for analytics (ISO format)' })
+  @ApiQuery({ name: 'programId', required: false, description: 'Loyalty program ID (optional)' })
   @ApiResponse({
     status: 200,
     description: 'Loyalty analytics retrieved successfully',
-    type: LoyaltyAnalyticsDto,
+    type: LoyaltyAnalyticsNatsResponseDto,
   })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
@@ -2652,8 +2966,8 @@ export class CrmController implements OnModuleInit {
   ) {
     const result = await firstValueFrom(
       this.client.send<
-        NatsResponse<LoyaltyAnalyticsDto>,
-        { tenantId: string; startDate?: string; endDate?: string; programId?: string }
+        GetLoyaltyAnalyticsNatsResponse,
+        GetLoyaltyAnalyticsNatsRequest
       >('crm.loyalty.analytics', {
         tenantId,
         startDate,
@@ -2850,7 +3164,10 @@ export class CrmGuestController implements OnModuleInit {
     }
 
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<GuestPreferencesDto>, { tenantId: string; hotelId?: string; email: string }>(
+      this.client.send<
+        FindGuestPreferencesNatsResponse,
+        FindGuestPreferencesNatsRequest
+      >(
         'crm.guest.preferences.find',
         {
           tenantId,
@@ -2866,13 +3183,16 @@ export class CrmGuestController implements OnModuleInit {
   @Permissions('crm.guest.create_preferences')
   @ApiOperation({ summary: 'Create or update guest preferences' })
   @ApiResponse({ status: 201, description: 'Guest preferences saved successfully' })
-  async saveGuestPreferences(@Body() preferencesData: SaveGuestPreferencesDto): Promise<GuestPreferencesDto> {
+  async saveGuestPreferences(@Body() preferencesData: SaveGuestPreferencesNatsRequest) {
     if (!preferencesData.tenantId || !preferencesData.email) {
       throw new BadRequestException('tenantId and email are required');
     }
 
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<GuestPreferencesDto>, SaveGuestPreferencesDto>(
+      this.client.send<
+        SaveGuestPreferencesNatsResponse,
+        SaveGuestPreferencesNatsRequest
+      >(
         'crm.guest.preferences.save',
         preferencesData,
       ),
