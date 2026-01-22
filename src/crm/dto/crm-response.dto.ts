@@ -1327,7 +1327,7 @@ export class FeedbackStatsDto {
   // topCategories?: any[];
 }
 
-export class FeedbackDto {
+export class CustomerFeedbackDto {
   @ApiProperty({ description: 'Feedback ID' })
   id: string;
 
@@ -1366,8 +1366,8 @@ export class FeedbackDto {
 }
 
 export class FeedbackListResponseDto {
-  @ApiProperty({ description: 'List of feedback', type: [FeedbackDto] })
-  data: FeedbackDto[];
+  @ApiProperty({ description: 'List of feedback', type: [CustomerFeedbackDto] })
+  data: CustomerFeedbackDto[];
 
   @ApiProperty({ description: 'Total number of feedback items' })
   total: number;
@@ -2082,6 +2082,20 @@ export class PointsExpirationStatsDto {
 
   @ApiPropertyOptional({ description: 'Historical expiration trends' })
   historicalTrends?: any[];
+}
+
+export class ExpirationScheduleItemDto {
+  @ApiProperty({ description: 'Period identifier (e.g., "30 days", "60 days")' })
+  period: string;
+
+  @ApiProperty({ description: 'Total points expiring in this period' })
+  points: number;
+
+  @ApiProperty({ description: 'Number of members affected in this period' })
+  members: number;
+
+  @ApiProperty({ description: 'Monetary value of expiring points' })
+  value: number;
 }
 
 export class NotificationDetailsDto {

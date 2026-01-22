@@ -56,33 +56,55 @@ export class GetRatesResponseDto {
   roomTypes: RoomRateResponseDto[];
 }
 
-export class CalculatedRateResponseDto extends PricingBaseResponseDto {
-  @ApiProperty({ description: 'Calculated rate data' })
-  data: {
-    roomTypeId: string;
-    baseRate: number;
-    totalRate: number;
+export class CalculatedRateResponseDto {
+  @ApiProperty({ description: 'Tenant ID' })
+  tenantId: string;
+
+  @ApiProperty({ description: 'Hotel ID' })
+  hotelId: string;
+
+  @ApiProperty({ description: 'Room type ID' })
+  roomTypeId: string;
+
+  @ApiProperty({ description: 'Check-in date' })
+  checkIn: string;
+
+  @ApiProperty({ description: 'Check-out date' })
+  checkOut: string;
+
+  @ApiProperty({ description: 'Number of guests' })
+  guests: number;
+
+  @ApiProperty({ description: 'Number of nights (for overnight bookings)' })
+  nights: number;
+
+  @ApiProperty({ description: 'Number of units (nights for overnight, hours for hourly)' })
+  units: number;
+
+  @ApiProperty({ description: 'Base rate per night/hour' })
+  baseRate: number | string;
+
+  @ApiProperty({ description: 'Final calculated rate' })
+  calculatedRate: number;
+
+  @ApiProperty({ description: 'Currency code' })
+  currency: string;
+
+  @ApiProperty({ description: 'Rate breakdown details' })
+  breakdown: {
+    baseAmount: number | string;
+    seasonalAdjustment: number;
+    occupancyAdjustment: number;
+    lengthOfStayDiscount: number;
+    promotionDiscount: number;
+    yieldAdjustment: number;
+    advanceBookingDiscount: number;
+    lastMinuteDiscount: number;
     taxes: number;
-    fees: number;
-    discounts: Array<{
-      type: string;
-      amount: number;
-      description: string;
-    }>;
-    breakdown: {
-      roomRate: number;
-      serviceFees: number;
-      taxes: Array<{
-        name: string;
-        rate: number;
-        amount: number;
-      }>;
-    };
-    currency: string;
-    checkIn: string;
-    checkOut: string;
-    nights: number;
   };
+
+  @ApiProperty({ description: 'Adjustment details', isArray: true })
+  adjustmentDetails: string[];
 }
 
 export class UpdateRateResponseDto extends PricingBaseResponseDto {

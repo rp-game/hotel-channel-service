@@ -173,7 +173,7 @@ export class GuestServicesController {
   @ApiBody({ type: CreateAmenityRequestDto })
   async createAmenityRequest(@Body() createDto: CreateAmenityRequestDto): Promise<AmenityRequestDto> {
     this.logger.log(`Creating amenity request for tenant: ${createDto.tenantId}`);
-    const response = await firstValueFrom(this.guestServicesService.createAmenityRequest(createDto));
+    const response = await firstValueFrom(this.guestServicesService.createAmenityRequest(createDto as any));
     return handleNatsResponse(response, 'Failed to create amenity request', HttpStatus.BAD_REQUEST) as any;
   }
 
@@ -189,7 +189,7 @@ export class GuestServicesController {
     @Body() updateDto: UpdateAmenityRequestDto,
   ): Promise<AmenityRequestDto> {
     this.logger.log(`Updating amenity request ${id} for tenant: ${tenantId}`);
-    const response = await firstValueFrom(this.guestServicesService.updateAmenityRequest(id, tenantId, hotelId, updateDto));
+    const response = await firstValueFrom(this.guestServicesService.updateAmenityRequest(id, tenantId, hotelId, updateDto as any));
     return handleNatsResponse(response, 'Failed to update amenity request', HttpStatus.BAD_REQUEST) as any;
   }
 

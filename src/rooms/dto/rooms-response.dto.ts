@@ -8,62 +8,150 @@ export class RoomsBaseResponseDto {
   message: string;
 }
 
+// Timeline Block DTO
+export class TimelineBlockDto {
+  @ApiProperty({ description: 'Block ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Block type', enum: ['booking', 'maintenance', 'cleaning', 'block'] })
+  type: 'booking' | 'maintenance' | 'cleaning' | 'block';
+
+  @ApiProperty({ description: 'Start time (ISO datetime string)' })
+  startTime: string;
+
+  @ApiProperty({ description: 'End time (ISO datetime string)' })
+  endTime: string;
+
+  @ApiProperty({ description: 'Block title' })
+  title: string;
+
+  @ApiPropertyOptional({ description: 'Block description' })
+  description?: string;
+
+  @ApiPropertyOptional({ description: 'Guest name (for bookings)' })
+  guestName?: string;
+
+  @ApiPropertyOptional({ description: 'Booking ID (for bookings)' })
+  bookingId?: string;
+}
+
+// Room Timeline Item DTO
+export class RoomTimelineItemDto {
+  @ApiProperty({ description: 'Room ID' })
+  roomId: string;
+
+  @ApiProperty({ description: 'Room number' })
+  roomNumber: string;
+
+  @ApiProperty({ description: 'Floor number' })
+  floor: number;
+
+  @ApiProperty({ description: 'Room type (string or object)' })
+  roomType: string;
+
+  @ApiPropertyOptional({ description: 'Room type ID' })
+  roomTypeId?: string;
+
+  @ApiProperty({ description: 'Room status', enum: ['AVAILABLE', 'OCCUPIED', 'CLEANING', 'MAINTENANCE', 'OUT_OF_ORDER'] })
+  status: 'AVAILABLE' | 'OCCUPIED' | 'CLEANING' | 'MAINTENANCE' | 'OUT_OF_ORDER';
+
+  @ApiProperty({ description: 'Time blocks for this room', type: [TimelineBlockDto] })
+  timeBlocks: TimelineBlockDto[];
+
+  @ApiProperty({ description: 'Cleaning time in minutes' })
+  cleaningTime: number;
+
+  @ApiProperty({ description: 'Last cleaned timestamp (ISO datetime or null)', nullable: true })
+  lastCleaned: string | null;
+
+  @ApiProperty({ description: 'Next maintenance timestamp (ISO datetime or null)', nullable: true })
+  nextMaintenance: string | null;
+
+  @ApiProperty({ description: 'Additional notes', nullable: true })
+  notes: string | null;
+}
+
+// Booking Timeline Item DTO
+export class BookingTimelineItemDto {
+  @ApiProperty({ description: 'Booking ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Booking code' })
+  bookingCode: string;
+
+  @ApiProperty({ description: 'Guest name' })
+  guestName: string;
+
+  @ApiPropertyOptional({ description: 'Guest email' })
+  guestEmail?: string;
+
+  @ApiProperty({ description: 'Room ID' })
+  roomId: string;
+
+  @ApiProperty({ description: 'Room number' })
+  roomNumber: string;
+
+  @ApiProperty({ description: 'Check-in time (ISO datetime string)' })
+  checkIn: string;
+
+  @ApiProperty({ description: 'Check-out time (ISO datetime string)' })
+  checkOut: string;
+
+  @ApiProperty({ description: 'Booking status', enum: ['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED'] })
+  status: 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED';
+
+  @ApiProperty({ description: 'Number of adults' })
+  adultCount: number;
+
+  @ApiProperty({ description: 'Number of children' })
+  childCount: number;
+
+  @ApiPropertyOptional({ description: 'Special requests' })
+  specialRequests?: string;
+
+  @ApiProperty({ description: 'Total amount' })
+  totalAmount: number;
+}
+
+// Maintenance Event DTO
+export class MaintenanceEventDto {
+  @ApiProperty({ description: 'Maintenance event ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Room ID' })
+  roomId: string;
+
+  @ApiProperty({ description: 'Maintenance type', enum: ['ROUTINE', 'REPAIR', 'DEEP_CLEAN', 'INSPECTION'] })
+  type: 'ROUTINE' | 'REPAIR' | 'DEEP_CLEAN' | 'INSPECTION';
+
+  @ApiProperty({ description: 'Scheduled date (ISO datetime string)' })
+  scheduledDate: string;
+
+  @ApiProperty({ description: 'Estimated duration in minutes' })
+  estimatedDuration: number;
+
+  @ApiProperty({ description: 'Maintenance description' })
+  description: string;
+
+  @ApiProperty({ description: 'Priority level', enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] })
+  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+
+  @ApiProperty({ description: 'Maintenance status', enum: ['SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] })
+  status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+
+  @ApiPropertyOptional({ description: 'Assigned technician ID' })
+  assignedTechnician?: string;
+}
+
 export class RoomTimelineDto {
-  @ApiProperty({ description: 'Array of room timeline items' })
-  rooms: Array<{
-    roomId: string;
-    roomNumber: string;
-    floor: number;
-    // OLD STRUCTURE: roomType as string (not object)
-    roomType: string;
-    status: 'AVAILABLE' | 'OCCUPIED' | 'CLEANING' | 'MAINTENANCE' | 'OUT_OF_ORDER';
-    // OLD STRUCTURE: timeBlocks instead of events
-    timeBlocks: Array<{
-      id: string;
-      type: 'booking' | 'maintenance' | 'cleaning' | 'block';
-      startTime: string;      // ISO datetime string
-      endTime: string;        // ISO datetime string
-      title: string;
-      description?: string;
-      guestName?: string;
-      bookingId?: string;
-    }>;
-    // OLD STRUCTURE: Additional fields that were in the old structure
-    cleaningTime: number;
-    lastCleaned: string | null;
-    nextMaintenance: string | null;
-    notes: string | null;
-  }>;
+  @ApiProperty({ description: 'Array of room timeline items', type: [RoomTimelineItemDto] })
+  rooms: RoomTimelineItemDto[];
 
-  @ApiProperty({ description: 'Array of booking timeline items' })
-  bookings: Array<{
-    id: string;
-    bookingCode: string;
-    guestName: string;
-    guestEmail?: string;
-    roomId: string;
-    roomNumber: string;
-    checkIn: string;        // ISO datetime string
-    checkOut: string;       // ISO datetime string
-    status: 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED';
-    adultCount: number;
-    childCount: number;
-    specialRequests?: string;
-    totalAmount: number;
-  }>;
+  @ApiProperty({ description: 'Array of booking timeline items', type: [BookingTimelineItemDto] })
+  bookings: BookingTimelineItemDto[];
 
-  @ApiProperty({ description: 'Array of maintenance events' })
-  maintenanceEvents: Array<{
-    id: string;
-    roomId: string;
-    type: 'ROUTINE' | 'REPAIR' | 'DEEP_CLEAN' | 'INSPECTION';
-    scheduledDate: string;  // ISO datetime string
-    estimatedDuration: number; // Minutes
-    description: string;
-    priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
-    status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
-    assignedTechnician?: string;
-  }>;
+  @ApiProperty({ description: 'Array of maintenance events', type: [MaintenanceEventDto] })
+  maintenanceEvents: MaintenanceEventDto[];
 
   @ApiProperty({ description: 'Date range for the timeline view' })
   dateRange: {
@@ -632,6 +720,19 @@ export class UpdateHotelTimelineSettingsResponseDto extends HotelTimelineSetting
   // This is the UNWRAPPED response format
 }
 
+/**
+ * Update Room Settings Request DTO (matches NATS contract UpdateRoomSettingsRequest)
+ * Request body for POST /api/rooms/settings
+ * Accepts nested TimelinePreferences structure to match actual implementation
+ */
+export class UpdateRoomSettingsDto {
+  @ApiProperty({ description: 'Hotel ID', format: 'uuid' })
+  hotelId: string;
+
+  @ApiProperty({ type: TimelinePreferencesDto, description: 'Timeline preferences configuration' })
+  settings: TimelinePreferencesDto;
+}
+
 export class RoomConflictDto {
   @ApiProperty({ description: 'Conflict type', enum: ['booking', 'maintenance', 'cleaning', 'block'] })
   type: 'booking' | 'maintenance' | 'cleaning' | 'block';
@@ -778,7 +879,7 @@ export class UnassignedBookingItemDto {
  * Hotel Operation Settings DTO
  * Contains operational configuration for a hotel
  */
-export class HotelOperationSettingsDto {
+export class HotelOperationSettingsResponseDto {
   @ApiProperty({ description: 'Hotel ID', format: 'uuid' })
   hotelId: string;
 

@@ -240,6 +240,16 @@ import {
   GetRecentTierChangesNatsResponse,
   GetMembersNearAdvancementNatsRequest,
   GetMembersNearAdvancementNatsResponse,
+  // Feedback Request/Response Types
+  FindAllFeedbackNatsRequest,
+  FindAllFeedbackNatsResponse,
+  FindOneFeedbackNatsRequest,
+  FindOneFeedbackNatsResponse,
+  RespondToFeedbackNatsRequest,
+  RespondToFeedbackNatsResponse,
+  GetFeedbackStatsNatsRequest,
+  GetFeedbackStatsNatsResponse,
+  FeedbackStatus,
 } from '@hotel/contracts/crm/nats';
 import {
   FindAllTransactionsByProgramRequest,
@@ -265,6 +275,7 @@ import {
   AutomationRulesListResponseDto,
   FeedbackStatsDto,
   FeedbackListResponseDto,
+  CustomerFeedbackDto,
   NPSResponsesListResponseDto,
   CustomerSegmentationStatsDto,
   CustomerSegmentsListResponseDto,
@@ -384,11 +395,11 @@ export class CrmController implements OnModuleInit {
   @Get('customers/stats')
   @Permissions('crm.customer.read_stats')
   @ApiOperation({ summary: 'Get customer statistics for the tenant' })
-  @ApiResponse({ status: 200, description: 'Customer statistics.' })
+  @ApiResponse({ status: 200, description: 'Customer statistics.', type: CustomerStatsDto })
   async getCustomerStats(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query() query: CustomerStatsQueryDto,
-  ): Promise<CustomerStatsData> {
+  ): Promise<CustomerStatsDto> {
     const result = await firstValueFrom(
       this.client.send<
         NatsResponse<CustomerStatsData>,
@@ -1979,11 +1990,21 @@ export class CrmController implements OnModuleInit {
     description: 'Feedback statistics retrieved successfully',
     type: FeedbackStatsDto,
   })
-  async getFeedbackStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
+  async getFeedbackStats(@Param('tenantId', ParseUUIDPipe) tenantId: string): Promise<FeedbackStatsDto> {
+    const request: GetFeedbackStatsNatsRequest = { tenantId };
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<FeedbackStatsDto>, { tenantId: string }>('crm.feedback.stats', { tenantId }),
+      this.client.send<GetFeedbackStatsNatsResponse, GetFeedbackStatsNatsRequest>(
+        'crm.feedback.stats',
+        request,
+      ),
     );
-    return handleNatsResponse(result, 'Error getting feedback statistics', HttpStatus.BAD_REQUEST);
+
+    if (!result.success || !result.data) {
+      handleNatsResponse(result, 'Error getting feedback statistics', HttpStatus.BAD_REQUEST);
+    }
+
+    // Transform NATS response to REST response
+    return result.data!;
   }
 
   @Get('feedback')
@@ -2006,28 +2027,53 @@ export class CrmController implements OnModuleInit {
     @Query('priority') priority?: string,
     @Query('createdFrom') createdFrom?: string,
     @Query('createdTo') createdTo?: string,
-  ) {
+  ): Promise<FeedbackListResponseDto> {
+    const request: FindAllFeedbackNatsRequest = {
+      tenantId,
+      status,
+      category,
+      priority,
+      createdFrom,
+      createdTo,
+    };
+
     const result = await firstValueFrom(
-      this.client.send<
-        NatsResponse<FeedbackListResponseDto>,
-        {
-          tenantId: string;
-          status?: string;
-          category?: string;
-          priority?: string;
-          createdFrom?: string;
-          createdTo?: string;
-        }
-      >('crm.feedback.findAll', {
-        tenantId,
-        status,
-        category,
-        priority,
-        createdFrom,
-        createdTo,
-      }),
+      this.client.send<FindAllFeedbackNatsResponse, FindAllFeedbackNatsRequest>(
+        'crm.feedback.findAll',
+        request,
+      ),
     );
-    return handleNatsResponse(result, 'Error getting feedback list', HttpStatus.BAD_REQUEST);
+
+    if (!result.success || !result.data) {
+      handleNatsResponse(result, 'Error getting feedback list', HttpStatus.BAD_REQUEST);
+    }
+
+    // Transform NATS response to REST response
+    const createdAtString = (item: any) => typeof item.createdAt === 'string' ? item.createdAt : item.createdAt.toISOString?.() ?? new Date().toISOString();
+
+    const data = result.data!;
+    const transformed: FeedbackListResponseDto = {
+      data: (data.data || []).map((item) => {
+        const createdAtVal = createdAtString(item);
+        return {
+          id: item.id,
+          tenantId: item.tenantId,
+          customerId: item.customerId,
+          rating: item.rating || 0,
+          comment: item.comment,
+          category: item.category,
+          feedbackDate: createdAtVal,
+          createdAt: createdAtVal,
+          response: item.resolutionNotes,
+          respondedBy: item.assignedTo,
+        };
+      }),
+      total: data.total,
+      page: data.page,
+      limit: data.limit,
+    };
+
+    return transformed;
   }
 
   @Patch('feedback/:feedbackId/respond')
@@ -2043,17 +2089,27 @@ export class CrmController implements OnModuleInit {
     @Param('feedbackId', ParseUUIDPipe) feedbackId: string,
     @Body() responseDto: RespondToFeedbackDto,
   ): Promise<RespondToFeedbackDto> {
+    const request: RespondToFeedbackNatsRequest = {
+      tenantId,
+      feedbackId,
+      status: FeedbackStatus.IN_PROGRESS,
+      resolutionNotes: responseDto.response,
+      assignedTo: responseDto.respondedBy,
+    };
+
     const result = await firstValueFrom(
-      this.client.send<
-        NatsResponse<RespondToFeedbackDto>,
-        { tenantId: string; feedbackId: string } & RespondToFeedbackDto
-      >('crm.feedback.respond', {
-        tenantId,
-        feedbackId,
-        ...responseDto,
-      }),
+      this.client.send<RespondToFeedbackNatsResponse, RespondToFeedbackNatsRequest>(
+        'crm.feedback.respond',
+        request,
+      ),
     );
-    return handleNatsResponse(result, 'Error responding to feedback', HttpStatus.BAD_REQUEST);
+
+    if (!result.success) {
+      handleNatsResponse(result, 'Error responding to feedback', HttpStatus.BAD_REQUEST);
+    }
+
+    // Return the response DTO that was provided
+    return responseDto;
   }
 
   @Get('nps-responses')
@@ -2954,7 +3010,7 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({
     status: 200,
     description: 'Loyalty analytics retrieved successfully',
-    type: LoyaltyAnalyticsNatsResponseDto,
+    type: LoyaltyAnalyticsDto,
   })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })

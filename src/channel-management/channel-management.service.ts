@@ -213,7 +213,34 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to get providers', HttpStatus.INTERNAL_SERVER_ERROR) as any;
+    const providers = handleNatsResponse(response, 'Failed to get providers', HttpStatus.INTERNAL_SERVER_ERROR);
+
+    // Transform contracts ChannelProvider to DTO
+    return providers.map(provider => this.contractToDto(provider));
+  }
+
+  /**
+   * Transform contracts ChannelProvider to ChannelProviderDto
+   */
+  private contractToDto(contract: any): ChannelProviderDto {
+    const dto = new ChannelProviderDto();
+    dto.id = contract.id;
+    dto.tenantId = contract.tenantId;
+    dto.hotelId = contract.hotelId;
+    dto.chainId = contract.chainId;
+    dto.providerType = contract.providerType;
+    dto.name = contract.name;
+    dto.description = contract.description;
+    dto.configuration = contract.configuration;
+    dto.credentials = contract.credentials;
+    dto.isActive = contract.isActive;
+    dto.isSandbox = contract.isSandbox;
+    dto.lastSyncAt = contract.lastSyncAt instanceof Date ? contract.lastSyncAt.toISOString() : contract.lastSyncAt;
+    dto.syncStatus = contract.syncStatus;
+    dto.syncErrors = contract.syncErrors;
+    dto.createdAt = contract.createdAt instanceof Date ? contract.createdAt.toISOString() : contract.createdAt;
+    dto.updatedAt = contract.updatedAt instanceof Date ? contract.updatedAt.toISOString() : contract.updatedAt;
+    return dto;
   }
 
   async createProvider(createProviderDto: CreateProviderConfigDto): Promise<ProviderConfigurationDto> {

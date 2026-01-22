@@ -112,12 +112,12 @@ export class RoomsConflictsController {
       }),
     );
 
-    if (response.success && response.data) {
+    if (response.success && response.data?.conflicts) {
       return {
-        data: response.data,
-        total: response.data.length,
+        data: response.data.conflicts,
+        total: response.data.totalConflicts,
         page: 1,
-        limit: response.data.length,
+        limit: response.data.conflicts.length,
       };
     }
     return { data: [], total: 0, page: 1, limit: 0 };
@@ -215,7 +215,7 @@ export class RoomsConflictsController {
       response,
       'Failed to analyze conflicts',
       HttpStatus.INTERNAL_SERVER_ERROR,
-    );
+    ) as unknown as ConflictStatsResponseDto;
   }
 
   @Post('resolve')
@@ -249,7 +249,7 @@ export class RoomsConflictsController {
       response,
       'Failed to resolve conflict',
       HttpStatus.BAD_REQUEST,
-    );
+    ) as unknown as ConflictResponseDto;
   }
 
   @Post('auto-resolve')
@@ -279,12 +279,12 @@ export class RoomsConflictsController {
       }),
     );
 
-    if (response.success && response.data) {
+    if (response.success && response.data?.conflicts) {
       return {
-        data: response.data,
-        total: response.data.length,
+        data: response.data.conflicts,
+        total: response.data.totalConflicts,
         page: 1,
-        limit: response.data.length,
+        limit: response.data.conflicts.length,
       };
     }
     return { data: [], total: 0, page: 1, limit: 0 };

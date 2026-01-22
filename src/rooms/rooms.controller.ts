@@ -41,6 +41,7 @@ import {
   UpdateRoomSettingsResponseDto,
   HotelTimelineSettingsResponseDto,
   UpdateHotelTimelineSettingsResponseDto,
+  UpdateRoomSettingsDto,
   RoomsAvailabilityResponseDto,
   AvailableRoomDto,
   UnassignedBookingItemDto
@@ -854,15 +855,14 @@ export class RoomsController implements OnModuleInit {
   @Post('settings')
   @Permissions('rooms.settings.update')
   @ApiOperation({ summary: 'Update hotel timeline settings' })
-  @ApiBody({ type: HotelTimelineSettingsDto })
+  @ApiBody({ type: UpdateRoomSettingsDto })
   @ApiResponse({ status: 200, description: 'Timeline settings updated successfully (unwrapped hotel timeline settings).', type: UpdateHotelTimelineSettingsResponseDto })
-  async updateRoomSettings(@Body() settingsData: HotelTimelineSettingsDto) {
-    // Restructure data for NATS payload - extract hotelId and put everything else in settings object
-    const { hotelId, ...settings } = settingsData;
+  async updateRoomSettings(@Body() settingsData: UpdateRoomSettingsDto) {
+    // settingsData already has the correct nested structure from contract
     const response = await firstValueFrom(
       this.roomsService.updateRoomSettings({
-        hotelId,
-        settings: settings as any,
+        hotelId: settingsData.hotelId,
+        settings: settingsData.settings,
       })
     );
     return handleNatsResponse(response, 'Failed to update room settings', HttpStatus.BAD_REQUEST);

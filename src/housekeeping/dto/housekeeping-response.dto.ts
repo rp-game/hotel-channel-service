@@ -686,11 +686,20 @@ export class StaffDto {
   @ApiProperty({ description: 'Staff email' })
   email: string;
 
+  @ApiPropertyOptional({ description: 'Staff phone number' })
+  phone?: string;
+
   @ApiProperty({ description: 'Staff role' })
   role: string;
 
+  @ApiPropertyOptional({ description: 'Staff position' })
+  position?: string;
+
   @ApiProperty({ description: 'Staff status' })
   status: string;
+
+  @ApiProperty({ description: 'Staff is active' })
+  isActive: boolean;
 
   @ApiProperty({ description: 'Department' })
   department: string;

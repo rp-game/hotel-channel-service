@@ -11,17 +11,27 @@ export class CreateAmenityRequestDto {
   @IsUUID()
   hotelId: string;
 
-  @ApiProperty({ description: 'Room ID' })
+  @ApiPropertyOptional({ description: 'Guest ID' })
+  @IsOptional()
   @IsUUID()
-  roomId: string;
+  guestId?: string;
 
-  @ApiProperty({ description: 'Guest ID' })
-  @IsUUID()
-  guestId: string;
+  @ApiProperty({ description: 'Guest name' })
+  @IsString()
+  guestName: string;
+
+  @ApiProperty({ description: 'Room number' })
+  @IsString()
+  roomNumber: string;
 
   @ApiProperty({ description: 'Amenity type requested' })
   @IsString()
   amenityType: string;
+
+  @ApiPropertyOptional({ description: 'Request category', enum: ['ROOM_PREFERENCE', 'ACCESSIBILITY_NEEDS', 'DIETARY_REQUIREMENTS', 'CELEBRATION_SERVICES', 'BUSINESS_NEEDS', 'AMENITIES', 'SERVICES'] })
+  @IsOptional()
+  @IsEnum(['ROOM_PREFERENCE', 'ACCESSIBILITY_NEEDS', 'DIETARY_REQUIREMENTS', 'CELEBRATION_SERVICES', 'BUSINESS_NEEDS', 'AMENITIES', 'SERVICES'])
+  requestCategory?: string;
 
   @ApiProperty({ description: 'Request description' })
   @IsString()
@@ -32,21 +42,42 @@ export class CreateAmenityRequestDto {
   @IsEnum(['LOW', 'MEDIUM', 'HIGH', 'URGENT'])
   priority?: string;
 
-  @ApiPropertyOptional({ description: 'Requested delivery time' })
-  @IsOptional()
-  @IsDateString()
-  requestedTime?: string;
-
-  @ApiPropertyOptional({ description: 'Special instructions' })
+  @ApiPropertyOptional({ description: 'Assigned to staff ID' })
   @IsOptional()
   @IsString()
-  specialInstructions?: string;
+  assignedTo?: string;
+
+  @ApiPropertyOptional({ description: 'Estimated time in minutes' })
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  estimatedTime?: number;
+
+  @ApiPropertyOptional({ description: 'Staff notes' })
+  @IsOptional()
+  @IsString()
+  staffNotes?: string;
 
   @ApiPropertyOptional({ description: 'Estimated cost' })
   @IsOptional()
   @IsNumber()
   @Min(0)
   estimatedCost?: number;
+
+  @ApiPropertyOptional({ description: 'Departments involved' })
+  @IsOptional()
+  @IsArray()
+  departmentsInvolved?: string[];
+
+  @ApiPropertyOptional({ description: 'Guest approval required' })
+  @IsOptional()
+  @IsBoolean()
+  guestApprovalRequired?: boolean;
+
+  @ApiPropertyOptional({ description: 'Customer preferences applied' })
+  @IsOptional()
+  @IsArray()
+  customerPreferencesApplied?: string[];
 }
 
 export class UpdateAmenityRequestDto {
@@ -79,61 +110,47 @@ export class UpdateAmenityRequestDto {
 
 export class AssignAmenityRequestDto {
   @ApiProperty({ description: 'Staff member ID to assign to' })
-  @IsUUID()
+  @IsString()
   assignedTo: string;
 
-  @ApiPropertyOptional({ description: 'Assignment notes' })
+  @ApiPropertyOptional({ description: 'Estimated time in minutes' })
   @IsOptional()
-  @IsString()
-  assignmentNotes?: string;
-
-  @ApiPropertyOptional({ description: 'Estimated completion time' })
-  @IsOptional()
-  @IsDateString()
-  estimatedCompletionTime?: string;
+  @IsNumber()
+  @Min(1)
+  estimatedTime?: number;
 }
 
 export class CompleteAmenityRequestDto {
-  @ApiPropertyOptional({ description: 'Completion notes' })
-  @IsOptional()
-  @IsString()
-  completionNotes?: string;
-
-  @ApiPropertyOptional({ description: 'Actual cost' })
+  @ApiPropertyOptional({ description: 'Actual time in minutes' })
   @IsOptional()
   @IsNumber()
-  @Min(0)
-  actualCost?: number;
+  @Min(1)
+  actualTime?: number;
 
-  @ApiPropertyOptional({ description: 'Quality rating' })
+  @ApiPropertyOptional({ description: 'Guest rating (1-5)' })
   @IsOptional()
   @IsNumber()
   @Min(1)
   @Max(5)
-  qualityRating?: number;
+  guestRating?: number;
+
+  @ApiPropertyOptional({ description: 'Guest feedback' })
+  @IsOptional()
+  @IsString()
+  guestFeedback?: string;
 }
 
 export class CancelAmenityRequestDto {
-  @ApiProperty({ description: 'Cancellation reason' })
-  @IsString()
-  reason: string;
-
-  @ApiPropertyOptional({ description: 'Refund amount' })
+  @ApiPropertyOptional({ description: 'Cancellation reason' })
   @IsOptional()
-  @IsNumber()
-  @Min(0)
-  refundAmount?: number;
+  @IsString()
+  reason?: string;
 }
 
 export class AssessFeasibilityDto {
-  @ApiProperty({ description: 'Feasibility assessment', enum: ['FEASIBLE', 'NOT_FEASIBLE', 'NEEDS_APPROVAL'] })
-  @IsEnum(['FEASIBLE', 'NOT_FEASIBLE', 'NEEDS_APPROVAL'])
-  assessment: string;
-
-  @ApiPropertyOptional({ description: 'Assessment notes' })
-  @IsOptional()
+  @ApiProperty({ description: 'Feasibility status', enum: ['PENDING', 'APPROVED', 'REJECTED', 'NEEDS_ASSESSMENT'] })
   @IsString()
-  notes?: string;
+  feasibilityStatus: string;
 
   @ApiPropertyOptional({ description: 'Estimated cost' })
   @IsOptional()
@@ -141,50 +158,38 @@ export class AssessFeasibilityDto {
   @Min(0)
   estimatedCost?: number;
 
-  @ApiPropertyOptional({ description: 'Estimated time (minutes)' })
+  @ApiPropertyOptional({ description: 'Feasibility notes' })
   @IsOptional()
-  @IsNumber()
-  @Min(1)
-  estimatedTime?: number;
+  @IsString()
+  feasibilityNotes?: string;
+
+  @ApiPropertyOptional({ description: 'Assessed by' })
+  @IsOptional()
+  @IsString()
+  assessedBy?: string;
 }
 
 export class PerformQualityCheckDto {
-  @ApiProperty({ description: 'Quality check result', enum: ['PASSED', 'FAILED', 'NEEDS_REVISION'] })
-  @IsEnum(['PASSED', 'FAILED', 'NEEDS_REVISION'])
-  result: string;
-
-  @ApiPropertyOptional({ description: 'Quality score' })
-  @IsOptional()
-  @IsNumber()
-  @Min(1)
-  @Max(10)
-  qualityScore?: number;
+  @ApiProperty({ description: 'Quality check status', enum: ['NOT_STARTED', 'IN_PROGRESS', 'PASSED', 'FAILED', 'GUEST_CONFIRMATION_PENDING'] })
+  @IsString()
+  qualityCheckStatus: string;
 
   @ApiPropertyOptional({ description: 'Quality notes' })
   @IsOptional()
   @IsString()
   qualityNotes?: string;
 
-  @ApiPropertyOptional({ description: 'Required improvements' })
+  @ApiPropertyOptional({ description: 'Checked by' })
   @IsOptional()
-  @IsArray()
-  improvementsRequired?: string[];
+  @IsString()
+  checkedBy?: string;
 }
 
 export class RequestGuestApprovalDto {
-  @ApiProperty({ description: 'Approval request message' })
+  @ApiPropertyOptional({ description: 'Approval request message' })
+  @IsOptional()
   @IsString()
-  approvalMessage: string;
-
-  @ApiPropertyOptional({ description: 'Approval options' })
-  @IsOptional()
-  @IsArray()
-  approvalOptions?: string[];
-
-  @ApiPropertyOptional({ description: 'Approval deadline' })
-  @IsOptional()
-  @IsDateString()
-  approvalDeadline?: string;
+  approvalMessage?: string;
 }
 
 export class CoordinateDepartmentsDto {
@@ -192,14 +197,10 @@ export class CoordinateDepartmentsDto {
   @IsArray()
   departments: string[];
 
-  @ApiProperty({ description: 'Coordination message' })
-  @IsString()
-  coordinationMessage: string;
-
-  @ApiPropertyOptional({ description: 'Coordination deadline' })
+  @ApiPropertyOptional({ description: 'Coordination notes' })
   @IsOptional()
-  @IsDateString()
-  coordinationDeadline?: string;
+  @IsString()
+  coordinationNotes?: string;
 }
 
 export class CreateBookingServiceDto {

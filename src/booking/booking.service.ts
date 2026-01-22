@@ -17,6 +17,9 @@ import {
   CreateConflictNatsResponse,
   UpdateConflictNatsResponse,
   DeleteConflictNatsResponse,
+  GetCalendarDataRequest,
+  GetCalendarDataResponse,
+  GetCalendarDataNatsResponse,
 } from '@hotel/contracts/booking';
 
 export { NatsResponse } from '@hotel/contracts/common';
@@ -537,33 +540,11 @@ export class BookingService {
     >('booking.timeline.get', params);
   }
 
-  getCalendarData(params: {
-    tenantId?: string;
-    hotelId?: string;
-    startDate?: string;
-    endDate?: string;
-    roomTypeId?: string;
-  }): Observable<
-    NatsResponse<{
-      calendar: any[];
-      events: any[];
-      occupancy: any;
-    }>
-  > {
-    return this.natsClient.send<
-      NatsResponse<{
-        calendar: any[];
-        events: any[];
-        occupancy: any;
-      }>,
-      {
-        tenantId?: string;
-        hotelId?: string;
-        startDate?: string;
-        endDate?: string;
-        roomTypeId?: string;
-      }
-    >('booking.calendar.get', params);
+  getCalendarData(params: GetCalendarDataRequest): Observable<GetCalendarDataNatsResponse> {
+    return this.natsClient.send<GetCalendarDataNatsResponse, GetCalendarDataRequest>(
+      'booking.calendar.get',
+      params,
+    );
   }
 
   // Booking Move

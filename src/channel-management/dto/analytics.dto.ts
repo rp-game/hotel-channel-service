@@ -131,6 +131,55 @@ export class SyncHistoryDto {
   metadata?: Record<string, any>;
 }
 
+export class AlertDto {
+  @IsUUID()
+  @ApiProperty({ description: 'Alert ID' })
+  id: string;
+
+  @IsEnum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'])
+  @ApiProperty({ description: 'Alert severity level' })
+  severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
+  @IsString()
+  @ApiProperty({ description: 'Alert message' })
+  message: string;
+
+  @IsOptional()
+  @IsString()
+  @ApiPropertyOptional({ description: 'Alert message in Vietnamese' })
+  messageVi?: string;
+
+  @IsOptional()
+  @IsUUID()
+  @ApiPropertyOptional({ description: 'Related provider ID' })
+  providerId?: string;
+
+  @IsOptional()
+  @IsString()
+  @ApiPropertyOptional({ description: 'Related provider name' })
+  providerName?: string;
+
+  @IsString()
+  @ApiProperty({ description: 'Alert category' })
+  category: string;
+
+  @ApiProperty({ description: 'Alert creation timestamp' })
+  createdAt: Date;
+
+  @IsOptional()
+  @ApiPropertyOptional({ description: 'Alert resolution timestamp' })
+  resolvedAt?: Date;
+
+  @IsBoolean()
+  @ApiProperty({ description: 'Whether alert is acknowledged' })
+  acknowledged: boolean;
+
+  @IsOptional()
+  @IsObject()
+  @ApiPropertyOptional({ description: 'Additional alert context' })
+  context?: Record<string, any>;
+}
+
 export class AnalyticsDashboardDto {
   @IsObject()
   @ValidateNested()
@@ -156,14 +205,10 @@ export class AnalyticsDashboardDto {
   recentSyncs: SyncHistoryDto[];
 
   @IsArray()
-  @ApiProperty({ description: 'Active alerts' })
-  activeAlerts: {
-    id: string;
-    severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-    message: string;
-    providerId?: string;
-    createdAt: Date;
-  }[];
+  @ValidateNested({ each: true })
+  @Type(() => AlertDto)
+  @ApiProperty({ description: 'Active alerts', type: [AlertDto] })
+  activeAlerts: AlertDto[];
 
   @IsOptional()
   @IsObject()
@@ -288,55 +333,6 @@ export class SyncHistoryListResponseDto {
   @IsNumber()
   @ApiProperty({ description: 'Total number of pages' })
   totalPages: number;
-}
-
-export class AlertDto {
-  @IsUUID()
-  @ApiProperty({ description: 'Alert ID' })
-  id: string;
-
-  @IsEnum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'])
-  @ApiProperty({ description: 'Alert severity level' })
-  severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
-
-  @IsString()
-  @ApiProperty({ description: 'Alert message' })
-  message: string;
-
-  @IsOptional()
-  @IsString()
-  @ApiPropertyOptional({ description: 'Alert message in Vietnamese' })
-  messageVi?: string;
-
-  @IsOptional()
-  @IsUUID()
-  @ApiPropertyOptional({ description: 'Related provider ID' })
-  providerId?: string;
-
-  @IsOptional()
-  @IsString()
-  @ApiPropertyOptional({ description: 'Related provider name' })
-  providerName?: string;
-
-  @IsString()
-  @ApiProperty({ description: 'Alert category' })
-  category: string;
-
-  @ApiProperty({ description: 'Alert creation timestamp' })
-  createdAt: Date;
-
-  @IsOptional()
-  @ApiPropertyOptional({ description: 'Alert resolution timestamp' })
-  resolvedAt?: Date;
-
-  @IsBoolean()
-  @ApiProperty({ description: 'Whether alert is acknowledged' })
-  acknowledged: boolean;
-
-  @IsOptional()
-  @IsObject()
-  @ApiPropertyOptional({ description: 'Additional alert context' })
-  context?: Record<string, any>;
 }
 
 export class RealTimeMetricsDto {

@@ -62,6 +62,7 @@ import {
   NotificationRemindersJobNatsRequest,
   NotificationRemindersJobNatsResponse,
 } from '@hotel/contracts/loyalty/nats';
+import { ExpirationScheduleItemDto } from './dto/crm-response.dto';
 
 // DTOs
 class GetExpirationStatsQueryDto {
@@ -244,7 +245,7 @@ export class PointsExpirationController {
   @ApiOperation({ summary: 'Get points expiration schedule for specified periods' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
   @ApiQuery({ name: 'periodDays', required: false, type: [Number], description: 'Days to look ahead (e.g., 30,60,90)' })
-  @ApiResponse({ status: 200, description: 'Points expiration schedule retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Points expiration schedule retrieved successfully', type: [ExpirationScheduleItemDto] })
   async getExpirationSchedule(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('periodDays') periodDays?: string,

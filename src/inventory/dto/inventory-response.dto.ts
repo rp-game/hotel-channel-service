@@ -27,8 +27,8 @@ export class RoomDto {
   @ApiProperty({ description: 'Room status' })
   status: 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE' | 'OUT_OF_ORDER' | 'BLOCKED';
 
-  @ApiProperty({ description: 'Maximum occupancy' })
-  maxOccupancy: number;
+  @ApiProperty({ description: 'Room capacity (maximum occupancy)' })
+  capacity: number;
 
   @ApiProperty({ description: 'Room size in square meters' })
   size: number;
@@ -38,6 +38,15 @@ export class RoomDto {
 
   @ApiProperty({ description: 'Room amenities' })
   amenities: string[];
+
+  @ApiProperty({ description: 'Room price per night (from room type)' })
+  price: number;
+
+  @ApiProperty({ description: 'Number of beds in room' })
+  numberOfBeds: number;
+
+  @ApiProperty({ description: 'Number of active bookings for this room' })
+  bookingCount: number;
 
   @ApiProperty({ description: 'Current booking ID if occupied' })
   currentBookingId?: string;

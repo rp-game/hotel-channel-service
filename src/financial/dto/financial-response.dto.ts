@@ -196,6 +196,21 @@ export class FinancialStatsDataDto {
 
   @ApiProperty({ description: 'Hotel ID', required: false })
   hotelId?: string;
+
+  @ApiProperty({ description: 'Total revenue (completed payments)', required: false })
+  totalRevenue?: number;
+
+  @ApiProperty({ description: 'Total outstanding (pending payments)', required: false })
+  totalOutstanding?: number;
+
+  @ApiProperty({ description: 'Total paid amount', required: false })
+  totalPaid?: number;
+
+  @ApiProperty({ description: 'Total invoice count', required: false })
+  invoiceCount?: number;
+
+  @ApiProperty({ description: 'Overdue invoice count', required: false })
+  overdueCount?: number;
 }
 
 export class FinancialStatsResponseDto {

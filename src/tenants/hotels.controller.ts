@@ -14,7 +14,7 @@ import {
   CreateHotelResponseDto,
   UpdateHotelResponseDto,
 } from './dto/hotels.dto';
-import { HotelOperationSettingsDto } from '../rooms/dto/rooms-response.dto';
+import { HotelOperationSettingsResponseDto } from '../rooms/dto/rooms-response.dto';
 
 @ApiTags('hotels')
 @ApiBearerAuth('JWT-auth')
@@ -163,7 +163,7 @@ export class HotelsController {
   @ApiResponse({
     status: 200,
     description: 'Hotel operational settings retrieved successfully',
-    type: HotelOperationSettingsDto
+    type: HotelOperationSettingsResponseDto
   })
   async getSettings(@Param('id') id: string) {
     const response = await this.hotelsService.getSettings(id);

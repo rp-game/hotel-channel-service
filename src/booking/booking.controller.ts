@@ -95,39 +95,7 @@ export class BookingController {
   @ApiResponse({
     status: 201,
     description: 'Booking created successfully',
-    schema: {
-      type: 'object',
-      properties: {
-        bookingId: { type: 'string' },
-        bookingCode: { type: 'string' },
-        status: { type: 'string' },
-        totalAmount: { type: 'number' },
-        currency: { type: 'string' },
-        roomAssignments: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              roomId: { type: 'string' },
-              roomNumber: { type: 'string' },
-              roomTypeId: { type: 'string' },
-              checkInDate: { type: 'string' },
-              checkOutDate: { type: 'string' },
-            },
-          },
-        },
-        createdAt: { type: 'string' },
-        guest: {
-          type: 'object',
-          properties: {
-            guestId: { type: 'string' },
-            firstName: { type: 'string' },
-            lastName: { type: 'string' },
-            email: { type: 'string' },
-          },
-        },
-      },
-    },
+    type: BookingResponseTypes.CreateBookingResponseDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CREATE)
@@ -285,7 +253,17 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Returns booking statistics',
-    type: BookingStatsResponseDto,
+    schema: {
+      type: 'object',
+      properties: {
+        totalBookings: { type: 'number' },
+        confirmedBookings: { type: 'number' },
+        cancelledBookings: { type: 'number' },
+        occupancyRate: { type: 'number' },
+        averageStay: { type: 'number' },
+        revenue: { type: 'number' },
+      },
+    },
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
@@ -315,6 +293,15 @@ export class BookingController {
     status: 200,
     description: 'Returns bookings pending check-in',
     type: PendingCheckinsResponseDto,
+    schema: {
+      type: 'object',
+      properties: {
+        bookings: { type: 'array', items: { type: 'object' } },
+        total: { type: 'number' },
+        page: { type: 'number' },
+        limit: { type: 'number' },
+      },
+    },
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
@@ -346,80 +333,7 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Calendar booking data',
-    schema: {
-      type: 'object',
-      properties: {
-        calendar: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              id: { type: 'string', format: 'uuid' },
-              bookingCode: { type: 'string' },
-              guestName: { type: 'string' },
-              guestEmail: { type: 'string', format: 'email' },
-              roomNumber: { type: 'string' },
-              roomType: {
-                type: 'object',
-                properties: {
-                  name: { type: 'string' },
-                  id: { type: 'string', format: 'uuid', nullable: true },
-                },
-              },
-              checkInDate: { type: 'string', format: 'date' },
-              checkOutDate: { type: 'string', format: 'date' },
-              status: { type: 'string' },
-              totalAmount: { type: 'string' },
-              adultCount: { type: 'number' },
-              childCount: { type: 'number' },
-              roomId: { type: 'string', format: 'uuid', nullable: true },
-              assignmentStatus: { type: 'string' },
-              specialRequests: { type: 'string' },
-              source: { type: 'string' },
-              createdAt: { type: 'string', format: 'date-time' },
-            },
-          },
-        },
-        events: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              id: { type: 'string', format: 'uuid' },
-              bookingCode: { type: 'string' },
-              guestName: { type: 'string' },
-              guestEmail: { type: 'string', format: 'email' },
-              roomNumber: { type: 'string' },
-              roomType: {
-                type: 'object',
-                properties: {
-                  name: { type: 'string' },
-                  id: { type: 'string', format: 'uuid', nullable: true },
-                },
-              },
-              checkInDate: { type: 'string', format: 'date' },
-              checkOutDate: { type: 'string', format: 'date' },
-              status: { type: 'string' },
-              adultCount: { type: 'number' },
-              childCount: { type: 'number' },
-              roomId: { type: 'string', format: 'uuid', nullable: true },
-              assignmentStatus: { type: 'string' },
-              source: { type: 'string' },
-              createdAt: { type: 'string', format: 'date-time' },
-            },
-          },
-        },
-        occupancy: {
-          type: 'object',
-          properties: {
-            totalRooms: { type: 'number' },
-            occupiedRooms: { type: 'number' },
-            occupancyRate: { type: 'number' },
-            averageOccupancy: { type: 'number' },
-          },
-        },
-      },
-    },
+    type: CalendarDataResponseDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
@@ -439,58 +353,7 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Returns booking details',
-    schema: {
-      type: 'object',
-      properties: {
-        id: { type: 'string', format: 'uuid' },
-        bookingCode: { type: 'string' },
-        status: { type: 'string' },
-        checkInDate: { type: 'string', format: 'date-time' },
-        checkOutDate: { type: 'string', format: 'date-time' },
-        guestName: { type: 'string' },
-        rooms: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              roomId: { type: 'string', format: 'uuid' },
-              roomNumber: { type: 'string' },
-              roomTypeId: { type: 'string', format: 'uuid' },
-              status: { type: 'string' },
-              pricePerNight: { type: 'number' },
-              totalPrice: { type: 'number' },
-            },
-          },
-        },
-        guests: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              guestId: { type: 'string', format: 'uuid' },
-              firstName: { type: 'string' },
-              lastName: { type: 'string' },
-              email: { type: 'string', format: 'email' },
-              phoneNumber: { type: 'string' },
-              isMainGuest: { type: 'boolean' },
-            },
-          },
-        },
-        payments: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              paymentId: { type: 'string', format: 'uuid' },
-              amount: { type: 'number' },
-              status: { type: 'string' },
-              paymentDate: { type: 'string', format: 'date-time' },
-              method: { type: 'string' },
-            },
-          },
-        },
-      },
-    },
+    type: BookingResponseTypes.GetBookingByIdResponseDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
@@ -513,45 +376,7 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Booking updated successfully',
-    schema: {
-      type: 'object',
-      properties: {
-        id: { type: 'string', format: 'uuid' },
-        bookingCode: { type: 'string' },
-        status: { type: 'string' },
-        checkInDate: { type: 'string', format: 'date-time' },
-        checkOutDate: { type: 'string', format: 'date-time' },
-        totalAmount: { type: 'number' },
-        rooms: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              roomId: { type: 'string', format: 'uuid' },
-              roomNumber: { type: 'string' },
-              roomTypeId: { type: 'string', format: 'uuid' },
-              status: { type: 'string' },
-              pricePerNight: { type: 'number' },
-              totalPrice: { type: 'number' },
-            },
-          },
-        },
-        guests: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              guestId: { type: 'string', format: 'uuid' },
-              firstName: { type: 'string' },
-              lastName: { type: 'string' },
-              email: { type: 'string', format: 'email' },
-              phoneNumber: { type: 'string' },
-              isMainGuest: { type: 'boolean' },
-            },
-          },
-        },
-      },
-    },
+    type: BookingResponseTypes.BookingSimpleDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
@@ -591,7 +416,7 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Booking cancelled successfully',
-    type: BookingOperationResponseDto,
+    type: BookingResponseTypes.BookingSimpleDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CANCEL)
@@ -645,7 +470,7 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Booking checked in successfully',
-    type: BookingDto
+    type: BookingResponseTypes.BookingSimpleDto,
   })
   @ApiResponse({ status: 400, description: 'Invalid check-in data or booking not found' })
   @ApiResponse({ status: 403, description: 'Insufficient permissions to check in booking' })
@@ -676,7 +501,7 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Booking checked out successfully',
-    type: BookingDto
+    type: CheckOutResponseDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CHECK_OUT)
@@ -758,7 +583,7 @@ export class BookingController {
       },
     },
   })
-  @ApiResponse({ status: 200, description: 'Room reassigned successfully' })
+  @ApiResponse({ status: 200, description: 'Room reassigned successfully', type: BookingResponseTypes.BookingSimpleDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
   async reassignRoom(@Body() reassignData: RoomReassignDto, @Req() req: any) {
@@ -783,7 +608,7 @@ export class BookingController {
   @ApiOperation({ summary: 'Add service to booking' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
   @ApiBody({ description: 'Service data' })
-  @ApiResponse({ status: 200, description: 'Service added to booking successfully' })
+  @ApiResponse({ status: 200, description: 'Service added to booking successfully', type: BookingResponseTypes.BookingSimpleDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
   async addBookingService(@Param('id') id: string, @Body() serviceData: AddServiceDto, @Req() req: any) {
@@ -804,7 +629,7 @@ export class BookingController {
   @ApiOperation({ summary: 'Add payment to booking' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
   @ApiBody({ description: 'Payment data' })
-  @ApiResponse({ status: 200, description: 'Payment added to booking successfully' })
+  @ApiResponse({ status: 200, description: 'Payment added to booking successfully', type: BookingResponseTypes.BookingSimpleDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
   async addBookingPayment(@Param('id') id: string, @Body() paymentData: AddPaymentDto, @Req() req: any) {
@@ -852,34 +677,7 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Booking moved successfully',
-    schema: {
-      type: 'object',
-      properties: {
-        id: { type: 'string', format: 'uuid' },
-        bookingCode: { type: 'string' },
-        status: { type: 'string' },
-        checkInDate: { type: 'string', format: 'date-time' },
-        checkOutDate: { type: 'string', format: 'date-time' },
-        guestName: { type: 'string' },
-        totalAmount: { type: 'number' },
-        rooms: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              roomId: { type: 'string', format: 'uuid' },
-              roomNumber: { type: 'string' },
-              roomTypeId: { type: 'string', format: 'uuid' },
-              pricePerNight: { type: 'number' },
-              totalPrice: { type: 'number' },
-            },
-          },
-        },
-        numberOfNights: { type: 'number' },
-        movedAt: { type: 'string', format: 'date-time' },
-        movedBy: { type: 'string', format: 'uuid' },
-      },
-    },
+    type: BookingResponseTypes.MoveBookingResponseDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
@@ -904,7 +702,7 @@ export class BookingController {
   @Post('smart-search')
   @ApiOperation({ summary: 'Smart booking search with AI recommendations' })
   @ApiBody({ description: 'Smart search criteria' })
-  @ApiResponse({ status: 200, description: 'Smart booking recommendations' })
+  @ApiResponse({ status: 200, description: 'Smart booking recommendations', type: BookingResponseTypes.SmartSearchResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async smartBookingSearch(@Body() searchData: SmartSearchDto, @Req() req: any) {
@@ -921,7 +719,7 @@ export class BookingController {
   @Post('smart-create')
   @ApiOperation({ summary: 'Create smart booking with AI optimization' })
   @ApiBody({ description: 'Smart booking data' })
-  @ApiResponse({ status: 201, description: 'Smart booking created successfully' })
+  @ApiResponse({ status: 201, description: 'Smart booking created successfully', type: BookingResponseTypes.CreateBookingResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CREATE)
   async createSmartBooking(@Body() bookingData: CreateBookingDto, @Req() req: any) {
@@ -1001,24 +799,7 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Guest search results',
-    schema: {
-      type: 'object',
-      properties: {
-        data: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              id: { type: 'string' },
-              fullName: { type: 'string' },
-              email: { type: 'string' },
-              phone: { type: 'string' },
-            },
-          },
-        },
-        total: { type: 'number' },
-      },
-    },
+    type: BookingResponseTypes.GuestSearchResponseDto,
   })
   @ApiResponse({ status: 400, description: 'Bad request - missing required parameters' })
   @ApiResponse({ status: 500, description: 'Internal server error' })

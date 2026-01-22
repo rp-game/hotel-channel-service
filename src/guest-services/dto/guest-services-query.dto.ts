@@ -14,31 +14,46 @@ export class BaseGuestServicesQueryDto {
   hotelId?: string;
 }
 
-export class GetAmenityRequestsQueryDto extends BaseGuestServicesQueryDto {
-  @ApiPropertyOptional({ description: 'Filter by request status' })
+export class GetAmenityRequestsQueryDto {
+  @ApiProperty({ description: 'Tenant ID' })
+  @IsNotEmpty()
+  @IsUUID()
+  tenantId: string;
+
+  @ApiProperty({ description: 'Hotel ID' })
+  @IsNotEmpty()
+  @IsUUID()
+  hotelId: string;
+
+  @ApiPropertyOptional({ description: 'Filter by request status', enum: ['PENDING', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] })
   @IsOptional()
-  @IsEnum(['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'])
+  @IsEnum(['PENDING', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'])
   status?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by priority', enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] })
+  @IsOptional()
+  @IsEnum(['LOW', 'MEDIUM', 'HIGH', 'URGENT'])
+  priority?: string;
 
   @ApiPropertyOptional({ description: 'Filter by amenity type' })
   @IsOptional()
   @IsString()
   amenityType?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by room number' })
+  @ApiPropertyOptional({ description: 'Filter by request category', enum: ['ROOM_PREFERENCE', 'ACCESSIBILITY_NEEDS', 'DIETARY_REQUIREMENTS', 'CELEBRATION_SERVICES', 'BUSINESS_NEEDS', 'AMENITIES', 'SERVICES'] })
   @IsOptional()
-  @IsString()
-  roomNumber?: string;
+  @IsEnum(['ROOM_PREFERENCE', 'ACCESSIBILITY_NEEDS', 'DIETARY_REQUIREMENTS', 'CELEBRATION_SERVICES', 'BUSINESS_NEEDS', 'AMENITIES', 'SERVICES'])
+  requestCategory?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by date from (ISO 8601 format)' })
+  @ApiPropertyOptional({ description: 'Filter by start date (ISO 8601 format)' })
   @IsOptional()
   @IsDateString()
-  dateFrom?: string;
+  startDate?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by date to (ISO 8601 format)' })
+  @ApiPropertyOptional({ description: 'Filter by end date (ISO 8601 format)' })
   @IsOptional()
   @IsDateString()
-  dateTo?: string;
+  endDate?: string;
 
   @ApiPropertyOptional({ description: 'Page number for pagination', minimum: 1, default: 1 })
   @IsOptional()
@@ -55,16 +70,16 @@ export class GetAmenityRequestsQueryDto extends BaseGuestServicesQueryDto {
   @Max(100)
   limit?: number;
 
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Sort field',
     enum: ['requestedAt', 'status', 'amenityType', 'roomNumber', 'createdAt'],
     default: 'requestedAt'
   })
   @IsOptional()
-  @IsEnum(['requestedAt', 'status', 'amenityType', 'roomNumber', 'createdAt'])
+  @IsString()
   sortBy?: string;
 
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Sort order',
     enum: ['ASC', 'DESC'],
     default: 'DESC'
@@ -72,6 +87,18 @@ export class GetAmenityRequestsQueryDto extends BaseGuestServicesQueryDto {
   @IsOptional()
   @IsEnum(['ASC', 'DESC'])
   sortOrder?: string;
+}
+
+export class GetAmenityRequestStatsQueryDto {
+  @ApiProperty({ description: 'Tenant ID' })
+  @IsNotEmpty()
+  @IsUUID()
+  tenantId: string;
+
+  @ApiProperty({ description: 'Hotel ID' })
+  @IsNotEmpty()
+  @IsUUID()
+  hotelId: string;
 }
 
 export class GetServicesQueryDto extends BaseGuestServicesQueryDto {

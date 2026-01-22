@@ -25,17 +25,32 @@ export class ConflictSwaggerDto {
   @ApiProperty({ enum: ConflictStatus, description: 'Current status' })
   status: ConflictStatus;
 
-  @ApiProperty({ type: [String], example: ['booking-1', 'booking-2'] })
-  affectedBookings: string[];
+  @ApiProperty({ example: 'room-101' })
+  roomId: string;
 
-  @ApiProperty({ type: [String], example: ['room-101', 'room-102'] })
-  affectedRooms: string[];
+  @ApiProperty({ example: '101' })
+  roomNumber: string;
 
-  @ApiProperty({ example: '2026-01-04T10:00:00Z', format: 'date-time' })
-  detectedAt: string;
+  @ApiProperty({ example: '2026-01-04', format: 'date' })
+  conflictDate: string;
 
-  @ApiProperty({ example: 'Double booking detected for room 101' })
-  description: string;
+  @ApiProperty({ example: 'booking-1' })
+  primaryBookingId: string;
+
+  @ApiProperty({ type: [String], example: ['booking-2', 'booking-3'] })
+  conflictingBookingIds: string[];
+
+  @ApiProperty({ example: 3, description: 'Total guests affected by conflict' })
+  totalGuestsAffected: number;
+
+  @ApiProperty({ example: 2, description: 'Hours until impact occurs' })
+  hoursUntilImpact: number;
+
+  @ApiProperty({ example: 'system', description: 'User or system that detected conflict' })
+  detectedBy: string;
+
+  @ApiProperty({ example: 'DOUBLE_BOOKING_DETECTION', description: 'Method used to detect conflict' })
+  detectionMethod: string;
 
   @ApiProperty({ enum: ResolutionType, required: false, nullable: true })
   resolutionType?: ResolutionType;
@@ -65,54 +80,18 @@ export class ConflictListSwaggerDto {
 }
 
 export class ConflictStatsSwaggerDto {
+  @ApiProperty({ example: 10, description: 'Number of pending conflicts' })
+  pending: number;
+
+  @ApiProperty({ example: 5, description: 'Number of conflicts in progress' })
+  inProgress: number;
+
+  @ApiProperty({ example: 30, description: 'Number of resolved conflicts' })
+  resolved: number;
+
+  @ApiProperty({ example: 5, description: 'Number of critical severity conflicts' })
+  critical: number;
+
   @ApiProperty({ example: 50, description: 'Total number of conflicts' })
   total: number;
-
-  @ApiProperty({
-    type: 'object',
-    additionalProperties: true,
-    example: {
-      PENDING: 10,
-      IN_PROGRESS: 5,
-      RESOLVED: 30,
-      ESCALATED: 3,
-      CANCELLED: 2,
-    },
-  })
-  byStatus: Record<string, number>;
-
-  @ApiProperty({
-    type: 'object',
-    additionalProperties: true,
-    example: {
-      LOW: 20,
-      MEDIUM: 15,
-      HIGH: 10,
-      CRITICAL: 5,
-    },
-  })
-  bySeverity: Record<string, number>;
-
-  @ApiProperty({
-    type: 'object',
-    additionalProperties: true,
-    example: {
-      DOUBLE_BOOKING: 30,
-      MAINTENANCE_OVERLAP: 15,
-      OVERBOOKING: 5,
-    },
-  })
-  byType: Record<string, number>;
-
-  @ApiProperty({ example: 10, description: 'Count of pending conflicts' })
-  pendingCount: number;
-
-  @ApiProperty({ example: 5, description: 'Count of critical severity conflicts' })
-  criticalCount: number;
-
-  @ApiProperty({ example: 30, description: 'Count of resolved conflicts' })
-  resolvedCount: number;
-
-  @ApiProperty({ example: 120, description: 'Average time to resolution in minutes' })
-  averageResolutionTime: number;
 }

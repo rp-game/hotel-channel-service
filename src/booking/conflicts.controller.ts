@@ -115,9 +115,16 @@ export class ConflictsController {
     const response = await firstValueFrom(
       this.bookingService.getBookingConflicts({ ...query, tenantId, hotelId }),
     );
-    // NATS response uses camelCase, REST API returns snake_case
-    // The data structure is the same, just field names differ
-    return response.data ? { data: response.data, total: response.total, page: response.page, limit: response.limit } as unknown as ConflictListResponseDto : { data: [], total: 0, page: 1, limit: 0 } as unknown as ConflictListResponseDto;
+    // Map NATS response to DTO
+    if (response.success && response.data?.data && response.data?.pagination) {
+      return {
+        data: response.data.data,
+        total: response.data.pagination.total,
+        page: response.data.pagination.page,
+        limit: response.data.pagination.limit,
+      } as unknown as ConflictListResponseDto;
+    }
+    return { data: [], total: 0, page: 1, limit: 0 } as unknown as ConflictListResponseDto;
   }
 
   @Get('pending')
@@ -145,7 +152,15 @@ export class ConflictsController {
     const response = await firstValueFrom(
       this.bookingService.getPendingConflicts({ hotelId: actualHotelId, tenantId }),
     );
-    return response.data ? { data: response.data, total: response.total, page: response.page, limit: response.limit } as unknown as ConflictListResponseDto : { data: [], total: 0, page: 1, limit: 0 } as unknown as ConflictListResponseDto;
+    if (response.success && response.data?.data && response.data?.pagination) {
+      return {
+        data: response.data.data,
+        total: response.data.pagination.total,
+        page: response.data.pagination.page,
+        limit: response.data.pagination.limit,
+      } as unknown as ConflictListResponseDto;
+    }
+    return { data: [], total: 0, page: 1, limit: 0 } as unknown as ConflictListResponseDto;
   }
 
   @Get('critical')
@@ -172,7 +187,15 @@ export class ConflictsController {
     const response = await firstValueFrom(
       this.bookingService.getCriticalConflicts({ hotelId: actualHotelId, tenantId }),
     );
-    return response.data ? { data: response.data, total: response.total, page: response.page, limit: response.limit } as unknown as ConflictListResponseDto : { data: [], total: 0, page: 1, limit: 0 } as unknown as ConflictListResponseDto;
+    if (response.success && response.data?.data && response.data?.pagination) {
+      return {
+        data: response.data.data,
+        total: response.data.pagination.total,
+        page: response.data.pagination.page,
+        limit: response.data.pagination.limit,
+      } as unknown as ConflictListResponseDto;
+    }
+    return { data: [], total: 0, page: 1, limit: 0 } as unknown as ConflictListResponseDto;
   }
 
   @Get('stats')
@@ -280,12 +303,12 @@ export class ConflictsController {
         roomIds: dto.roomIds,
       }),
     );
-    if (response.success && response.data) {
+    if (response.success && response.data?.conflicts) {
       return {
-        data: response.data,
-        total: response.data.length,
+        data: response.data.conflicts,
+        total: response.data.totalConflicts,
         page: 1,
-        limit: response.data.length,
+        limit: response.data.conflicts.length,
       };
     }
     return { data: [], total: 0, page: 1, limit: 0 };

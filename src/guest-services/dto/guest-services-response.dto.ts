@@ -33,6 +33,9 @@ export class AmenityRequestDto {
   @ApiProperty({ description: 'Amenity type' })
   amenityType: string;
 
+  @ApiProperty({ description: 'Request category', required: false })
+  requestCategory?: string;
+
   @ApiProperty({ description: 'Description' })
   description: string;
 
@@ -42,30 +45,77 @@ export class AmenityRequestDto {
   @ApiProperty({ description: 'Priority' })
   priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 
-  @ApiProperty({ description: 'Requested time' })
-  requestedTime?: string;
+  // Assignment & Timing
+  @ApiProperty({ description: 'Assigned to staff ID', required: false })
+  assignedTo?: string;
 
-  @ApiProperty({ description: 'Assigned staff' })
-  assignedStaff?: {
-    id: string;
-    name: string;
-    department: string;
-  };
+  @ApiProperty({ description: 'Requested at timestamp' })
+  requestedAt: string;
 
-  @ApiProperty({ description: 'Estimated cost' })
+  @ApiProperty({ description: 'Assigned at timestamp', required: false })
+  assignedAt?: string;
+
+  @ApiProperty({ description: 'Completed at timestamp', required: false })
+  completedAt?: string;
+
+  @ApiProperty({ description: 'Estimated time in minutes', required: false })
+  estimatedTime?: number;
+
+  @ApiProperty({ description: 'Actual time in minutes', required: false })
+  actualTime?: number;
+
+  // Feedback & Notes
+  @ApiProperty({ description: 'Guest rating (1-5)', required: false })
+  guestRating?: number;
+
+  @ApiProperty({ description: 'Guest feedback', required: false })
+  guestFeedback?: string;
+
+  @ApiProperty({ description: 'Staff notes', required: false })
+  staffNotes?: string;
+
+  // TH4.2 Enhancement Fields
+  @ApiProperty({ description: 'Feasibility status', required: false })
+  feasibilityStatus?: string;
+
+  @ApiProperty({ description: 'Estimated cost', required: false })
   estimatedCost?: number;
 
-  @ApiProperty({ description: 'Actual cost' })
+  @ApiProperty({ description: 'Actual cost', required: false })
   actualCost?: number;
+
+  @ApiProperty({ description: 'Departments involved', required: false, type: [String] })
+  departmentsInvolved?: string[];
+
+  @ApiProperty({ description: 'Quality check status', required: false })
+  qualityCheckStatus?: string;
+
+  @ApiProperty({ description: 'Guest approval required', required: false })
+  guestApprovalRequired?: boolean;
+
+  @ApiProperty({ description: 'Guest approved at timestamp', required: false })
+  guestApprovedAt?: string;
+
+  @ApiProperty({ description: 'Feasibility assessed at timestamp', required: false })
+  feasibilityAssessedAt?: string;
+
+  @ApiProperty({ description: 'Feasibility assessed by', required: false })
+  feasibilityAssessedBy?: string;
+
+  @ApiProperty({ description: 'Quality checked at timestamp', required: false })
+  qualityCheckedAt?: string;
+
+  @ApiProperty({ description: 'Quality checked by', required: false })
+  qualityCheckedBy?: string;
+
+  @ApiProperty({ description: 'Customer preferences applied', required: false, type: [String] })
+  customerPreferencesApplied?: string[];
 
   @ApiProperty({ description: 'Created at' })
   createdAt: string;
 
   @ApiProperty({ description: 'Updated at' })
   updatedAt: string;
-
-  @ApiProperty({ description: 'Completion time' })
-  completedAt?: string;
 }
 
 export class AmenityRequestListDataDto {
