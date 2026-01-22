@@ -71,7 +71,6 @@ import {
   CalendarDataResponseDto,
   BookingOperationResponseDto,
   BookingDto,
-  CheckOutResponseDto,
 } from './dto/booking-response.dto';
 
 // Import all response DTOs for proper ApiResponse types
@@ -253,31 +252,14 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Returns booking statistics',
-    schema: {
-      type: 'object',
-      properties: {
-        totalBookings: { type: 'number' },
-        confirmedBookings: { type: 'number' },
-        cancelledBookings: { type: 'number' },
-        occupancyRate: { type: 'number' },
-        averageStay: { type: 'number' },
-        revenue: { type: 'number' },
-      },
-    },
+    type: BookingStatsResponseDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getBookingStatsShort(
     @Query() query: GetBookingStatsQueryDto,
     @Req() req: any,
-  ): Promise<{
-    totalBookings: number;
-    confirmedBookings: number;
-    cancelledBookings: number;
-    occupancyRate: number;
-    averageStay: number;
-    revenue: number;
-  }> {
+  ): Promise<BookingStatsResponseDto> {
     // Auto-inject tenantId from token if not provided
     if (!query.tenantId && req.user?.tenantId) {
       query.tenantId = req.user.tenantId;
@@ -361,7 +343,7 @@ export class BookingController {
     @Param('id') id: string,
     @Query() query: BookingByIdQueryDto,
     @Req() req: any,
-  ): Promise<Booking> {
+  ): Promise<BookingResponseTypes.GetBookingByIdResponseDto> {
     // Auto-inject tenantId from token if not provided
     const actualTenantId = query.tenantId || req.user?.tenantId;
     const actualHotelId = query.hotelId || req.user?.hotelId;
@@ -384,7 +366,7 @@ export class BookingController {
     @Param('id') id: string,
     @Body() updateData: UpdateBookingDto,
     @Req() req: any,
-  ): Promise<Booking> {
+  ): Promise<BookingResponseTypes.BookingSimpleDto> {
     // Auto-inject metadata from token
     if (!updateData.tenantId && req.user?.tenantId) {
       updateData.tenantId = req.user.tenantId;
@@ -424,7 +406,7 @@ export class BookingController {
     @Param('id') id: string,
     @Query() query: CancelBookingQueryDto,
     @Req() req: any,
-  ): Promise<Booking> {
+  ): Promise<BookingResponseTypes.BookingSimpleDto> {
     // Auto-inject metadata from token
     if (!query.tenantId && req.user?.tenantId) {
       query.tenantId = req.user.tenantId;
@@ -476,7 +458,7 @@ export class BookingController {
   @ApiResponse({ status: 403, description: 'Insufficient permissions to check in booking' })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CHECK_IN)
-  async checkInBooking(@Param('id') id: string, @Body() checkInData: CheckInBookingDto, @Req() req: any) {
+  async checkInBooking(@Param('id') id: string, @Body() checkInData: CheckInBookingDto, @Req() req: any): Promise<BookingResponseTypes.BookingSimpleDto> {
     // Auto-inject metadata from token
     if (!checkInData.tenantId && req.user?.tenantId) {
       checkInData.tenantId = req.user.tenantId;
@@ -501,15 +483,16 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Booking checked out successfully',
-    type: CheckOutResponseDto,
+    type: BookingResponseTypes.BookingSimpleDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CHECK_OUT)
+
   async checkOutBooking(
     @Param('id') id: string,
     @Body() checkOutData: CheckOutBookingDto,
     @Req() req: any
-  ) {
+  ): Promise<BookingResponseTypes.BookingSimpleDto> {
     // Auto-inject metadata from token and URL param
     if (!checkOutData.tenantId && req.user?.tenantId) {
       checkOutData.tenantId = req.user.tenantId;
@@ -552,7 +535,7 @@ export class BookingController {
     @Param('id') id: string,
     @Query() query: RoomAssignmentHistoryQueryDto,
     @Req() req: any,
-  ) {
+  ): Promise<BookingResponseTypes.RoomAssignmentHistoryResponseDto> {
     // Auto-inject tenantId from token if not provided
     if (!query.tenantId && req.user?.tenantId) {
       query.tenantId = req.user.tenantId;
@@ -568,6 +551,7 @@ export class BookingController {
 
   @Post('room/reassign')
   @ApiOperation({ summary: 'Reassign booking to a different room' })
+  @ApiResponse({ status: 200, description: 'Room reassigned successfully', type: BookingResponseTypes.RoomAssignmentDto })
   @ApiBody({
     description: 'Room reassignment data',
     schema: {
@@ -583,10 +567,9 @@ export class BookingController {
       },
     },
   })
-  @ApiResponse({ status: 200, description: 'Room reassigned successfully', type: BookingResponseTypes.BookingSimpleDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
-  async reassignRoom(@Body() reassignData: RoomReassignDto, @Req() req: any) {
+  async reassignRoom(@Body() reassignData: RoomReassignDto, @Req() req: any): Promise<BookingResponseTypes.RoomAssignmentDto> {
     // Auto-inject metadata from token if not provided
     if (!reassignData.tenantId && req.user?.tenantId) {
       reassignData.tenantId = req.user.tenantId;
@@ -611,7 +594,7 @@ export class BookingController {
   @ApiResponse({ status: 200, description: 'Service added to booking successfully', type: BookingResponseTypes.BookingSimpleDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
-  async addBookingService(@Param('id') id: string, @Body() serviceData: AddServiceDto, @Req() req: any) {
+  async addBookingService(@Param('id') id: string, @Body() serviceData: AddServiceDto, @Req() req: any): Promise<BookingResponseTypes.BookingSimpleDto> {
     // Auto-inject metadata from token
     if (!serviceData.tenantId && req.user?.tenantId) {
       serviceData.tenantId = req.user.tenantId;
@@ -622,7 +605,8 @@ export class BookingController {
     }
 
     const response = await firstValueFrom(this.bookingService.addService(id, serviceData));
-    return handleNatsResponse(response, 'Failed to add booking service', HttpStatus.BAD_REQUEST);
+    const result = handleNatsResponse(response, 'Failed to add booking service', HttpStatus.BAD_REQUEST);
+    return result?.booking || result;
   }
 
   @Post(':id/payments')
@@ -632,7 +616,7 @@ export class BookingController {
   @ApiResponse({ status: 200, description: 'Payment added to booking successfully', type: BookingResponseTypes.BookingSimpleDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
-  async addBookingPayment(@Param('id') id: string, @Body() paymentData: AddPaymentDto, @Req() req: any) {
+  async addBookingPayment(@Param('id') id: string, @Body() paymentData: AddPaymentDto, @Req() req: any): Promise<BookingResponseTypes.BookingSimpleDto> {
     // Auto-inject metadata from token
     if (!paymentData.tenantId && req.user?.tenantId) {
       paymentData.tenantId = req.user.tenantId;
@@ -643,7 +627,8 @@ export class BookingController {
     }
 
     const response = await firstValueFrom(this.bookingService.addPayment(id, paymentData));
-    return handleNatsResponse(response, 'Failed to add booking payment', HttpStatus.BAD_REQUEST);
+    const result = handleNatsResponse(response, 'Failed to add booking payment', HttpStatus.BAD_REQUEST);
+    return result?.booking || result;
   }
 
   @Get('recent-activities')
@@ -658,7 +643,7 @@ export class BookingController {
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
-  async getRecentActivities(@Query() query: RecentActivitiesQueryDto, @Req() req: any) {
+  async getRecentActivities(@Query() query: RecentActivitiesQueryDto, @Req() req: any): Promise<BookingResponseTypes.RecentActivitiesResponseDto> {
     // Auto-inject tenant info from token if not provided
     const tenantId = query.tenantId || req.user?.tenantId;
     const hotelId = query.hotelId || req.user?.hotelId;
@@ -705,7 +690,7 @@ export class BookingController {
   @ApiResponse({ status: 200, description: 'Smart booking recommendations', type: BookingResponseTypes.SmartSearchResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
-  async smartBookingSearch(@Body() searchData: SmartSearchDto, @Req() req: any) {
+  async smartBookingSearch(@Body() searchData: SmartSearchDto, @Req() req: any): Promise<BookingResponseTypes.SmartSearchResponseDto> {
     if (!searchData.tenantId && req.user?.tenantId) {
       searchData.tenantId = req.user.tenantId;
     }
@@ -722,7 +707,7 @@ export class BookingController {
   @ApiResponse({ status: 201, description: 'Smart booking created successfully', type: BookingResponseTypes.CreateBookingResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CREATE)
-  async createSmartBooking(@Body() bookingData: CreateBookingDto, @Req() req: any) {
+  async createSmartBooking(@Body() bookingData: CreateBookingDto, @Req() req: any): Promise<BookingResponseTypes.CreateBookingResponseDto> {
     if (!bookingData.tenantId && req.user?.tenantId) {
       bookingData.tenantId = req.user.tenantId;
     }
@@ -746,14 +731,7 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Guest email retrieved successfully',
-    schema: {
-      type: 'object',
-      properties: {
-        email: { type: 'string', description: 'Guest email address' },
-        guestName: { type: 'string', description: 'Guest full name' },
-        bookingId: { type: 'string', description: 'Booking ID' },
-      },
-    },
+    type: BookingResponseTypes.GuestEmailResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Guest or booking not found' })
   @ApiResponse({ status: 400, description: 'Bad request - missing required parameters' })
@@ -761,11 +739,7 @@ export class BookingController {
   @Action(CasbinAction.READ)
   async getGuestEmail(
     @Query() query: GuestEmailQueryDto,
-  ): Promise<{
-    email: string;
-    guestName: string;
-    bookingId: string;
-  }> {
+  ): Promise<BookingResponseTypes.GuestEmailResponseDto> {
     const response = await firstValueFrom(
       this.bookingService.findBookingByRoomAndGuest({
         tenantId: query.tenantId || '',
@@ -809,15 +783,7 @@ export class BookingController {
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
     @Query('phone') phone: string,
-  ): Promise<{
-    data: {
-      id: string;
-      fullName: string;
-      email: string;
-      phone: string;
-    }[];
-    total: number;
-  }> {
+  ): Promise<BookingResponseTypes.GuestSearchResponseDto> {
     if (!tenantId || !hotelId || !phone) {
       throw new Error('tenantId, hotelId, and phone are required parameters');
     }

@@ -68,17 +68,29 @@ export class BookingStatsResponseDto {
     description: 'Total revenue from bookings',
     example: 3565 
   })
-  totalRevenue: number;
+  revenue: number;
 
   @ApiProperty({ 
-    description: 'Breakdown of booking counts by status',
-    type: BookingStatusCountsDto 
+    description: 'Number of confirmed bookings',
+    example: 28
   })
-  statusCounts: BookingStatusCountsDto;
+  confirmedBookings: number;
 
   @ApiProperty({ 
-    description: 'Period information for the statistics',
-    type: BookingStatsPeriodDto 
+    description: 'Number of cancelled bookings',
+    example: 2
   })
-  period: BookingStatsPeriodDto;
+  cancelledBookings: number;
+
+  @ApiProperty({ 
+    description: 'Occupancy rate as percentage',
+    example: 85.5
+  })
+  occupancyRate: number;
+
+  @ApiProperty({ 
+    description: 'Average stay duration in days',
+    example: 3.2
+  })
+  averageStay: number;
 }
