@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsUUID, IsString, IsNumber, IsDateString, IsEnum, IsBoolean, IsNotEmpty, Min, Max, Matches } from 'class-validator';
+import { IsOptional, IsUUID, IsString, IsNumber, IsDateString, IsEnum, IsBoolean, IsNotEmpty, Min, Max, Matches, IsInt, IsIn } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export enum BookingStatus {
@@ -177,22 +177,46 @@ export class FindBookingsQueryDto {
 }
 
 export class PendingCheckinsQueryDto {
+  @ApiProperty({ description: 'Tenant ID' })
+  @IsNotEmpty()
+  @IsUUID()
+  tenantId: string;
+
   @ApiProperty({ description: 'Hotel ID' })
+  @IsNotEmpty()
   @IsUUID()
   hotelId: string;
 
   @ApiPropertyOptional({
-    description: 'Check-in date (YYYY-MM-DD), defaults to today',
-    example: '2025-08-26'
+    description: 'Check-in date (YYYY-MM-DD), defaults to today in hotel timezone',
+    example: '2025-01-25'
   })
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'date must be in YYYY-MM-DD format' })
   date?: string;
 
-  @ApiPropertyOptional({ description: 'Tenant ID' })
+  @ApiPropertyOptional({
+    description: 'Page number for pagination',
+    example: 1,
+    default: 1
+  })
   @IsOptional()
-  @IsUUID()
-  tenantId?: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @ApiPropertyOptional({
+    description: 'Items per page',
+    example: 10,
+    default: 10
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
 }
 
 export class BookingConflictsQueryDto {
@@ -240,10 +264,24 @@ export class CalendarDataQueryDto {
   @IsUUID()
   hotelId?: string;
 
+  @ApiPropertyOptional({ description: 'Filter by specific room type ID' })
+  @IsOptional()
+  @IsUUID()
+  roomTypeId?: string;
+
   @ApiPropertyOptional({ description: 'Filter by specific room ID' })
   @IsOptional()
   @IsUUID()
   roomId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter by booking status',
+    enum: ['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED'],
+    example: 'CONFIRMED'
+  })
+  @IsOptional()
+  @IsIn(['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED'])
+  status?: 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED';
 }
 
 export class BookingByIdQueryDto {

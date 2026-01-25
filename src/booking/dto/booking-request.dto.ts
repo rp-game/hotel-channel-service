@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsUUID, IsString, IsNumber, IsDateString, IsOptional, IsEnum, IsArray, ValidateNested, Min, IsNumberString, IsNotEmpty, ValidateIf, Matches } from 'class-validator';
+import { IsUUID, IsString, IsNumber, IsDateString, IsOptional, IsEnum, IsArray, ValidateNested, Min, IsNumberString, IsNotEmpty, ValidateIf, Matches, IsEmail } from 'class-validator';
 import { Type } from 'class-transformer';
 import { BookingStatus } from './booking-query.dto';
 import { BookingType } from '@hotel/contracts/booking';
@@ -184,13 +184,20 @@ export class UpdateBookingDto {
   @IsUUID()
   hotelId?: string;
 
-  @ApiPropertyOptional({ 
-    description: 'Booking status',
-    enum: ['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED', 'COMPLETED']
-  })
+  @ApiPropertyOptional({ description: 'Guest full name' })
   @IsOptional()
-  @IsEnum(['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED', 'COMPLETED'])
-  status?: string;
+  @IsString()
+  guestName?: string;
+
+  @ApiPropertyOptional({ description: 'Guest email address' })
+  @IsOptional()
+  @IsEmail()
+  guestEmail?: string;
+
+  @ApiPropertyOptional({ description: 'Guest phone number' })
+  @IsOptional()
+  @IsString()
+  phoneNumber?: string;
 
   @ApiPropertyOptional({ description: 'Check-in date', example: '2025-09-02' })
   @IsOptional()
@@ -202,30 +209,44 @@ export class UpdateBookingDto {
   @IsDateString()
   checkOutDate?: string;
 
+  @ApiPropertyOptional({ description: 'Room ID for assignment' })
+  @IsOptional()
+  @IsUUID()
+  roomId?: string;
+
+  @ApiPropertyOptional({ description: 'Number of adults' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  adultCount?: number;
+
+  @ApiPropertyOptional({ description: 'Number of children' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  childCount?: number;
+
   @ApiPropertyOptional({ description: 'Special requests from guest' })
   @IsOptional()
   @IsString()
   specialRequests?: string;
 
-  @ApiPropertyOptional({ description: 'Notes or additional information' })
+  @ApiPropertyOptional({ 
+    description: 'Booking status',
+    enum: ['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED']
+  })
   @IsOptional()
-  @IsString()
-  notes?: string;
+  @IsEnum(['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED'])
+  status?: 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED';
 
-  @ApiPropertyOptional({ description: 'User ID who updated the booking' })
-  @IsOptional()
+  @ApiProperty({ description: 'User ID who updated the booking' })
+  @IsNotEmpty()
   @IsUUID()
-  updatedBy?: string;
+  updatedBy: string;
 
-  @ApiPropertyOptional({ description: 'Adult count' })
+  @ApiPropertyOptional({ description: 'Additional metadata' })
   @IsOptional()
-  @IsNumber()
-  adultCount?: number;
-
-  @ApiPropertyOptional({ description: 'Child count' })
-  @IsOptional()
-  @IsNumber()
-  childCount?: number;
+  metadata?: Record<string, any>;
 }
 
 // Primary guest information for check-in
@@ -409,6 +430,11 @@ export class AddServiceDto {
   @IsUUID()
   tenantId?: string;
 
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+
   @ApiPropertyOptional({ description: 'User ID who added the service' })
   @IsOptional()
   @IsUUID()
@@ -420,17 +446,17 @@ export class AddPaymentDto {
   @IsNumber()
   amount: number;
 
-  @ApiProperty({ 
+  @ApiProperty({
     description: 'Payment method',
-    enum: ['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'BANK_TRANSFER', 'OTHER'] 
+    enum: ['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'BANK_TRANSFER', 'OTHER']
   })
   @IsEnum(['CASH', 'CREDIT_CARD', 'DEBIT_CARD', 'BANK_TRANSFER', 'OTHER'])
-  method: string;
+  paymentMethod: string;
 
   @ApiPropertyOptional({ description: 'Payment reference or transaction ID' })
   @IsOptional()
   @IsString()
-  reference?: string;
+  transactionId?: string;
 
   @ApiPropertyOptional({ description: 'Payment notes' })
   @IsOptional()
@@ -441,6 +467,11 @@ export class AddPaymentDto {
   @IsOptional()
   @IsUUID()
   tenantId?: string;
+
+  @ApiPropertyOptional({ description: 'Hotel ID' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
 
   @ApiPropertyOptional({ description: 'User ID who processed the payment' })
   @IsOptional()

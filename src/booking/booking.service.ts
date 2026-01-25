@@ -21,6 +21,28 @@ import {
   GetCalendarDataRequest,
   GetCalendarDataResponse,
   GetCalendarDataNatsResponse,
+  GetBookingStatsNatsRequest,
+  GetBookingStatsNatsResponse,
+  GetPendingCheckinsNatsRequest,
+  GetPendingCheckinsNatsResponse,
+  GetBookingByIdRequest,
+  GetBookingByIdNatsResponse,
+  UpdateBookingRequest,
+  UpdateBookingNatsResponse,
+  CheckInBookingNatsRequest,
+  CheckInBookingNatsResponse,
+  CheckOutBookingNatsRequest,
+  CheckOutBookingNatsResponse,
+  GetRoomAssignmentHistoryNatsRequest,
+  GetRoomAssignmentHistoryNatsResponse,
+  ReassignRoomNatsRequest,
+  ReassignRoomNatsResponse,
+  AddServiceNatsRequest,
+  AddServiceNatsResponse,
+  AddPaymentNatsRequest,
+  AddPaymentNatsResponse,
+  FindBookingsNatsRequest,
+  FindBookingsNatsResponse,
 } from '@hotel/contracts/booking';
 
 export { NatsResponse } from '@hotel/contracts/common';
@@ -47,6 +69,8 @@ export interface Booking {
   updatedAt: string;
 }
 
+// Temporary: Keep simple BookingAssignment for assignRoom/updateRoomAssignment endpoints
+// TODO: Create proper contracts for these endpoints
 export interface BookingAssignment {
   id: string;
   bookingId: string;
@@ -78,96 +102,19 @@ export interface BookingTimeline {
   metadata?: Record<string, any>;
 }
 
-// Request Interfaces
-export interface FindBookingsRequest {
-  tenantId?: string;
-  hotelId?: string;
-  status?: string;
-  guestId?: string;
-  guestName?: string;
-  checkInDateStart?: string;
-  checkInDateEnd?: string;
-  checkOutDateStart?: string;
-  checkOutDateEnd?: string;
-  roomTypeId?: string;
-  page?: number;
-  limit?: number;
-}
+// Request Interfaces - Using contract types
+// FindBookingsRequest is now an alias for FindBookingsNatsRequest from @hotel/contracts/booking
+export type FindBookingsRequest = FindBookingsNatsRequest;
 
 
-export interface UpdateBookingRequest {
-  tenantId?: string;
-  hotelId?: string;
-  status?: 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
-  checkInDate?: string;
-  checkOutDate?: string;
-  specialRequests?: string;
-  notes?: string;
-  updatedBy?: string;
-  adultCount?: number;
-  childCount?: number;
-  guestInfo?: {
-    firstName?: string;
-    lastName?: string;
-    email?: string;
-    phone?: string;
-    nationality?: string;
-    idType?: string;
-    idNumber?: string;
-  };
-  paymentInfo?: {
-    paymentMethodId?: string;
-    depositAmount?: number;
-    paymentStatus?: string;
-  };
-}
+// UpdateBookingRequest now imported from @hotel/contracts/booking
 
-export interface CheckInRequest {
-  tenantId?: string;
-  hotelId?: string;
-  actualCheckInTime?: string;
-  keyCardNumbers?: string;
-  depositAmount?: number;
-  notes?: string;
-  checkedInBy?: string;
-  primaryGuest?: {
-    fullName: string;
-    email?: string;
-    phone?: string;
-    nationality?: string;
-    address?: string;
-    idType?: string;
-    idNumber?: string;
-    dateOfBirth?: string;
-  };
-  additionalGuests?: any[];
-}
+// CheckInRequest now imported from @hotel/contracts/booking
 
-export interface CheckOutRequest {
-  tenantId?: string;
-  notes?: string;
-  checkedOutBy?: string;
-  actualCheckOutTime?: string;
-  finalAmount?: number;
-}
+// Removed: Local CheckOutRequest interface - using CheckOutBookingNatsRequest from contracts
 
-export interface AddServiceRequest {
-  serviceId: string;
-  quantity: number;
-  unitPrice?: number;
-  notes?: string;
-  tenantId?: string;
-  addedBy?: string;
-}
-
-export interface AddPaymentRequest {
-  amount: number;
-  method: string;
-  reference?: string;
-  notes?: string;
-  tenantId?: string;
-  addedBy?: string;
-}
+// Removed: Local AddServiceRequest interface - using AddServiceNatsRequest from contracts
+// Removed: Local AddPaymentRequest interface - using AddPaymentNatsRequest from contracts
 
 export interface RoomAssignmentRequest {
   bookingId: string;
@@ -239,15 +186,21 @@ export class BookingService {
     >('booking.find_all', params);
   }
 
-  findBookingById(id: string, tenantId: string, hotelId: string): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<NatsResponse<Booking>, { id: string; tenantId: string; hotelId: string }>('booking.find_one', { id, tenantId, hotelId });
+  findBookingById(id: string, tenantId: string, hotelId: string): Observable<GetBookingByIdNatsResponse> {
+    const request: GetBookingByIdRequest = {
+      bookingId: id,
+      tenantId,
+      hotelId,
+    };
+    return this.natsClient.send<GetBookingByIdNatsResponse, GetBookingByIdRequest>('booking.get_by_id', request);
   }
 
-  updateBooking(id: string, updateData: UpdateBookingRequest): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<
-      NatsResponse<Booking>,
-      { id: string; updateBookingDto: UpdateBookingRequest; updatedBy?: string }
-    >('booking.update', { id, updateBookingDto: updateData, updatedBy: updateData.updatedBy });
+  updateBooking(id: string, updateData: Omit<UpdateBookingRequest, 'bookingId'>): Observable<UpdateBookingNatsResponse> {
+    const request: UpdateBookingRequest = {
+      ...updateData,
+      bookingId: id,
+    };
+    return this.natsClient.send<UpdateBookingNatsResponse, UpdateBookingRequest>('booking.update', request);
   }
 
   deleteBooking(id: string): Observable<NatsResponse<{ success: boolean; message: string }>> {
@@ -257,70 +210,56 @@ export class BookingService {
   }
 
   // Check-in/Check-out
-  checkInBooking(id: string, checkInData: CheckInRequest): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<NatsResponse<Booking>, { id: string; checkInBookingDto: CheckInRequest; checkedInBy: string }>(
-      'booking.check_in',
-      { id, checkInBookingDto: checkInData, checkedInBy: checkInData.checkedInBy || '' },
-    );
+  checkInBooking(id: string, checkInData: Omit<CheckInBookingNatsRequest, 'id'>): Observable<CheckInBookingNatsResponse> {
+    const request: CheckInBookingNatsRequest = {
+      id,
+      ...checkInData,
+    };
+    return this.natsClient.send<CheckInBookingNatsResponse, CheckInBookingNatsRequest>('booking.check_in', request);
   }
 
-  checkOutBooking(id: string, checkOutData: CheckOutRequest): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<NatsResponse<Booking>, { id: string; checkOutBookingDto: CheckOutRequest }>(
-      'booking.check_out',
-      { id, checkOutBookingDto: checkOutData },
-    );
+  checkOutBooking(id: string, checkOutData: Omit<CheckOutBookingNatsRequest, 'bookingId'>): Observable<CheckOutBookingNatsResponse> {
+    const request: CheckOutBookingNatsRequest = {
+      bookingId: id,
+      ...checkOutData,
+    };
+    return this.natsClient.send<CheckOutBookingNatsResponse, CheckOutBookingNatsRequest>('booking.check_out', request);
   }
 
   // Services and Payments
   addService(
     bookingId: string,
-    serviceData: AddServiceRequest,
-  ): Observable<NatsResponse<{ booking: Booking; service: any }>> {
-    return this.natsClient.send<
-      NatsResponse<{ booking: Booking; service: any }>,
-      { bookingId: string; serviceData: AddServiceRequest }
-    >('booking.add_service', { bookingId, serviceData });
+    serviceData: Omit<AddServiceNatsRequest, 'bookingId'>
+  ): Observable<AddServiceNatsResponse> {
+    const request: AddServiceNatsRequest = {
+      bookingId,
+      ...serviceData,
+    };
+    return this.natsClient.send<AddServiceNatsResponse, AddServiceNatsRequest>(
+      'booking.add_service',
+      request
+    );
   }
 
   addPayment(
     bookingId: string,
-    paymentData: AddPaymentRequest,
-  ): Observable<NatsResponse<{ booking: Booking; payment: any }>> {
-    return this.natsClient.send<
-      NatsResponse<{ booking: Booking; payment: any }>,
-      { bookingId: string; paymentData: AddPaymentRequest }
-    >('booking.add_payment', { bookingId, paymentData });
+    paymentData: Omit<AddPaymentNatsRequest, 'bookingId'>
+  ): Observable<AddPaymentNatsResponse> {
+    const request: AddPaymentNatsRequest = {
+      bookingId,
+      ...paymentData,
+    };
+    return this.natsClient.send<AddPaymentNatsResponse, AddPaymentNatsRequest>(
+      'booking.add_payment',
+      request
+    );
   }
 
   // Pending Check-ins
-  getPendingCheckIns(params: {
-    tenantId?: string;
-    hotelId?: string;
-    date?: string;
-    page?: number;
-    limit?: number;
-  }): Observable<
-    NatsResponse<{
-      bookings: Booking[];
-      total: number;
-      page: number;
-      limit: number;
-    }>
-  > {
+  getPendingCheckIns(params: GetPendingCheckinsNatsRequest): Observable<NatsResponse<GetPendingCheckinsNatsResponse>> {
     return this.natsClient.send<
-      NatsResponse<{
-        bookings: Booking[];
-        total: number;
-        page: number;
-        limit: number;
-      }>,
-      {
-        tenantId?: string;
-        hotelId?: string;
-        date?: string;
-        page?: number;
-        limit?: number;
-      }
+      NatsResponse<GetPendingCheckinsNatsResponse>,
+      GetPendingCheckinsNatsRequest
     >('booking.checkins.pending', params);
   }
 
@@ -457,42 +396,33 @@ export class BookingService {
     >('booking.unassigned.get', params);
   }
 
+  reassignRoom(reassignData: Omit<ReassignRoomNatsRequest, 'tenantId' | 'hotelId'>): Observable<ReassignRoomNatsResponse> {
+    // tenantId and hotelId should be injected by controller
+    return this.natsClient.send<ReassignRoomNatsResponse, ReassignRoomNatsRequest>(
+      'booking.room.reassign',
+      reassignData as ReassignRoomNatsRequest,
+    );
+  }
+
   assignRoom(assignmentData: RoomAssignmentRequest): Observable<NatsResponse<BookingAssignment>> {
     return this.natsClient.send<NatsResponse<BookingAssignment>, RoomAssignmentRequest>(
-      'booking.room.assign',
+      'booking.assign_room',
       assignmentData,
     );
   }
 
-  getRoomAssignmentHistory(params: {
-    bookingId?: string;
-    roomId?: string;
-    tenantId?: string;
-    page?: number;
-    limit?: number;
-  }): Observable<
-    NatsResponse<{
-      assignments: BookingAssignment[];
-      total: number;
-      page: number;
-      limit: number;
-    }>
-  > {
-    return this.natsClient.send<
-      NatsResponse<{
-        assignments: BookingAssignment[];
-        total: number;
-        page: number;
-        limit: number;
-      }>,
-      {
-        bookingId?: string;
-        roomId?: string;
-        tenantId?: string;
-        page?: number;
-        limit?: number;
-      }
-    >('booking.room_assignment_history.get', params);
+  getRoomAssignmentHistory(
+    bookingId: string,
+    data: Omit<GetRoomAssignmentHistoryNatsRequest, 'bookingId'>
+  ): Observable<GetRoomAssignmentHistoryNatsResponse> {
+    const request: GetRoomAssignmentHistoryNatsRequest = {
+      bookingId,
+      ...data,
+    };
+    return this.natsClient.send<GetRoomAssignmentHistoryNatsResponse, GetRoomAssignmentHistoryNatsRequest>(
+      'booking.room_assignment_history.get',
+      request
+    );
   }
 
   updateRoomAssignment(
@@ -538,7 +468,7 @@ export class BookingService {
         page?: number;
         limit?: number;
       }
-    >('booking.timeline.get', params);
+    >('bookings.timeline.get', params);
   }
 
   getCalendarData(params: GetCalendarDataRequest): Observable<GetCalendarDataNatsResponse> {
@@ -578,6 +508,8 @@ export class BookingService {
       total: number;
     }>
   > {
+    // Smart search delegates to regular find_all with same filters
+    // In future, can add AI optimization logic here
     return this.natsClient.send<
       NatsResponse<{
         bookings: Booking[];
@@ -585,11 +517,13 @@ export class BookingService {
         total: number;
       }>,
       SmartSearchRequest
-    >('booking.smart.search', searchData);
+    >('booking.find_all', searchData as any);
   }
 
   createSmartBooking(bookingData: CreateBookingRequest): Observable<NatsResponse<CreateBookingResponse>> {
-    return this.natsClient.send<NatsResponse<CreateBookingResponse>, CreateBookingRequest>('booking.smart.create', bookingData);
+    // Smart create delegates to regular create with same data
+    // In future, can add AI optimization logic here
+    return this.natsClient.send<NatsResponse<CreateBookingResponse>, CreateBookingRequest>('booking.create', bookingData);
   }
 
   // Recent Activities
@@ -610,7 +544,7 @@ export class BookingService {
         userId?: string;
         limit?: number;
       }
-    >('booking.activities.recent', params);
+    >('booking.recent_activities', params);
   }
 
   // Guest Search
@@ -656,38 +590,10 @@ export class BookingService {
   }
 
   // Booking Statistics
-  getBookingStats(params: {
-    tenantId?: string;
-    hotelId?: string;
-    period?: string;
-    startDate?: string;
-    endDate?: string;
-  }): Observable<
-    NatsResponse<{
-      totalBookings: number;
-      confirmedBookings: number;
-      cancelledBookings: number;
-      occupancyRate: number;
-      averageStay: number;
-      revenue: number;
-    }>
-  > {
+  getBookingStats(params: GetBookingStatsNatsRequest): Observable<NatsResponse<GetBookingStatsNatsResponse>> {
     return this.natsClient.send<
-      NatsResponse<{
-        totalBookings: number;
-        confirmedBookings: number;
-        cancelledBookings: number;
-        occupancyRate: number;
-        averageStay: number;
-        revenue: number;
-      }>,
-      {
-        tenantId?: string;
-        hotelId?: string;
-        period?: string;
-        startDate?: string;
-        endDate?: string;
-      }
+      NatsResponse<GetBookingStatsNatsResponse>,
+      GetBookingStatsNatsRequest
     >('booking.stats.get', params);
   }
 }

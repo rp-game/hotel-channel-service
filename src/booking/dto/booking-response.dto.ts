@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BookingStatus } from './booking-query.dto';
-import { BookingSummary } from '@hotel/contracts/booking/nats';
+import { BookingSummary, PendingCheckinBooking } from '@hotel/contracts/booking/nats';
+import type { Booking } from '../booking.service';
 
 // Re-export contract DTOs for internal use
 export {
@@ -117,14 +118,64 @@ export class BookingListResponseDto {
 // BookingResponseDto is now re-exported from @hotel/contracts (see line 6)
 // The local class has been removed to avoid conflicts with contract definition
 
+export class PendingCheckinBookingDto implements PendingCheckinBooking {
+  @ApiProperty({ description: 'Booking ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Booking reference code' })
+  bookingCode: string;
+
+  @ApiProperty({ description: 'Main guest full name' })
+  guestName: string;
+
+  @ApiProperty({ description: 'Main guest email' })
+  guestEmail: string;
+
+  @ApiProperty({ description: 'Main guest phone' })
+  guestPhone: string;
+
+  @ApiProperty({ description: 'Check-in date (YYYY-MM-DD)' })
+  checkInDate: string;
+
+  @ApiProperty({ description: 'Check-out date (YYYY-MM-DD)' })
+  checkOutDate: string;
+
+  @ApiProperty({ description: 'Total guest count (adults + children)' })
+  guestCount: number;
+
+  @ApiProperty({ description: 'Room type name' })
+  roomType: string;
+
+  @ApiProperty({ description: 'Assigned room number or "Unassigned"' })
+  roomNumber: string;
+
+  @ApiProperty({ description: 'Total booking amount' })
+  totalAmount: number;
+
+  @ApiProperty({ description: 'Booking status' })
+  status: string;
+
+  @ApiPropertyOptional({ description: 'Special requests from guest' })
+  specialRequests?: string;
+
+  @ApiProperty({ description: 'Room assignment status (ASSIGNED, PENDING, UNASSIGNED)' })
+  assignmentStatus: string;
+
+  @ApiPropertyOptional({ description: 'Assigned room ID' })
+  roomId?: string;
+
+  @ApiProperty({ description: 'Room type ID' })
+  roomTypeId: string;
+}
+
 export class PendingCheckinsResponseDto {
   @ApiProperty({
     description: 'List of bookings pending check-in',
-    type: [BookingDto]
+    type: [PendingCheckinBookingDto]
   })
-  bookings: BookingDto[];
+  bookings: PendingCheckinBookingDto[];
 
-  @ApiProperty({ description: 'Total number of pending check-ins' })
+  @ApiProperty({ description: 'Total number of pending check-ins (for pagination)' })
   total: number;
 
   @ApiProperty({ description: 'Current page number', example: 1 })
@@ -469,60 +520,89 @@ export class BookingOperationResponseDto {
   data?: any;
 }
 
-export class BookingSimpleDto {
-  @ApiProperty({ description: 'Booking ID' })
+export class UpdatedBookingRoomDto {
+  @ApiProperty({ description: 'Room ID' })
   id: string;
 
-  @ApiProperty({ description: 'Tenant ID' })
-  tenantId: string;
-
-  @ApiProperty({ description: 'Hotel ID' })
-  hotelId: string;
-
-  @ApiProperty({ description: 'Guest name' })
-  guestName: string;
-
-  @ApiProperty({ description: 'Guest email' })
-  guestEmail: string;
-
-  @ApiProperty({ description: 'Guest phone number' })
-  guestPhone: string;
-
-  @ApiProperty({ description: 'Check-in date' })
-  checkInDate: string;
-
-  @ApiProperty({ description: 'Check-out date' })
-  checkOutDate: string;
+  @ApiProperty({ description: 'Room number (e.g., "101")' })
+  roomNumber: string;
 
   @ApiProperty({ description: 'Room type ID' })
   roomTypeId: string;
 
-  @ApiPropertyOptional({ description: 'Assigned room ID' })
-  roomId?: string;
+  @ApiProperty({ description: 'Room type name' })
+  roomTypeName: string;
 
-  @ApiProperty({ description: 'Number of guests' })
-  guestCount: number;
+  @ApiProperty({ description: 'Check-in date for this room' })
+  checkInDate: string;
 
-  @ApiPropertyOptional({ description: 'Special requests from guest' })
-  specialRequests?: string;
+  @ApiProperty({ description: 'Check-out date for this room' })
+  checkOutDate: string;
+
+  @ApiProperty({ description: 'Price per night for this room' })
+  pricePerNight: number;
+
+  @ApiProperty({ description: 'Total price for this room' })
+  totalPrice: number;
+}
+
+export class BookingSimpleDto {
+  @ApiProperty({ description: 'Booking ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Booking code (e.g., BK2024123456)' })
+  bookingCode: string;
+
+  @ApiProperty({ 
+    description: 'Booking status',
+    enum: ['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED']
+  })
+  status: 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED';
+
+  @ApiProperty({ description: 'Check-in date (YYYY-MM-DD)' })
+  checkInDate: string;
+
+  @ApiProperty({ description: 'Check-out date (YYYY-MM-DD)' })
+  checkOutDate: string;
+
+  @ApiProperty({ description: 'Guest full name' })
+  guestName: string;
+
+  @ApiPropertyOptional({ description: 'Guest email address' })
+  guestEmail?: string;
+
+  @ApiPropertyOptional({ description: 'Guest phone number' })
+  phoneNumber?: string;
 
   @ApiProperty({ description: 'Total booking amount' })
   totalAmount: number;
 
-  @ApiProperty({ description: 'Booking status' })
-  status: 'pending' | 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 'completed';
+  @ApiProperty({ description: 'Amount already paid' })
+  paidAmount: number;
 
-  @ApiPropertyOptional({ description: 'User who created the booking' })
-  createdBy?: string;
+  @ApiProperty({ description: 'Outstanding balance' })
+  balance: number;
 
-  @ApiPropertyOptional({ description: 'User who last updated the booking' })
-  updatedBy?: string;
+  @ApiProperty({
+    description: 'Rooms in this booking',
+    type: [UpdatedBookingRoomDto]
+  })
+  rooms: UpdatedBookingRoomDto[];
 
-  @ApiProperty({ description: 'Booking creation date' })
-  createdAt: string;
+  @ApiProperty({ description: 'Number of adults' })
+  adultCount: number;
 
-  @ApiProperty({ description: 'Last update date' })
+  @ApiProperty({ description: 'Number of children' })
+  childCount: number;
+
+  @ApiPropertyOptional({ description: 'Special requests from guest' })
+  specialRequests?: string;
+
+  @ApiProperty({ description: 'Last update timestamp' })
   updatedAt: string;
+
+  @ApiProperty({ description: 'User ID who last updated the booking' })
+  updatedBy: string;
 }
 
 export class SmartSearchSuggestionDto {
@@ -551,9 +631,9 @@ export class SmartSearchResponseDto {
 
   @ApiProperty({
     description: 'Available bookings matching criteria',
-    type: [BookingSimpleDto]
+    type: [BookingDto]
   })
-  bookings: BookingSimpleDto[];
+  bookings: Booking[];
 
   @ApiProperty({ description: 'Total matching results' })
   total: number;
@@ -765,59 +845,77 @@ export class GetBookingByIdResponseDto {
   @ApiProperty({ description: 'Booking ID' })
   id: string;
 
-  @ApiProperty({ description: 'Tenant ID' })
-  tenantId: string;
+  @ApiProperty({ description: 'Booking code (e.g., BK2024123456)' })
+  bookingCode: string;
 
-  @ApiProperty({ description: 'Hotel ID' })
-  hotelId: string;
+  @ApiProperty({
+    description: 'Booking status',
+    enum: ['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED']
+  })
+  status: 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED';
 
-  @ApiProperty({ description: 'Guest name' })
-  guestName: string;
+  @ApiProperty({ description: 'Booking source (WEB, OTA, PHONE, WALK_IN, etc.)' })
+  source: string;
 
-  @ApiProperty({ description: 'Guest email' })
-  guestEmail: string;
+  @ApiProperty({
+    description: 'Payment status',
+    enum: ['PENDING', 'PARTIAL', 'COMPLETED', 'FAILED', 'CANCELLED', 'REFUNDED']
+  })
+  paymentStatus: 'PENDING' | 'PARTIAL' | 'COMPLETED' | 'FAILED' | 'CANCELLED' | 'REFUNDED';
 
-  @ApiProperty({ description: 'Guest phone' })
-  guestPhone: string;
-
-  @ApiProperty({ description: 'Check-in date' })
+  @ApiProperty({ description: 'Check-in date (YYYY-MM-DD)' })
   checkInDate: string;
 
-  @ApiProperty({ description: 'Check-out date' })
+  @ApiProperty({ description: 'Check-out date (YYYY-MM-DD)' })
   checkOutDate: string;
-
-  @ApiProperty({ description: 'Room type ID' })
-  roomTypeId: string;
-
-  @ApiPropertyOptional({ description: 'Assigned room ID' })
-  roomId?: string;
-
-  @ApiProperty({ description: 'Number of guests' })
-  guestCount: number;
-
-  @ApiPropertyOptional({ description: 'Special requests' })
-  specialRequests?: string;
 
   @ApiProperty({ description: 'Total booking amount' })
   totalAmount: number;
 
-  @ApiProperty({ 
-    description: 'Booking status',
-    enum: ['pending', 'confirmed', 'checked_in', 'checked_out', 'cancelled', 'completed']
+  @ApiProperty({ description: 'Amount already paid' })
+  paidAmount: number;
+
+  @ApiProperty({ description: 'Outstanding balance' })
+  balance: number;
+
+  @ApiProperty({
+    description: 'Rooms in this booking',
+    type: [BookingRoomDetailDto]
   })
-  status: string;
+  rooms: BookingRoomDetailDto[];
+
+  @ApiProperty({
+    description: 'Primary guest information',
+    type: BookingGuestDetailDto
+  })
+  mainGuest: BookingGuestDetailDto;
+
+  @ApiPropertyOptional({
+    description: 'Additional guests',
+    type: [BookingGuestDetailDto]
+  })
+  additionalGuests?: BookingGuestDetailDto[];
+
+  @ApiProperty({
+    description: 'Payment records',
+    type: [BookingPaymentDetailDto]
+  })
+  payments: BookingPaymentDetailDto[];
+
+  @ApiPropertyOptional({ description: 'Special requests from guest' })
+  specialRequests?: string;
+
+  @ApiProperty({ description: 'Booking creation date' })
+  createdAt: string;
+
+  @ApiProperty({ description: 'Last update date' })
+  updatedAt: string;
 
   @ApiPropertyOptional({ description: 'User who created the booking' })
   createdBy?: string;
 
   @ApiPropertyOptional({ description: 'User who last updated the booking' })
   updatedBy?: string;
-
-  @ApiProperty({ description: 'Creation date' })
-  createdAt: string;
-
-  @ApiProperty({ description: 'Last update date' })
-  updatedAt: string;
 
   @ApiPropertyOptional({ description: 'Actual check-in time' })
   actualCheckInTime?: string;

@@ -1,28 +1,37 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsUUID, IsDateString } from 'class-validator';
+import { IsOptional, IsUUID, IsDateString, IsIn, IsNotEmpty } from 'class-validator';
 
 export class GetBookingStatsQueryDto {
-  @ApiPropertyOptional({ description: 'Tenant ID' })
-  @IsOptional()
+  @ApiProperty({ description: 'Tenant ID' })
+  @IsNotEmpty()
   @IsUUID()
-  tenantId?: string;
+  tenantId: string;
 
-  @ApiPropertyOptional({ description: 'Hotel ID' })
-  @IsOptional()
+  @ApiProperty({ description: 'Hotel ID' })
+  @IsNotEmpty()
   @IsUUID()
-  hotelId?: string;
+  hotelId: string;
 
-  @ApiPropertyOptional({ 
-    description: 'Start date for statistics (YYYY-MM-DD)',
-    example: '2025-01-01' 
+  @ApiPropertyOptional({
+    description: 'Period shortcut: week (last 7 days), month (current month), year (current year). Overridden by startDate/endDate if provided.',
+    enum: ['week', 'month', 'year'],
+    example: 'month'
+  })
+  @IsOptional()
+  @IsIn(['week', 'month', 'year'])
+  period?: 'week' | 'month' | 'year';
+
+  @ApiPropertyOptional({
+    description: 'Start date for statistics (YYYY-MM-DD). If not provided, calculated from period or defaults to 30 days ago.',
+    example: '2025-01-01'
   })
   @IsOptional()
   @IsDateString()
   startDate?: string;
 
-  @ApiPropertyOptional({ 
-    description: 'End date for statistics (YYYY-MM-DD)',
-    example: '2025-12-31' 
+  @ApiPropertyOptional({
+    description: 'End date for statistics (YYYY-MM-DD). If not provided, defaults to today.',
+    example: '2025-01-31'
   })
   @IsOptional()
   @IsDateString()
