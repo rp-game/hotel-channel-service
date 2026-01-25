@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Delete, Body, Query, Param, UseGuards, Req, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Query, Param, UseGuards, Req, HttpStatus, HttpCode } from '@nestjs/common';
 import {
   InventoryService,
   UpdateRoomRequest,
@@ -12,7 +12,7 @@ import {
   GetAlternativeRoomsRequest,
 } from './inventory.service';
 import { FindAllRoomsResponse } from '@hotel/contracts/inventory';
-import { RoomStatusSummary } from '@hotel/contracts/inventory/nats';
+import { RoomStatusSummary, RoomDetailResponse, DeleteRoomResponse, RoomStatusByDateResponse, FindAvailableRoomsResponse, RoomAvailabilityResponse, BookRoomData, ReleaseRoomResponse, FindAllRoomTypesResponse, CreateRoomTypeResponse, UpdateRoomTypeResponse, DeleteRoomTypeResponse, GetAlternativeRoomsResponse, GenerateAvailabilityRecordsResponse } from '@hotel/contracts/inventory/nats';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Public } from '../auth/decorators/public.decorator';
 import { ApiTags, ApiOperation, ApiQuery, ApiBody, ApiResponse } from '@nestjs/swagger';
@@ -29,6 +29,7 @@ import {
   RoomDetailsResponseDto,
   CreateRoomResponseDto,
   UpdateRoomResponseDto,
+  DeleteRoomResponseDto,
   InventoryAvailableRoomsResponseDto,
   InventoryRoomAvailabilityResponseDto,
   BookingConfirmationResponseDto,
@@ -36,12 +37,14 @@ import {
   RoomStatusResponseDto,
   RoomStatusDataDto,
   RoomStatusSummaryDto,
+  RoomStatusByDateDto,
   GetRoomTypesResponseDto,
   CreateRoomTypeResponseDto,
   UpdateRoomTypeResponseDto,
   DeleteRoomTypeResponseDto,
   RoomTypeDto,
   AlternativeRoomsResponseDto,
+  GenerateAvailabilityResponseDto,
 } from './dto/inventory-response.dto';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Resource } from '../casbin/decorators/resource.decorator';
@@ -91,11 +94,11 @@ export class InventoryController {
   @ApiResponse({
     status: 201,
     description: 'Room created successfully',
-    type: RoomDetailsResponseDto,
+    type: CreateRoomResponseDto,
   })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.CREATE)
-  async createRoom(@Body() roomData: CreateRoomDto, @Req() req: any) {
+  async createRoom(@Body() roomData: CreateRoomDto, @Req() req: any): Promise<RoomDetailResponse> {
     if (!roomData.tenantId && req.user?.tenantId) {
       roomData.tenantId = req.user.tenantId;
     }
@@ -132,7 +135,7 @@ export class InventoryController {
     @Body() roomData: UpdateRoomDto,
     @Query('tenantId') tenantId?: string,
     @Req() req?: any,
-  ) {
+  ): Promise<RoomDetailResponse | null> {
     const updateRoomRequest: UpdateRoomRequest = {
       id,
       ...roomData,
@@ -145,17 +148,11 @@ export class InventoryController {
   }
 
   @Delete('rooms/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a room' })
   @ApiResponse({
-    status: 200,
+    status: 204,
     description: 'Room deleted successfully',
-    schema: {
-      type: 'object',
-      properties: {
-        success: { type: 'boolean', description: 'Whether the deletion was successful' },
-        message: { type: 'string', description: 'Deletion confirmation message' },
-      },
-    },
   })
   @ApiResponse({
     status: 400,
@@ -163,13 +160,13 @@ export class InventoryController {
   })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.DELETE)
-  async deleteRoom(@Param('id') id: string, @Query('tenantId') tenantId?: string, @Req() req?: any) {
+  async deleteRoom(@Param('id') id: string, @Query('tenantId') tenantId?: string, @Req() req?: any): Promise<void> {
     const params = {
       tenantId: tenantId || req.user?.tenantId,
     };
 
     const response = await firstValueFrom(this.inventoryService.deleteRoom(id, params));
-    return handleNatsResponse(response, 'Failed to delete room', HttpStatus.BAD_REQUEST);
+    handleNatsResponse(response, 'Failed to delete room', HttpStatus.BAD_REQUEST);
   }
 
   @Get('rooms/available')
@@ -177,7 +174,7 @@ export class InventoryController {
   @ApiResponse({ status: 200, description: 'Returns list of available rooms', type: InventoryAvailableRoomsResponseDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
-  async findAvailableRooms(@Query() query: FindAvailableRoomsDto, @Req() req: any) {
+  async findAvailableRooms(@Query() query: FindAvailableRoomsDto, @Req() req: any): Promise<FindAvailableRoomsResponse> {
     // Nếu tenantId không được cung cấp trong query, sử dụng từ token
     const tenantId = query.tenantId || req.user?.tenantId;
     const hotelId = query.hotelId || req.user?.hotelId;
@@ -204,7 +201,7 @@ export class InventoryController {
   })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
-  async checkRoomAvailability(@Query() query: CheckRoomAvailableDto, @Req() req: any) {
+  async checkRoomAvailability(@Query() query: CheckRoomAvailableDto, @Req() req: any): Promise<InventoryRoomAvailabilityResponseDto> {
     // Nếu tenantId không được cung cấp trong query, sử dụng từ token
     const tenantId = query.tenantId || req.user?.tenantId;
     const hotelId = query.hotelId || req.user?.hotelId;
@@ -227,7 +224,7 @@ export class InventoryController {
   @ApiResponse({ status: 200, description: 'Returns booking confirmation', type: BookingConfirmationResponseDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.UPDATE)
-  async bookRoom(@Body() bookingData: BookRoomDto, @Req() req: any) {
+  async bookRoom(@Body() bookingData: BookRoomDto, @Req() req: any): Promise<BookRoomData> {
     // Nếu tenantId không được cung cấp trong body, sử dụng từ token
     const tenantId = bookingData.tenantId || req.user?.tenantId;
     const hotelId = bookingData.hotelId || req.user?.hotelId;
@@ -250,10 +247,10 @@ export class InventoryController {
   @Post('rooms/cancel')
   @ApiOperation({ summary: 'Cancel a room booking' })
   @ApiBody({ type: CancelRoomDto, description: 'Cancellation details' })
-  @ApiResponse({ status: 200, description: 'Returns cancellation confirmation' })
+  @ApiResponse({ status: 200, description: 'Returns cancellation confirmation', type: CancellationResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CANCEL)
-  async cancelBooking(@Body() cancelData: CancelRoomDto, @Req() req: any) {
+  async cancelBooking(@Body() cancelData: CancelRoomDto, @Req() req: any): Promise<ReleaseRoomResponse> {
     // Nếu tenantId không được cung cấp trong body, sử dụng từ token
     const tenantId = cancelData.tenantId || req.user?.tenantId;
 
@@ -274,14 +271,14 @@ export class InventoryController {
   @ApiResponse({
     status: 200,
     description: 'Returns status of rooms for the specified date',
-    type: RoomStatusSummaryDto,
+    type: RoomStatusByDateDto,
   })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
   async getRoomStatusByDate(
     @Query() query: GetRoomStatusDto,
     @Req() req: any,
-  ): Promise<RoomStatusSummary> {
+  ): Promise<RoomStatusByDateResponse> {
     // Nếu tenantId không được cung cấp trong query, sử dụng từ token
     const tenantId = query.tenantId || req.user?.tenantId;
     const hotelId = query.hotelId || req.user?.hotelId;
@@ -301,7 +298,7 @@ export class InventoryController {
   @ApiResponse({ status: 200, description: 'Returns room details', type: RoomDetailsResponseDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
-  async getRoom(@Param('id') id: string, @Query('tenantId') tenantId?: string, @Req() req?: any) {
+  async getRoom(@Param('id') id: string, @Query('tenantId') tenantId?: string, @Req() req?: any): Promise<RoomDetailResponse | null> {
     const params = {
       id,
       tenantId: tenantId || req.user?.tenantId,
@@ -319,7 +316,7 @@ export class InventoryController {
   @ApiResponse({ status: 200, description: 'Returns list of room types', type: GetRoomTypesResponseDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
-  async getRoomTypes(@Query('tenantId') tenantId?: string, @Query('hotelId') hotelId?: string, @Req() req?: any) {
+  async getRoomTypes(@Query('tenantId') tenantId?: string, @Query('hotelId') hotelId?: string, @Req() req?: any): Promise<FindAllRoomTypesResponse> {
     const params = {
       tenantId: tenantId || req.user?.tenantId,
       hotelId: hotelId || req.user?.hotelId,
@@ -334,7 +331,7 @@ export class InventoryController {
   @ApiResponse({ status: 201, description: 'Room type created successfully', type: RoomTypeDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.CREATE)
-  async createRoomType(@Body() roomTypeData: CreateRoomTypeDto, @Req() req: any) {
+  async createRoomType(@Body() roomTypeData: CreateRoomTypeDto, @Req() req: any): Promise<CreateRoomTypeResponse> {
     const tenantId = roomTypeData.tenantId || req.user?.tenantId;
     const hotelId = roomTypeData.hotelId || req.user?.hotelId;
 
@@ -354,7 +351,7 @@ export class InventoryController {
   @ApiResponse({ status: 200, description: 'Room type updated successfully', type: RoomTypeDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.UPDATE)
-  async updateRoomType(@Param('id') id: string, @Body() roomTypeData: UpdateRoomTypeDto, @Req() req: any) {
+  async updateRoomType(@Param('id') id: string, @Body() roomTypeData: UpdateRoomTypeDto, @Req() req: any): Promise<UpdateRoomTypeResponse> {
     const updateRequest: UpdateRoomTypeRequest = {
       id,
       ...roomTypeData,
@@ -367,8 +364,9 @@ export class InventoryController {
   }
 
   @Delete('room-types/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a room type' })
-  @ApiResponse({ status: 200, description: 'Room type deleted successfully', type: DeleteRoomTypeResponseDto })
+  @ApiResponse({ status: 204, description: 'Room type deleted successfully' })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.DELETE)
   async deleteRoomType(
@@ -376,14 +374,14 @@ export class InventoryController {
     @Query('tenantId') tenantId?: string,
     @Query('hotelId') hotelId?: string,
     @Req() req?: any,
-  ) {
+  ): Promise<void> {
     const params = {
       tenantId: tenantId || req.user?.tenantId,
       hotelId: hotelId || req.user?.hotelId,
     };
 
     const response = await firstValueFrom(this.inventoryService.deleteRoomType(id, params));
-    return handleNatsResponse(response, 'Failed to delete room type', HttpStatus.BAD_REQUEST);
+    handleNatsResponse(response, 'Failed to delete room type', HttpStatus.BAD_REQUEST);
   }
 
   @Get('alternatives')
@@ -391,7 +389,7 @@ export class InventoryController {
   @ApiQuery({ name: 'tenantId', required: false })
   @ApiQuery({ name: 'hotelId', required: false })
   @ApiQuery({ name: 'conflictId', required: false })
-  @ApiResponse({ status: 200, description: 'Returns alternative rooms' })
+  @ApiResponse({ status: 200, description: 'Returns alternative rooms', type: [RoomDetailsResponseDto] })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)
   async getAlternativeRooms(
@@ -403,7 +401,7 @@ export class InventoryController {
     @Query('checkOutDate') checkOutDate?: string,
     @Query('guestCount') guestCount?: number,
     @Req() req?: any,
-  ) {
+  ): Promise<GetAlternativeRoomsResponse> {
     const roomId = originalRoomId || conflictId || '';
     const params: GetAlternativeRoomsRequest = {
       tenantId: tenantId || req.user?.tenantId,
@@ -422,7 +420,7 @@ export class InventoryController {
 
   @Post('availability/generate')
   @ApiOperation({ summary: 'Generate room availability records for date range' })
-  @ApiResponse({ status: 200, description: 'Availability records generated successfully' })
+  @ApiResponse({ status: 200, description: 'Availability records generated successfully', type: GenerateAvailabilityResponseDto })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.CREATE)
   async generateAvailabilityRecords(
@@ -432,7 +430,7 @@ export class InventoryController {
       tenantId?: string;
     },
     @Req() req: any,
-  ) {
+  ): Promise<GenerateAvailabilityRecordsResponse> {
     const tenantId = generateDto.tenantId || req.user?.tenantId;
 
     const generateRequest = {

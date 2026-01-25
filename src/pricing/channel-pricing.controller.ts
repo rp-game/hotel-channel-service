@@ -178,6 +178,17 @@ export class ChannelPricingController {
     description: 'Channel pricing configuration cleared successfully',
     schema: {
       example: {
+        data: {
+          id: '550e8400-e29b-41d4-a716-446655440096',
+          ratePlanId: '550e8400-e29b-41d4-a716-446655440095',
+          channelProvider: 'STAAH',
+          channelName: 'Booking.com',
+          externalRateId: '436399',
+          isActive: true,
+          pricingConfig: null,
+          createdAt: '2025-01-01T00:00:00.000Z',
+          updatedAt: '2025-01-01T00:00:00.000Z',
+        },
         message: 'Channel pricing configuration cleared successfully',
       },
     },
@@ -186,7 +197,7 @@ export class ChannelPricingController {
   async clearConfig(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
-  ): Promise<{ message: string }> {
+  ): Promise<{ data: ChannelRateMappingWithConfigResponseDto; message: string }> {
     this.logger.log(`Clearing channel pricing config for mapping: ${id}`);
 
     if (!tenantId) {
@@ -194,8 +205,6 @@ export class ChannelPricingController {
     }
 
     const response = await this.pricingService.clearChannelPricingConfig(tenantId, id);
-    handleNatsResponse(response, 'Failed to clear channel pricing config', HttpStatus.NOT_FOUND);
-
-    return { message: 'Channel pricing configuration cleared successfully' };
+    return handleNatsResponse(response, 'Failed to clear channel pricing config', HttpStatus.NOT_FOUND);
   }
 }

@@ -1,13 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-export class PricingBaseResponseDto {
-  @ApiProperty({ description: 'Response status' })
-  status: string;
-
-  @ApiProperty({ description: 'Response message' })
-  message: string;
-}
-
 export class RateDetailsDto {
   @ApiProperty({ description: 'Weekday rate' })
   weekdayRate: number;
@@ -107,12 +99,12 @@ export class CalculatedRateResponseDto {
   adjustmentDetails: string[];
 }
 
-export class UpdateRateResponseDto extends PricingBaseResponseDto {
+export class UpdateRateResponseDto {
   @ApiProperty({ type: RoomRateResponseDto, description: 'Updated rate data' })
   data: RoomRateResponseDto;
 }
 
-export class SyncRatesResponseDto extends PricingBaseResponseDto {
+export class SyncRatesResponseDto {
   @ApiProperty({ description: 'Sync status data' })
   data: {
     success: boolean;
@@ -128,7 +120,7 @@ export class SyncRatesResponseDto extends PricingBaseResponseDto {
   };
 }
 
-export class RateDetailsResponseDto extends PricingBaseResponseDto {
+export class RateDetailsResponseDto {
   @ApiProperty({ description: 'Rate details data' })
   data: {
     id: string;
@@ -165,47 +157,79 @@ export class PromotionResponseDto {
   @ApiProperty({ description: 'Promotion ID' })
   id: string;
 
-  @ApiProperty({ description: 'Promotion code' })
-  promoCode: string;
+  @ApiProperty({ description: 'Tenant ID' })
+  tenantId: string;
+
+  @ApiProperty({ description: 'Hotel ID' })
+  hotelId: string;
 
   @ApiProperty({ description: 'Promotion name' })
   name: string;
 
-  @ApiProperty({ description: 'Promotion description' })
-  description: string;
+  @ApiProperty({ description: 'Promotion code' })
+  code: string;
+
+  @ApiProperty({ description: 'Promotion description', required: false })
+  description?: string;
+
+  @ApiProperty({ description: 'Start date' })
+  startDate: string;
+
+  @ApiProperty({ description: 'End date' })
+  endDate: string;
 
   @ApiProperty({ description: 'Discount type' })
-  discountType: 'PERCENTAGE' | 'FIXED_AMOUNT';
+  discountType: 'PERCENTAGE' | 'FIXED';
 
   @ApiProperty({ description: 'Discount value' })
   discountValue: number;
 
-  @ApiProperty({ description: 'Valid from date' })
-  validFrom: string;
+  @ApiProperty({ description: 'Applicable room types', required: false })
+  applicableRoomTypes?: string[];
 
-  @ApiProperty({ description: 'Valid to date' })
-  validTo: string;
+  @ApiProperty({ description: 'Applicable channels', required: false })
+  applicableChannels?: string[];
 
-  @ApiProperty({ description: 'Minimum stay requirement' })
-  minStay?: number;
+  @ApiProperty({ description: 'Minimum stay requirement', required: false })
+  minimumStay?: number;
 
-  @ApiProperty({ description: 'Minimum booking amount' })
-  minAmount?: number;
+  @ApiProperty({ description: 'Maximum stay requirement', required: false })
+  maximumStay?: number;
 
-  @ApiProperty({ description: 'Maximum discount amount' })
-  maxDiscount?: number;
+  @ApiProperty({ description: 'Minimum advance booking days', required: false })
+  minimumAdvanceBookingDays?: number;
 
-  @ApiProperty({ description: 'Applicable room types' })
-  roomTypes?: string[];
+  @ApiProperty({ description: 'Maximum advance booking days', required: false })
+  maximumAdvanceBookingDays?: number;
 
-  @ApiProperty({ description: 'Promotion status' })
-  status: 'ACTIVE' | 'INACTIVE' | 'EXPIRED';
-
-  @ApiProperty({ description: 'Usage count' })
-  usageCount: number;
+  @ApiProperty({ description: 'Blackout dates', required: false, type: [String] })
+  blackoutDates?: string[];
 
   @ApiProperty({ description: 'Usage limit' })
-  usageLimit?: number;
+  usageLimit: number;
+
+  @ApiProperty({ description: 'Current usage count' })
+  usageCount: number;
+
+  @ApiProperty({ description: 'Promotion conditions', required: false })
+  conditions?: {
+    minNights?: number;
+    minGuests?: number;
+    roomTypes?: string[];
+    channels?: string[];
+  };
+
+  @ApiProperty({ description: 'Whether promotion is active' })
+  isActive: boolean;
+
+  @ApiProperty({ description: 'Promotion status' })
+  status: 'ACTIVE' | 'INACTIVE' | 'EXPIRED' | 'UPCOMING';
+
+  @ApiProperty({ description: 'Created timestamp' })
+  createdAt: string;
+
+  @ApiProperty({ description: 'Updated timestamp' })
+  updatedAt: string;
 }
 
 export class GetPromotionsResponseDto {
@@ -222,40 +246,58 @@ export class GetPromotionsResponseDto {
   limit: number;
 }
 
-export class PromotionDetailsResponseDto extends PricingBaseResponseDto {
-  @ApiProperty({ type: PromotionResponseDto, description: 'Promotion details' })
-  data: PromotionResponseDto;
-}
+// PromotionDetailsResponseDto is directly the promotion object (not wrapped in data)
+export class PromotionDetailsResponseDto extends PromotionResponseDto {}
 
-export class ValidatePromotionResponseDto extends PricingBaseResponseDto {
-  @ApiProperty({ description: 'Validation result and discount data' })
-  data: {
-    isValid: boolean;
-    promotionId?: string;
-    promoCode: string;
-    discountType?: 'PERCENTAGE' | 'FIXED_AMOUNT';
-    discountValue?: number;
-    discountAmount?: number;
-    originalAmount: number;
-    finalAmount?: number;
-    currency: string;
-    restrictions?: {
-      minStay?: number;
-      minAmount?: number;
-      validDates?: string[];
-      applicableRoomTypes?: string[];
-    };
-    errorMessage?: string;
-    errorCode?: string;
+export class ValidatePromotionResponseDto {
+  @ApiProperty({ description: 'Whether the promotion is valid' })
+  isValid: boolean;
+
+  @ApiProperty({ description: 'Promotion ID if valid', required: false })
+  promotionId?: string;
+
+  @ApiProperty({ description: 'Promotion code' })
+  promoCode: string;
+
+  @ApiProperty({ description: 'Discount type if valid', required: false })
+  discountType?: 'PERCENTAGE' | 'FIXED_AMOUNT';
+
+  @ApiProperty({ description: 'Discount value if valid', required: false })
+  discountValue?: number;
+
+  @ApiProperty({ description: 'Calculated discount amount if valid', required: false })
+  discountAmount?: number;
+
+  @ApiProperty({ description: 'Original amount before discount' })
+  originalAmount: number;
+
+  @ApiProperty({ description: 'Final amount after discount if valid', required: false })
+  finalAmount?: number;
+
+  @ApiProperty({ description: 'Currency code' })
+  currency: string;
+
+  @ApiProperty({ description: 'Promotion restrictions if valid', required: false })
+  restrictions?: {
+    minStay?: number;
+    minAmount?: number;
+    validDates?: string[];
+    applicableRoomTypes?: string[];
   };
+
+  @ApiProperty({ description: 'Error message if invalid', required: false })
+  errorMessage?: string;
+
+  @ApiProperty({ description: 'Error code if invalid', required: false })
+  errorCode?: string;
 }
 
-export class CreateRateResponseDto extends PricingBaseResponseDto {
+export class CreateRateResponseDto {
   @ApiProperty({ type: RoomRateResponseDto, description: 'Created rate data' })
   data: RoomRateResponseDto;
 }
 
-export class BulkRatesResponseDto extends PricingBaseResponseDto {
+export class BulkRatesResponseDto {
   @ApiProperty({ description: 'Bulk operation results' })
   data: {
     successful: number;
@@ -268,22 +310,13 @@ export class BulkRatesResponseDto extends PricingBaseResponseDto {
   };
 }
 
-export class CreatePromotionResponseDto extends PricingBaseResponseDto {
-  @ApiProperty({ type: PromotionResponseDto, description: 'Created promotion data' })
-  data: PromotionResponseDto;
-}
+export class CreatePromotionResponseDto extends PromotionResponseDto {}
 
-export class UpdatePromotionResponseDto extends PricingBaseResponseDto {
-  @ApiProperty({ type: PromotionResponseDto, description: 'Updated promotion data' })
-  data: PromotionResponseDto;
-}
+export class UpdatePromotionResponseDto extends PromotionResponseDto {}
 
-export class DeletePromotionResponseDto extends PricingBaseResponseDto {
-  @ApiProperty({ description: 'Deletion confirmation' })
-  data: {
-    deleted: boolean;
-    promotionId: string;
-  };
+export class DeletePromotionResponseDto {
+  @ApiProperty({ description: 'Deletion success status' })
+  success: boolean;
 }
 
 // Room Type Base Rates DTOs

@@ -20,6 +20,7 @@ import {
   PerformQualityCheckNatsRequest,
   RequestGuestApprovalNatsRequest,
   CoordinateDepartmentsNatsRequest,
+  AmenityRequestStatsNatsResponse,
 } from '@hotel/contracts';
 import { GetAmenityRequestsQueryDto, GetServicesQueryDto } from './dto/guest-services-query.dto';
 
@@ -363,10 +364,10 @@ export class GuestServicesService {
     >('amenity_requests.delete', { id, tenantId, hotelId });
   }
 
-  getAmenityRequestStats(tenantId: string, hotelId: string): Observable<NatsResponse<object>> {
+  getAmenityRequestStats(tenantId: string, hotelId: string): Observable<NatsResponse<AmenityRequestStatsNatsResponse>> {
     this.logger.log(`Getting amenity request stats for tenant ${tenantId}, hotel ${hotelId}`);
-    return this.bookingClient.send<NatsResponse<object>, { tenantId: string; hotelId: string }>(
-      'amenity_requests.get_stats',
+    return this.bookingClient.send<NatsResponse<AmenityRequestStatsNatsResponse>, { tenantId: string; hotelId: string }>(
+      'amenity_requests.stats',
       { tenantId, hotelId },
     );
   }

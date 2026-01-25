@@ -76,7 +76,7 @@ export class FindBookingsQueryDto {
   @IsString()
   bookingReference?: string;
 
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Filter by check-in date (YYYY-MM-DD)',
     example: '2025-08-27'
   })
@@ -84,7 +84,80 @@ export class FindBookingsQueryDto {
   @IsDateString()
   checkInDate?: string;
 
-  @ApiPropertyOptional({ 
+  // ===== ADDED FIELDS (2026-01-25) - Complete controller/DTO alignment =====
+
+  @ApiPropertyOptional({ description: 'Booking source filter (WEB, OTA, PHONE, WALK_IN, AGENT)' })
+  @IsOptional()
+  @IsString()
+  source?: string;
+
+  @ApiPropertyOptional({
+    description: 'Payment status filter',
+    enum: ['PENDING', 'PARTIAL', 'COMPLETED', 'FAILED', 'CANCELLED', 'REFUNDED']
+  })
+  @IsOptional()
+  @IsEnum(['PENDING', 'PARTIAL', 'COMPLETED', 'FAILED', 'CANCELLED', 'REFUNDED'])
+  paymentStatus?: string;
+
+  @ApiPropertyOptional({
+    description: 'Check-in date range start (YYYY-MM-DD)',
+    example: '2025-08-01'
+  })
+  @IsOptional()
+  @IsDateString()
+  checkInDateStart?: string;
+
+  @ApiPropertyOptional({
+    description: 'Check-in date range end (YYYY-MM-DD)',
+    example: '2025-08-31'
+  })
+  @IsOptional()
+  @IsDateString()
+  checkInDateEnd?: string;
+
+  @ApiPropertyOptional({
+    description: 'Check-out date range start (YYYY-MM-DD)',
+    example: '2025-09-01'
+  })
+  @IsOptional()
+  @IsDateString()
+  checkOutDateStart?: string;
+
+  @ApiPropertyOptional({
+    description: 'Check-out date range end (YYYY-MM-DD)',
+    example: '2025-09-30'
+  })
+  @IsOptional()
+  @IsDateString()
+  checkOutDateEnd?: string;
+
+  @ApiPropertyOptional({
+    description: 'Room assignment status filter (ASSIGNED, PENDING, UNASSIGNED). CRITICAL for filtering unassigned bookings.',
+    enum: ['ASSIGNED', 'PENDING', 'UNASSIGNED']
+  })
+  @IsOptional()
+  @IsEnum(['ASSIGNED', 'PENDING', 'UNASSIGNED'])
+  assignmentStatus?: string;
+
+  @ApiPropertyOptional({
+    description: 'Booking type filter (OVERNIGHT, HOURLY)',
+    enum: ['OVERNIGHT', 'HOURLY']
+  })
+  @IsOptional()
+  @IsEnum(['OVERNIGHT', 'HOURLY'])
+  bookingType?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by assigned room ID' })
+  @IsOptional()
+  @IsUUID()
+  roomId?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by room type ID' })
+  @IsOptional()
+  @IsUUID()
+  roomTypeId?: string;
+
+  @ApiPropertyOptional({
     description: 'Sort field',
     enum: ['createdAt', 'checkIn', 'checkOut', 'guestName', 'bookingReference', 'status'],
     default: 'createdAt'

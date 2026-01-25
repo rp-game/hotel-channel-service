@@ -1,42 +1,29 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import type { NatsResponse } from '@hotel/contracts/common';
 import { ClientProxy } from '@nestjs/microservices';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Observable } from 'rxjs';
 
 // Import hotel contract types
 import {
+  Hotel,
+  HotelWithStats,
+  HotelWithRoomCount,
+  FindAllHotelsNatsResponse,
+  FindOneHotelNatsResponse,
+  CreateHotelNatsResponse,
+  UpdateHotelNatsResponse,
+  UpdateHotelStatusNatsResponse,
+  DeleteHotelNatsResponse,
   FindRoomsByHotelRequest,
   FindRoomsByHotelNatsResponse,
   FindRoomsByHotelResponse,
+  RoomData,
+  HotelSettingsUpdatedNatsResponse,
 } from '@hotel/contracts/inventory/nats';
 
 // Response Types
 export { NatsResponse } from '@hotel/contracts/common';
-
-export interface Hotel {
-  id: string;
-  name: string;
-  tenantId?: string;
-  chainId?: string;
-  address?: string;
-  city: string;
-  country: string;
-  phone?: string;
-  email?: string;
-  status?: string;
-  roomCount?: number;
-  analytics?: any;
-  operationSettings?: any;
-}
-
-export interface Room {
-  id: string;
-  hotelId: string;
-  number: string;
-  type: string;
-  status: string;
-  price?: number;
-}
+export { Hotel, HotelWithStats, HotelWithRoomCount, RoomData as Room } from '@hotel/contracts/inventory/nats';
 
 export interface Tenant {
   id: string;
@@ -64,49 +51,62 @@ export class HotelsService {
     @Inject('CRM_SERVICE') private crmClient: ClientProxy,
   ) {}
 
-  async findAll(filters: any = {}) {
-    try {
-      this.logger.log('Fetching all hotels with filters:', filters);
-
-      const hotels = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<Hotel[]>, any>('hotels.findAll', filters),
-      );
-
-      // Enrich with additional data if needed
-      return hotels?.data || [];
-    } catch (error) {
-      this.logger.error('Failed to fetch hotels:', error);
-      throw error;
-    }
+  findAll(filters: any = {}): Observable<FindAllHotelsNatsResponse> {
+    this.logger.log('Fetching all hotels with filters:', filters);
+    return this.inventoryClient.send<FindAllHotelsNatsResponse, any>(
+      'hotels.findAll',
+      filters
+    );
+    // Return Observable directly - let controller handle unwrapping
   }
 
-  async findOne(id: string) {
+  async findOne(id: string): Promise<FindOneHotelNatsResponse> {
     try {
       this.logger.log(`Fetching hotel with ID: ${id}`);
 
+      // Get base hotel data
       const hotel = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<Hotel>, { id: string }>('hotels.findOne', { id }),
+        this.inventoryClient.send<FindOneHotelNatsResponse, { id: string }>('hotels.findOne', { id })
       );
 
-      if (!hotel?.data) {
-        throw new Error(`Hotel with ID ${id} not found`);
+      // If hotel not found, return error response directly
+      if (!hotel?.success || !hotel?.data) {
+        return hotel || {
+          success: false,
+          data: null,
+          message: `Hotel with ID ${id} not found`
+        };
       }
 
-      // Get additional hotel details
-      const [rooms, analytics] = await Promise.allSettled([this.getHotelRooms(id), this.getBasicAnalytics(id)]);
+      // Get additional enrichment data
+      const [rooms, analytics] = await Promise.allSettled([
+        this.getHotelRooms(id),
+        this.getBasicAnalytics(id)
+      ]);
 
-      return {
+      // Enrich hotel data and wrap in NatsResponse format
+      const enrichedHotel = {
         ...hotel.data,
-        roomCount: rooms.status === 'fulfilled' ? rooms.value?.length || 0 : 0,
+        roomCount: rooms.status === 'fulfilled' ? rooms.value?.data?.length || 0 : hotel.data.roomCount,
         analytics: analytics.status === 'fulfilled' ? analytics.value : null,
+      };
+
+      // Return wrapped enriched data
+      return {
+        success: true,
+        data: enrichedHotel,
+        message: hotel.message
       };
     } catch (error) {
       this.logger.error(`Failed to fetch hotel ${id}:`, error);
-      throw error;
+      return {
+        success: false,
+        data: undefined
+      };
     }
   }
 
-  async create(createHotelDto: any) {
+  async create(createHotelDto: any): Promise<CreateHotelNatsResponse> {
     try {
       this.logger.log('Creating new hotel:', createHotelDto);
 
@@ -115,92 +115,121 @@ export class HotelsService {
         const tenant = await firstValueFrom(
           this.userClient.send<NatsResponse<Tenant>, { id: string }>('tenants.findById', {
             id: createHotelDto.tenantId,
-          }),
+          })
         );
 
-        if (!tenant?.data) {
-          throw new Error(`Tenant with ID ${createHotelDto.tenantId} not found`);
+        // Client error - tenant not found
+        if (!tenant?.success || !tenant?.data) {
+          return {
+            success: false,
+            data: undefined,
+            message: { en: `Tenant with ID ${createHotelDto.tenantId} not found`, vi: `Không tìm thấy tenant với ID ${createHotelDto.tenantId}` },
+            errorType: 'CLIENT_ERROR'
+          } as any;
         }
       }
 
+      // Create hotel
       const hotel = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<Hotel>, any>('hotels.create', createHotelDto),
+        this.inventoryClient.send<CreateHotelNatsResponse, any>('hotels.create', createHotelDto)
       );
 
       this.logger.log(`Hotel created successfully with ID: ${hotel?.data?.id}`);
-      return hotel?.data || null;
+      return hotel;  // Forward NATS response as-is
     } catch (error) {
+      // Server error - database, network, etc.
       this.logger.error('Failed to create hotel:', error);
-      throw error;
+      return {
+        success: false,
+        data: undefined,
+        errorType: 'SERVER_ERROR'
+      } as any;
     }
   }
 
-  async update(id: string, updateHotelDto: any) {
+  async update(id: string, updateHotelDto: any): Promise<UpdateHotelNatsResponse> {
     try {
       this.logger.log(`Updating hotel ${id}:`, updateHotelDto);
 
       const hotel = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<Hotel>, { id: string; [key: string]: any }>('hotels.update', {
+        this.inventoryClient.send<UpdateHotelNatsResponse, { id: string; [key: string]: any }>('hotels.update', {
           id,
           ...updateHotelDto,
         }),
       );
 
       this.logger.log(`Hotel ${id} updated successfully`);
-      return hotel?.data || null;
+      return hotel;
     } catch (error) {
       this.logger.error(`Failed to update hotel ${id}:`, error);
-      throw error;
+      return {
+        success: false,
+        data: undefined
+      };
     }
   }
 
-  async remove(id: string) {
+  async remove(id: string): Promise<DeleteHotelNatsResponse> {
     try {
       this.logger.log(`Deleting hotel ${id}`);
 
-      // Check if hotel has active bookings
+      // Check if hotel has active bookings (business validation)
       const hasActiveBookings = await this.checkActiveBookings(id);
       if (hasActiveBookings) {
-        throw new Error('Cannot delete hotel with active bookings');
+        // Client error - cannot delete with active bookings
+        return {
+          success: false,
+          data: undefined,
+          message: { en: 'Cannot delete hotel with active bookings', vi: 'Không thể xóa khách sạn có booking đang hoạt động' },
+          errorType: 'CLIENT_ERROR'  // For 400 status
+        } as any;
       }
 
       const result = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<{ success: boolean; message: string }>, { id: string }>(
+        this.inventoryClient.send<DeleteHotelNatsResponse, { id: string }>(
           'hotels.delete',
           { id },
         ),
       );
 
       this.logger.log(`Hotel ${id} deleted successfully`);
-      return result?.data || null;
+      return result;
     } catch (error) {
+      // Server error - database, network, etc.
       this.logger.error(`Failed to delete hotel ${id}:`, error);
-      throw error;
+      return {
+        success: false,
+        data: undefined,
+        errorType: 'SERVER_ERROR'  // For 500 status
+      } as any;
     }
   }
 
-  async updateStatus(id: string, status: string) {
+  async updateStatus(id: string, status: string): Promise<UpdateHotelStatusNatsResponse> {
     try {
       this.logger.log(`Updating hotel ${id} status to: ${status}`);
 
       const hotel = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<Hotel>, { id: string; status: string }>('hotels.updateStatus', {
+        this.inventoryClient.send<UpdateHotelStatusNatsResponse, { id: string; status: string }>('hotels.updateStatus', {
           id,
           status,
         }),
       );
 
-      // Notify other services about status change
+      // Notify other services about status change (side-effect - fire and forget)
       this.notifyStatusChange(id, status);
 
-      return hotel?.data || null;
+      return hotel;
     } catch (error) {
       this.logger.error(`Failed to update hotel ${id} status:`, error);
-      throw error;
+      return {
+        success: false,
+        data: undefined
+      };
     }
   }
 
-  async getHotelRooms(hotelId: string, filters: any = {}) {
+  async getHotelRooms(hotelId: string, filters: any = {}): Promise<FindRoomsByHotelNatsResponse> {
     try {
       this.logger.log(`Fetching rooms for hotel ${hotelId} with filters:`, filters);
 
@@ -210,14 +239,17 @@ export class HotelsService {
         }),
       );
 
-      return rooms?.data || [];
+      return rooms;
     } catch (error) {
       this.logger.error(`Failed to fetch rooms for hotel ${hotelId}:`, error);
-      throw error;
+      return {
+        success: false,
+        data: undefined
+      };
     }
   }
 
-  async getHotelAnalytics(hotelId: string, period: string = 'monthly') {
+  async getHotelAnalytics(hotelId: string, period: string = 'monthly'): Promise<NatsResponse<HotelAnalytics>> {
     try {
       this.logger.log(`Fetching analytics for hotel ${hotelId}, period: ${period}`);
 
@@ -243,58 +275,91 @@ export class HotelsService {
         ),
       ]);
 
-      return {
+      // Aggregate analytics data
+      const analytics = {
         occupancy: occupancyData.status === 'fulfilled' ? occupancyData.value?.data : null,
         revenue: revenueData.status === 'fulfilled' ? revenueData.value?.data : null,
         customers: customerData.status === 'fulfilled' ? customerData.value?.data : null,
         period,
       };
+
+      // Wrap in NatsResponse format
+      return {
+        success: true,
+        data: analytics
+      };
     } catch (error) {
       this.logger.error(`Failed to fetch analytics for hotel ${hotelId}:`, error);
-      throw error;
+      return {
+        success: false,
+        data: undefined
+      };
     }
   }
 
-  async updateSettings(hotelId: string, settings: any) {
+  async updateSettings(hotelId: string, settings: any): Promise<NatsResponse<any>> {
     try {
       this.logger.log(`Updating settings for hotel ${hotelId}:`, settings);
 
       // Update hotel operation settings via inventory service
       const result = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<{ message: string }>, { hotelId: string; settings: any }>(
+        this.inventoryClient.send<HotelSettingsUpdatedNatsResponse, { hotelId: string; settings: any }>(
           'hotels.settings.updated',
           { hotelId, settings },
         ),
       );
 
-      if (!result?.success) {
-        throw new Error('Failed to update hotel settings');
+      // If update successful, wrap settings in success response
+      if (result?.success) {
+        return {
+          success: true,
+          data: settings,
+          message: result.message
+        };
       }
 
-      return settings;
+      // Return error response from NATS
+      return result || {
+        success: false,
+        data: undefined
+      };
     } catch (error) {
       this.logger.error(`Failed to update settings for hotel ${hotelId}:`, error);
-      throw error;
+      return {
+        success: false,
+        data: undefined
+      };
     }
   }
 
-  async getSettings(hotelId: string) {
+  async getSettings(hotelId: string): Promise<NatsResponse<any>> {
     try {
       this.logger.log(`Fetching settings for hotel ${hotelId}`);
 
       // Get the hotel and return its operation settings
       const hotel = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<Hotel>, { id: string }>('hotels.findOne', { id: hotelId }),
+        this.inventoryClient.send<FindOneHotelNatsResponse, { id: string }>('hotels.findOne', { id: hotelId }),
       );
 
-      if (!hotel?.data) {
-        throw new Error(`Hotel with ID ${hotelId} not found`);
+      // If hotel not found, return error response
+      if (!hotel?.success || !hotel?.data) {
+        return hotel || {
+          success: false,
+          data: undefined
+        };
       }
 
-      return hotel.data.operationSettings || null;
+      // Extract and wrap operation settings
+      return {
+        success: true,
+        data: hotel.data.operationSettings || null
+      };
     } catch (error) {
       this.logger.error(`Failed to fetch settings for hotel ${hotelId}:`, error);
-      throw error;
+      return {
+        success: false,
+        data: undefined
+      };
     }
   }
 
@@ -327,8 +392,8 @@ export class HotelsService {
   private async getBasicAnalytics(hotelId: string) {
     try {
       const rooms = await this.getHotelRooms(hotelId);
-      const totalRooms = rooms?.length || 0;
-      const occupiedRooms = rooms?.filter((room: any) => room.status === 'OCCUPIED').length || 0;
+      const totalRooms = rooms?.data?.length || 0;
+      const occupiedRooms = rooms?.data?.filter((room: any) => room.status === 'OCCUPIED').length || 0;
 
       return {
         totalRooms,

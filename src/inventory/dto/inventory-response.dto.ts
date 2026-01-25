@@ -58,22 +58,73 @@ export class RoomDto {
   expectedCheckOut?: string;
 }
 
-export class RoomListResponseDto extends InventoryBaseResponseDto {
+export class RoomListResponseDto {
   @ApiProperty({ type: [RoomDto], description: 'List of rooms' })
   data: RoomDto[];
 
-  @ApiProperty({ description: 'Total count' })
+  @ApiProperty({ description: 'Total count of rooms' })
   total: number;
+
+  @ApiProperty({ description: 'Current page number' })
+  page: number;
+
+  @ApiProperty({ description: 'Items per page' })
+  limit: number;
 }
 
-export class RoomDetailsResponseDto extends InventoryBaseResponseDto {
-  @ApiProperty({ type: RoomDto, description: 'Room details' })
-  data: RoomDto;
+// Room Type nested object for RoomDetailResponse
+export class RoomTypeInfoDto {
+  @ApiProperty({ description: 'Room type ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Room type name' })
+  name: string;
+
+  @ApiProperty({ description: 'Maximum guests allowed' })
+  maxGuests: number;
 }
 
-export class CreateRoomResponseDto extends InventoryBaseResponseDto {
-  @ApiProperty({ type: RoomDto, description: 'Created room data' })
-  data: RoomDto;
+// Room detail response matching contract RoomDetailResponse
+export class RoomDetailDto {
+  @ApiProperty({ description: 'Room ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Room number' })
+  roomNumber: string;
+
+  @ApiProperty({ description: 'Floor number' })
+  floor: number;
+
+  @ApiProperty({ description: 'Room status' })
+  status: string;
+
+  @ApiProperty({ description: 'Room type information', type: RoomTypeInfoDto })
+  roomType: RoomTypeInfoDto;
+
+  @ApiProperty({ description: 'Hotel ID' })
+  hotelId: string;
+
+  @ApiProperty({ description: 'Tenant ID' })
+  tenantId: string;
+
+  @ApiProperty({ description: 'Creation timestamp' })
+  createdAt: string;
+
+  @ApiProperty({ description: 'Last update timestamp' })
+  updatedAt: string;
+}
+
+// Response DTOs that match contract RoomDetailResponse
+export class RoomDetailsResponseDto extends RoomDetailDto {}
+export class CreateRoomResponseDto extends RoomDetailDto {}
+
+// Delete room response matching contract DeleteRoomResponse
+export class DeleteRoomResponseDto {
+  @ApiProperty({ description: 'Whether the deletion was successful' })
+  success: boolean;
+
+  @ApiProperty({ description: 'Deletion confirmation message' })
+  message: string;
 }
 
 export class UpdateRoomResponseDto extends InventoryBaseResponseDto {
@@ -81,68 +132,162 @@ export class UpdateRoomResponseDto extends InventoryBaseResponseDto {
   data: RoomDto;
 }
 
-export class InventoryAvailableRoomsResponseDto extends InventoryBaseResponseDto {
-  @ApiProperty({ description: 'Available rooms data' })
-  data: {
-    availableRooms: RoomDto[];
-    totalAvailable: number;
-    requestedDates: {
-      checkIn: string;
-      checkOut: string;
-    };
-    searchCriteria: {
-      guests?: number;
-      roomType?: string;
-      amenities?: string[];
-    };
-  };
+export class AvailableRoomTypeInfoDto {
+  @ApiProperty({ description: 'Room type ID' })
+  roomTypeId: string;
+
+  @ApiProperty({ description: 'Room type name' })
+  roomTypeName: string;
+
+  @ApiProperty({ description: 'Total rooms of this type' })
+  totalRooms: number;
+
+  @ApiProperty({ description: 'Available rooms of this type' })
+  availableRooms: number;
+
+  @ApiProperty({ description: 'Booked rooms of this type' })
+  bookedRooms: number;
+
+  @ApiProperty({ description: 'Occupancy rate percentage' })
+  occupancyRate: number;
+
+  @ApiProperty({ description: 'Average price' })
+  averagePrice: string;
+
+  @ApiProperty({ description: 'Dynamic price with adjustments' })
+  dynamicPrice: string;
+
+  @ApiProperty({ description: 'Price adjustment percentage' })
+  priceAdjustment: string;
+
+  @ApiProperty({ description: 'Last updated timestamp' })
+  lastUpdated: string;
+
+  @ApiProperty({ description: 'Availability status', enum: ['available', 'limited', 'unavailable'] })
+  status: 'available' | 'limited' | 'unavailable';
 }
 
-export class InventoryRoomAvailabilityResponseDto extends InventoryBaseResponseDto {
-  @ApiProperty({ description: 'Room availability data' })
-  data: {
-    roomId: string;
-    roomNumber: string;
-    isAvailable: boolean;
-    currentStatus: string;
-    nextAvailableDate?: string;
-    conflictingBookings?: Array<{
-      bookingId: string;
-      checkIn: string;
-      checkOut: string;
-      guestName: string;
-    }>;
-  };
+export class InventoryAvailableRoomsResponseDto {
+  @ApiProperty({ description: 'List of available room types', type: [AvailableRoomTypeInfoDto] })
+  availableRooms: AvailableRoomTypeInfoDto[];
 }
 
-export class BookingConfirmationResponseDto extends InventoryBaseResponseDto {
-  @ApiProperty({ description: 'Booking confirmation data' })
-  data: {
-    bookingId: string;
-    roomId: string;
-    roomNumber: string;
-    guestName: string;
-    checkIn: string;
-    checkOut: string;
-    totalAmount: number;
-    currency: string;
-    confirmationNumber: string;
-    status: string;
-  };
+export class AvailableRoomDto {
+  @ApiProperty({ description: 'Room ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Room number' })
+  roomNumber: string;
+
+  @ApiProperty({ description: 'Floor number' })
+  floor: string;
+
+  @ApiProperty({ description: 'Room status' })
+  status: string;
 }
 
-export class CancellationResponseDto extends InventoryBaseResponseDto {
-  @ApiProperty({ description: 'Cancellation confirmation data' })
-  data: {
-    bookingId: string;
-    roomId: string;
-    roomNumber: string;
-    cancelledAt: string;
-    refundAmount: number;
-    cancellationFee: number;
-    refundMethod: string;
-    status: string;
-  };
+export class InventoryRoomAvailabilityResponseDto {
+  @ApiProperty({ description: 'Room type ID' })
+  roomTypeId: string;
+
+  @ApiProperty({ description: 'Room type name' })
+  roomTypeName: string;
+
+  @ApiProperty({ description: 'List of available rooms', type: [AvailableRoomDto] })
+  availableRooms: AvailableRoomDto[];
+
+  @ApiProperty({ description: 'Number of available rooms' })
+  availableCount: number;
+
+  @ApiProperty({ description: 'Total number of rooms of this type' })
+  totalCount: number;
+}
+
+export class BookRoomResultDto {
+  @ApiProperty({ description: 'Room ID' })
+  roomId: string;
+
+  @ApiProperty({ description: 'Whether booking was successful for this room' })
+  success: boolean;
+
+  @ApiProperty({ description: 'Result message' })
+  message: string;
+}
+
+export class BookingConfirmationResponseDto {
+  @ApiProperty({ description: 'Whether all bookings were successful' })
+  success: boolean;
+
+  @ApiProperty({ description: 'Individual booking results', type: [BookRoomResultDto] })
+  results: BookRoomResultDto[];
+
+  @ApiProperty({ description: 'Booking ID' })
+  bookingId: string;
+}
+
+export class CancelRoomResultDto {
+  @ApiProperty({ description: 'Room ID' })
+  roomId: string;
+
+  @ApiProperty({ description: 'Whether cancellation was successful for this room' })
+  success: boolean;
+
+  @ApiProperty({ description: 'Result message' })
+  message: string;
+}
+
+export class CancellationResponseDto {
+  @ApiProperty({ description: 'Whether all cancellations were successful' })
+  success: boolean;
+
+  @ApiProperty({ description: 'Individual cancellation results', type: [CancelRoomResultDto] })
+  results: CancelRoomResultDto[];
+
+  @ApiProperty({ description: 'Booking ID' })
+  bookingId: string;
+}
+
+// DTOs for GET /rooms/status endpoint (RoomStatusByDateResponse)
+export class RoomStatusBreakdownDto {
+  @ApiProperty({ description: 'Number of available rooms' })
+  available: number;
+
+  @ApiProperty({ description: 'Number of occupied rooms' })
+  occupied: number;
+
+  @ApiProperty({ description: 'Number of rooms under maintenance' })
+  maintenance: number;
+
+  @ApiProperty({ description: 'Number of rooms being cleaned' })
+  cleaning: number;
+}
+
+export class RoomStatusRoomDto {
+  @ApiProperty({ description: 'Room ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Room number' })
+  roomNumber: string;
+
+  @ApiProperty({ description: 'Room status' })
+  status: string;
+
+  @ApiProperty({ description: 'Room type name' })
+  roomType: string;
+}
+
+export class RoomStatusByDateDto {
+  @ApiProperty({ description: 'Date for status report (YYYY-MM-DD)' })
+  date: string;
+
+  @ApiProperty({ description: 'Total number of rooms' })
+  totalRooms: number;
+
+  @ApiProperty({ description: 'Status breakdown', type: RoomStatusBreakdownDto })
+  statusBreakdown: RoomStatusBreakdownDto;
+
+  @ApiProperty({ description: 'List of rooms with their status', type: [RoomStatusRoomDto] })
+  rooms: RoomStatusRoomDto[];
 }
 
 export class RoomStatusItemDto {
@@ -319,4 +464,12 @@ export class AlternativeRoomsResponseDto extends InventoryBaseResponseDto {
     }>;
     totalAlternatives: number;
   };
+}
+
+export class GenerateAvailabilityResponseDto {
+  @ApiProperty({ description: 'Whether generation was successful' })
+  success: boolean;
+
+  @ApiProperty({ description: 'Result message' })
+  message: string;
 }

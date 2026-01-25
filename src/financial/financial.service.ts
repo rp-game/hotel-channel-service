@@ -487,6 +487,14 @@ export class FinancialService {
   }
 
   async getAdditionalServicesDashboard(params: { tenantId: string; hotelId?: string }): Promise<NatsResponse<ServiceDashboard>> {
+    // TODO: Feature not yet implemented - handler missing in financial-service
+    // Pattern: 'additional-services.dashboard'
+    return natsMessageError<ServiceDashboard>(
+      'NOT_IMPLEMENTED',
+      'Additional services dashboard feature is not yet implemented. Please use the stats and list endpoints separately. Contact system administrator for more information.',
+    );
+
+    /* Commented out until handler is implemented in financial-service
     try {
       const response = await firstValueFrom(
         this.natsClient.send<NatsResponse<ServiceDashboard>, { tenantId: string; hotelId?: string }>(
@@ -494,17 +502,26 @@ export class FinancialService {
           params,
         ),
       );
-      
+
       return response || natsMessageError<ServiceDashboard>('No response', 'No response from additional services');
     } catch (error) {
       return natsMessageError<ServiceDashboard>(error, 'Failed to get additional services dashboard');
     }
+    */
   }
 
   async sendInvoice(
     id: string,
     params: { tenantId: string; hotelId?: string; email?: string },
   ): Promise<NatsResponse<{ success: boolean; message: string; invoiceId: string }>> {
+    // TODO: Feature not yet implemented - handler missing in payment-service
+    // Pattern: 'payment.invoice.send'
+    return natsMessageError<{ success: boolean; message: string; invoiceId: string }>(
+      'NOT_IMPLEMENTED',
+      'Send invoice email feature is not yet implemented. This feature requires email service integration. Please contact system administrator.',
+    );
+
+    /* Commented out until handler is implemented in payment-service
     try {
       const response = await firstValueFrom(
         this.natsClient.send<
@@ -519,12 +536,21 @@ export class FinancialService {
     } catch (error) {
       return natsMessageError<{ success: boolean; message: string; invoiceId: string }>(error, 'Failed to send invoice');
     }
+    */
   }
 
   async getInvoicePdf(
     id: string,
     params: { tenantId: string; hotelId?: string },
   ): Promise<NatsResponse<Buffer>> {
+    // TODO: Feature not yet implemented - handler missing in payment-service
+    // Pattern: 'payment.invoice.pdf'
+    return natsMessageError<Buffer>(
+      'NOT_IMPLEMENTED',
+      'Download invoice PDF feature is not yet implemented. This feature requires PDF generation library integration. Please contact system administrator.',
+    );
+
+    /* Commented out until handler is implemented in payment-service
     try {
       const response = await firstValueFrom(
         this.natsClient.send<NatsResponse<Buffer>, { id: string; tenantId: string; hotelId?: string }>(
@@ -536,6 +562,7 @@ export class FinancialService {
     } catch (error) {
       return natsMessageError<Buffer>(error, 'Failed to get invoice PDF');
     }
+    */
   }
 
   private handleError(error: any) {

@@ -103,10 +103,10 @@ export class BookingDetailsDto {
   @IsNumber()
   totalAmount: number;
 
-  @ApiProperty({ description: 'Currency', example: 'USD' })
-  @IsNotEmpty()
+  @ApiPropertyOptional({ description: 'Currency code (USD, EUR, VND, etc.). Defaults to VND if not provided.', example: 'VND', default: 'VND' })
+  @IsOptional()
   @IsString()
-  currency: string;
+  currency?: string;
 
   @ApiProperty({ description: 'Booking source', enum: ['DIRECT', 'ONLINE', 'PHONE', 'WALK_IN', 'AGENT'] })
   @IsEnum(['DIRECT', 'ONLINE', 'PHONE', 'WALK_IN', 'AGENT'])

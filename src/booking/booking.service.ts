@@ -5,6 +5,7 @@ import { NATS_SERVICE } from '../config/services';
 import type { NatsResponse } from '@hotel/contracts/common';
 import {
   CreateBookingRequest,
+  CreateBookingResponse,
   CreateBookingNatsResponse,
   MoveBookingRequest,
   MoveBookingResponse,
@@ -587,8 +588,8 @@ export class BookingService {
     >('booking.smart.search', searchData);
   }
 
-  createSmartBooking(bookingData: CreateBookingRequest): Observable<NatsResponse<Booking>> {
-    return this.natsClient.send<NatsResponse<Booking>, CreateBookingRequest>('booking.smart.create', bookingData);
+  createSmartBooking(bookingData: CreateBookingRequest): Observable<NatsResponse<CreateBookingResponse>> {
+    return this.natsClient.send<NatsResponse<CreateBookingResponse>, CreateBookingRequest>('booking.smart.create', bookingData);
   }
 
   // Recent Activities

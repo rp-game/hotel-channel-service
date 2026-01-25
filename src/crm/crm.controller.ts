@@ -111,7 +111,6 @@ import {
   ExportDownloadNatsRequest,
   // Customer Response Types
   CustomerNatsResponse,
-  CustomerStatsData,
   RecalculateBookingStatsData,
   RecalculateAllBookingStatsData,
   ExportJobData,
@@ -149,7 +148,6 @@ import {
   // Loyalty Programs Response Types
   LoyaltyProgramNatsResponse,
   LoyaltyTierNatsResponse,
-  LoyaltyProgramStats,
   // Loyalty Transactions Request Types
   CreateLoyaltyTransactionNatsRequest,
   FindAllTransactionsByTenantNatsRequest,
@@ -402,7 +400,7 @@ export class CrmController implements OnModuleInit {
   ): Promise<CustomerStatsDto> {
     const result = await firstValueFrom(
       this.client.send<
-        NatsResponse<CustomerStatsData>,
+        NatsResponse<CustomerStatsDto>,
         CustomerStatsNatsRequest
       >('crm.customer.stats', {
         tenantId,
@@ -843,17 +841,18 @@ export class CrmController implements OnModuleInit {
   @Permissions('crm.interaction.delete')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete an interaction' })
+  @ApiResponse({ status: 204, description: 'Interaction deleted successfully' })
   async removeInteraction(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('interactionId', ParseUUIDPipe) interactionId: string,
-  ) {
+  ): Promise<void> {
     const result = await firstValueFrom(
       this.client.send<NatsResponse<void>, { tenantId: string; interactionId: string }>('crm.interaction.remove', {
         tenantId,
         interactionId,
       }),
     );
-    return handleNatsResponse(result, 'Error deleting interaction', HttpStatus.BAD_REQUEST);
+    handleNatsResponse(result, 'Error deleting interaction', HttpStatus.BAD_REQUEST);
   }
 
   // --- Loyalty Programs ---
@@ -896,16 +895,17 @@ export class CrmController implements OnModuleInit {
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
   @ApiResponse({
     status: 200,
-    description: 'Loyalty programs statistics retrieved successfully'
+    description: 'Loyalty programs statistics retrieved successfully',
+    type: LoyaltyProgramStatsDto
   })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
   async getLoyaltyProgramsStats(
     @Param('tenantId', ParseUUIDPipe) tenantId: string
-  ): Promise<LoyaltyProgramStats> {
+  ): Promise<LoyaltyProgramStatsDto> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyProgramStats>, ProgramStatsNatsRequest>('crm.loyalty_program.stats', {
+      this.client.send<NatsResponse<LoyaltyProgramStatsDto>, ProgramStatsNatsRequest>('crm.loyalty_program.stats', {
         tenantId,
       }),
     );
@@ -1215,67 +1215,103 @@ export class CrmController implements OnModuleInit {
     @Body() enrollDto: EnrollLoyaltyMemberDto,
     @Req() req: { user?: { email?: string } },
   ): Promise<LoyaltyMemberNatsResponse> {
-    let customerId = enrollDto.customerId;
+    const customerId = await this.resolveCustomerId(tenantId, enrollDto, req);
+    const loyaltyMember = await this.enrollMemberInProgram(tenantId, customerId, enrollDto);
+    await this.awardInitialPointsIfSpecified(tenantId, loyaltyMember.id, enrollDto.initialPoints);
+    return loyaltyMember;
+  }
 
-    // If no customerId provided, try to find or create customer
-    if (!customerId) {
-      let customerEmail = enrollDto.customerEmail;
-      let customerFirstName = enrollDto.customerFirstName;
-      let customerLastName = enrollDto.customerLastName;
+  /**
+   * Resolve customer ID from enrollment DTO or create new customer
+   * @private
+   */
+  private async resolveCustomerId(
+    tenantId: string,
+    enrollDto: EnrollLoyaltyMemberDto,
+    req: { user?: { email?: string } },
+  ): Promise<string> {
+    // If customerId provided, use it directly
+    if (enrollDto.customerId) {
+      return enrollDto.customerId;
+    }
 
-      // If no customer details provided, use JWT token information
-      if (!customerEmail && req.user?.email) {
-        customerEmail = req.user.email;
-        // Extract names from email if not provided
-        if (!customerFirstName || !customerLastName) {
-          const emailParts = req.user.email.split('@')[0].split('.');
-          customerFirstName = customerFirstName || emailParts[0] || 'Guest';
-          customerLastName = customerLastName || emailParts[1] || 'User';
-        }
-      }
+    // Determine customer details from DTO or JWT token
+    let customerEmail = enrollDto.customerEmail;
+    let customerFirstName = enrollDto.customerFirstName;
+    let customerLastName = enrollDto.customerLastName;
 
-      if (!customerEmail) {
-        throw new BadRequestException('Customer ID, customer email, or valid JWT token with email is required');
-      }
-
-      // Try to find existing customer by email first
-      try {
-        const existingCustomerResult = await firstValueFrom(
-          this.client.send<NatsResponse<CustomerDto>, { tenantId: string; email: string }>('crm.customer.findByEmail', {
-            tenantId,
-            email: customerEmail,
-          }),
-        );
-
-        const existingCustomer = handleNatsResponse(existingCustomerResult, '', HttpStatus.NOT_FOUND);
-        if (existingCustomer && existingCustomer.id) {
-          // findByEmail returns CustomerDto directly
-          customerId = existingCustomer.id;
-        } else {
-          throw new Error('Customer not found');
-        }
-      } catch (_error) {
-        // Customer not found, create a new one
-        const createCustomerDto: CreateCustomerDto = {
-          tenantId,
-          firstName: customerFirstName || 'Guest',
-          lastName: customerLastName || 'User',
-          email: customerEmail,
-        };
-
-        const customerResult = await firstValueFrom(
-          this.client.send<NatsResponse<CustomerDto>, CreateCustomerDto>('crm.customer.create', createCustomerDto),
-        );
-
-        const newCustomer = handleNatsResponse(customerResult, 'Error creating customer', HttpStatus.BAD_REQUEST);
-        if (!newCustomer || !newCustomer.id) {
-          throw new BadRequestException('Failed to create customer - invalid response structure');
-        }
-        customerId = newCustomer.id;
+    // Fallback to JWT token information if no customer details provided
+    if (!customerEmail && req.user?.email) {
+      customerEmail = req.user.email;
+      // Extract names from email if not provided
+      if (!customerFirstName || !customerLastName) {
+        const emailParts = req.user.email.split('@')[0].split('.');
+        customerFirstName = customerFirstName || emailParts[0] || 'Guest';
+        customerLastName = customerLastName || emailParts[1] || 'User';
       }
     }
 
-    // Now enroll in loyalty program
+    if (!customerEmail) {
+      throw new BadRequestException('Customer ID, customer email, or valid JWT token with email is required');
+    }
+
+    // Try to find existing customer by email
+    try {
+      const existingCustomerResult = await firstValueFrom(
+        this.client.send<NatsResponse<CustomerDto>, { tenantId: string; email: string }>('crm.customer.findByEmail', {
+          tenantId,
+          email: customerEmail,
+        }),
+      );
+
+      const existingCustomer = handleNatsResponse(existingCustomerResult, '', HttpStatus.NOT_FOUND);
+      if (existingCustomer && existingCustomer.id) {
+        return existingCustomer.id;
+      }
+      throw new Error('Customer not found');
+    } catch (_error) {
+      // Customer not found, create a new one
+      return this.createNewCustomer(tenantId, customerEmail, customerFirstName, customerLastName);
+    }
+  }
+
+  /**
+   * Create a new customer
+   * @private
+   */
+  private async createNewCustomer(
+    tenantId: string,
+    email: string,
+    firstName?: string,
+    lastName?: string,
+  ): Promise<string> {
+    const createCustomerDto: CreateCustomerDto = {
+      tenantId,
+      firstName: firstName || 'Guest',
+      lastName: lastName || 'User',
+      email,
+    };
+
+    const customerResult = await firstValueFrom(
+      this.client.send<NatsResponse<CustomerDto>, CreateCustomerDto>('crm.customer.create', createCustomerDto),
+    );
+
+    const newCustomer = handleNatsResponse(customerResult, 'Error creating customer', HttpStatus.BAD_REQUEST);
+    if (!newCustomer || !newCustomer.id) {
+      throw new BadRequestException('Failed to create customer - invalid response structure');
+    }
+    return newCustomer.id;
+  }
+
+  /**
+   * Enroll customer in loyalty program
+   * @private
+   */
+  private async enrollMemberInProgram(
+    tenantId: string,
+    customerId: string,
+    enrollDto: EnrollLoyaltyMemberDto,
+  ): Promise<LoyaltyMemberNatsResponse> {
     const enrollRequest: EnrollMemberNatsRequest = {
       tenantId,
       customerId,
@@ -1298,31 +1334,42 @@ export class CrmController implements OnModuleInit {
       throw new BadRequestException('Failed to enroll loyalty member - invalid response structure');
     }
 
-    // Award initial points if specified
-    if (enrollDto.initialPoints && enrollDto.initialPoints > 0) {
-      const pointsNatsRequest: CreateLoyaltyTransactionNatsRequest = {
-        tenantId,
-        memberId: loyaltyMember.id,
-        transactionType: 'EARN_POINTS' as any,
-        pointsChanged: enrollDto.initialPoints,
-        description: 'Welcome bonus points',
-        transactionDate: new Date().toISOString(),
-      };
+    return loyaltyMember;
+  }
 
-      try {
-        await firstValueFrom(
-          this.client.send<CreateLoyaltyTransactionNatsResponse, CreateLoyaltyTransactionNatsRequest>(
-            'crm.loyalty_transaction.create',
-            pointsNatsRequest,
-          ),
-        );
-      } catch (pointsError) {
-        // Log error but don't fail the enrollment
-        console.error('Failed to award initial points:', pointsError);
-      }
+  /**
+   * Award initial points to newly enrolled member if specified
+   * @private
+   */
+  private async awardInitialPointsIfSpecified(
+    tenantId: string,
+    memberId: string,
+    initialPoints?: number,
+  ): Promise<void> {
+    if (!initialPoints || initialPoints <= 0) {
+      return;
     }
 
-    return loyaltyMember;
+    const pointsNatsRequest: CreateLoyaltyTransactionNatsRequest = {
+      tenantId,
+      memberId,
+      transactionType: 'EARN_POINTS' as any,
+      pointsChanged: initialPoints,
+      description: 'Welcome bonus points',
+      transactionDate: new Date().toISOString(),
+    };
+
+    try {
+      await firstValueFrom(
+        this.client.send<CreateLoyaltyTransactionNatsResponse, CreateLoyaltyTransactionNatsRequest>(
+          'crm.loyalty_transaction.create',
+          pointsNatsRequest,
+        ),
+      );
+    } catch (pointsError) {
+      // Log error but don't fail the enrollment
+      this.logger.error('Failed to award initial points:', pointsError);
+    }
   }
 
   @Get('loyalty-members/stats')

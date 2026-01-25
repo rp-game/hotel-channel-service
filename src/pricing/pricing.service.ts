@@ -28,6 +28,8 @@ import {
   // Promotions contracts
   GetPromotionsRequest,
   GetPromotionsNatsResponse,
+  Promotion,
+  GetPromotionsResponse,
   // Room Type Base Rates contracts
   FindAllRoomTypeBaseRatesRequest,
   FindAllRoomTypeBaseRatesNatsResponse,
@@ -106,33 +108,7 @@ interface NatsResponse<T = any> {
   };
 }
 
-// Pagination response interface
-export interface PaginatedResponse<T> {
-  data: T[];
-  total: number;
-  page: number;
-  limit: number;
-}
-
-// Promotion related interfaces
-export interface PromotionDto {
-  id: string;
-  code: string;
-  name: string;
-  description: string;
-  discountType: 'PERCENTAGE' | 'FIXED_AMOUNT';
-  discountValue: number;
-  validFrom: string;
-  validTo: string;
-  minStay?: number;
-  maxStay?: number;
-  advanceBookingDays?: number;
-  roomTypeIds: string[];
-  maxUses: number;
-  currentUses: number;
-  isActive: boolean;
-  createdAt: string;
-}
+// Note: Promotion types are now imported from @hotel/contracts/pricing
 
 // Query interfaces  
 export interface GetPromotionsQuery {
@@ -191,14 +167,22 @@ interface ValidatePromotionRequest {
 
 export interface ValidatePromotionResponse {
   isValid: boolean;
-  promotion?: {
-    id: string;
-    name: string;
-    discountType: string;
-    discountValue: number;
-    calculatedDiscount: number;
+  promotionId?: string;
+  promoCode: string;
+  discountType?: 'PERCENTAGE' | 'FIXED_AMOUNT';
+  discountValue?: number;
+  discountAmount?: number;
+  originalAmount: number;
+  finalAmount?: number;
+  currency: string;
+  restrictions?: {
+    minStay?: number;
+    minAmount?: number;
+    validDates?: string[];
+    applicableRoomTypes?: string[];
   };
-  error?: string;
+  errorMessage?: string;
+  errorCode?: string;
 }
 
 // Rate related interfaces
@@ -402,11 +386,11 @@ export class PricingService {
   /**
    * Get available promotions based on criteria
    */
-  async getPromotions(tenantId: string, query: GetPromotionsQuery): Promise<NatsResponse<PaginatedResponse<PromotionDto>>> {
+  async getPromotions(tenantId: string, query: GetPromotionsQuery): Promise<GetPromotionsNatsResponse> {
     this.logger.log(`Getting promotions for tenant ${tenantId} with query: ${JSON.stringify(query)}`);
-    
+
     const { hotelId, roomTypeId, checkIn, checkOut, promoCode, status, page, limit } = query;
-    
+
     const queryData: GetPromotionsQuery = {
       tenantId,
       hotelId,
@@ -418,10 +402,10 @@ export class PricingService {
       page,
       limit
     };
-    
+
     try {
       const response = await firstValueFrom(
-        this.pricingClient.send<NatsResponse<PaginatedResponse<PromotionDto>>, GetPromotionsQuery>('pricing.promotions.get', queryData)
+        this.pricingClient.send<GetPromotionsNatsResponse, GetPromotionsQuery>('pricing.promotions.get', queryData)
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response;
@@ -434,14 +418,14 @@ export class PricingService {
   /**
    * Get promotion by ID
    */
-  async getPromotionById(tenantId: string, id: string): Promise<NatsResponse<PromotionDto>> {
+  async getPromotionById(tenantId: string, id: string): Promise<NatsResponse<Promotion>> {
     this.logger.log(`Getting promotion ${id} for tenant ${tenantId}`);
-    
+
     const queryData: GetPromotionByIdQuery = { id, tenantId };
-    
+
     try {
       const response = await firstValueFrom(
-        this.pricingClient.send<NatsResponse<PromotionDto>, GetPromotionByIdQuery>('pricing.promotions.findOne', queryData)
+        this.pricingClient.send<NatsResponse<Promotion>, GetPromotionByIdQuery>('pricing.promotions.findOne', queryData)
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response;
@@ -454,14 +438,14 @@ export class PricingService {
   /**
    * Create a new promotion
    */
-  async createPromotion(tenantId: string, createPromotionDto: CreatePromotionRequest): Promise<NatsResponse<PromotionDto>> {
+  async createPromotion(tenantId: string, createPromotionDto: CreatePromotionRequest): Promise<NatsResponse<Promotion>> {
     this.logger.log(`Creating promotion for tenant ${tenantId}`);
-    
+
     const requestData = { ...createPromotionDto, tenantId };
-    
+
     try {
       const response = await firstValueFrom(
-        this.pricingClient.send<NatsResponse<PromotionDto>, CreatePromotionRequest>('pricing.promotions.create', requestData)
+        this.pricingClient.send<NatsResponse<Promotion>, CreatePromotionRequest>('pricing.promotions.create', requestData)
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response;
@@ -474,14 +458,14 @@ export class PricingService {
   /**
    * Update a promotion
    */
-  async updatePromotion(tenantId: string, id: string, updatePromotionDto: UpdatePromotionRequest): Promise<NatsResponse<PromotionDto>> {
+  async updatePromotion(tenantId: string, id: string, updatePromotionDto: UpdatePromotionRequest): Promise<NatsResponse<Promotion>> {
     this.logger.log(`Updating promotion ${id} for tenant ${tenantId}`);
-    
+
     const requestData = { id, ...updatePromotionDto, tenantId };
-    
+
     try {
       const response = await firstValueFrom(
-        this.pricingClient.send<NatsResponse<PromotionDto>, UpdatePromotionRequest & { id: string }>('pricing.promotions.update', requestData)
+        this.pricingClient.send<NatsResponse<Promotion>, UpdatePromotionRequest & { id: string }>('pricing.promotions.update', requestData)
           .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response;

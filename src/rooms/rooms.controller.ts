@@ -29,7 +29,6 @@ import {
   RoomStatusOverviewResponseDto,
   RoomStatusOverviewDto,
   QuickBookingResponseDto,
-  RoomsAvailableRoomsResponseDto,
   OptimizedRoomAssignmentResponseDto,
   MaintenanceResponseDto,
   RoomAssignmentResponseDto,
@@ -44,7 +43,17 @@ import {
   UpdateRoomSettingsDto,
   RoomsAvailabilityResponseDto,
   AvailableRoomDto,
-  UnassignedBookingItemDto
+  UnassignedBookingItemDto,
+  // New DTOs added for missing Swagger documentation
+  TimelineStatsResponseDto,
+  CleaningConfigResponseDto,
+  OptimizedAssignmentResponseDto,
+  RoomMaintenanceResponseDto,
+  ScheduleMaintenanceResponseDto,
+  OccupancyAnalyticsResponseDto,
+  TurnoverAnalyticsResponseDto,
+  AssignRoomResponseDto,
+  UnassignRoomResponseDto,
 } from './dto/rooms-response.dto';
 import {
   RoomAssignmentOptimizationDto,
@@ -256,6 +265,7 @@ export class RoomsController implements OnModuleInit {
   @ApiOperation({ summary: 'Get timeline statistics (occupancy, availability, etc.)' })
   @ApiQuery({ name: 'date', required: true })
   @ApiQuery({ name: 'hotelId', required: true })
+  @ApiResponse({ status: 200, description: 'Timeline statistics retrieved successfully', type: TimelineStatsResponseDto })
   async getTimelineStats(
     @Query('date') date: string,
     @Query('hotelId', ParseUUIDPipe) hotelId: string,
@@ -405,6 +415,7 @@ export class RoomsController implements OnModuleInit {
   @Permissions('rooms.cleaning.read_config')
   @ApiOperation({ summary: 'Get hotel cleaning time configuration' })
   @ApiParam({ name: 'hotelId', description: 'Hotel ID' })
+  @ApiResponse({ status: 200, description: 'Cleaning configuration retrieved successfully', type: CleaningConfigResponseDto })
   async getCleaningConfig(@Param('hotelId', ParseUUIDPipe) hotelId: string) {
     const response = await firstValueFrom(
       this.roomsService.getCleaningConfig({ hotelId })
@@ -445,6 +456,7 @@ export class RoomsController implements OnModuleInit {
       },
     },
   })
+  @ApiResponse({ status: 200, description: 'Optimized room assignments retrieved successfully', type: OptimizedAssignmentResponseDto })
   async getOptimizedRoomAssignment(@Body() assignmentData: RoomAssignmentOptimizationDto, @Request() req: any) {
     const response = await firstValueFrom(
       this.roomsService.getOptimizedRoomAssignment({
@@ -461,6 +473,7 @@ export class RoomsController implements OnModuleInit {
   @Permissions('rooms.maintenance.read')
   @ApiOperation({ summary: 'Get room maintenance schedule' })
   @ApiParam({ name: 'roomId', description: 'Room ID' })
+  @ApiResponse({ status: 200, description: 'Room maintenance schedule retrieved successfully', type: RoomMaintenanceResponseDto })
   async getRoomMaintenance(@Param('roomId', ParseUUIDPipe) roomId: string) {
     const response = await firstValueFrom(
       this.roomsService.getRoomMaintenance({ roomId })
@@ -472,6 +485,7 @@ export class RoomsController implements OnModuleInit {
   @Permissions('rooms.maintenance.schedule')
   @ApiOperation({ summary: 'Schedule room maintenance' })
   @ApiParam({ name: 'roomId', description: 'Room ID' })
+  @ApiResponse({ status: 200, description: 'Room maintenance scheduled successfully', type: ScheduleMaintenanceResponseDto })
   @ApiBody({
     schema: {
       type: 'object',
@@ -511,6 +525,7 @@ export class RoomsController implements OnModuleInit {
   @Get('analytics/occupancy')
   @Permissions('rooms.analytics.read')
   @ApiOperation({ summary: 'Get room occupancy analytics' })
+  @ApiResponse({ status: 200, description: 'Room occupancy analytics retrieved successfully', type: OccupancyAnalyticsResponseDto })
   @ApiQuery({ name: 'hotelId', required: true })
   @ApiQuery({ name: 'from', required: false, description: 'Start date (YYYY-MM-DD)' })
   @ApiQuery({ name: 'to', required: false, description: 'End date (YYYY-MM-DD)' })
@@ -535,6 +550,7 @@ export class RoomsController implements OnModuleInit {
   @Get('analytics/turnover')
   @Permissions('rooms.analytics.read')
   @ApiOperation({ summary: 'Get room turnover time analytics' })
+  @ApiResponse({ status: 200, description: 'Room turnover analytics retrieved successfully', type: TurnoverAnalyticsResponseDto })
   @ApiQuery({ name: 'hotelId', required: true })
   @ApiQuery({ name: 'from', required: false })
   @ApiQuery({ name: 'to', required: false })
@@ -694,6 +710,7 @@ export class RoomsController implements OnModuleInit {
   @Post('assignment/assign')
   @Permissions('rooms.assignment.manual')
   @ApiOperation({ summary: 'Assign a specific room to a booking' })
+  @ApiResponse({ status: 200, description: 'Room assigned successfully', type: AssignRoomResponseDto })
   @ApiBody({
     schema: {
       type: 'object',
@@ -781,6 +798,7 @@ export class RoomsController implements OnModuleInit {
   @Post('assignment/unassign')
   @Permissions('rooms.assignment.manual')
   @ApiOperation({ summary: 'Unassign a room from a booking' })
+  @ApiResponse({ status: 200, description: 'Room unassigned successfully', type: UnassignRoomResponseDto })
   @ApiBody({
     schema: {
       type: 'object',

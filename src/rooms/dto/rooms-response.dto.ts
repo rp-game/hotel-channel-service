@@ -390,6 +390,11 @@ export class RoomTypeDetailsDto {
   amenities: string[];
 }
 
+/**
+ * Available Room DTO
+ * Matches NATS handler response from inventory-service (room-assignment.controller.ts:251-256)
+ * Handler returns: { roomId, roomNumber, floor, status }
+ */
 export class AvailableRoomDto {
   @ApiProperty({ description: 'Room ID' })
   roomId: string;
@@ -400,27 +405,8 @@ export class AvailableRoomDto {
   @ApiProperty({ description: 'Floor number' })
   floor: number;
 
-  @ApiProperty({ description: 'Room type details', type: RoomTypeDetailsDto })
-  roomType: RoomTypeDetailsDto;
-
-  @ApiProperty({ description: 'Room status', enum: ['AVAILABLE'] })
-  status: 'AVAILABLE';
-
-  @ApiProperty({ description: 'Last cleaned timestamp' })
-  lastCleaned: string;
-
-  @ApiProperty({ description: 'Assignment optimization score (0-100)' })
-  score: number;
-
-  @ApiProperty({ description: 'Reasons for recommendation', type: [String] })
-  reasons: string[];
-}
-
-// NOTE: This endpoint currently returns array directly, not wrapped in {status, message, data}
-// Keeping this as array type to match actual implementation
-export class RoomsAvailableRoomsResponseDto {
-  @ApiProperty({ type: [AvailableRoomDto], description: 'Available rooms for assignment (returned as direct array)' })
-  rooms: AvailableRoomDto[];
+  @ApiProperty({ description: 'Room status' })
+  status: string;
 }
 
 export class OptimizedRoomAssignmentResponseDto extends RoomsBaseResponseDto {
@@ -745,9 +731,6 @@ export class RoomConflictDto {
 
   @ApiProperty({ description: 'Conflict description' })
   description: string;
-
-  @ApiProperty({ description: 'Related booking ID', required: false })
-  bookingId?: string;
 }
 
 export class RoomAvailabilityDto {
@@ -921,4 +904,329 @@ export class HotelOperationSettingsResponseDto {
 
   @ApiPropertyOptional({ description: 'Timestamp when settings were last updated' })
   updatedAt?: string;
+}
+
+// ============================================================
+// DTOs for endpoints missing Swagger documentation
+// Added based on 3-view verification (Handler → Contract → Swagger)
+// ============================================================
+
+/**
+ * Timeline Stats Response DTO
+ * Matches NATS contract: TimelineStats
+ * Pattern: rooms.timeline.stats
+ */
+export class TimelineStatsResponseDto {
+  @ApiProperty({ description: 'Total number of rooms' })
+  totalRooms: number;
+
+  @ApiProperty({ description: 'Current occupancy rate (percentage)' })
+  occupancyRate: number;
+
+  @ApiProperty({ description: 'Number of available rooms' })
+  availableRooms: number;
+
+  @ApiProperty({ description: 'Number of occupied rooms' })
+  occupiedRooms: number;
+
+  @ApiProperty({ description: 'Number of rooms under maintenance' })
+  maintenanceRooms: number;
+
+  @ApiProperty({ description: 'Number of rooms being cleaned' })
+  cleaningRooms: number;
+}
+
+/**
+ * Cleaning Config Response DTO
+ * Matches NATS contract: CleaningConfig
+ * Pattern: rooms.cleaning.config.get
+ */
+export class CleaningConfigResponseDto {
+  @ApiProperty({ description: 'Hotel ID' })
+  hotelId: string;
+
+  @ApiProperty({ description: 'Standard cleaning time in minutes' })
+  standardCleaningTime: number;
+
+  @ApiProperty({ description: 'Deep cleaning time in minutes' })
+  deepCleaningTime: number;
+
+  @ApiProperty({ description: 'Checkout cleaning time in minutes' })
+  checkoutCleaningTime: number;
+
+  @ApiProperty({ description: 'Auto-assign cleaning tasks' })
+  autoAssignCleaning: boolean;
+
+  @ApiProperty({ description: 'Cleaning priority order', type: [String] })
+  cleaningPriority: string[];
+}
+
+/**
+ * Optimized Assignment Response DTO
+ * Matches NATS contract: OptimizedAssignment
+ * Pattern: rooms.assignment.optimize
+ */
+export class OptimizedAssignmentResponseDto {
+  @ApiProperty({
+    description: 'Recommended room assignments',
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        bookingId: { type: 'string' },
+        recommendedRoomId: { type: 'string' },
+        score: { type: 'number' },
+        reasons: { type: 'array', items: { type: 'string' } }
+      }
+    }
+  })
+  recommendations: {
+    bookingId: string;
+    recommendedRoomId: string;
+    score: number;
+    reasons: string[];
+  }[];
+
+  @ApiProperty({
+    description: 'Assignment optimization summary',
+    type: 'object',
+    properties: {
+      totalBookings: { type: 'number' },
+      optimizedAssignments: { type: 'number' },
+      improvementPercentage: { type: 'number' }
+    }
+  })
+  summary: {
+    totalBookings: number;
+    optimizedAssignments: number;
+    improvementPercentage: number;
+  };
+}
+
+/**
+ * Room Maintenance Response DTO
+ * Matches NATS contract: RoomMaintenance
+ * Pattern: rooms.maintenance.get
+ */
+export class RoomMaintenanceResponseDto {
+  @ApiProperty({ description: 'Room ID' })
+  roomId: string;
+
+  @ApiProperty({
+    description: 'Maintenance history',
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        type: { type: 'string' },
+        scheduledDate: { type: 'string' },
+        completedDate: { type: 'string' },
+        status: { type: 'string' },
+        description: { type: 'string' }
+      }
+    }
+  })
+  maintenanceHistory: {
+    id: string;
+    type: string;
+    scheduledDate: string;
+    completedDate?: string;
+    status: string;
+    description: string;
+  }[];
+
+  @ApiProperty({
+    description: 'Upcoming maintenance tasks',
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        type: { type: 'string' },
+        scheduledDate: { type: 'string' },
+        description: { type: 'string' }
+      }
+    }
+  })
+  upcomingMaintenance: {
+    id: string;
+    type: string;
+    scheduledDate: string;
+    description: string;
+  }[];
+}
+
+/**
+ * Schedule Maintenance Response DTO
+ * Matches NATS contract: MaintenanceScheduleResponse
+ * Pattern: rooms.maintenance.schedule
+ */
+export class ScheduleMaintenanceResponseDto {
+  @ApiProperty({ description: 'Whether scheduling was successful' })
+  success: boolean;
+
+  @ApiProperty({ description: 'Status message' })
+  message: string;
+}
+
+/**
+ * Occupancy Analytics Response DTO
+ * Matches NATS contract: TimelineOccupancyAnalytics
+ * Pattern: rooms.analytics.occupancy
+ */
+export class OccupancyAnalyticsResponseDto {
+  @ApiProperty({
+    description: 'Analytics period',
+    type: 'object',
+    properties: {
+      from: { type: 'string' },
+      to: { type: 'string' },
+      groupBy: { type: 'string' }
+    }
+  })
+  period: {
+    from: string;
+    to: string;
+    groupBy: string;
+  };
+
+  @ApiProperty({
+    description: 'Occupancy data points',
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        date: { type: 'string' },
+        occupancyRate: { type: 'number' },
+        totalRooms: { type: 'number' },
+        occupiedRooms: { type: 'number' }
+      }
+    }
+  })
+  data: {
+    date: string;
+    occupancyRate: number;
+    totalRooms: number;
+    occupiedRooms: number;
+  }[];
+
+  @ApiProperty({
+    description: 'Occupancy summary statistics',
+    type: 'object',
+    properties: {
+      averageOccupancy: { type: 'number' },
+      peakOccupancy: { type: 'number' },
+      lowestOccupancy: { type: 'number' }
+    }
+  })
+  summary: {
+    averageOccupancy: number;
+    peakOccupancy: number;
+    lowestOccupancy: number;
+  };
+}
+
+/**
+ * Turnover Analytics Response DTO
+ * Matches NATS contract: TurnoverAnalytics
+ * Pattern: rooms.analytics.turnover
+ */
+export class TurnoverAnalyticsResponseDto {
+  @ApiProperty({
+    description: 'Analytics period',
+    type: 'object',
+    properties: {
+      from: { type: 'string' },
+      to: { type: 'string' }
+    }
+  })
+  period: {
+    from: string;
+    to: string;
+  };
+
+  @ApiProperty({
+    description: 'Turnover data per room',
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        roomId: { type: 'string' },
+        roomNumber: { type: 'string' },
+        checkouts: { type: 'number' },
+        checkins: { type: 'number' },
+        turnoverTime: { type: 'number' }
+      }
+    }
+  })
+  turnoverData: {
+    roomId: string;
+    roomNumber: string;
+    checkouts: number;
+    checkins: number;
+    turnoverTime: number;
+  }[];
+
+  @ApiProperty({
+    description: 'Turnover summary statistics',
+    type: 'object',
+    properties: {
+      averageTurnoverTime: { type: 'number' },
+      fastestTurnover: { type: 'number' },
+      slowestTurnover: { type: 'number' }
+    }
+  })
+  summary: {
+    averageTurnoverTime: number;
+    fastestTurnover: number;
+    slowestTurnover: number;
+  };
+}
+
+/**
+ * Assign Room Response DTO
+ * Matches NATS contract: AssignRoomResponse
+ * Pattern: rooms.assignment.assign
+ */
+export class AssignRoomResponseDto {
+  @ApiProperty({ description: 'Whether assignment was successful' })
+  success: boolean;
+
+  @ApiProperty({ description: 'Status message' })
+  message: string;
+
+  @ApiPropertyOptional({
+    description: 'Assignment details (only present on success)',
+    type: 'object',
+    properties: {
+      bookingId: { type: 'string' },
+      roomId: { type: 'string' },
+      assignedAt: { type: 'string' }
+    }
+  })
+  assignment?: {
+    bookingId: string;
+    roomId: string;
+    assignedAt: string;
+  };
+}
+
+/**
+ * Unassign Room Response DTO
+ * Matches NATS contract: UnassignRoomResponse
+ * Pattern: rooms.assignment.unassign
+ */
+export class UnassignRoomResponseDto {
+  @ApiProperty({ description: 'Whether unassignment was successful' })
+  success: boolean;
+
+  @ApiProperty({ description: 'Booking ID that was unassigned' })
+  bookingId: string;
+
+  @ApiPropertyOptional({ description: 'Status message' })
+  message?: string;
+
+  @ApiPropertyOptional({ description: 'Error message if failed' })
+  error?: string;
 }

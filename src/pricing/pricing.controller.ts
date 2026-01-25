@@ -53,7 +53,17 @@ import {
 } from './dto/pricing-request.dto';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { firstValueFrom } from 'rxjs';
-import { FindAllRoomTypeBaseRatesResponse, GetPromotionsResponse } from '@hotel/contracts/pricing';
+import {
+  FindAllRoomTypeBaseRatesResponse,
+  GetPromotionsResponse,
+  CreateHourlyPricingRuleResponse,
+  UpdateHourlyPricingRuleResponse,
+  FindOneHourlyPricingRuleResponse,
+  FindAllHourlyPricingRulesResponse,
+  CreatePeakPeriodResponse,
+  UpdatePeakPeriodResponse,
+  CalculateHourlyRateResponse
+} from '@hotel/contracts/pricing';
 
 @ApiTags('pricing')
 @Controller('pricing')
@@ -104,7 +114,7 @@ export class PricingController {
   })
   async getRates(
     @Query() query: GetRateCalendarQueryDto,
-  ) {
+  ): Promise<GetRatesResponseDto> {
     const mappedQuery = {
       tenantId: query.tenantId!,
       hotelId: query.hotelId!,
@@ -172,7 +182,7 @@ export class PricingController {
   async updateRate(
     @Param('tenantId') tenantId: string,
     @Body() updateRateDto: UpdateRateRequestDto,
-  ) {
+  ): Promise<UpdateRateResponseDto> {
     const response = await this.pricingService.updateRate(tenantId, updateRateDto);
     return handleNatsResponse(response, 'Failed to update rate', HttpStatus.BAD_REQUEST);
   }
@@ -184,7 +194,7 @@ export class PricingController {
   async syncRates(
     @Param('tenantId') tenantId: string,
     @Body() syncRatesDto: SyncRatesRequestDto,
-  ) {
+  ): Promise<SyncRatesResponseDto> {
     const response = await this.pricingService.syncRates(tenantId, syncRatesDto);
     return handleNatsResponse(response, 'Failed to sync rates', HttpStatus.BAD_REQUEST);
   }
@@ -197,7 +207,7 @@ export class PricingController {
   async getRateById(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
-  ) {
+  ): Promise<RateDetailsResponseDto> {
     const response = await this.pricingService.getRateById(tenantId, id);
     return handleNatsResponse(response, 'Failed to get rate', HttpStatus.NOT_FOUND);
   }
@@ -207,7 +217,7 @@ export class PricingController {
   @ApiResponse({ status: 201, description: 'Rate created successfully', type: CreateRateResponseDto })
   async createRate(
     @Body() createRateDto: CreateRateRequestDto,
-  ) {
+  ): Promise<CreateRateResponseDto> {
     const tenantId = createRateDto.tenantId;
     const response = await this.pricingService.createRate(tenantId, createRateDto);
     return handleNatsResponse(response, 'Failed to create rate', HttpStatus.BAD_REQUEST);
@@ -221,7 +231,7 @@ export class PricingController {
   async updateRateById(
     @Param('id') id: string,
     @Body() updateRateDto: UpdateRateByIdRequestDto,
-  ) {
+  ): Promise<UpdateRateResponseDto> {
     const tenantId = updateRateDto.tenantId;
     const response = await this.pricingService.updateRateById(tenantId, id, updateRateDto);
     return handleNatsResponse(response, 'Failed to update rate', HttpStatus.BAD_REQUEST);
@@ -235,7 +245,7 @@ export class PricingController {
   async deleteRate(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
-  ) {
+  ): Promise<DeletePromotionResponseDto> {
     const response = await this.pricingService.deleteRate(tenantId, id);
     return handleNatsResponse(response, 'Failed to delete rate', HttpStatus.BAD_REQUEST);
   }
@@ -251,7 +261,7 @@ export class PricingController {
   async getRatesByRoomType(
     @Param('roomTypeId') roomTypeId: string,
     @Query() query: GetPricingRulesQueryDto,
-  ) {
+  ): Promise<GetRatesResponseDto> {
     const tenantId = query.tenantId;
     const response = await this.pricingService.getRatesByRoomType(tenantId!, roomTypeId, query);
     return handleNatsResponse(response, 'Failed to get rates by room type', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -262,7 +272,7 @@ export class PricingController {
   @ApiResponse({ status: 201, description: 'Bulk rates created successfully', type: BulkRatesResponseDto })
   async createBulkRates(
     @Body() bulkCreateDto: BulkCreateRatesRequestDto,
-  ) {
+  ): Promise<BulkRatesResponseDto> {
     const tenantId = bulkCreateDto.tenantId;
     const response = await this.pricingService.createBulkRates(tenantId, bulkCreateDto);
     return handleNatsResponse(response, 'Failed to create bulk rates', HttpStatus.BAD_REQUEST);
@@ -273,7 +283,7 @@ export class PricingController {
   @ApiResponse({ status: 200, description: 'Bulk rates updated successfully', type: BulkRatesResponseDto })
   async updateBulkRates(
     @Body() bulkUpdateDto: BulkUpdateRatesRequestDto,
-  ) {
+  ): Promise<BulkRatesResponseDto> {
     const tenantId = bulkUpdateDto.tenantId;
     const response = await this.pricingService.updateBulkRates(tenantId, bulkUpdateDto);
     return handleNatsResponse(response, 'Failed to update bulk rates', HttpStatus.BAD_REQUEST);
@@ -323,12 +333,11 @@ export class PricingController {
   })
   async getPromotions(
     @Query() query: GetPromotionsPaginatedQueryDto,
-  ): Promise<any> {
+  ): Promise<GetPromotionsResponseDto> {
     const tenantId = query.tenantId;
     const response = await this.pricingService.getPromotions(tenantId!, query);
-    
-    const result = handleNatsResponse(response, 'Failed to get promotions', HttpStatus.INTERNAL_SERVER_ERROR) as any;
-    return result.data;
+
+    return handleNatsResponse(response, 'Failed to get promotions', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('promotions/:id')
@@ -340,7 +349,7 @@ export class PricingController {
   async getPromotionById(
     @Param('tenantId') tenantId: string,
     @Param('id') id: string,
-  ) {
+  ): Promise<PromotionDetailsResponseDto> {
     const response = await this.pricingService.getPromotionById(tenantId, id);
     return handleNatsResponse(response, 'Failed to get promotion', HttpStatus.NOT_FOUND);
   }
@@ -373,7 +382,7 @@ export class PricingController {
   })
   async createPromotion(
     @Body() createPromotionDto: CreatePromotionRequestDto,
-  ) {
+  ): Promise<CreatePromotionResponseDto> {
     const tenantId = createPromotionDto.tenantId;
     const response = await this.pricingService.createPromotion(tenantId, createPromotionDto);
     return handleNatsResponse(response, 'Failed to create promotion', HttpStatus.BAD_REQUEST);
@@ -387,7 +396,7 @@ export class PricingController {
   async updatePromotion(
     @Param('id') id: string,
     @Body() updatePromotionDto: UpdatePromotionRequestDto,
-  ) {
+  ): Promise<UpdatePromotionResponseDto> {
     const tenantId = updatePromotionDto.tenantId;
     const response = await this.pricingService.updatePromotion(tenantId, id, updatePromotionDto);
     return handleNatsResponse(response, 'Failed to update promotion', HttpStatus.BAD_REQUEST);
@@ -401,7 +410,7 @@ export class PricingController {
   async deletePromotion(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
-  ) {
+  ): Promise<DeletePromotionResponseDto> {
     const response = await this.pricingService.deletePromotion(tenantId, id);
     return handleNatsResponse(response, 'Failed to delete promotion', HttpStatus.BAD_REQUEST);
   }
@@ -427,7 +436,7 @@ export class PricingController {
   })
   async validatePromotion(
     @Body() validatePromotionDto: ValidatePromotionRequestDto,
-  ) {
+  ): Promise<ValidatePromotionResponseDto> {
     const tenantId = validatePromotionDto.tenantId;
     const response = await this.pricingService.validatePromotion(tenantId, validatePromotionDto);
     return handleNatsResponse(response, 'Failed to validate promotion', HttpStatus.BAD_REQUEST);
@@ -519,7 +528,7 @@ export class PricingController {
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
     @Body() upsertDto: UpsertRoomTypeBaseRateRequestDto,
-  ) {
+  ): Promise<UpsertRoomTypeBaseRateResponseDto> {
     const response = await this.pricingService.upsertRoomTypeBaseRate(
       tenantId,
       hotelId,
@@ -591,7 +600,7 @@ export class PricingController {
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
     @Body() bulkUpsertDto: BulkUpsertRoomTypeBaseRatesRequestDto,
-  ) {
+  ): Promise<BulkUpsertRoomTypeBaseRatesResponseDto> {
     const response = await this.pricingService.bulkUpsertRoomTypeBaseRates(
       tenantId,
       hotelId,
@@ -629,8 +638,7 @@ export class PricingController {
       hotelId,
       roomTypeId,
     );
-    handleNatsResponse(response, 'Failed to delete room type base rate', HttpStatus.NOT_FOUND);
-    return { message: 'Room type base rate deleted successfully' };
+    return handleNatsResponse(response, 'Failed to delete room type base rate', HttpStatus.NOT_FOUND);
   }
 
   // ============= Hourly Pricing Rules Endpoints =============
@@ -651,7 +659,7 @@ export class PricingController {
     @Body() dto: CreateHourlyPricingRuleDto,
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
-  ) {
+  ): Promise<CreateHourlyPricingRuleResponse> {
     const response = await this.pricingService.sendNatsMessage('pricing.hourly-rules.create', {
       tenantId,
       hotelId,
@@ -673,7 +681,7 @@ export class PricingController {
   async getHourlyPricingRules(
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
-  ) {
+  ): Promise<FindAllHourlyPricingRulesResponse> {
     const response = await this.pricingService.sendNatsMessage('pricing.hourly-rules.findAll', {
       tenantId,
       hotelId,
@@ -697,7 +705,7 @@ export class PricingController {
     @Param('roomTypeId') roomTypeId: string,
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
-  ) {
+  ): Promise<FindOneHourlyPricingRuleResponse> {
     const response = await this.pricingService.sendNatsMessage('pricing.hourly-rules.findOne', {
       tenantId,
       hotelId,
@@ -720,7 +728,7 @@ export class PricingController {
   async updateHourlyPricingRule(
     @Param('id') id: string,
     @Body() dto: UpdateHourlyPricingRuleDto,
-  ) {
+  ): Promise<UpdateHourlyPricingRuleResponse> {
     const response = await this.pricingService.sendNatsMessage('pricing.hourly-rules.update', {
       id,
       dto,
@@ -742,8 +750,7 @@ export class PricingController {
     const response = await this.pricingService.sendNatsMessage('pricing.hourly-rules.delete', {
       id,
     });
-    handleNatsResponse(response, 'Failed to delete hourly pricing rule', HttpStatus.NOT_FOUND);
-    return { message: 'Hourly pricing rule deleted successfully' };
+    return handleNatsResponse(response, 'Failed to delete hourly pricing rule', HttpStatus.NOT_FOUND);
   }
 
   // ============= Peak Period Endpoints =============
@@ -767,7 +774,7 @@ export class PricingController {
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
     @Body() dto: CreatePeakPeriodDto,
-  ) {
+  ): Promise<CreatePeakPeriodResponse> {
     const response = await this.pricingService.sendNatsMessage(
       'pricing.hourly-peak-periods.create',
       {
@@ -794,7 +801,7 @@ export class PricingController {
   async updatePeakPeriod(
     @Param('periodId') periodId: string,
     @Body() dto: UpdatePeakPeriodDto,
-  ) {
+  ): Promise<UpdatePeakPeriodResponse> {
     const response = await this.pricingService.sendNatsMessage(
       'pricing.hourly-peak-periods.update',
       {
@@ -822,8 +829,7 @@ export class PricingController {
         periodId,
       },
     );
-    handleNatsResponse(response, 'Failed to delete peak period', HttpStatus.NOT_FOUND);
-    return { message: 'Peak period deleted successfully' };
+    return handleNatsResponse(response, 'Failed to delete peak period', HttpStatus.NOT_FOUND);
   }
 
   @Get('hourly-rate-preview')
@@ -848,7 +854,7 @@ export class PricingController {
     @Query('checkIn') checkIn: string,
     @Query('startTime') startTime: string,
     @Query('endTime') endTime: string,
-  ) {
+  ): Promise<CalculateHourlyRateResponse> {
     const response = await this.pricingService.sendNatsMessage(
       'pricing.hourly-rate.calculate',
       {

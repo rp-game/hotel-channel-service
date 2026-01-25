@@ -119,27 +119,7 @@ export class GuestServicesController {
   ): Promise<AmenityRequestStatsResponseDto> {
     this.logger.log(`Getting amenity request stats for tenant: ${query.tenantId}, hotel: ${query.hotelId}`);
     const response = await firstValueFrom(this.guestServicesService.getAmenityRequestStats(query.tenantId!, query.hotelId!));
-    const rawData = handleNatsResponse(response, 'Failed to get amenity request stats', HttpStatus.INTERNAL_SERVER_ERROR) as any;
-    
-    // Ensure data has all required properties with defaults
-    return {
-      total: rawData?.total || 0,
-      byStatus: rawData?.byStatus || {
-        PENDING: 0,
-        ASSIGNED: 0,
-        IN_PROGRESS: 0,
-        COMPLETED: 0,
-        CANCELLED: 0
-      },
-      byPriority: rawData?.byPriority || {
-        LOW: 0,
-        MEDIUM: 0,
-        HIGH: 0,
-        URGENT: 0
-      },
-      byAmenityType: rawData?.byAmenityType || {},
-      ...rawData
-    };
+    return handleNatsResponse<AmenityRequestStatsResponseDto>(response, 'Failed to get amenity request stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('amenity-requests/:id')
@@ -194,6 +174,10 @@ export class GuestServicesController {
   }
 
   @Delete('amenity-requests/:id')
+  @ApiOperation({ summary: 'Delete amenity request' })
+  @ApiResponse({ status: 200, description: 'Amenity request deleted successfully' })
+  @ApiResponse({ status: 404, description: 'Amenity request not found' })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid parameters' })
   async deleteAmenityRequest(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
@@ -205,6 +189,10 @@ export class GuestServicesController {
   }
 
   @Post('amenity-requests/:id/assign')
+  @ApiOperation({ summary: 'Assign amenity request to staff member' })
+  @ApiResponse({ status: 200, description: 'Amenity request assigned successfully', type: AmenityRequestDto })
+  @ApiResponse({ status: 404, description: 'Amenity request not found' })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid assignment data' })
   async assignAmenityRequest(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
@@ -243,6 +231,10 @@ export class GuestServicesController {
   }
 
   @Post('amenity-requests/:id/complete')
+  @ApiOperation({ summary: 'Mark amenity request as completed' })
+  @ApiResponse({ status: 200, description: 'Amenity request completed successfully', type: AmenityRequestDto })
+  @ApiResponse({ status: 404, description: 'Amenity request not found' })
+  @ApiResponse({ status: 400, description: 'Bad request - cannot complete request in current state' })
   async completeAmenityRequest(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
@@ -255,6 +247,10 @@ export class GuestServicesController {
   }
 
   @Post('amenity-requests/:id/cancel')
+  @ApiOperation({ summary: 'Cancel amenity request' })
+  @ApiResponse({ status: 200, description: 'Amenity request cancelled successfully', type: AmenityRequestDto })
+  @ApiResponse({ status: 404, description: 'Amenity request not found' })
+  @ApiResponse({ status: 400, description: 'Bad request - cannot cancel request in current state' })
   async cancelAmenityRequest(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
@@ -347,6 +343,10 @@ export class GuestServicesController {
   }
 
   @Post('amenity-requests/:id/feasibility-assessment')
+  @ApiOperation({ summary: 'Assess feasibility of amenity request' })
+  @ApiResponse({ status: 200, description: 'Feasibility assessment completed successfully', type: AmenityRequestDto })
+  @ApiResponse({ status: 404, description: 'Amenity request not found' })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid assessment data' })
   async assessFeasibility(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
@@ -359,6 +359,10 @@ export class GuestServicesController {
   }
 
   @Post('amenity-requests/:id/quality-check')
+  @ApiOperation({ summary: 'Perform quality check on amenity request' })
+  @ApiResponse({ status: 200, description: 'Quality check completed successfully', type: AmenityRequestDto })
+  @ApiResponse({ status: 404, description: 'Amenity request not found' })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid quality check data' })
   async performQualityCheck(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
@@ -371,6 +375,10 @@ export class GuestServicesController {
   }
 
   @Post('amenity-requests/:id/guest-approval')
+  @ApiOperation({ summary: 'Request guest approval for amenity request' })
+  @ApiResponse({ status: 200, description: 'Guest approval request sent successfully', type: AmenityRequestDto })
+  @ApiResponse({ status: 404, description: 'Amenity request not found' })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid approval request data' })
   async requestGuestApproval(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
@@ -383,6 +391,10 @@ export class GuestServicesController {
   }
 
   @Post('amenity-requests/:id/coordinate-departments')
+  @ApiOperation({ summary: 'Coordinate departments for amenity request fulfillment' })
+  @ApiResponse({ status: 200, description: 'Department coordination initiated successfully', type: AmenityRequestDto })
+  @ApiResponse({ status: 404, description: 'Amenity request not found' })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid coordination data' })
   async coordinateDepartments(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
@@ -395,6 +407,10 @@ export class GuestServicesController {
   }
 
   @Get('amenity-requests/:id/preferences-suggestions')
+  @ApiOperation({ summary: 'Get preferences and suggestions for amenity request based on guest history' })
+  @ApiResponse({ status: 200, description: 'Preferences suggestions retrieved successfully' })
+  @ApiResponse({ status: 404, description: 'Amenity request not found' })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid parameters' })
   async getPreferencesSuggestions(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
@@ -624,6 +640,9 @@ export class GuestServicesController {
   }
 
   @Post('booking-services')
+  @ApiOperation({ summary: 'Create a new booking service' })
+  @ApiResponse({ status: 201, description: 'Booking service created successfully', type: ServiceBookingDto })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid service data or validation failed' })
   async createBookingService(@Body() createDto: CreateBookingServiceDto) {
     this.logger.log(`Creating service for tenant: ${createDto.tenantId}`);
     const response = await firstValueFrom(this.guestServicesService.createService(createDto));
@@ -860,6 +879,10 @@ export class GuestServicesController {
   }
 
   @Get('booking-services/:id/availability')
+  @ApiOperation({ summary: 'Check availability of a booking service for specific date and time' })
+  @ApiResponse({ status: 200, description: 'Service availability retrieved successfully' })
+  @ApiResponse({ status: 404, description: 'Booking service not found' })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid date, time, or duration parameters' })
   async checkServiceAvailability(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
@@ -991,10 +1014,10 @@ export class GuestServicesController {
     })) : [];
     return {
       data: serializedData,
-      total: serializedData?.length || 0,
+      total: serializedData.length,
       page: query.page || 1,
       limit: query.limit || 100,
-      totalPages: Math.ceil((result?.length || 0) / (query.limit || 100))
+      totalPages: Math.ceil(serializedData.length / (query.limit || 100))
     };
   }
 
@@ -1064,6 +1087,11 @@ export class GuestServicesController {
     ) as ServiceBookingStatsData;
   }
 
+  @Get('bookings/:id')
+  @ApiOperation({ summary: 'Get service booking by ID' })
+  @ApiResponse({ status: 200, description: 'Service booking retrieved successfully', type: ServiceBookingDto })
+  @ApiResponse({ status: 404, description: 'Service booking not found' })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid parameters' })
   async getServiceBookingById(
     @Param() paramsDto: GetServiceBookingByIdParamsDto,
     @Query() queryDto: GetServiceBookingByIdQueryDto,
@@ -1833,6 +1861,9 @@ export class GuestServicesController {
 
   // Guest Services Management endpoints - delegate to CRM service
   @Post('services')
+  @ApiOperation({ summary: 'Create a new guest service' })
+  @ApiResponse({ status: 201, description: 'Guest service created successfully' })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid service data or validation failed' })
   async createGuestService(@Req() req: any, @Body() createDto: CreateGuestServiceDto) {
     const tenantId = req.user?.tenantId;
     this.logger.log(`Creating guest service for tenant: ${tenantId}`);
@@ -1845,6 +1876,9 @@ export class GuestServicesController {
   }
 
   @Get('services')
+  @ApiOperation({ summary: 'Get all guest services' })
+  @ApiResponse({ status: 200, description: 'Guest services retrieved successfully' })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid query parameters' })
   async getAllGuestServices(
     @Req() req: any,
     @Query('hotelId') hotelId?: string
@@ -1864,6 +1898,9 @@ export class GuestServicesController {
   }
 
   @Get('services/stats')
+  @ApiOperation({ summary: 'Get guest service statistics' })
+  @ApiResponse({ status: 200, description: 'Guest service statistics retrieved successfully' })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid query parameters' })
   async getGuestServiceStats(
     @Req() req: any,
     @Query('hotelId') hotelId?: string
@@ -1879,16 +1916,15 @@ export class GuestServicesController {
   }
 
   @Get('services/:id')
+  @ApiOperation({ summary: 'Get guest service by ID' })
+  @ApiResponse({ status: 200, description: 'Guest service retrieved successfully' })
+  @ApiResponse({ status: 404, description: 'Guest service not found' })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid service ID' })
   async getGuestServiceById(
     @Req() req: any,
     @Param('id') serviceId: string
   ) {
     const tenantId = req.user?.tenantId;
-    this.logger.log(`[DEBUG] services/:id route hit with serviceId: ${serviceId} for tenant: ${tenantId}`);
-    if (serviceId === 'stats') {
-      this.logger.error(`[DEBUG] ERROR: services/:id route incorrectly matched 'stats' - this should go to services/stats route!`);
-      throw new Error('Route conflict: stats should not be handled by services/:id');
-    }
     this.logger.log(`Getting guest service by ID: ${serviceId} for tenant: ${tenantId}`);
     const response = await this.guestServicesService.getGuestServiceById(tenantId, serviceId);
     const result = handleNatsResponse(response, 'Guest service not found', HttpStatus.NOT_FOUND);
@@ -1899,6 +1935,10 @@ export class GuestServicesController {
   }
 
   @Patch('services/:id')
+  @ApiOperation({ summary: 'Update guest service' })
+  @ApiResponse({ status: 200, description: 'Guest service updated successfully' })
+  @ApiResponse({ status: 404, description: 'Guest service not found' })
+  @ApiResponse({ status: 400, description: 'Bad request - invalid update data or validation failed' })
   async updateGuestService(
     @Req() req: any,
     @Param('id') serviceId: string,

@@ -660,26 +660,20 @@ class LoyaltyProgramStatsProgramDto {
 }
 
 export class LoyaltyProgramStatsDto {
-  @ApiProperty({ description: 'Total loyalty programs' })
+  @ApiProperty({ description: 'Total number of loyalty programs' })
   totalPrograms: number;
 
-  @ApiProperty({ description: 'Active programs' })
+  @ApiProperty({ description: 'Number of active programs' })
   activePrograms: number;
 
-  // @ApiProperty({ description: 'Total enrolled members across all programs' })
-  // totalMembers: number;
+  @ApiProperty({ description: 'Total members across all programs' })
+  totalMembers: number;
 
-  // @ApiProperty({ description: 'Total points issued' })
-  // totalPointsIssued: number;
+  @ApiProperty({ description: 'Customers eligible for enrollment' })
+  totalCustomersEligible: number;
 
-  // @ApiProperty({ description: 'Total points redeemed' })
-  // totalPointsRedeemed: number;
-
-  // @ApiProperty({ description: 'Average member lifetime value' })
-  // averageMemberValue: number;
-
-  @ApiPropertyOptional({ description: 'Program performance metrics', type: [LoyaltyProgramStatsProgramDto] })
-  programMetrics?: LoyaltyProgramStatsProgramDto[];
+  @ApiProperty({ description: 'Redemption rate percentage (redeemed/awarded * 100)' })
+  redemptionRate: number;
 }
 
 export class LoyaltyProgramsListResponseDto {
