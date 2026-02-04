@@ -365,7 +365,8 @@ export class PaymentController {
     @Req() req: any,
   ) {
     const { tenantId } = this.getTenantAndHotelId(req, testData);
-    const response = await this.paymentService.testPaymentGateway(id, {
+    const response = await this.paymentService.testPaymentGateway({
+      id,
       ...testData,
       amount: parseFloat(testData.amount),
       tenantId,
@@ -408,6 +409,19 @@ export class PaymentController {
           type: 'object',
           properties: {
             updatedCount: { type: 'number' },
+            skippedCount: { type: 'number' },
+            errors: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  gatewayId: { type: 'string' },
+                  success: { type: 'boolean' },
+                  error: { type: 'string' },
+                  errorCode: { type: 'string' },
+                },
+              },
+            },
           },
         },
       },
@@ -420,12 +434,26 @@ export class PaymentController {
     @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, bulkUpdateData);
-    // For bulk update, return success response
-    return {
-      success: true,
-      message: 'Bulk update request received',
-      data: { updatedCount: bulkUpdateData.gatewayIds?.length || 0 },
-    };
+
+    // Extract gateway IDs and update fields from request
+    const { gatewayIds, ...updates } = bulkUpdateData;
+
+    if (!gatewayIds || !Array.isArray(gatewayIds) || gatewayIds.length === 0) {
+      return {
+        success: false,
+        message: 'gatewayIds array is required and must not be empty',
+        data: { updatedCount: 0, skippedCount: 0, errors: [] },
+      };
+    }
+
+    const response = await this.paymentService.bulkUpdatePaymentGateways(
+      tenantId,
+      hotelId,
+      gatewayIds,
+      updates,
+    );
+
+    return handleNatsResponse(response, 'Failed to bulk update payment gateways', HttpStatus.BAD_REQUEST);
   }
 
   // Payment Settings
@@ -436,8 +464,8 @@ export class PaymentController {
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
   async getPaymentSettings(@Query() query: GetPaymentSettingsQueryDto, @Req() req: any) {
-    const { tenantId } = this.getTenantAndHotelId(req, query);
-    const response = await this.paymentService.getPaymentSettings({ tenantId });
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    const response = await this.paymentService.getPaymentSettings({ tenantId, hotelId, chainId: query.chainId });
     return handleNatsResponse(response, 'Failed to get payment settings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -733,6 +761,8 @@ export class PaymentController {
           properties: {
             webhookMode: { type: 'boolean', description: 'True if webhook mode enabled' },
             returnUrl: { type: 'string', description: 'OnePay return URL if configured' },
+            merchantId: { type: 'string', description: 'OnePay merchant ID if configured' },
+            accessKey: { type: 'string', description: 'OnePay access key if configured' },
           },
         },
       },
@@ -740,15 +770,10 @@ export class PaymentController {
   })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  async getOnePayConfig() {
-    const webhookMode = !!process.env.ONEPAY_RETURN_URL;
-    return {
-      success: true,
-      data: {
-        webhookMode,
-        returnUrl: process.env.ONEPAY_RETURN_URL || null,
-      },
-    };
+  async getOnePayConfig(@Query() query: any, @Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    const response = await this.paymentService.getOnePayConfig(tenantId, hotelId);
+    return handleNatsResponse(response, 'Failed to get OnePay configuration', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   // ============================================================================
@@ -830,7 +855,8 @@ export class PaymentController {
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
   async getOfflinePaymentById(@Param('id', ParseUUIDPipe) id: string, @Query() query: GetOfflinePaymentQueryDto, @Req() req: any) {
-    const response = await this.paymentService.getOfflinePaymentById(id);
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    const response = await this.paymentService.getOfflinePaymentById(id, tenantId, hotelId);
     return handleNatsResponse(response, 'Offline payment not found', HttpStatus.NOT_FOUND);
   }
 }

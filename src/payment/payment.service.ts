@@ -1,5 +1,77 @@
 import { Injectable, Logger, Inject } from '@nestjs/common';
 import type { NatsResponse } from '@hotel/contracts/common';
+import {
+  // Offline Payment contracts
+  CreateOfflinePaymentNatsRequest,
+  CreateOfflinePaymentNatsResponse,
+  FindOfflinePaymentsNatsRequest,
+  FindOfflinePaymentsNatsResponse,
+  GetOfflinePaymentByIdNatsRequest,
+  GetOfflinePaymentByIdNatsResponse,
+  // OnePay config
+  GetOnePayConfigNatsRequest,
+  GetOnePayConfigNatsResponse,
+  // OnePay contracts
+  CreateOnePayPaymentRequest,
+  CreateOnePayPaymentNatsResponse,
+  VerifyOnePayPaymentRequest,
+  VerifyOnePayPaymentNatsResponse,
+  QueryOnePayPaymentRequest,
+  QueryOnePayPaymentNatsResponse,
+  RefundOnePayPaymentRequest,
+  RefundOnePayPaymentNatsResponse,
+  GetOnePayPaymentStatusNatsRequest,
+  GetOnePayPaymentStatusNatsResponse,
+  BulkUpdatePaymentGatewayNatsRequest,
+  BulkUpdatePaymentGatewayNatsResponse,
+  BulkGatewayUpdateFields,
+  // Gateway Operation Contracts
+  GetPaymentGatewaysNatsRequest,
+  GetPaymentGatewaysNatsResponse,
+  GetHotelPaymentGatewaysNatsRequest,
+  GetHotelPaymentGatewaysNatsResponse,
+  GetChainPaymentGatewaysNatsRequest,
+  GetChainPaymentGatewaysNatsResponse,
+  UpdateHotelPaymentGatewayNatsRequest,
+  UpdateHotelPaymentGatewayNatsResponse,
+  UpdateChainPaymentGatewayNatsRequest,
+  UpdateChainPaymentGatewayNatsResponse,
+  UpdatePaymentGatewayNatsRequest,
+  UpdatePaymentGatewayNatsResponse,
+  TestPaymentGatewayNatsRequest,
+  TestPaymentGatewayNatsResponse,
+  // Invoice contracts
+  PaymentCreateInvoiceNatsRequest,
+  PaymentCreateInvoiceNatsResponse,
+  PaymentCreateManualInvoiceNatsRequest,
+  PaymentCreateManualInvoiceNatsResponse,
+  GetInvoicesNatsRequest,
+  GetInvoicesNatsResponse,
+  GetPaymentInvoicesData,
+  GetInvoiceNatsRequest,
+  GetInvoiceNatsResponse,
+  SendInvoiceNatsRequest,
+  SendInvoiceNatsResponse,
+  DownloadInvoicePdfNatsRequest,
+  DownloadInvoicePdfNatsResponse,
+  UpdateInvoiceStatusNatsRequest,
+  UpdateInvoiceStatusNatsResponse,
+  // Transaction contracts
+  GetTransactionsNatsRequest,
+  GetTransactionsNatsResponse,
+  RetryTransactionNatsRequest,
+  RetryTransactionNatsResponse,
+  RefundTransactionNatsRequest,
+  RefundTransactionNatsResponse,
+  // Settings contracts
+  GetPaymentSettingsNatsRequest,
+  GetPaymentSettingsNatsResponse,
+  UpdatePaymentSettingsNatsRequest,
+  UpdatePaymentSettingsNatsResponse,
+  // Stats contracts
+  GetPaymentStatsNatsRequest,
+  GetPaymentStatsNatsResponse,
+} from '@hotel/contracts/payment';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 
@@ -80,10 +152,10 @@ export class PaymentService {
   constructor(@Inject('PAYMENT_SERVICE') private readonly paymentClient: ClientProxy) {}
 
   // Invoice APIs
-  async createInvoice(invoiceData: Omit<PaymentInvoice, 'id'>) {
+  async createInvoice(invoiceData: PaymentCreateInvoiceNatsRequest): Promise<PaymentCreateInvoiceNatsResponse> {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send<NatsResponse<PaymentInvoice>, Omit<PaymentInvoice, 'id'>>(
+        this.paymentClient.send<PaymentCreateInvoiceNatsResponse, PaymentCreateInvoiceNatsRequest>(
           'invoice.create',
           invoiceData,
         ),
@@ -95,10 +167,10 @@ export class PaymentService {
     }
   }
 
-  async createManualInvoice(invoiceData: Omit<PaymentInvoice, 'id'>) {
+  async createManualInvoice(invoiceData: PaymentCreateManualInvoiceNatsRequest): Promise<PaymentCreateManualInvoiceNatsResponse> {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send<NatsResponse<PaymentInvoice>, Omit<PaymentInvoice, 'id'>>(
+        this.paymentClient.send<PaymentCreateManualInvoiceNatsResponse, PaymentCreateManualInvoiceNatsRequest>(
           'invoice.createManual',
           invoiceData,
         ),
@@ -110,20 +182,10 @@ export class PaymentService {
     }
   }
 
-  async getInvoices(params: {
-    tenantId: string;
-    hotelId?: string;
-    status?: string;
-    customerId?: string;
-    page?: number;
-    limit?: number;
-  }) {
+  async getInvoices(params: GetInvoicesNatsRequest): Promise<GetInvoicesNatsResponse> {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send<
-          NatsResponse<{ invoices: PaymentInvoice[]; total: number; page: number; limit: number }>,
-          { tenantId: string; hotelId?: string; status?: string; customerId?: string; page?: number; limit?: number }
-        >('invoice.findAll', params),
+        this.paymentClient.send<GetInvoicesNatsResponse, GetInvoicesNatsRequest>('invoice.findAll', params),
       );
       return result;
     } catch (error) {
@@ -132,13 +194,11 @@ export class PaymentService {
     }
   }
 
-  async getInvoice(id: string, params: { tenantId: string; hotelId?: string }) {
+  async getInvoice(id: string, params: { tenantId: string; hotelId?: string }): Promise<GetInvoiceNatsResponse> {
     try {
+      const payload: GetInvoiceNatsRequest = { id, ...params };
       const result = await firstValueFrom(
-        this.paymentClient.send<NatsResponse<PaymentInvoice>, { id: string; tenantId: string; hotelId?: string }>(
-          'invoice.findOne',
-          { id, ...params },
-        ),
+        this.paymentClient.send<GetInvoiceNatsResponse, GetInvoiceNatsRequest>('invoice.findOne', payload),
       );
       return result;
     } catch (error) {
@@ -147,13 +207,14 @@ export class PaymentService {
     }
   }
 
-  async sendInvoice(id: string, params: { tenantId: string; hotelId?: string; sendToEmail?: string }) {
+  async sendInvoice(
+    id: string,
+    params: { tenantId: string; hotelId?: string; sendToEmail?: string },
+  ): Promise<SendInvoiceNatsResponse> {
     try {
+      const payload: SendInvoiceNatsRequest = { id, ...params };
       const result = await firstValueFrom(
-        this.paymentClient.send<
-          NatsResponse<{ success: boolean; sentAt: string; message: string }>,
-          { id: string; tenantId: string; hotelId?: string; sendToEmail?: string }
-        >('invoice.send', { id, ...params }),
+        this.paymentClient.send<SendInvoiceNatsResponse, SendInvoiceNatsRequest>('invoice.send', payload),
       );
       return result;
     } catch (error) {
@@ -162,13 +223,14 @@ export class PaymentService {
     }
   }
 
-  async downloadInvoicePdf(id: string, params: { tenantId: string; hotelId?: string }) {
+  async downloadInvoicePdf(id: string, params: { tenantId: string; hotelId?: string }): Promise<DownloadInvoicePdfNatsResponse> {
     try {
+      const payload: DownloadInvoicePdfNatsRequest = { id, ...params };
       const result = await firstValueFrom(
-        this.paymentClient.send<
-          NatsResponse<{ pdfUrl: string; filename: string }>,
-          { id: string; tenantId: string; hotelId?: string }
-        >('invoice.pdf', { id, ...params }),
+        this.paymentClient.send<DownloadInvoicePdfNatsResponse, DownloadInvoicePdfNatsRequest>(
+          'invoice.pdf',
+          payload,
+        ),
       );
       return result;
     } catch (error) {
@@ -179,15 +241,16 @@ export class PaymentService {
 
   async updateInvoiceStatus(
     id: string,
-    status: PaymentInvoice['status'],
+    status: string,
     params: { tenantId: string; hotelId?: string },
-  ) {
+  ): Promise<UpdateInvoiceStatusNatsResponse> {
     try {
+      const payload: UpdateInvoiceStatusNatsRequest = { id, status, ...params };
       const result = await firstValueFrom(
-        this.paymentClient.send<
-          NatsResponse<PaymentInvoice>,
-          { id: string; status: PaymentInvoice['status']; tenantId: string; hotelId?: string }
-        >('invoice.updateStatus', { id, status, ...params }),
+        this.paymentClient.send<UpdateInvoiceStatusNatsResponse, UpdateInvoiceStatusNatsRequest>(
+          'invoice.updateStatus',
+          payload,
+        ),
       );
       return result;
     } catch (error) {
@@ -197,20 +260,13 @@ export class PaymentService {
   }
 
   // Transaction APIs
-  async getTransactions(params: {
-    tenantId: string;
-    hotelId?: string;
-    status?: string;
-    paymentMethod?: string;
-    page?: number;
-    limit?: number;
-  }) {
+  async getTransactions(params: GetTransactionsNatsRequest): Promise<GetTransactionsNatsResponse> {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send<
-          NatsResponse<{ transactions: PaymentTransaction[]; total: number; page: number; limit: number }>,
-          { tenantId: string; hotelId?: string; status?: string; paymentMethod?: string; page?: number; limit?: number }
-        >('transaction.findAll', params),
+        this.paymentClient.send<GetTransactionsNatsResponse, GetTransactionsNatsRequest>(
+          'transaction.findAll',
+          params,
+        ),
       );
       return result;
     } catch (error) {
@@ -219,12 +275,13 @@ export class PaymentService {
     }
   }
 
-  async retryTransaction(id: string, params: { tenantId: string; hotelId?: string }) {
+  async retryTransaction(id: string, params: { tenantId: string; hotelId?: string }): Promise<RetryTransactionNatsResponse> {
     try {
+      const payload: RetryTransactionNatsRequest = { id, ...params };
       const result = await firstValueFrom(
-        this.paymentClient.send<NatsResponse<PaymentTransaction>, { id: string; tenantId: string; hotelId?: string }>(
+        this.paymentClient.send<RetryTransactionNatsResponse, RetryTransactionNatsRequest>(
           'transaction.retry',
-          { id, ...params },
+          payload,
         ),
       );
       return result;
@@ -238,17 +295,14 @@ export class PaymentService {
     id: string,
     refundData: { amount?: number; reason?: string },
     params: { tenantId: string; hotelId?: string },
-  ) {
+  ): Promise<RefundTransactionNatsResponse> {
     try {
+      const payload: RefundTransactionNatsRequest = { id, ...refundData, ...params };
       const result = await firstValueFrom(
-        this.paymentClient.send<
-          NatsResponse<{
-            refundTransaction: PaymentTransaction;
-            originalTransaction: PaymentTransaction;
-            message: string;
-          }>,
-          { id: string; amount?: number; reason?: string; tenantId: string; hotelId?: string }
-        >('transaction.refund', { id, ...refundData, ...params }),
+        this.paymentClient.send<RefundTransactionNatsResponse, RefundTransactionNatsRequest>(
+          'transaction.refund',
+          payload,
+        ),
       );
       return result;
     } catch (error) {
@@ -258,13 +312,13 @@ export class PaymentService {
   }
 
   // Payment Statistics
-  async getPaymentStats(params: { tenantId: string; hotelId?: string; startDate?: string; endDate?: string }) {
+  async getPaymentStats(params: GetPaymentStatsNatsRequest): Promise<GetPaymentStatsNatsResponse> {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send<
-          NatsResponse<PaymentStats>,
-          { tenantId: string; hotelId?: string; startDate?: string; endDate?: string }
-        >('payment.stats', params),
+        this.paymentClient.send<GetPaymentStatsNatsResponse, GetPaymentStatsNatsRequest>(
+          'payment.stats',
+          params,
+        ),
       );
       return result;
     } catch (error) {
@@ -273,20 +327,28 @@ export class PaymentService {
     }
   }
 
+  // ============================================================================
   // Payment Gateway Management
-  async getPaymentGateways(params: { tenantId: string; hotelId?: string; provider?: string; isActive?: boolean }) {
+  // ============================================================================
+
+  /**
+   * Get payment gateways with inheritance resolution
+   * Pattern: gateway.findHotel
+   */
+  async getPaymentGateways(params: GetPaymentGatewaysNatsRequest): Promise<GetPaymentGatewaysNatsResponse> {
     try {
       // Use hotel-level gateway lookup with inheritance resolution
       // This respects the 3-level inheritance: PLATFORM -> CHAIN -> HOTEL
+      const payload: GetPaymentGatewaysNatsRequest = {
+        tenantId: params.tenantId,
+        hotelId: params.hotelId || '',
+        resolveInheritance: true,
+      };
       const result = await firstValueFrom(
-        this.paymentClient.send<
-          NatsResponse<PaymentGateway[]>,
-          { tenantId: string; hotelId: string; resolveInheritance: boolean }
-        >('gateway.findHotel', {
-          tenantId: params.tenantId,
-          hotelId: params.hotelId || '',
-          resolveInheritance: true
-        }),
+        this.paymentClient.send<GetPaymentGatewaysNatsResponse, GetPaymentGatewaysNatsRequest>(
+          'gateway.findHotel',
+          payload,
+        ),
       );
       return result;
     } catch (error) {
@@ -295,10 +357,16 @@ export class PaymentService {
     }
   }
 
-  async getHotelPaymentGateways(params: { tenantId: string; hotelId: string }) {
+  /**
+   * Get hotel-specific payment gateways
+   * Pattern: gateway.findHotel
+   */
+  async getHotelPaymentGateways(
+    params: GetHotelPaymentGatewaysNatsRequest,
+  ): Promise<GetHotelPaymentGatewaysNatsResponse> {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send<NatsResponse<PaymentGateway[]>, { tenantId: string; hotelId: string }>(
+        this.paymentClient.send<GetHotelPaymentGatewaysNatsResponse, GetHotelPaymentGatewaysNatsRequest>(
           'gateway.findHotel',
           params,
         ),
@@ -310,10 +378,16 @@ export class PaymentService {
     }
   }
 
-  async getChainPaymentGateways(params: { tenantId: string; chainId: string }) {
+  /**
+   * Get chain-level payment gateways
+   * Pattern: gateway.findChain
+   */
+  async getChainPaymentGateways(
+    params: GetChainPaymentGatewaysNatsRequest,
+  ): Promise<GetChainPaymentGatewaysNatsResponse> {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send<NatsResponse<PaymentGateway[]>, { tenantId: string; chainId: string }>(
+        this.paymentClient.send<GetChainPaymentGatewaysNatsResponse, GetChainPaymentGatewaysNatsRequest>(
           'gateway.findChain',
           params,
         ),
@@ -328,7 +402,7 @@ export class PaymentService {
   async updateHotelPaymentGateway(
     gatewayId: string,
     gatewayData: Partial<PaymentGateway> & { tenantId: string; hotelId: string },
-  ) {
+  ): Promise<UpdateHotelPaymentGatewayNatsResponse> {
     try {
       // Transform to match gateway.update handler expectations
       const data = gatewayData as any;
@@ -336,20 +410,18 @@ export class PaymentService {
       // Extract root-level fields (should NOT be nested in configuration)
       const { merchantId, apiKey, secretKey } = data.configuration || {};
 
-      const transformedData = {
+      const transformedData: UpdateHotelPaymentGatewayNatsRequest = {
         id: gatewayId,
         tenantId: data.tenantId,
         hotelId: data.hotelId,
-        isEnabled: data.isActive,
+        isActive: data.isActive,
         // Root level credentials from database columns
         merchantId: data.merchantId || merchantId,
         apiKey: data.apiKey || apiKey,
         secretKey: data.secretKey || secretKey,
         configuration: {
-          webhook: data.configuration?.webhookUrl,
           environment: data.configuration?.environment,
           currencies: data.supportedCurrencies,
-          supportedMethods: data.configuration?.paymentMethods,
           // Spread configuration but exclude root-level fields to avoid duplication
           ...Object.fromEntries(
             Object.entries(data.configuration || {}).filter(
@@ -357,19 +429,13 @@ export class PaymentService {
             )
           ),
         },
-        fees: {
-          percentage: data.feeConfiguration?.percentageFee,
-          fixedAmount: data.feeConfiguration?.fixedFee,
-          minimumFee: data.feeConfiguration?.minimumFee,
-          maximumFee: data.feeConfiguration?.maximumFee,
-        },
       };
 
       const result = await firstValueFrom(
-        this.paymentClient.send<
-          NatsResponse<PaymentGateway>,
-          typeof transformedData
-        >('gateway.update', transformedData),
+        this.paymentClient.send<UpdateHotelPaymentGatewayNatsResponse, UpdateHotelPaymentGatewayNatsRequest>(
+          'gateway.update',
+          transformedData,
+        ),
       );
       return result;
     } catch (error) {
@@ -381,7 +447,7 @@ export class PaymentService {
   async updateChainPaymentGateway(
     gatewayId: string,
     gatewayData: Partial<PaymentGateway> & { tenantId: string; chainId: string },
-  ) {
+  ): Promise<UpdateChainPaymentGatewayNatsResponse> {
     try {
       // Transform to match gateway.update handler expectations
       const data = gatewayData as any;
@@ -389,20 +455,18 @@ export class PaymentService {
       // Extract root-level fields (should NOT be nested in configuration)
       const { merchantId, apiKey, secretKey } = data.configuration || {};
 
-      const transformedData = {
+      const transformedData: UpdateChainPaymentGatewayNatsRequest = {
         id: gatewayId,
         tenantId: data.tenantId,
         chainId: data.chainId,
-        isEnabled: data.isActive,
+        isActive: data.isActive,
         // Root level credentials from database columns
         merchantId: data.merchantId || merchantId,
         apiKey: data.apiKey || apiKey,
         secretKey: data.secretKey || secretKey,
         configuration: {
-          webhook: data.configuration?.webhookUrl,
           environment: data.configuration?.environment,
           currencies: data.supportedCurrencies,
-          supportedMethods: data.configuration?.paymentMethods,
           // Spread configuration but exclude root-level fields to avoid duplication
           ...Object.fromEntries(
             Object.entries(data.configuration || {}).filter(
@@ -410,19 +474,13 @@ export class PaymentService {
             )
           ),
         },
-        fees: {
-          percentage: data.feeConfiguration?.percentageFee,
-          fixedAmount: data.feeConfiguration?.fixedFee,
-          minimumFee: data.feeConfiguration?.minimumFee,
-          maximumFee: data.feeConfiguration?.maximumFee,
-        },
       };
 
       const result = await firstValueFrom(
-        this.paymentClient.send<
-          NatsResponse<PaymentGateway>,
-          typeof transformedData
-        >('gateway.update', transformedData),
+        this.paymentClient.send<UpdateChainPaymentGatewayNatsResponse, UpdateChainPaymentGatewayNatsRequest>(
+          'gateway.update',
+          transformedData,
+        ),
       );
       return result;
     } catch (error) {
@@ -431,13 +489,17 @@ export class PaymentService {
     }
   }
 
-  async testPaymentGateway(id: string, testData: { amount: number; currency: string; tenantId: string }) {
+  /**
+   * Test payment gateway connection and credentials
+   * Pattern: gateway.test
+   */
+  async testPaymentGateway(testData: TestPaymentGatewayNatsRequest): Promise<TestPaymentGatewayNatsResponse> {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send<
-          NatsResponse<{ success: boolean; responseTime: number; message: string; testTransactionId?: string }>,
-          { id: string; amount: number; currency: string; tenantId: string }
-        >('gateway.test', { id, ...testData }),
+        this.paymentClient.send<TestPaymentGatewayNatsResponse, TestPaymentGatewayNatsRequest>(
+          'gateway.test',
+          testData,
+        ),
       );
       return result;
     } catch (error) {
@@ -446,14 +508,45 @@ export class PaymentService {
     }
   }
 
+  /**
+   * Bulk update multiple payment gateways
+   * Pattern: gateway.bulk-update
+   */
+  async bulkUpdatePaymentGateways(
+    tenantId: string,
+    hotelId: string | undefined,
+    gatewayIds: string[],
+    updates: BulkGatewayUpdateFields,
+  ): Promise<BulkUpdatePaymentGatewayNatsResponse> {
+    try {
+      const payload: BulkUpdatePaymentGatewayNatsRequest = {
+        tenantId,
+        hotelId,
+        gatewayIds,
+        updates,
+      };
+
+      const result = await firstValueFrom(
+        this.paymentClient.send<BulkUpdatePaymentGatewayNatsResponse, BulkUpdatePaymentGatewayNatsRequest>(
+          'gateway.bulk-update',
+          payload,
+        ),
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to bulk update payment gateways: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
   // Payment Settings
-  async getPaymentSettings(params: { tenantId: string; hotelId?: string; chainId?: string }) {
+  async getPaymentSettings(params: GetPaymentSettingsNatsRequest): Promise<GetPaymentSettingsNatsResponse> {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send<
-          NatsResponse<PaymentSettings>,
-          { tenantId: string; hotelId?: string; chainId?: string }
-        >('settings.find', params),
+        this.paymentClient.send<GetPaymentSettingsNatsResponse, GetPaymentSettingsNatsRequest>(
+          'settings.find',
+          params,
+        ),
       );
       return result;
     } catch (error) {
@@ -462,10 +555,10 @@ export class PaymentService {
     }
   }
 
-  async updatePaymentSettings(settingsData: Partial<PaymentSettings> & { tenantId: string }) {
+  async updatePaymentSettings(settingsData: UpdatePaymentSettingsNatsRequest): Promise<UpdatePaymentSettingsNatsResponse> {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send<NatsResponse<PaymentSettings>, Partial<PaymentSettings> & { tenantId: string }>(
+        this.paymentClient.send<UpdatePaymentSettingsNatsResponse, UpdatePaymentSettingsNatsRequest>(
           'settings.update',
           settingsData,
         ),
@@ -478,22 +571,13 @@ export class PaymentService {
   }
 
   // Offline Payments
-  async createOfflinePayment(paymentData: {
-    paymentId?: string; // Optional - will be created if not provided
-    bookingId: string;
-    tenantId: string;
-    hotelId: string;
-    method: string;
-    amount: number;
-    currency: string;
-    referenceNumber?: string;
-    receiptNumber?: string;
-    notes?: string;
-    receivedBy?: string;
-  }) {
+  async createOfflinePayment(paymentData: CreateOfflinePaymentNatsRequest): Promise<CreateOfflinePaymentNatsResponse> {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send<NatsResponse<OfflinePayment>, typeof paymentData>('offline-payment.create', paymentData),
+        this.paymentClient.send<CreateOfflinePaymentNatsResponse, CreateOfflinePaymentNatsRequest>(
+          'offline-payment.create',
+          paymentData,
+        ),
       );
       return result;
     } catch (error) {
@@ -502,10 +586,13 @@ export class PaymentService {
     }
   }
 
-  async getOfflinePayments(params: { bookingId?: string; tenantId: string; hotelId: string; status?: string }) {
+  async getOfflinePayments(params: FindOfflinePaymentsNatsRequest): Promise<FindOfflinePaymentsNatsResponse> {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send<NatsResponse<OfflinePayment[]>, typeof params>('offline-payment.find', params),
+        this.paymentClient.send<FindOfflinePaymentsNatsResponse, FindOfflinePaymentsNatsRequest>(
+          'offline-payment.find',
+          params,
+        ),
       );
       return result;
     } catch (error) {
@@ -514,10 +601,14 @@ export class PaymentService {
     }
   }
 
-  async getOfflinePaymentById(id: string) {
+  async getOfflinePaymentById(id: string, tenantId: string, hotelId: string) {
     try {
+      const payload: GetOfflinePaymentByIdNatsRequest = { id, tenantId, hotelId };
       const result = await firstValueFrom(
-        this.paymentClient.send<NatsResponse<OfflinePayment>, { id: string }>('offline-payment.findById', { id }),
+        this.paymentClient.send<GetOfflinePaymentByIdNatsResponse, GetOfflinePaymentByIdNatsRequest>(
+          'offline-payment.findById',
+          payload
+        ),
       );
       return result;
     } catch (error) {
@@ -531,13 +622,16 @@ export class PaymentService {
   // ============================================================================
 
   /**
-   * Create OnePay payment link and return redirect URL
+   * Create OnePay payment and get payment URL
    * Pattern: payment.onepay.create
    */
-  async createOnePayPayment(data: any): Promise<NatsResponse<any>> {
+  async createOnePayPayment(data: CreateOnePayPaymentRequest): Promise<CreateOnePayPaymentNatsResponse> {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send('payment.onepay.create', data),
+        this.paymentClient.send<CreateOnePayPaymentNatsResponse, CreateOnePayPaymentRequest>(
+          'payment.onepay.create',
+          data,
+        ),
       );
       return result;
     } catch (error) {
@@ -550,10 +644,13 @@ export class PaymentService {
    * Verify OnePay payment callback
    * Pattern: payment.onepay.verify
    */
-  async verifyOnePayPayment(data: any): Promise<NatsResponse<any>> {
+  async verifyOnePayPayment(data: VerifyOnePayPaymentRequest): Promise<VerifyOnePayPaymentNatsResponse> {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send('payment.onepay.verify', data),
+        this.paymentClient.send<VerifyOnePayPaymentNatsResponse, VerifyOnePayPaymentRequest>(
+          'payment.onepay.verify',
+          data,
+        ),
       );
       return result;
     } catch (error) {
@@ -566,10 +663,13 @@ export class PaymentService {
    * Query OnePay payment status
    * Pattern: payment.onepay.query
    */
-  async queryOnePayPayment(data: any): Promise<NatsResponse<any>> {
+  async queryOnePayPayment(data: QueryOnePayPaymentRequest): Promise<QueryOnePayPaymentNatsResponse> {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send('payment.onepay.query', data),
+        this.paymentClient.send<QueryOnePayPaymentNatsResponse, QueryOnePayPaymentRequest>(
+          'payment.onepay.query',
+          data,
+        ),
       );
       return result;
     } catch (error) {
@@ -582,10 +682,13 @@ export class PaymentService {
    * Refund OnePay payment
    * Pattern: payment.onepay.refund
    */
-  async refundOnePayPayment(data: any): Promise<NatsResponse<any>> {
+  async refundOnePayPayment(data: RefundOnePayPaymentRequest): Promise<RefundOnePayPaymentNatsResponse> {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send('payment.onepay.refund', data),
+        this.paymentClient.send<RefundOnePayPaymentNatsResponse, RefundOnePayPaymentRequest>(
+          'payment.onepay.refund',
+          data,
+        ),
       );
       return result;
     } catch (error) {
@@ -596,19 +699,39 @@ export class PaymentService {
 
   /**
    * Get payment status by ID (for polling during webhook verification)
+   * Pattern: payment.onepay.paymentStatus
    */
-  async getPaymentStatus(data: {
-    paymentId: string;
-    tenantId: string;
-    hotelId: string;
-  }): Promise<NatsResponse<any>> {
+  async getPaymentStatus(data: GetOnePayPaymentStatusNatsRequest): Promise<GetOnePayPaymentStatusNatsResponse> {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send('payment.get_status', data),
+        this.paymentClient.send<GetOnePayPaymentStatusNatsResponse, GetOnePayPaymentStatusNatsRequest>(
+          'payment.onepay.paymentStatus',
+          data,
+        ),
       );
       return result;
     } catch (error) {
       this.logger.error(`Failed to get payment status: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Get OnePay configuration for a tenant/hotel
+   * Pattern: onepay.config
+   */
+  async getOnePayConfig(tenantId: string, hotelId: string): Promise<GetOnePayConfigNatsResponse> {
+    try {
+      const payload: GetOnePayConfigNatsRequest = { tenantId, hotelId };
+      const result = await firstValueFrom(
+        this.paymentClient.send<GetOnePayConfigNatsResponse, GetOnePayConfigNatsRequest>(
+          'onepay.config',
+          payload
+        ),
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to get OnePay config: ${(error as Error).message}`);
       throw error;
     }
   }

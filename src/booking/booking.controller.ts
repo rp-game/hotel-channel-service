@@ -179,7 +179,7 @@ export class BookingController {
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
   @ApiQuery({ name: 'status', required: false, description: 'Booking status filter' })
-  @ApiResponse({ status: 200, description: 'Returns list of bookings', type: [BookingResponseTypes.BookingSummaryDto] })
+  @ApiResponse({ status: 200, description: 'Returns list of bookings', type: [BookingResponseTypes.BookingListResponseDto] })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
 
@@ -219,7 +219,7 @@ export class BookingController {
   @ApiOperation({ summary: 'Get booking statistics' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
-  @ApiResponse({ status: 200, description: 'Returns booking statistics', type: BookingResponseTypes.BookingStatsResponseDto })
+  @ApiResponse({ status: 200, description: 'Returns booking statistics', type: BookingStatsResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
 
@@ -242,7 +242,7 @@ export class BookingController {
   @ApiOperation({ summary: 'Get brief booking statistics' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
-  @ApiResponse({ status: 200, description: 'Returns brief booking statistics', type: BookingResponseTypes.BookingStatsResponseDto })
+  @ApiResponse({ status: 200, description: 'Returns brief booking statistics', type: BookingStatsResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
 
@@ -309,6 +309,55 @@ export class BookingController {
     const hotelId = query.hotelId || req.user?.hotelId;
     const response = await firstValueFrom(this.bookingService.getCalendarData({ ...query, tenantId, hotelId }));
     return handleNatsResponse(response, 'Failed to get calendar data', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  @Get('guest-email')
+  @ApiOperation({ summary: 'Get guest email by booking details' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
+  @ApiQuery({ name: 'guestName', required: true, description: 'Guest name' })
+  @ApiQuery({ name: 'roomNumber', required: true, description: 'Room number' })
+  @ApiQuery({ name: 'checkInDate', required: true, description: 'Check-in date' })
+  @ApiResponse({
+    status: 200,
+    description: 'Guest email retrieved successfully',
+    type: BookingResponseTypes.GuestEmailResponseDto,
+  })
+  @ApiResponse({ status: 404, description: 'Guest or booking not found' })
+  @ApiResponse({ status: 400, description: 'Bad request - missing required parameters' })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.READ)
+  @UsePipes(new ValidationPipe({
+    whitelist: false,
+    forbidNonWhitelisted: false,
+    transform: true,
+  }))
+  async getGuestEmail(
+    @Query() query: GuestEmailQueryDto,
+  ): Promise<BookingResponseTypes.GuestEmailResponseDto> {
+    const response = await firstValueFrom(
+      this.bookingService.findBookingByRoomAndGuest({
+        tenantId: query.tenantId || '',
+        hotelId: query.hotelId || '',
+        roomNumber: query.roomNumber || '',
+        guestName: query.guestName || '',
+        checkInDate: query.checkInDate || '',
+      }),
+    );
+
+    const booking: any = handleNatsResponse(response, 'Failed to get booking', HttpStatus.NOT_FOUND);
+
+    // Extract email from the main guest
+    const mainGuest = booking.guests?.find(guest => guest.isMainGuest);
+    if (!mainGuest || !mainGuest.email) {
+      throw new HttpException('Guest email not found', HttpStatus.NOT_FOUND);
+    }
+
+    return {
+      email: mainGuest.email,
+      guestName: mainGuest.fullName,
+      bookingId: booking.id,
+    };
   }
 
   @Get(':id')
@@ -751,50 +800,6 @@ export class BookingController {
     }
     const response = await firstValueFrom(this.bookingService.createSmartBooking(bookingData));
     return handleNatsResponse(response, 'Failed to create smart booking', HttpStatus.BAD_REQUEST);
-  }
-
-  @Get('guest-email')
-  @ApiOperation({ summary: 'Get guest email by booking details' })
-  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
-  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
-  @ApiQuery({ name: 'guestName', required: true, description: 'Guest name' })
-  @ApiQuery({ name: 'roomNumber', required: true, description: 'Room number' })
-  @ApiQuery({ name: 'checkInDate', required: true, description: 'Check-in date' })
-  @ApiResponse({
-    status: 200,
-    description: 'Guest email retrieved successfully',
-    type: BookingResponseTypes.GuestEmailResponseDto,
-  })
-  @ApiResponse({ status: 404, description: 'Guest or booking not found' })
-  @ApiResponse({ status: 400, description: 'Bad request - missing required parameters' })
-  @Resource(CasbinResource.BOOKING)
-  @Action(CasbinAction.READ)
-  async getGuestEmail(
-    @Query() query: GuestEmailQueryDto,
-  ): Promise<BookingResponseTypes.GuestEmailResponseDto> {
-    const response = await firstValueFrom(
-      this.bookingService.findBookingByRoomAndGuest({
-        tenantId: query.tenantId || '',
-        hotelId: query.hotelId || '',
-        roomNumber: query.roomNumber || '',
-        guestName: query.guestName || '',
-        checkInDate: query.checkInDate || '',
-      }),
-    );
-
-    const booking: any = handleNatsResponse(response, 'Failed to get booking', HttpStatus.NOT_FOUND);
-    
-    // Extract email from the main guest
-    const mainGuest = booking.guests?.find(guest => guest.isMainGuest);
-    if (!mainGuest || !mainGuest.email) {
-      throw new HttpException('Guest email not found', HttpStatus.NOT_FOUND);
-    }
-    
-    return {
-      email: mainGuest.email,
-      guestName: mainGuest.fullName,
-      bookingId: booking.id,
-    };
   }
 
   @Get('guests/search')

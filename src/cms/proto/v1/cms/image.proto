@@ -1,0 +1,145 @@
+syntax = "proto3";
+package hotel.cms.v1;
+option go_package = "github.com/riptik/services/pb/v1/cms";
+
+// ============================================================================
+// IMAGE DOMAIN MODEL
+// ============================================================================
+
+message Image {
+  string id = 1;                              // UUID
+  int64 organizer_id = 2;
+  string filename = 3;
+  string mime_type = 4;                       // e.g., "image/jpeg"
+  int64 size = 5;                             // File size in bytes
+  int32 width = 6;                            // Original image width
+  int32 height = 7;                           // Original image height
+  map<string, ImageResolution> resolutions = 8;  // Generated resolutions
+  string s3_bucket = 9;
+  string s3_path = 10;
+  map<string, string> alt_text = 11;          // Multi-language alt text
+  optional string collection_id = 12;         // UUID of parent collection
+  string created_at = 13;                     // RFC3339 timestamp
+  string updated_at = 14;                     // RFC3339 timestamp
+  string original_filename = 15;              // Original uploaded filename
+  optional string created_by = 16;            // UUID of user who created
+  map<string, string> urls = 17;              // Convenience URLs map: {"thumbnail": "...", "small": "...", "medium": "...", "large": "..."}
+}
+
+message ImageResolution {
+  int32 width = 1;
+  int32 height = 2;
+  string path = 3;                            // S3 path
+  int64 size = 4;                             // File size in bytes
+  string url = 5;                             // Public URL
+}
+
+// ============================================================================
+// LIST IMAGES
+// ============================================================================
+
+message ListImagesRequest {
+  int64 organizer_id = 1;
+  optional string collection_id = 2;
+  int32 limit = 3;
+  int32 offset = 4;
+}
+
+message ListImagesResponse {
+  bool success = 1;
+  repeated Image images = 2;
+  int64 total = 3;
+  int32 count = 4;
+  string error_code = 5;
+  string error_message = 6;
+}
+
+// ============================================================================
+// GET IMAGE BY ID
+// ============================================================================
+
+message GetImageRequest {
+  string id = 1;  // Image UUID
+}
+
+message GetImageResponse {
+  bool success = 1;
+  Image image = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// UPLOAD IMAGE (Binary)
+// ============================================================================
+
+message UploadImageRequest {
+  int64 organizer_id = 1;
+  string filename = 2;
+  bytes image_data = 3;                       // Direct binary data (NOT base64)
+  map<string, string> alt_text = 4;           // Multi-language alt text
+  optional string collection_id = 5;          // Parent collection UUID
+}
+
+message UploadImageResponse {
+  bool success = 1;
+  Image image = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// CREATE IMAGE (with S3 paths)
+// ============================================================================
+
+message CreateImageRequest {
+  int64 organizer_id = 1;
+  string filename = 2;
+  string mime_type = 3;
+  int64 size = 4;
+  int32 width = 5;
+  int32 height = 6;
+  map<string, ImageResolution> resolutions = 7;
+  string s3_bucket = 8;
+  string s3_path = 9;
+  map<string, string> alt_text = 10;
+  optional string collection_id = 11;
+}
+
+message CreateImageResponse {
+  bool success = 1;
+  Image image = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// UPDATE IMAGE
+// ============================================================================
+
+message UpdateImageRequest {
+  string id = 1;  // Image UUID
+  map<string, string> alt_text = 2;
+  optional string collection_id = 3;
+}
+
+message UpdateImageResponse {
+  bool success = 1;
+  Image image = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// DELETE IMAGE
+// ============================================================================
+
+message DeleteImageRequest {
+  string id = 1;  // Image UUID
+}
+
+message DeleteImageResponse {
+  bool success = 1;
+  string error_code = 2;
+  string error_message = 3;
+}

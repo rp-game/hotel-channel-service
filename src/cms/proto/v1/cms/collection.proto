@@ -1,0 +1,181 @@
+syntax = "proto3";
+package hotel.cms.v1;
+option go_package = "github.com/riptik/services/pb/v1/cms";
+
+// ============================================================================
+// COLLECTION DOMAIN MODEL
+// ============================================================================
+
+message Collection {
+  string id = 1;                          // UUID
+  int64 organizer_id = 2;
+  string name = 3;                        // Collection name
+  string description = 4;                 // Collection description
+  optional string parent_id = 5;          // UUID of parent collection for hierarchy
+  string created_at = 6;                  // RFC3339 timestamp
+  optional string created_by = 7;         // UUID of user who created
+}
+
+// ============================================================================
+// LIST COLLECTIONS
+// ============================================================================
+
+message ListCollectionsRequest {
+  int64 organizer_id = 1;
+  optional string status = 2;
+  optional string parent_id = 3;
+  int32 limit = 4;
+  int32 offset = 5;
+}
+
+message ListCollectionsResponse {
+  bool success = 1;
+  repeated Collection collections = 2;
+  int64 total = 3;
+  int32 count = 4;
+  string error_code = 5;
+  string error_message = 6;
+}
+
+// ============================================================================
+// GET COLLECTION BY ID
+// ============================================================================
+
+message GetCollectionRequest {
+  string id = 1;  // Collection UUID
+}
+
+message GetCollectionResponse {
+  bool success = 1;
+  Collection collection = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// GET COLLECTION CHILDREN
+// ============================================================================
+
+message GetCollectionChildrenRequest {
+  string parent_id = 1;  // Parent Collection UUID
+}
+
+message GetCollectionChildrenResponse {
+  bool success = 1;
+  repeated Collection children = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// CREATE COLLECTION
+// ============================================================================
+
+message CreateCollectionRequest {
+  int64 organizer_id = 1;
+  string slug = 2;
+  map<string, string> name = 3;
+  map<string, string> description = 4;
+  optional string parent_id = 5;
+  string status = 6;
+  optional string cover_image_id = 7;
+}
+
+message CreateCollectionResponse {
+  bool success = 1;
+  Collection collection = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// UPDATE COLLECTION
+// ============================================================================
+
+message UpdateCollectionRequest {
+  string id = 1;  // Collection UUID
+  map<string, string> name = 2;
+  map<string, string> description = 3;
+  optional string parent_id = 4;
+  optional int32 position = 5;
+  string status = 6;
+  optional string cover_image_id = 7;
+}
+
+message UpdateCollectionResponse {
+  bool success = 1;
+  Collection collection = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// DELETE COLLECTION
+// ============================================================================
+
+message DeleteCollectionRequest {
+  string id = 1;  // Collection UUID
+}
+
+message DeleteCollectionResponse {
+  bool success = 1;
+  string error_code = 2;
+  string error_message = 3;
+}
+
+// ============================================================================
+// LIST COLLECTION MEDIA
+// ============================================================================
+
+message ListCollectionMediaRequest {
+  string collection_id = 1;  // Collection UUID
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message ListCollectionMediaResponse {
+  bool success = 1;
+  repeated CollectionMedia media = 2;
+  int64 total = 3;
+  int32 count = 4;
+  string error_code = 5;
+  string error_message = 6;
+}
+
+message CollectionMedia {
+  string image_id = 1;                    // UUID
+  string filename = 2;
+  int32 position = 3;
+  string added_at = 4;                    // RFC3339 timestamp
+}
+
+// ============================================================================
+// ADD MEDIA TO COLLECTION
+// ============================================================================
+
+message AddMediaToCollectionRequest {
+  string collection_id = 1;  // Collection UUID
+  string image_id = 2;       // Image UUID
+  optional int32 position = 3;
+}
+
+message AddMediaToCollectionResponse {
+  bool success = 1;
+  string error_code = 2;
+  string error_message = 3;
+}
+
+// ============================================================================
+// REMOVE MEDIA FROM COLLECTION
+// ============================================================================
+
+message RemoveMediaFromCollectionRequest {
+  string collection_id = 1;  // Collection UUID
+  string image_id = 2;       // Image UUID
+}
+
+message RemoveMediaFromCollectionResponse {
+  bool success = 1;
+  string error_code = 2;
+  string error_message = 3;
+}

@@ -73,6 +73,54 @@ import {
   UpdateServiceBookingDto,
 } from './dto/financial-request.dto';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
+// Invoice contracts from payment module (re-exported by financial for convenience)
+import {
+  PaymentCreateInvoiceNatsRequest as CreateInvoiceNatsRequest,
+  PaymentCreateInvoiceNatsResponse as CreateInvoiceNatsResponse,
+  GetInvoicesNatsRequest,
+  GetInvoicesNatsResponse,
+  GetInvoiceNatsRequest,
+  GetInvoiceNatsResponse,
+  UpdateInvoiceStatusNatsRequest,
+  UpdateInvoiceStatusNatsResponse,
+  SendInvoiceNatsRequest,
+  SendInvoiceNatsResponse,
+  DownloadInvoicePdfNatsRequest as GetInvoicePdfNatsRequest,
+  DownloadInvoicePdfNatsResponse as GetInvoicePdfNatsResponse,
+  GetPaymentStatsNatsRequest as GetFinancialStatsNatsRequest,
+  GetPaymentStatsNatsResponse as GetFinancialStatsNatsResponse,
+} from '@hotel/contracts/payment';
+// Additional service contracts from financial module
+import {
+  CreateAdditionalServiceNatsRequest,
+  CreateAdditionalServiceNatsResponse,
+  GetAdditionalServicesNatsRequest,
+  GetAdditionalServicesNatsResponse,
+  GetAdditionalServiceNatsRequest,
+  GetAdditionalServiceNatsResponse,
+  UpdateAdditionalServiceNatsRequest,
+  UpdateAdditionalServiceNatsResponse,
+  DeleteAdditionalServiceNatsRequest,
+  DeleteAdditionalServiceNatsResponse,
+  GetAdditionalServiceCategoriesNatsRequest,
+  GetAdditionalServiceCategoriesNatsResponse,
+  GetAdditionalServiceStatsNatsRequest,
+  GetAdditionalServiceStatsNatsResponse,
+  GetAdditionalServiceDashboardNatsRequest,
+  GetAdditionalServiceDashboardNatsResponse,
+  CreateAdditionalServiceBookingNatsRequest,
+  CreateAdditionalServiceBookingNatsResponse,
+  GetAdditionalServiceBookingsNatsRequest,
+  GetAdditionalServiceBookingsNatsResponse,
+  GetAdditionalServiceBookingNatsRequest,
+  GetAdditionalServiceBookingNatsResponse,
+  UpdateAdditionalServiceBookingNatsRequest,
+  UpdateAdditionalServiceBookingNatsResponse,
+  DeleteAdditionalServiceBookingNatsRequest,
+  DeleteAdditionalServiceBookingNatsResponse,
+  CancelAdditionalServiceBookingNatsRequest,
+  CancelAdditionalServiceBookingNatsResponse,
+} from '@hotel/contracts/financial';
 
 @ApiTags('Financial')
 @ApiBearerAuth()
@@ -96,52 +144,25 @@ export class FinancialController {
   async createInvoice(@Body() invoiceData: CreateFinancialInvoiceDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, invoiceData);
 
-    // Map DTO to FinancialInvoice format
-    const mappedInvoiceData = {
+    // Map DTO to NATS contract format
+    const invoiceRequest: CreateInvoiceNatsRequest = {
       tenantId,
       hotelId,
-      customerId: (invoiceData as CreateFinancialInvoiceDto & { customerId?: string }).customerId,
       bookingId: invoiceData.bookingId,
       invoiceNumber: invoiceData.invoiceNumber,
-      amount: invoiceData.totalAmount, // Map totalAmount to amount
-      currency: invoiceData.currency || 'VND', // Default currency
-      status: invoiceData.status as 'draft' | 'pending' | 'paid' | 'cancelled' | 'overdue',
-      issueDate: new Date().toISOString(), // Default to current date
+      amount: invoiceData.totalAmount,
+      currency: invoiceData.currency || 'VND',
       dueDate: invoiceData.dueDate,
-      paidDate: undefined,
-      paidAmount: undefined,
       items:
         invoiceData.items?.map((item) => ({
-          id: crypto.randomUUID(),
           description: item.description,
           quantity: item.quantity,
           unitPrice: item.unitPrice,
-          totalPrice: item.totalPrice,
+          amount: item.totalPrice,
         })) || [],
-      taxes: invoiceData.taxAmount
-        ? [
-            {
-              id: crypto.randomUUID(),
-              name: 'VAT',
-              rate: 10, // Default 10% VAT
-              amount: invoiceData.taxAmount,
-            },
-          ]
-        : [],
-      discounts: invoiceData.discountAmount
-        ? [
-            {
-              id: crypto.randomUUID(),
-              name: 'Discount',
-              type: 'fixed' as const,
-              value: invoiceData.discountAmount,
-              amount: invoiceData.discountAmount,
-            },
-          ]
-        : [],
     };
 
-    const response = await this.financialService.createInvoice(mappedInvoiceData);
+    const response = await this.financialService.createInvoice(invoiceRequest);
     return handleNatsResponse(response, 'Failed to create invoice', HttpStatus.BAD_REQUEST);
   }
 
@@ -150,9 +171,9 @@ export class FinancialController {
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
   @ApiQuery({ name: 'status', required: false, description: 'Filter by status' })
-  @ApiQuery({ name: 'guestName', required: false, description: 'Filter by guest name' })
-  @ApiQuery({ name: 'dateFrom', required: false, description: 'Filter from date (YYYY-MM-DD)' })
-  @ApiQuery({ name: 'dateTo', required: false, description: 'Filter to date (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'bookingId', required: false, description: 'Filter by booking ID' })
+  @ApiQuery({ name: 'startDate', required: false, description: 'Start date for filtering' })
+  @ApiQuery({ name: 'endDate', required: false, description: 'End date for filtering' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page' })
   @ApiResponse({ status: 200, description: 'List of invoices', type: InvoiceListResponseDto })
@@ -160,7 +181,15 @@ export class FinancialController {
   @Action(CasbinAction.READ)
   async getInvoices(@Query() query: GetInvoicesQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.financialService.getInvoices({ ...query, tenantId, hotelId });
+    const invoicesRequest: GetInvoicesNatsRequest = {
+      tenantId,
+      hotelId,
+      status: query.status as string | undefined,
+      customerId: (query as any).customerId,
+      page: query.page,
+      limit: query.limit,
+    };
+    const response = await this.financialService.getInvoices(invoicesRequest);
     return handleNatsResponse(response, 'Failed to get invoices', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -168,14 +197,22 @@ export class FinancialController {
   @ApiOperation({ summary: 'Get financial statistics' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiQuery({ name: 'dateFrom', required: false, description: 'From date (YYYY-MM-DD)' })
-  @ApiQuery({ name: 'dateTo', required: false, description: 'To date (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'startDate', required: false, description: 'Start date for statistics period' })
+  @ApiQuery({ name: 'endDate', required: false, description: 'End date for statistics period' })
+  @ApiQuery({ name: 'groupBy', required: false, enum: ['day', 'week', 'month', 'year'], description: 'Group by period' })
+  @ApiQuery({ name: 'includeForecast', required: false, type: Boolean, description: 'Include forecasting data' })
   @ApiResponse({ status: 200, description: 'Financial statistics', type: FinancialStatsResponseDto })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.READ)
   async getFinancialStats(@Query() query: GetFinancialStatsQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.financialService.getFinancialStats({ ...query, tenantId, hotelId });
+    const statsRequest: GetFinancialStatsNatsRequest = {
+      tenantId,
+      hotelId,
+      startDate: query.startDate,
+      endDate: query.endDate,
+    };
+    const response = await this.financialService.getFinancialStats(statsRequest);
     return handleNatsResponse(response, 'Failed to get financial stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -267,10 +304,13 @@ export class FinancialController {
     @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const updateData = {
-      status: status as 'draft' | 'pending' | 'paid' | 'cancelled' | 'overdue',
+    const statusRequest: UpdateInvoiceStatusNatsRequest = {
+      id,
+      tenantId,
+      hotelId,
+      status,
     };
-    const response = await this.financialService.updateInvoice(id, updateData, { ...query, tenantId, hotelId });
+    const response = await this.financialService.updateInvoiceStatus(statusRequest);
     return handleNatsResponse(response, 'Failed to update invoice status', HttpStatus.BAD_REQUEST);
   }
 
@@ -308,7 +348,13 @@ export class FinancialController {
     @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.financialService.sendInvoice(id, { tenantId, hotelId, email: query.email });
+    const sendRequest: SendInvoiceNatsRequest = {
+      id,
+      tenantId,
+      hotelId,
+      sendToEmail: query.email,
+    };
+    const response = await this.financialService.sendInvoice(sendRequest);
     return handleNatsResponse(response, 'Failed to send invoice', HttpStatus.BAD_REQUEST);
   }
 
@@ -338,7 +384,12 @@ export class FinancialController {
     @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.financialService.getInvoicePdf(id, { tenantId, hotelId });
+    const pdfRequest: GetInvoicePdfNatsRequest = {
+      id,
+      tenantId,
+      hotelId,
+    };
+    const response = await this.financialService.getInvoicePdf(pdfRequest);
     const pdfBuffer = handleNatsResponse(response, 'Failed to get invoice PDF', HttpStatus.NOT_FOUND);
 
     // Return PDF as binary file
@@ -357,8 +408,8 @@ export class FinancialController {
   async createManualInvoice(@Body() invoiceData: CreateFinancialInvoiceDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, invoiceData);
 
-    // Map DTO to FinancialInvoice format
-    const mappedInvoiceData = {
+    // Map DTO to PaymentCreateInvoiceNatsRequest
+    const invoiceRequest: CreateInvoiceNatsRequest = {
       tenantId,
       hotelId,
       customerId: (invoiceData as CreateFinancialInvoiceDto & { customerId?: string }).customerId,
@@ -366,43 +417,17 @@ export class FinancialController {
       invoiceNumber: invoiceData.invoiceNumber,
       amount: invoiceData.totalAmount,
       currency: invoiceData.currency || 'VND',
-      status: invoiceData.status as 'draft' | 'pending' | 'paid' | 'cancelled' | 'overdue',
-      issueDate: new Date().toISOString(),
       dueDate: invoiceData.dueDate,
-      paidDate: undefined,
-      paidAmount: undefined,
       items:
         invoiceData.items?.map((item) => ({
-          id: crypto.randomUUID(),
           description: item.description,
           quantity: item.quantity,
           unitPrice: item.unitPrice,
-          totalPrice: item.totalPrice,
+          amount: item.totalPrice,
         })) || [],
-      taxes: invoiceData.taxAmount
-        ? [
-            {
-              id: crypto.randomUUID(),
-              name: 'VAT',
-              rate: 10,
-              amount: invoiceData.taxAmount,
-            },
-          ]
-        : [],
-      discounts: invoiceData.discountAmount
-        ? [
-            {
-              id: crypto.randomUUID(),
-              name: 'Discount',
-              type: 'fixed' as const,
-              value: invoiceData.discountAmount,
-              amount: invoiceData.discountAmount,
-            },
-          ]
-        : [],
     };
 
-    const response = await this.financialService.createInvoice(mappedInvoiceData);
+    const response = await this.financialService.createInvoice(invoiceRequest);
     return handleNatsResponse(response, 'Failed to create manual invoice', HttpStatus.BAD_REQUEST);
   }
 
@@ -415,7 +440,7 @@ export class FinancialController {
   async createAdditionalService(@Body() serviceData: CreateServiceDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, serviceData);
 
-    // Map category from DTO enum to ServiceCategory enum
+    // Map category from DTO enum to AdditionalServiceCategory enum
     const categoryMapping: Record<string, string> = {
       spa: 'SPA_WELLNESS',
       restaurant: 'FOOD_BEVERAGE',
@@ -425,31 +450,20 @@ export class FinancialController {
       other: 'OTHER',
     };
 
-    // Map DTO to AdditionalService format
-    const mappedServiceData = {
+    // Map DTO to CreateAdditionalServiceNatsRequest
+    const serviceRequest: CreateAdditionalServiceNatsRequest = {
       tenantId,
       hotelId,
-      name: serviceData.serviceName, // Map serviceName to name
+      name: serviceData.serviceName,
       description: serviceData.description,
-      category: categoryMapping[serviceData.category] as
-        | 'ROOM_SERVICE'
-        | 'SPA_WELLNESS'
-        | 'TRANSPORTATION'
-        | 'FOOD_BEVERAGE'
-        | 'LAUNDRY_CLEANING'
-        | 'BUSINESS_SERVICES'
-        | 'ENTERTAINMENT'
-        | 'CONCIERGE'
-        | 'PET_SERVICES'
-        | 'OTHER',
-      price: serviceData.basePrice, // Map basePrice to price
-      currency: 'VND', // Default currency
+      category: categoryMapping[serviceData.category] as any,
+      price: serviceData.basePrice,
+      currency: 'VND',
       duration: serviceData.durationMinutes,
       isActive: serviceData.isActive ?? true,
-      availableHours: undefined, // DTO doesn't have this field
     };
 
-    const response = await this.financialService.createAdditionalService(mappedServiceData);
+    const response = await this.financialService.createAdditionalService(serviceRequest);
     return handleNatsResponse(response, 'Failed to create additional service', HttpStatus.BAD_REQUEST);
   }
 
@@ -464,9 +478,17 @@ export class FinancialController {
   @ApiResponse({ status: 200, description: 'List of additional services', type: ServiceListResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
-  async getAdditionalServices(@Query() query: BaseFinancialQueryDto, @Req() req: any) {
+  async getAdditionalServices(@Query() query: GetAdditionalServicesQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.financialService.getAdditionalServices({ ...query, tenantId, hotelId });
+    const servicesRequest: GetAdditionalServicesNatsRequest = {
+      tenantId,
+      hotelId,
+      category: query.category as any,
+      isActive: query.isActive,
+      page: query.page,
+      limit: query.limit,
+    };
+    const response = await this.financialService.getAdditionalServices(servicesRequest);
     return handleNatsResponse(response, 'Failed to get additional services', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -478,8 +500,11 @@ export class FinancialController {
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
   async getServiceCategories(@Query() query: BaseFinancialQueryDto, @Req() req: any) {
-    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.financialService.getServiceCategories({ tenantId });
+    const { tenantId } = this.getTenantAndHotelId(req, query);
+    const categoriesRequest: GetAdditionalServiceCategoriesNatsRequest = {
+      tenantId,
+    };
+    const response = await this.financialService.getServiceCategories(categoriesRequest);
     return handleNatsResponse(response, 'Failed to get service categories', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -492,7 +517,11 @@ export class FinancialController {
   @Action(CasbinAction.READ)
   async getAdditionalServicesStats(@Query() query: GetAdditionalServicesStatsQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.financialService.getAdditionalServicesStats({ tenantId, hotelId });
+    const statsRequest: GetAdditionalServiceStatsNatsRequest = {
+      tenantId,
+      hotelId,
+    };
+    const response = await this.financialService.getAdditionalServicesStats(statsRequest);
     return handleNatsResponse(response, 'Failed to get additional services stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -505,7 +534,11 @@ export class FinancialController {
   @Action(CasbinAction.READ)
   async getAdditionalServicesDashboard(@Query() query: GetAdditionalServicesDashboardQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.financialService.getAdditionalServicesDashboard({ tenantId, hotelId });
+    const dashboardRequest: GetAdditionalServiceDashboardNatsRequest = {
+      tenantId,
+      hotelId,
+    };
+    const response = await this.financialService.getAdditionalServicesDashboard(dashboardRequest);
     return handleNatsResponse(
       response,
       'Failed to get additional services dashboard',
@@ -527,7 +560,12 @@ export class FinancialController {
     @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.financialService.getAdditionalService(id, { ...query, tenantId, hotelId });
+    const serviceRequest: GetAdditionalServiceNatsRequest = {
+      id,
+      tenantId,
+      hotelId,
+    };
+    const response = await this.financialService.getAdditionalService(serviceRequest);
     return handleNatsResponse(response, 'Failed to get additional service', HttpStatus.NOT_FOUND);
   }
 
@@ -547,7 +585,7 @@ export class FinancialController {
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, { ...query, ...serviceData });
 
-    // Map category from DTO enum to ServiceCategory enum if provided
+    // Map category from DTO enum to AdditionalServiceCategory enum if provided
     const categoryMapping: Record<string, string> = {
       spa: 'SPA_WELLNESS',
       restaurant: 'FOOD_BEVERAGE',
@@ -557,37 +595,20 @@ export class FinancialController {
       other: 'OTHER',
     };
 
-    // Map DTO fields to service format
-    const mappedUpdateData = {
-      tenantId: serviceData.tenantId,
-      description: serviceData.description,
-      isActive: serviceData.isActive,
-      features: serviceData.features,
-      advanceBookingHours: serviceData.advanceBookingHours,
-      updatedBy: serviceData.updatedBy,
-      ...(serviceData.serviceName && { name: serviceData.serviceName }), // Map serviceName to name if provided
-      ...(serviceData.basePrice !== undefined && { price: serviceData.basePrice }), // Map basePrice to price if provided
-      ...(serviceData.category && {
-        category: categoryMapping[serviceData.category] as
-          | 'ROOM_SERVICE'
-          | 'SPA_WELLNESS'
-          | 'TRANSPORTATION'
-          | 'FOOD_BEVERAGE'
-          | 'LAUNDRY_CLEANING'
-          | 'BUSINESS_SERVICES'
-          | 'ENTERTAINMENT'
-          | 'CONCIERGE'
-          | 'PET_SERVICES'
-          | 'OTHER',
-      }), // Map category to enum
-      ...(serviceData.durationMinutes !== undefined && { duration: serviceData.durationMinutes }),
-    };
-
-    const response = await this.financialService.updateAdditionalService(id, mappedUpdateData, {
-      ...query,
+    // Map DTO fields to UpdateAdditionalServiceNatsRequest format
+    const updateServiceRequest: UpdateAdditionalServiceNatsRequest = {
+      id,
       tenantId,
       hotelId,
-    });
+      ...(serviceData.serviceName && { name: serviceData.serviceName }),
+      ...(serviceData.description && { description: serviceData.description }),
+      ...(serviceData.category && { category: categoryMapping[serviceData.category] as any }),
+      ...(serviceData.basePrice !== undefined && { price: serviceData.basePrice }),
+      ...(serviceData.durationMinutes !== undefined && { duration: serviceData.durationMinutes }),
+      ...(serviceData.isActive !== undefined && { isActive: serviceData.isActive }),
+    };
+
+    const response = await this.financialService.updateAdditionalService(updateServiceRequest);
     return handleNatsResponse(response, 'Failed to update additional service', HttpStatus.BAD_REQUEST);
   }
 
@@ -606,7 +627,12 @@ export class FinancialController {
     @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.financialService.deleteAdditionalService(id, { ...query, tenantId, hotelId });
+    const deleteServiceRequest: DeleteAdditionalServiceNatsRequest = {
+      id,
+      tenantId,
+      hotelId,
+    };
+    const response = await this.financialService.deleteAdditionalService(deleteServiceRequest);
     return handleNatsResponse(response, 'Failed to delete additional service', HttpStatus.BAD_REQUEST);
   }
 
@@ -623,23 +649,23 @@ export class FinancialController {
   async createServiceBooking(@Body() bookingData: CreateFinancialServiceBookingDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, bookingData);
 
-    // Map DTO to ServiceBooking format
-    const mappedBookingData = {
+    // Map DTO to CreateAdditionalServiceBookingNatsRequest format
+    const bookingRequest: CreateAdditionalServiceBookingNatsRequest = {
       tenantId,
       hotelId,
       serviceId: bookingData.serviceId,
       customerId: bookingData.customerId,
       bookingId: bookingData.bookingId,
-      quantity: bookingData.participantCount, // Map participantCount to quantity
-      unitPrice: bookingData.totalPrice || 0, // Map totalPrice to unitPrice
-      totalPrice: bookingData.totalPrice || 0, // Required field
-      requestedDate: bookingData.serviceDate, // Map serviceDate to requestedDate
+      quantity: bookingData.participantCount,
+      unitPrice: bookingData.totalPrice || 0,
+      totalPrice: bookingData.totalPrice || 0,
+      requestedDate: bookingData.serviceDate,
       serviceTime: bookingData.serviceTime,
       specialRequests: bookingData.specialRequests,
-      status: (bookingData.status as 'pending' | 'confirmed' | 'cancelled' | 'completed') || 'pending', // Cast to proper enum with default
+      status: (bookingData.status as 'pending' | 'confirmed' | 'cancelled' | 'completed') || 'pending',
     };
 
-    const response = await this.financialService.createServiceBooking(mappedBookingData);
+    const response = await this.financialService.createServiceBooking(bookingRequest);
     return handleNatsResponse(response, 'Failed to create service booking', HttpStatus.BAD_REQUEST);
   }
 
@@ -648,16 +674,27 @@ export class FinancialController {
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
   @ApiQuery({ name: 'serviceId', required: false, description: 'Filter by service ID' })
-  @ApiQuery({ name: 'customerId', required: false, description: 'Filter by customer ID' })
   @ApiQuery({ name: 'status', required: false, description: 'Filter by booking status' })
-  @ApiQuery({ name: 'serviceDateFrom', required: false, description: 'Filter from service date (YYYY-MM-DD)' })
-  @ApiQuery({ name: 'serviceDateTo', required: false, description: 'Filter to service date (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'startDate', required: false, description: 'Filter from service date (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'endDate', required: false, description: 'Filter to service date (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page' })
   @ApiResponse({ status: 200, description: 'List of service bookings', type: FinancialServiceBookingListResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.READ)
   async getServiceBookings(@Query() query: GetServiceBookingsQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.financialService.getServiceBookings({ ...query, tenantId, hotelId });
+    const bookingsRequest: GetAdditionalServiceBookingsNatsRequest = {
+      tenantId,
+      hotelId,
+      serviceId: query.serviceId,
+      status: query.status as 'pending' | 'confirmed' | 'completed' | 'cancelled' | undefined,
+      serviceDateFrom: query.startDate,
+      serviceDateTo: query.endDate,
+      page: query.page,
+      limit: query.limit,
+    };
+    const response = await this.financialService.getServiceBookings(bookingsRequest);
     return handleNatsResponse(response, 'Failed to get service bookings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -675,7 +712,12 @@ export class FinancialController {
     @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.financialService.getServiceBooking(id, { ...query, tenantId, hotelId });
+    const bookingRequest: GetAdditionalServiceBookingNatsRequest = {
+      id,
+      tenantId,
+      hotelId,
+    };
+    const response = await this.financialService.getServiceBooking(bookingRequest);
     return handleNatsResponse(response, 'Failed to get service booking', HttpStatus.NOT_FOUND);
   }
 
@@ -695,23 +737,20 @@ export class FinancialController {
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, { ...query, ...bookingData });
 
-    // Map DTO fields to service format
-    const mappedUpdateData = {
-      tenantId: bookingData.tenantId,
-      serviceTime: bookingData.serviceTime,
-      specialRequests: bookingData.specialRequests,
-      updatedBy: bookingData.updatedBy,
-      ...(bookingData.participantCount !== undefined && { quantity: bookingData.participantCount }), // Map participantCount to quantity if provided
-      ...(bookingData.totalPrice !== undefined && { unitPrice: bookingData.totalPrice }), // Map totalPrice to unitPrice if provided
-      ...(bookingData.serviceDate && { requestedDate: bookingData.serviceDate }), // Map serviceDate to requestedDate if provided
-      ...(bookingData.status && { status: bookingData.status as 'pending' | 'confirmed' | 'cancelled' | 'completed' }), // Cast status to enum
-    };
-
-    const response = await this.financialService.updateServiceBooking(id, mappedUpdateData, {
-      ...query,
+    // Map DTO fields to UpdateAdditionalServiceBookingNatsRequest format
+    const updateBookingRequest: UpdateAdditionalServiceBookingNatsRequest = {
+      id,
       tenantId,
       hotelId,
-    });
+      ...(bookingData.participantCount !== undefined && { quantity: bookingData.participantCount }),
+      ...(bookingData.totalPrice !== undefined && { unitPrice: bookingData.totalPrice, totalPrice: bookingData.totalPrice }),
+      ...(bookingData.serviceDate && { requestedDate: bookingData.serviceDate }),
+      ...(bookingData.serviceTime && { serviceTime: bookingData.serviceTime }),
+      ...(bookingData.specialRequests && { specialRequests: bookingData.specialRequests }),
+      ...(bookingData.status && { status: bookingData.status as 'pending' | 'confirmed' | 'cancelled' | 'completed' }),
+    };
+
+    const response = await this.financialService.updateServiceBooking(updateBookingRequest);
     return handleNatsResponse(response, 'Failed to update service booking', HttpStatus.BAD_REQUEST);
   }
 
@@ -730,7 +769,12 @@ export class FinancialController {
     @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.financialService.deleteServiceBooking(id, { ...query, tenantId, hotelId });
+    const deleteBookingRequest: DeleteAdditionalServiceBookingNatsRequest = {
+      id,
+      tenantId,
+      hotelId,
+    };
+    const response = await this.financialService.deleteServiceBooking(deleteBookingRequest);
     return handleNatsResponse(response, 'Failed to delete service booking', HttpStatus.BAD_REQUEST);
   }
 }

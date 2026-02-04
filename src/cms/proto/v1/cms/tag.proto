@@ -1,0 +1,163 @@
+syntax = "proto3";
+package hotel.cms.v1;
+option go_package = "github.com/riptik/services/pb/v1/cms";
+
+// ============================================================================
+// TAG DOMAIN MODEL
+// ============================================================================
+
+message Tag {
+  string id = 1;                          // UUID
+  int64 organizer_id = 2;
+  string slug = 3;
+  map<string, string> name = 4;           // {"en": "Tag Name", "vi": "Tên Thẻ"}
+  map<string, string> description = 5;    // Multi-language description
+  optional string parent_id = 6;          // UUID of parent tag for hierarchy
+  optional int32 position = 7;            // Display position
+  string type = 8;                        // Tag type (renamed from status for clarity)
+  int32 article_count = 9;                // Number of articles with this tag
+  string created_at = 10;                 // RFC3339 timestamp
+  string updated_at = 11;                 // RFC3339 timestamp
+  string color = 12;                      // Display color (e.g., "#FF5733")
+  string icon = 13;                       // Icon name or emoji
+}
+
+// ============================================================================
+// LIST TAGS
+// ============================================================================
+
+message ListTagsRequest {
+  int64 organizer_id = 1;
+  optional string status = 2;
+  int32 limit = 3;
+  int32 offset = 4;
+}
+
+message ListTagsResponse {
+  bool success = 1;
+  repeated Tag tags = 2;
+  int64 total = 3;
+  int32 count = 4;
+  string error_code = 5;
+  string error_message = 6;
+}
+
+// ============================================================================
+// GET TAG BY ID
+// ============================================================================
+
+message GetTagRequest {
+  string id = 1;  // Tag UUID
+}
+
+message GetTagResponse {
+  bool success = 1;
+  Tag tag = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// GET TAG BY SLUG
+// ============================================================================
+
+message GetTagBySlugRequest {
+  int64 organizer_id = 1;
+  string slug = 2;
+}
+
+message GetTagBySlugResponse {
+  bool success = 1;
+  Tag tag = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// GET TAG HIERARCHY
+// ============================================================================
+
+message GetTagHierarchyRequest {
+  int64 organizer_id = 1;
+}
+
+message GetTagHierarchyResponse {
+  bool success = 1;
+  repeated TagNode roots = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+message TagNode {
+  Tag tag = 1;
+  repeated TagNode children = 2;
+}
+
+// ============================================================================
+// GET TAG CHILDREN
+// ============================================================================
+
+message GetTagChildrenRequest {
+  string parent_id = 1;  // Parent Tag UUID
+}
+
+message GetTagChildrenResponse {
+  bool success = 1;
+  repeated Tag children = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// CREATE TAG
+// ============================================================================
+
+message CreateTagRequest {
+  int64 organizer_id = 1;
+  string slug = 2;
+  map<string, string> name = 3;
+  map<string, string> description = 4;
+  optional string parent_id = 5;
+  string status = 6;
+}
+
+message CreateTagResponse {
+  bool success = 1;
+  Tag tag = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// UPDATE TAG
+// ============================================================================
+
+message UpdateTagRequest {
+  string id = 1;  // Tag UUID
+  map<string, string> name = 2;
+  map<string, string> description = 3;
+  optional string parent_id = 4;
+  optional int32 position = 5;
+  string status = 6;
+}
+
+message UpdateTagResponse {
+  bool success = 1;
+  Tag tag = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// DELETE TAG
+// ============================================================================
+
+message DeleteTagRequest {
+  string id = 1;  // Tag UUID
+}
+
+message DeleteTagResponse {
+  bool success = 1;
+  string error_code = 2;
+  string error_message = 3;
+}

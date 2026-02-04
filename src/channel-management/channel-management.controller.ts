@@ -251,6 +251,12 @@ export class ChannelManagementController {
     description: 'Returns room mappings',
     type: [RoomMappingDto]
   })
+  @ApiQuery({ name: 'providerId', required: false, description: 'Filter by provider ID' })
+  @ApiQuery({ name: 'roomId', required: false, description: 'Filter by room ID' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiQuery({ name: 'page', required: false, description: 'Page number', type: 'number' })
+  @ApiQuery({ name: 'limit', required: false, description: 'Items per page', type: 'number' })
   @Resource(CasbinResource.CHANNEL_MANAGEMENT)
   @Action(CasbinAction.READ)
   async getRoomMappings(
@@ -392,6 +398,12 @@ export class ChannelManagementController {
     description: 'Returns rate mappings',
     type: [RateMappingDto]
   })
+  @ApiQuery({ name: 'providerId', required: false, description: 'Filter by provider ID' })
+  @ApiQuery({ name: 'rateId', required: false, description: 'Filter by rate plan ID' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiQuery({ name: 'page', required: false, description: 'Page number', type: 'number' })
+  @ApiQuery({ name: 'limit', required: false, description: 'Items per page', type: 'number' })
   @Resource(CasbinResource.CHANNEL_MANAGEMENT)
   @Action(CasbinAction.READ)
   async getRateMappings(
@@ -868,6 +880,10 @@ export class ChannelManagementController {
     description: 'Returns analytics dashboard data',
     type: AnalyticsDashboardDto
   })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiQuery({ name: 'period', required: false, description: 'Dashboard period (TODAY, WEEK, MONTH, YEAR)' })
+  @ApiQuery({ name: 'providerId', required: false, description: 'Filter by specific provider ID' })
   @Resource(CasbinResource.CHANNEL_MANAGEMENT)
   @Action(CasbinAction.READ)
   async getAnalyticsDashboard(
@@ -913,6 +929,13 @@ export class ChannelManagementController {
     description: 'Returns sync history data',
     type: SyncHistoryListResponseDto
   })
+  @ApiQuery({ name: 'providerId', required: false, description: 'Filter by provider ID' })
+  @ApiQuery({ name: 'syncType', required: false, description: 'Filter by sync type (inventory, rates, promotions, etc)' })
+  @ApiQuery({ name: 'status', required: false, description: 'Filter by sync status (PENDING, IN_PROGRESS, SUCCESS, FAILED)' })
+  @ApiQuery({ name: 'startDate', required: false, description: 'Filter from date (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'endDate', required: false, description: 'Filter to date (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'page', required: false, description: 'Page number', type: 'number' })
+  @ApiQuery({ name: 'limit', required: false, description: 'Items per page', type: 'number' })
   @Resource(CasbinResource.CHANNEL_MANAGEMENT)
   @Action(CasbinAction.READ)
   async getSyncHistory(
@@ -972,56 +995,6 @@ export class ChannelManagementController {
   @Resource(CasbinResource.CHANNEL_MANAGEMENT)
   @Action(CasbinAction.UPDATE)
   async acknowledgeAlert(
-    @Param('alertId', ParseUUIDPipe) alertId: string
-  ): Promise<AlertDto> {
-    return this.channelManagementService.acknowledgeAlert(alertId);
-  }
-
-  @Get('analytics/alerts')
-  @ApiOperation({
-    summary: 'Get analytics alerts for provider issues',
-    description: 'Retrieve active alerts and notifications about provider problems'
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Returns active alerts',
-    type: [AlertDto]
-  })
-  @ApiQuery({ name: 'severity', required: false, description: 'Filter by alert severity' })
-  @ApiQuery({ name: 'providerId', required: false, description: 'Filter by provider ID' })
-  @ApiQuery({ name: 'acknowledged', required: false, description: 'Filter by acknowledgment status' })
-  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
-  @Action(CasbinAction.READ)
-  async getAnalyticsAlerts(
-    @Query('severity') severity?: string,
-    @Query('providerId') providerId?: string,
-    @Query('acknowledged') acknowledged?: boolean,
-    @Req() req?: any
-  ): Promise<AlertDto[]> {
-    const alertQuery = {
-      severity,
-      providerId,
-      acknowledged,
-      tenantId: req.user?.tenantId,
-      hotelId: req.user?.hotelId
-    };
-    return this.channelManagementService.getAlerts(alertQuery);
-  }
-
-  @Put('analytics/alerts/:alertId/acknowledge')
-  @ApiOperation({
-    summary: 'Acknowledge an analytics alert',
-    description: 'Mark an analytics alert as acknowledged by the user'
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Alert acknowledged successfully',
-    type: AlertDto
-  })
-  @ApiParam({ name: 'alertId', description: 'Alert ID' })
-  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
-  @Action(CasbinAction.UPDATE)
-  async acknowledgeAnalyticsAlert(
     @Param('alertId', ParseUUIDPipe) alertId: string
   ): Promise<AlertDto> {
     return this.channelManagementService.acknowledgeAlert(alertId);

@@ -1,0 +1,160 @@
+syntax = "proto3";
+package hotel.cms.v1;
+option go_package = "github.com/riptik/services/pb/v1/cms";
+
+import "v1/cms/image.proto";
+
+// ============================================================================
+// PAGE DOMAIN MODEL
+// ============================================================================
+
+message Page {
+  string id = 1;                          // UUID
+  int64 organizer_id = 2;
+  string slug = 3;
+  map<string, string> title = 4;          // {"en": "Title", "vi": "Tiêu đề"}
+  map<string, string> content = 5;        // Multi-language content
+  optional int32 position = 6;            // Display position
+  string status = 7;                      // "draft", "published", "archived"
+  optional string publish_date = 8;       // RFC3339 timestamp
+  map<string, string> metadata = 9;       // Additional metadata as JSON
+  string created_at = 10;                 // RFC3339 timestamp
+  string updated_at = 11;                 // RFC3339 timestamp
+  map<string, string> excerpt = 12;       // Multi-language excerpt
+  optional Image featured_image = 13;     // Expanded featured image object
+  optional string created_by = 14;        // UUID of user who created
+}
+
+// ============================================================================
+// LIST PAGES
+// ============================================================================
+
+message ListPagesRequest {
+  int64 organizer_id = 1;
+  optional string status = 2;
+  int32 limit = 3;
+  int32 offset = 4;
+}
+
+message ListPagesResponse {
+  bool success = 1;
+  repeated Page pages = 2;
+  int64 total = 3;
+  int32 count = 4;
+  string error_code = 5;
+  string error_message = 6;
+}
+
+// ============================================================================
+// GET PAGE BY ID
+// ============================================================================
+
+message GetPageRequest {
+  string id = 1;  // Page UUID
+}
+
+message GetPageResponse {
+  bool success = 1;
+  Page page = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// GET PAGE BY ID (alternative)
+// ============================================================================
+
+message GetPageByIDRequest {
+  int64 organizer_id = 1;
+  int64 page_id = 2;
+}
+
+message GetPageByIDResponse {
+  bool success = 1;
+  Page page = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// CREATE PAGE
+// ============================================================================
+
+message CreatePageRequest {
+  int64 organizer_id = 1;
+  string slug = 2;
+  map<string, string> title = 3;
+  map<string, string> content = 4;
+  string status = 5;
+  optional string publish_date = 6;
+  map<string, string> metadata = 7;
+}
+
+message CreatePageResponse {
+  bool success = 1;
+  Page page = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// UPDATE PAGE
+// ============================================================================
+
+message UpdatePageRequest {
+  string id = 1;  // Page UUID
+  map<string, string> title = 2;
+  map<string, string> content = 3;
+  optional int32 position = 4;
+  string status = 5;
+  optional string publish_date = 6;
+  map<string, string> metadata = 7;
+}
+
+message UpdatePageResponse {
+  bool success = 1;
+  Page page = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// DELETE PAGE
+// ============================================================================
+
+message DeletePageRequest {
+  string id = 1;  // Page UUID
+}
+
+message DeletePageResponse {
+  bool success = 1;
+  string error_code = 2;
+  string error_message = 3;
+}
+
+// ============================================================================
+// PUBLISH/UNPUBLISH PAGE
+// ============================================================================
+
+message PublishPageRequest {
+  string id = 1;  // Page UUID
+  optional string publish_date = 2;  // RFC3339 timestamp
+}
+
+message PublishPageResponse {
+  bool success = 1;
+  Page page = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+message UnpublishPageRequest {
+  string id = 1;  // Page UUID
+}
+
+message UnpublishPageResponse {
+  bool success = 1;
+  Page page = 2;
+  string error_code = 3;
+  string error_message = 4;
+}

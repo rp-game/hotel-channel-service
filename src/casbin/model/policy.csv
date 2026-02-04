@@ -276,6 +276,14 @@ p, CHAIN_OWNER, channel_management.sync_operations, *, *, *
 p, CHAIN_OWNER, channel_management.analytics, *, *, *
 p, CHAIN_OWNER, channel_management.error_management, *, *, *
 
+# CMS (Content Management System) permissions
+p, CHAIN_OWNER, cms, *, *, *
+p, CHAIN_OWNER, cms.articles, *, *, *
+p, CHAIN_OWNER, cms.pages, *, *, *
+p, CHAIN_OWNER, cms.media, *, *, *
+p, CHAIN_OWNER, cms.tags, *, *, *
+p, CHAIN_OWNER, cms.collections, *, *, *
+
 # Chain-specific permissions (can only manage their own chain)
 p, CHAIN_OWNER, hotel_chain, read, *, *
 p, CHAIN_OWNER, hotel_chain, update, *, *
@@ -841,6 +849,14 @@ p, HOTEL_MANAGER, channel_management.rate_mapping, *, *, *
 p, HOTEL_MANAGER, channel_management.sync_operations, *, *, *
 p, HOTEL_MANAGER, channel_management.analytics, *, *, *
 p, HOTEL_MANAGER, channel_management.error_management, *, *, *
+
+# CMS (Content Management System) permissions for HOTEL_MANAGER
+p, HOTEL_MANAGER, cms, *, *, *
+p, HOTEL_MANAGER, cms.articles, *, *, *
+p, HOTEL_MANAGER, cms.pages, *, *, *
+p, HOTEL_MANAGER, cms.media, *, *, *
+p, HOTEL_MANAGER, cms.tags, *, *, *
+p, HOTEL_MANAGER, cms.collections, *, *, *
 
 # ASSISTANT_MANAGER - Limited Channel Management access
 p, ASSISTANT_MANAGER, channel_management, read, *, *

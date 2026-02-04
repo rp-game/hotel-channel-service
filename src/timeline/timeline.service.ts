@@ -5,7 +5,9 @@ import { NatsResponse } from 'src/auth/auth.service';
 import { WeeklyTimelineResponseDto } from './dto/timeline-response.dto';
 import {
   PerformTimelineActionNatsRequest,
-  PerformTimelineActionNatsResponse
+  PerformTimelineActionNatsResponse,
+  GetRoomDetailsTimelineRequest,
+  GetRoomDetailsTimelineNatsResponse,
 } from '@hotel/contracts/booking/nats';
 interface WeeklyTimelineRequest {
   hotelId: string;
@@ -102,13 +104,15 @@ export class TimelineService {
 
   async getRoomDetails(roomId: string, date: string) {
     try {
+      const payload: GetRoomDetailsTimelineRequest = {
+        roomId,
+        date,
+      };
+
       const roomDetails = await firstValueFrom(
-        this.bookingClient.send<NatsResponse<RoomTimeline>, { roomId: string; date: string }>(
+        this.bookingClient.send<GetRoomDetailsTimelineNatsResponse, GetRoomDetailsTimelineRequest>(
           'booking.timeline.room-details',
-          {
-            roomId,
-            date,
-          },
+          payload,
         ),
       );
 

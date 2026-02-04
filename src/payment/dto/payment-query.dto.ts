@@ -12,6 +12,11 @@ export class BasePaymentQueryDto {
   @IsOptional()
   @IsUUID()
   hotelId?: string;
+
+  @ApiPropertyOptional({ description: 'Chain ID' })
+  @IsOptional()
+  @IsUUID()
+  chainId?: string;
 }
 
 export class GetInvoicesQueryDto extends BasePaymentQueryDto {
@@ -146,11 +151,6 @@ export class GetHotelPaymentGatewaysQueryDto extends BasePaymentQueryDto {
 }
 
 export class GetChainPaymentGatewaysQueryDto extends BasePaymentQueryDto {
-  @ApiPropertyOptional({ description: 'Chain ID' })
-  @IsOptional()
-  @IsUUID()
-  chainId?: string;
-
   @ApiPropertyOptional({ description: 'Filter by gateway type' })
   @IsOptional()
   @IsEnum(['STRIPE', 'PAYPAL', 'VNPAY', 'MOMO', 'ZALOPAY'])

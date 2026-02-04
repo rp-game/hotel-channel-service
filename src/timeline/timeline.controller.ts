@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Body, Param, Query, UseGuards, Req, HttpStatus } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import { TimelineService } from './timeline.service';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -8,7 +8,14 @@ import { Resource } from '../casbin/decorators/resource.decorator';
 import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource, CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { GetWeeklyTimelineQueryDto } from './dto/timeline-query.dto';
-import { WeeklyTimelineResponseDto } from './dto/timeline-response.dto';
+import {
+  WeeklyTimelineResponseDto,
+  TimelineActionResponseDto,
+  RoomDetailsResponseDto,
+  CurrentWeekResponseDto,
+  WeekOffsetResponseDto,
+} from './dto/timeline-response.dto';
+import { PerformRoomActionDto } from './dto/perform-room-action.dto';
 
 @ApiTags('Room Timeline')
 @ApiBearerAuth()
@@ -43,6 +50,7 @@ export class TimelineController {
     status: 200,
     description: 'Weekly timeline data with room blocks and current time indicator',
     type: WeeklyTimelineResponseDto,
+    isArray: false,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
@@ -68,22 +76,56 @@ export class TimelineController {
   @Post('rooms/:roomId/actions')
   @ApiOperation({ summary: 'Perform action on room timeline block' })
   @ApiParam({ name: 'roomId', description: 'Room ID' })
-  @ApiResponse({ status: 200, description: 'Action performed successfully' })
+  @ApiBody({
+    description: 'Room action details with action type and optional metadata',
+    schema: {
+      type: 'object',
+      required: ['action'],
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['confirm', 'checkin', 'checkout', 'cancel', 'details', 'modify', 'extend'],
+          description: 'Type of action to perform on the room'
+        },
+        bookingId: {
+          type: 'string',
+          description: 'Associated booking ID for the action'
+        },
+        data: {
+          type: 'object',
+          description: 'Additional action metadata',
+          properties: {
+            notes: {
+              type: 'string',
+              description: 'Optional notes for the action'
+            },
+            reason: {
+              type: 'string',
+              description: 'Reason for the action (e.g., cancellation reason)'
+            },
+            extendToDate: {
+              type: 'string',
+              description: 'Date to extend booking to (YYYY-MM-DD format)'
+            },
+            guestDetails: {
+              type: 'object',
+              description: 'Guest information object'
+            }
+          }
+        }
+      }
+    }
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Action performed successfully',
+    type: TimelineActionResponseDto,
+  })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
   async performRoomAction(
     @Param('roomId') roomId: string,
-    @Body()
-    actionData: {
-      action: 'confirm' | 'checkin' | 'checkout' | 'cancel' | 'details' | 'modify' | 'extend';
-      bookingId?: string;
-      data?: {
-        notes?: string;
-        reason?: string;
-        extendToDate?: string;
-        guestDetails?: any;
-      };
-    },
+    @Body() actionData: PerformRoomActionDto,
     @Req() req: any,
   ) {
     const response = await this.timelineService.performRoomAction(
@@ -99,7 +141,11 @@ export class TimelineController {
   @ApiOperation({ summary: 'Get detailed room timeline information' })
   @ApiParam({ name: 'roomId', description: 'Room ID' })
   @ApiQuery({ name: 'date', required: true, description: 'Date to get room details for (YYYY-MM-DD)' })
-  @ApiResponse({ status: 200, description: 'Detailed room timeline information' })
+  @ApiResponse({
+    status: 200,
+    description: 'Detailed room timeline information',
+    type: RoomDetailsResponseDto,
+  })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getRoomDetails(@Param('roomId') roomId: string, @Query('date') date: string, @Req() req: any) {
@@ -109,7 +155,11 @@ export class TimelineController {
 
   @Get('current-week')
   @ApiOperation({ summary: 'Get current week timeline dates' })
-  @ApiResponse({ status: 200, description: 'Current week start and end dates' })
+  @ApiResponse({
+    status: 200,
+    description: 'Current week start and end dates',
+    type: CurrentWeekResponseDto,
+  })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   getCurrentWeek() {
@@ -120,12 +170,16 @@ export class TimelineController {
   @Get('week/:weekOffset')
   @ApiOperation({ summary: 'Get specific week timeline dates by offset' })
   @ApiParam({ name: 'weekOffset', description: 'Week offset from current week (e.g., -1, 0, 1)' })
-  @ApiResponse({ status: 200, description: 'Specific week start and end dates' })
+  @ApiResponse({
+    status: 200,
+    description: 'Specific week start and end dates',
+    type: WeekOffsetResponseDto,
+  })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   getWeekByOffset(@Param('weekOffset') weekOffset: string, @Req() req: any) {
     const offset = parseInt(weekOffset);
     const response = this.timelineService.getWeekDates(offset);
-    return response;
+    return { ...response, weekOffset: offset };
   }
 }

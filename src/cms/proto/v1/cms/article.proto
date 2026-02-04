@@ -1,0 +1,235 @@
+syntax = "proto3";
+package hotel.cms.v1;
+option go_package = "github.com/riptik/services/pb/v1/cms";
+
+import "v1/cms/image.proto";
+
+// ============================================================================
+// ARTICLE DOMAIN MODEL
+// ============================================================================
+
+message Article {
+  string id = 1;                               // UUID
+  int64 organizer_id = 2;
+  string slug = 3;
+  map<string, string> title = 4;               // {"en": "Title", "vi": "Tiêu đề"}
+  map<string, string> content = 5;             // Multi-language content
+  map<string, string> excerpt = 6;             // Multi-language excerpt
+  optional string featured_image_id = 7;       // UUID of featured image
+  optional string author_id = 8;               // UUID
+  optional int64 event_id = 9;                 // Optional event reference
+  string type = 10;                            // article type (e.g., "news", "blog")
+  bool is_featured = 11;
+  optional int32 position = 12;                // Display position
+  string status = 13;                          // "draft", "published", "archived"
+  optional string publish_date = 14;           // RFC3339 timestamp
+  map<string, string> metadata = 15;           // Additional metadata as JSON
+  string created_at = 16;                      // RFC3339 timestamp
+  string updated_at = 17;                      // RFC3339 timestamp
+  optional Image featured_image = 18;          // Expanded featured image object
+}
+
+// ============================================================================
+// LIST ARTICLES
+// ============================================================================
+
+message ListArticlesRequest {
+  int64 organizer_id = 1;
+  optional string status = 2;
+  optional int64 event_id = 3;
+  optional string type = 4;
+  int32 limit = 5;
+  int32 offset = 6;
+}
+
+message ListArticlesResponse {
+  bool success = 1;
+  repeated Article articles = 2;
+  int64 total = 3;
+  int32 count = 4;
+  string error_code = 5;
+  string error_message = 6;
+}
+
+// ============================================================================
+// GET ARTICLE BY ID OR SLUG
+// ============================================================================
+
+message GetArticleRequest {
+  string id = 1;  // Article UUID or slug
+  optional int64 organizer_id = 2;  // Required when id is a slug
+}
+
+message GetArticleResponse {
+  bool success = 1;
+  Article article = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// GET ARTICLE BY ID (alternative, for backwards compatibility)
+// ============================================================================
+
+message GetArticleByIDRequest {
+  int64 organizer_id = 1;
+  int64 article_id = 2;
+}
+
+message GetArticleByIDResponse {
+  bool success = 1;
+  Article article = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// CREATE ARTICLE
+// ============================================================================
+
+message CreateArticleRequest {
+  int64 organizer_id = 1;
+  string slug = 2;
+  map<string, string> title = 3;
+  map<string, string> content = 4;
+  map<string, string> excerpt = 5;
+  optional string featured_image_id = 6;
+  optional int64 event_id = 7;
+  string type = 8;
+  bool is_featured = 9;
+  string status = 10;
+  optional string publish_date = 11;
+  map<string, string> metadata = 12;
+}
+
+message CreateArticleResponse {
+  bool success = 1;
+  Article article = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// UPDATE ARTICLE
+// ============================================================================
+
+message UpdateArticleRequest {
+  string id = 1;  // Article UUID
+  map<string, string> title = 2;
+  map<string, string> content = 3;
+  map<string, string> excerpt = 4;
+  optional string featured_image_id = 5;
+  optional int64 event_id = 6;
+  string type = 7;
+  bool is_featured = 8;
+  optional int32 position = 9;
+  string status = 10;
+  optional string publish_date = 11;
+  map<string, string> metadata = 12;
+}
+
+message UpdateArticleResponse {
+  bool success = 1;
+  Article article = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// DELETE ARTICLE
+// ============================================================================
+
+message DeleteArticleRequest {
+  string id = 1;  // Article UUID
+}
+
+message DeleteArticleResponse {
+  bool success = 1;
+  string error_code = 2;
+  string error_message = 3;
+}
+
+// ============================================================================
+// PUBLISH/UNPUBLISH ARTICLE
+// ============================================================================
+
+message PublishArticleRequest {
+  string id = 1;  // Article UUID
+  optional string publish_date = 2;  // RFC3339 timestamp
+}
+
+message PublishArticleResponse {
+  bool success = 1;
+  Article article = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+message UnpublishArticleRequest {
+  string id = 1;  // Article UUID
+}
+
+message UnpublishArticleResponse {
+  bool success = 1;
+  Article article = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+// ============================================================================
+// LIST FEATURED ARTICLES
+// ============================================================================
+
+message ListFeaturedArticlesRequest {
+  int64 organizer_id = 1;
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message ListFeaturedArticlesResponse {
+  bool success = 1;
+  repeated Article articles = 2;
+  int64 total = 3;
+  int32 count = 4;
+  string error_code = 5;
+  string error_message = 6;
+}
+
+// ============================================================================
+// LIST ARTICLES BY CATEGORY/TYPE
+// ============================================================================
+
+message ListArticlesByTypeRequest {
+  int64 organizer_id = 1;
+  string type = 2;
+  int32 limit = 3;
+  int32 offset = 4;
+}
+
+message ListArticlesByTypeResponse {
+  bool success = 1;
+  repeated Article articles = 2;
+  int64 total = 3;
+  int32 count = 4;
+  string error_code = 5;
+  string error_message = 6;
+}
+
+// ============================================================================
+// LIST RELATED ARTICLES
+// ============================================================================
+
+message ListRelatedArticlesRequest {
+  string article_id = 1;
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message ListRelatedArticlesResponse {
+  bool success = 1;
+  repeated Article articles = 2;
+  int64 total = 3;
+  int32 count = 4;
+  string error_code = 5;
+  string error_message = 6;
+}

@@ -30,6 +30,7 @@ import { WebhooksController } from './webhooks/webhooks.controller';
 import { HttpModule } from '@nestjs/axios';
 import { WelcomePackageModule } from './welcome-package/welcome-package.module';
 import { ChannelManagementModule } from './channel-management/channel-management.module';
+import { CmsModule } from './cms/cms.module';
 
 @Module({
   imports: [
@@ -39,7 +40,7 @@ import { ChannelManagementModule } from './channel-management/channel-management
       envFilePath: '.env',
     }),
     HttpModule,
-    
+
     // Feature Modules
     AuthModule,
     UsersModule,
@@ -62,6 +63,7 @@ import { ChannelManagementModule } from './channel-management/channel-management
     RoomMoveModule,
     WelcomePackageModule,
     ChannelManagementModule,
+    CmsModule,
   ],
   controllers: [AppController, WebhooksController],
   providers: [

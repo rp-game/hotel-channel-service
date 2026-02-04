@@ -233,6 +233,9 @@ export class TenantResponseDto {
   @ApiProperty({ description: 'Tenant name' })
   name: string;
 
+  @ApiPropertyOptional({ description: 'Tenant slug' })
+  slug?: string;
+
   @ApiProperty({ description: 'Tenant type', enum: TenantType })
   type: TenantType;
 

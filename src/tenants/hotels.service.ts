@@ -368,7 +368,7 @@ export class HotelsService {
       this.logger.log(`Fetching configuration for hotel ${hotelId}`);
 
       const configuration = await firstValueFrom(
-        this.userClient.send<NatsResponse<any>, { hotelId: string }>('tenants.configuration.get', { hotelId }),
+        this.userClient.send<NatsResponse<any>, { hotelId: string }>('tenants.settings.get', { hotelId }),
       );
 
       return configuration?.data || null;

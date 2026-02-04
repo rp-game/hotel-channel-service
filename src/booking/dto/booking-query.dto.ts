@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsUUID, IsString, IsNumber, IsDateString, IsEnum, IsBoolean, IsNotEmpty, Min, Max, Matches, IsInt, IsIn } from 'class-validator';
-import { Type } from 'class-transformer';
+import { IsOptional, IsUUID, IsString, IsNumber, IsDateString, IsEnum, IsBoolean, IsNotEmpty, Min, Max, Matches, IsInt, IsIn, ValidateIf } from 'class-validator';
+import { Type, Transform } from 'class-transformer';
 
 export enum BookingStatus {
   PENDING = 'pending',
@@ -458,14 +458,17 @@ export class GuestEmailQueryDto {
   hotelId?: string;
 
   @ApiProperty({ description: 'Guest name' })
+  @IsNotEmpty({ message: 'Guest name is required' })
   @IsString()
   guestName: string;
 
   @ApiProperty({ description: 'Room number' })
+  @IsNotEmpty({ message: 'Room number is required' })
   @IsString()
   roomNumber: string;
 
-  @ApiProperty({ description: 'Check-in date' })
+  @ApiProperty({ description: 'Check-in date (YYYY-MM-DD)' })
+  @IsNotEmpty({ message: 'Check-in date is required' })
   @IsDateString()
   checkInDate: string;
 }
