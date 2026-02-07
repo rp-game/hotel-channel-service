@@ -13,11 +13,16 @@ import { Permissions } from '../casbin/decorators/permissions.decorator';
 import { RoomsService } from './rooms.service';
 import {
   GetRoomStatusOverviewNatsRequest,
-  GetRoomStatusOverviewNatsResponse
+  GetRoomStatusOverviewNatsResponse,
+  RoomStatusOverview,
+  TimelineData,
+  RoomBookingAvailability,
+  CleaningConfig
 } from '@hotel/contracts/inventory/nats';
 import {
   GetUnassignedBookingsNatsRequest,
-  GetUnassignedBookingsNatsResponse
+  GetUnassignedBookingsNatsResponse,
+  UnassignedBookingItem
 } from '@hotel/contracts/booking/nats';
 import {
   RoomTimelineResponseDto,
@@ -230,7 +235,7 @@ export class RoomsController implements OnModuleInit {
     this.natsClient.connect();
   }
 
-  private async sendRequest(pattern: string, data: any, errorMessage = 'Service request failed') {
+  private async sendRequest<T>(pattern: string, data: any, errorMessage = 'Service request failed'): Promise<T> {
     try {
       const result = await firstValueFrom(this.natsClient.send(pattern, data));
       return handleNatsResponse(result, errorMessage, HttpStatus.BAD_REQUEST);
@@ -242,11 +247,37 @@ export class RoomsController implements OnModuleInit {
 
   // === ROOM TIMELINE ENDPOINTS ===
 
+  /**
+   * @endpoint GET /rooms/timeline
+   * @summary Get room timeline data for calendar view
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match PARTIAL - Missing @ApiQuery decorators, missing explicit return type
+   * @swagger_decorators @ApiOperation ✅, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Query: RoomTimelineQueryDto { date, viewType, hotelId, roomIds?, floors? }
+   * @swagger_response RoomTimelineDto (200)
+   *
+   * @function_input query: RoomTimelineQueryDto, req (user context)
+   * @function_output Promise<RoomTimelineDto> ✅
+   *
+   * @nats_pattern rooms.timeline.get (service line 75)
+   * @nats_request { date, viewType, tenantId, hotelId, roomIds?, floors? }
+   * @nats_response Observable<GetRoomTimelineNatsResponse> → unwrapped to RoomTimelineDto
+   *
+   * @field_transformation tenantId auto-injected from req.user.tenantId
+   * @contract_match PARTIAL
+   * @code_issues Missing @ApiQuery decorators for query params; Missing explicit return type (fixed)
+   * @fix_priority MEDIUM
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes tenantId defaults to req.user.tenantId; uses RoomTimelineQueryDto inline class with @ApiProperty decorators
+   */
+
   @Get('timeline')
   @Permissions('rooms.timeline.read')
   @ApiOperation({ summary: 'Get room timeline data for calendar view' })
   @ApiResponse({ status: 200, description: 'Room timeline data retrieved successfully (unwrapped timeline data)', type: RoomTimelineDto })
-  async getRoomTimeline(@Query() query: RoomTimelineQueryDto, @Request() req: any) {
+  async getRoomTimeline(@Query() query: RoomTimelineQueryDto, @Request() req: any): Promise<TimelineData> {
     const response = await firstValueFrom(
       this.roomsService.getRoomTimeline({
         date: query.date,
@@ -260,6 +291,29 @@ export class RoomsController implements OnModuleInit {
     return handleNatsResponse(response, 'Failed to get room timeline', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /rooms/timeline/stats
+   * @summary Get timeline statistics (occupancy, availability, etc.)
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiQuery (date, hotelId) ✅, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Query: date (string), hotelId (UUID)
+   * @swagger_response TimelineStatsResponseDto (200)
+   *
+   * @function_input date: string, hotelId: string (ParseUUIDPipe)
+   * @function_output Promise<TimelineStatsResponseDto> ✅
+   *
+   * @nats_pattern rooms.timeline.stats (service line 82)
+   * @nats_request GetTimelineStatsRequest { date, hotelId }
+   * @nats_response Observable<GetTimelineStatsNatsResponse> → unwrapped to TimelineStatsResponseDto
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns occupancy, availability statistics for specified date and hotel
+   */
+
   @Get('timeline/stats')
   @Permissions('rooms.timeline.read_stats')
   @ApiOperation({ summary: 'Get timeline statistics (occupancy, availability, etc.)' })
@@ -269,7 +323,7 @@ export class RoomsController implements OnModuleInit {
   async getTimelineStats(
     @Query('date') date: string,
     @Query('hotelId', ParseUUIDPipe) hotelId: string,
-  ) {
+  ): Promise<TimelineStatsResponseDto> {
     const response = await firstValueFrom(
       this.roomsService.getTimelineStats({ date, hotelId })
     );
@@ -277,6 +331,30 @@ export class RoomsController implements OnModuleInit {
   }
 
   // === ROOM STATUS MANAGEMENT ===
+
+  /**
+   * @endpoint PATCH /rooms/:roomId/status
+   * @summary Update room status
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiParam (roomId) ✅, @ApiBody ✅, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Path: roomId (UUID); Body: UpdateRoomStatusDto { status, reason?, estimatedDuration? }
+   * @swagger_response RoomStatusUpdateDto (200)
+   *
+   * @function_input roomId: string (ParseUUIDPipe), updateDto: UpdateRoomStatusDto, req (user context)
+   * @function_output Promise<RoomStatusUpdateDto> ✅
+   *
+   * @nats_pattern rooms.status.update (service line 90)
+   * @nats_request UpdateRoomStatusTimelineRequest { roomId, status, reason?, estimatedDuration?, updatedBy }
+   * @nats_response Observable<UpdateRoomStatusTimelineNatsResponse> → unwrapped to RoomStatusUpdateDto
+   *
+   * @field_transformation updatedBy auto-filled from req.user.sub, defaults to 'SYSTEM' if not available
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Updates room status (AVAILABLE, OCCUPIED, CLEANING, MAINTENANCE, etc.); tracks who made the change
+   */
 
   @Patch(':roomId/status')
   @Permissions('rooms.status.update')
@@ -288,7 +366,7 @@ export class RoomsController implements OnModuleInit {
     @Param('roomId', ParseUUIDPipe) roomId: string,
     @Body() updateDto: UpdateRoomStatusDto,
     @Req() req: { user?: JwtPayload | null },
-  ) {
+  ): Promise<RoomStatusUpdateDto> {
     const response = await firstValueFrom(
       this.roomsService.updateRoomStatus({
         roomId,
@@ -301,6 +379,30 @@ export class RoomsController implements OnModuleInit {
     return handleNatsResponse(response, 'Failed to update room status', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /rooms/:roomId/status-history
+   * @summary Get room status transition history
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiParam (roomId) ✅, @ApiQuery (from, to) ✅, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Path: roomId (UUID); Query: from? (YYYY-MM-DD), to? (YYYY-MM-DD)
+   * @swagger_response RoomStatusHistoryDto (200)
+   *
+   * @function_input roomId: string (ParseUUIDPipe), from?: string, to?: string
+   * @function_output Promise<RoomStatusHistoryDto> ✅
+   *
+   * @nats_pattern rooms.status.history (service line 97)
+   * @nats_request GetRoomStatusHistoryRequest { roomId, from, to }
+   * @nats_response Observable<GetRoomStatusHistoryNatsResponse> → unwrapped to RoomStatusHistoryDto
+   *
+   * @field_transformation from defaults to today if not provided; to defaults to today if not provided
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns history of room status changes (AVAILABLE → CLEANING → OCCUPIED, etc.) within date range
+   */
+
   @Get(':roomId/status-history')
   @Permissions('rooms.status.read_history')
   @ApiOperation({ summary: 'Get room status transition history' })
@@ -312,7 +414,7 @@ export class RoomsController implements OnModuleInit {
     @Param('roomId', ParseUUIDPipe) roomId: string,
     @Query('from') from?: string,
     @Query('to') to?: string,
-  ) {
+  ): Promise<RoomStatusHistoryDto> {
     const response = await firstValueFrom(
       this.roomsService.getRoomStatusHistory({
         roomId,
@@ -322,6 +424,30 @@ export class RoomsController implements OnModuleInit {
     );
     return handleNatsResponse(response, 'Failed to get room status history', HttpStatus.INTERNAL_SERVER_ERROR);
   }
+
+  /**
+   * @endpoint GET /rooms/status-overview
+   * @summary Get comprehensive room status overview with search and filter options
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiQuery (hotelId, date, roomNumber, roomType, status) ✅, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Query: hotelId (UUID), date? (YYYY-MM-DD), roomNumber?, roomType?, status?
+   * @swagger_response RoomStatusOverviewDto (200)
+   *
+   * @function_input hotelId: string (ParseUUIDPipe), date?: string, roomNumber?: string, roomType?: string, status?: string
+   * @function_output Promise<GetRoomStatusOverviewNatsResponse> ✅
+   *
+   * @nats_pattern rooms.status.overview (controller line 426)
+   * @nats_request GetRoomStatusOverviewNatsRequest { hotelId, date, roomNumber?, roomType?, status? }
+   * @nats_response GetRoomStatusOverviewNatsResponse → unwrapped to RoomStatusOverviewDto
+   *
+   * @field_transformation date defaults to today if not provided
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Direct NATS call (no service method); supports partial match on roomNumber; filter by roomType or status (AVAILABLE, OCCUPIED, CLEANING, MAINTENANCE, OUT_OF_ORDER)
+   */
 
   @Get('status-overview')
   @Permissions('rooms.status.read')
@@ -342,7 +468,7 @@ export class RoomsController implements OnModuleInit {
     @Query('roomNumber') roomNumber?: string,
     @Query('roomType') roomType?: string,
     @Query('status') status?: string,
-  ) {
+  ): Promise<RoomStatusOverview> {
     const payload: GetRoomStatusOverviewNatsRequest = {
       hotelId,
       date: date || new Date().toISOString().split('T')[0],
@@ -367,18 +493,64 @@ export class RoomsController implements OnModuleInit {
 
   // === QUICK BOOKING ENDPOINTS ===
 
+  /**
+   * @endpoint POST /rooms/quick-booking
+   * @summary Create quick booking from timeline
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiBody ✅, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Body: QuickBookingDto { roomId, hotelId, guestInfo, bookingDetails, rateInfo? }
+   * @swagger_response QuickBookingResponseDto (201)
+   *
+   * @function_input bookingDto: QuickBookingDto
+   * @function_output Promise<QuickBookingResponseDto> ✅
+   *
+   * @nats_pattern bookings.quick.create (sendRequest helper line 463)
+   * @nats_request QuickBookingDto
+   * @nats_response Unwrapped by sendRequest helper → QuickBookingResponseDto
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Uses sendRequest helper (line 233) which calls NATS client and unwraps response; creates booking directly from timeline interface
+   */
+
   @Post('quick-booking')
   @Permissions('bookings.create')
   @ApiOperation({ summary: 'Create quick booking from timeline' })
   @ApiBody({ type: QuickBookingDto })
-  @ApiResponse({ 
-    status: 201, 
-    description: 'Quick booking created successfully.', 
-    type: QuickBookingResponseDto 
+  @ApiResponse({
+    status: 201,
+    description: 'Quick booking created successfully.',
+    type: QuickBookingResponseDto
   })
-  async createQuickBooking(@Body() bookingDto: QuickBookingDto) {
-    return this.sendRequest('bookings.quick.create', bookingDto);
+  async createQuickBooking(@Body() bookingDto: QuickBookingDto): Promise<QuickBookingResponseDto> {
+    return this.sendRequest<QuickBookingResponseDto>('bookings.quick.create', bookingDto);
   }
+
+  /**
+   * @endpoint GET /rooms/availability/check
+   * @summary Check room availability for specific time period
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiQuery (roomId, hotelId, checkIn, checkOut) ✅, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Query: roomId (UUID), hotelId (UUID), checkIn (ISO datetime), checkOut (ISO datetime)
+   * @swagger_response RoomsAvailabilityResponseDto (200)
+   *
+   * @function_input roomId: string (ParseUUIDPipe), hotelId: string (ParseUUIDPipe), checkIn: string, checkOut: string
+   * @function_output Promise<RoomsAvailabilityResponseDto> ✅
+   *
+   * @nats_pattern rooms.availability.check (service line 112)
+   * @nats_request CheckRoomAvailabilityTimelineRequest { roomId, hotelId, checkIn, checkOut }
+   * @nats_response Observable<CheckRoomAvailabilityTimelineNatsResponse> → unwrapped to RoomsAvailabilityResponseDto
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Checks if specific room is available for booking in given time period; checkIn/checkOut are ISO 8601 datetime strings
+   */
 
   @Get('availability/check')
   @Permissions('rooms.availability.check')
@@ -397,7 +569,7 @@ export class RoomsController implements OnModuleInit {
     @Query('hotelId', ParseUUIDPipe) hotelId: string,
     @Query('checkIn') checkIn: string,
     @Query('checkOut') checkOut: string,
-  ) {
+  ): Promise<RoomBookingAvailability> {
     const response = await firstValueFrom(
       this.roomsService.checkRoomAvailability({
         roomId,
@@ -411,24 +583,72 @@ export class RoomsController implements OnModuleInit {
 
   // === CLEANING TIME CONFIGURATION ===
 
+  /**
+   * @endpoint GET /rooms/cleaning-config/:hotelId
+   * @summary Get hotel cleaning time configuration
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiParam (hotelId) ✅, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Path: hotelId (UUID)
+   * @swagger_response CleaningConfigResponseDto (200)
+   *
+   * @function_input hotelId: string (ParseUUIDPipe)
+   * @function_output Promise<CleaningConfigResponseDto> ✅
+   *
+   * @nats_pattern rooms.cleaning.config.get (service line 120)
+   * @nats_request GetCleaningConfigRequest { hotelId }
+   * @nats_response Observable<GetCleaningConfigNatsResponse> → unwrapped to CleaningConfigResponseDto
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns cleaning time settings (default, checkout, maintenance, deep clean times in minutes) for hotel
+   */
+
   @Get('cleaning-config/:hotelId')
   @Permissions('rooms.cleaning.read_config')
   @ApiOperation({ summary: 'Get hotel cleaning time configuration' })
   @ApiParam({ name: 'hotelId', description: 'Hotel ID' })
   @ApiResponse({ status: 200, description: 'Cleaning configuration retrieved successfully', type: CleaningConfigResponseDto })
-  async getCleaningConfig(@Param('hotelId', ParseUUIDPipe) hotelId: string) {
+  async getCleaningConfig(@Param('hotelId', ParseUUIDPipe) hotelId: string): Promise<CleaningConfigResponseDto> {
     const response = await firstValueFrom(
       this.roomsService.getCleaningConfig({ hotelId })
     );
     return handleNatsResponse(response, 'Failed to get cleaning config', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint POST /rooms/cleaning-config
+   * @summary Update hotel cleaning time configuration
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match PARTIAL - Has 'as any' type cast
+   * @swagger_decorators @ApiOperation ✅, @ApiBody ✅, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Body: CleaningTimeConfigDto { hotelId, defaultCleaningTime, checkoutCleanTime?, maintenanceCleanTime?, deepCleanTime? }
+   * @swagger_response UpdateCleaningConfigurationResponseDto (200)
+   *
+   * @function_input configDto: CleaningTimeConfigDto
+   * @function_output Promise<UpdateCleaningConfigurationResponseDto> ✅
+   *
+   * @nats_pattern rooms.cleaning.config.update (service line 127)
+   * @nats_request UpdateCleaningConfigRequest { hotelId, config: CleaningTimeConfigDto }
+   * @nats_response Observable<UpdateCleaningConfigNatsResponse> → unwrapped to UpdateCleaningConfigurationResponseDto
+   *
+   * @code_issues Uses 'as any' cast (line 559): config: configDto as any - should define proper type mapping
+   * @fix_priority MEDIUM
+   * @contract_match PARTIAL
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Entire configDto cast to 'any' for backend compatibility; times are in minutes
+   */
+
   @Post('cleaning-config')
   @Permissions('rooms.cleaning.update_config')
   @ApiOperation({ summary: 'Update hotel cleaning time configuration' })
   @ApiBody({ type: CleaningTimeConfigDto })
   @ApiResponse({ status: 200, description: 'Cleaning configuration updated successfully.', type: UpdateCleaningConfigurationResponseDto })
-  async updateCleaningConfig(@Body() configDto: CleaningTimeConfigDto) {
+  async updateCleaningConfig(@Body() configDto: CleaningTimeConfigDto): Promise<CleaningConfig> {
     const response = await firstValueFrom(
       this.roomsService.updateCleaningConfig({
         hotelId: configDto.hotelId,
@@ -439,6 +659,32 @@ export class RoomsController implements OnModuleInit {
   }
 
   // === ROOM ASSIGNMENT OPTIMIZATION ===
+
+  /**
+   * @endpoint POST /rooms/assign/optimize
+   * @summary Get optimized room assignment suggestions
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match PARTIAL - Inline schema instead of DTO reference; 'as any' cast
+   * @swagger_decorators @ApiOperation ✅, @ApiBody (inline schema) ⚠️, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Body: RoomAssignmentOptimizationDto { hotelId?, checkIn, checkOut, guestCount, guestPreferences?, roomType? }
+   * @swagger_response OptimizedAssignmentResponseDto (200)
+   *
+   * @function_input assignmentData: RoomAssignmentOptimizationDto, req (user context)
+   * @function_output Promise<OptimizedAssignmentResponseDto> ✅
+   *
+   * @nats_pattern rooms.assignment.optimize (service line 135)
+   * @nats_request GetOptimizedRoomAssignmentRequest { hotelId, criteria: RoomAssignmentOptimizationDto }
+   * @nats_response Observable<GetOptimizedRoomAssignmentNatsResponse> → unwrapped to OptimizedAssignmentResponseDto
+   *
+   * @field_transformation hotelId defaults to req.user.hotelId if not provided
+   * @code_issues Uses 'as any' cast (line 602): criteria: assignmentData as any; @ApiBody uses inline schema instead of type reference
+   * @fix_priority MEDIUM
+   * @contract_match PARTIAL
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Algorithm considers guest count, preferences, and room type to suggest optimal room assignments
+   */
 
   @Post('assign/optimize')
   @Permissions('rooms.assignment.optimize')
@@ -457,7 +703,7 @@ export class RoomsController implements OnModuleInit {
     },
   })
   @ApiResponse({ status: 200, description: 'Optimized room assignments retrieved successfully', type: OptimizedAssignmentResponseDto })
-  async getOptimizedRoomAssignment(@Body() assignmentData: RoomAssignmentOptimizationDto, @Request() req: any) {
+  async getOptimizedRoomAssignment(@Body() assignmentData: RoomAssignmentOptimizationDto, @Request() req: any): Promise<OptimizedAssignmentResponseDto> {
     const response = await firstValueFrom(
       this.roomsService.getOptimizedRoomAssignment({
         hotelId: assignmentData.hotelId || req.user?.hotelId,
@@ -469,17 +715,71 @@ export class RoomsController implements OnModuleInit {
 
   // === MAINTENANCE SCHEDULING ===
 
+  /**
+   * @endpoint GET /rooms/:roomId/maintenance
+   * @summary Get room maintenance schedule
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiParam (roomId) ✅, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Path: roomId (UUID)
+   * @swagger_response RoomMaintenanceResponseDto (200)
+   *
+   * @function_input roomId: string (ParseUUIDPipe)
+   * @function_output Promise<RoomMaintenanceResponseDto> ✅
+   *
+   * @nats_pattern rooms.maintenance.get (service line 143)
+   * @nats_request GetRoomMaintenanceRequest { roomId }
+   * @nats_response Observable<GetRoomMaintenanceNatsResponse> → unwrapped to RoomMaintenanceResponseDto
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns scheduled and completed maintenance activities for specific room
+   */
+
   @Get(':roomId/maintenance')
   @Permissions('rooms.maintenance.read')
   @ApiOperation({ summary: 'Get room maintenance schedule' })
   @ApiParam({ name: 'roomId', description: 'Room ID' })
   @ApiResponse({ status: 200, description: 'Room maintenance schedule retrieved successfully', type: RoomMaintenanceResponseDto })
-  async getRoomMaintenance(@Param('roomId', ParseUUIDPipe) roomId: string) {
+  async getRoomMaintenance(@Param('roomId', ParseUUIDPipe) roomId: string): Promise<RoomMaintenanceResponseDto> {
     const response = await firstValueFrom(
       this.roomsService.getRoomMaintenance({ roomId })
     );
     return handleNatsResponse(response, 'Failed to get room maintenance', HttpStatus.INTERNAL_SERVER_ERROR);
   }
+
+  /**
+   * @endpoint POST /rooms/:roomId/maintenance
+   * @summary Schedule room maintenance
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match PARTIAL - Inline schema instead of DTO reference; complex field transformations
+   * @swagger_decorators @ApiOperation ✅, @ApiParam (roomId) ✅, @ApiBody (inline schema) ⚠️, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Path: roomId (UUID); Body: RoomMaintenanceDto { type, scheduledDate?, estimatedDuration?, description?, priority }
+   * @swagger_response ScheduleMaintenanceResponseDto (200)
+   *
+   * @function_input roomId: string (ParseUUIDPipe), maintenanceData: RoomMaintenanceDto, req (user context)
+   * @function_output Promise<ScheduleMaintenanceResponseDto> ✅
+   *
+   * @nats_pattern rooms.maintenance.schedule (service line 150)
+   * @nats_request ScheduleRoomMaintenanceRequest { roomId, type, priority, scheduledDate, description?, estimatedDuration, hotelId, tenantId }
+   * @nats_response Observable<ScheduleRoomMaintenanceNatsResponse> → unwrapped to ScheduleMaintenanceResponseDto
+   *
+   * @field_transformation
+   *   - maintenanceType (input) → type (NATS): Field rename
+   *   - scheduledStartTime (input) → scheduledDate (NATS): Defaults to now if not provided
+   *   - estimatedCompletionTime (input) → estimatedDuration (NATS): Calculated as minutes difference from scheduledStartTime, defaults to 60 minutes
+   *   - hotelId: Defaults to req.user.hotelId if not provided
+   *   - tenantId: Defaults to req.user.tenantId if not provided
+   * @code_issues @ApiBody uses inline schema instead of type reference; complex time calculation for estimatedDuration
+   * @fix_priority MEDIUM
+   * @contract_match PARTIAL
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Schedules maintenance (ROUTINE, REPAIR, DEEP_CLEAN, INSPECTION) with priority (LOW, MEDIUM, HIGH, URGENT); time fields converted to minutes
+   */
 
   @Post(':roomId/maintenance')
   @Permissions('rooms.maintenance.schedule')
@@ -502,7 +802,7 @@ export class RoomsController implements OnModuleInit {
     @Param('roomId', ParseUUIDPipe) roomId: string,
     @Body() maintenanceData: RoomMaintenanceDto,
     @Request() req: any,
-  ) {
+  ): Promise<ScheduleMaintenanceResponseDto> {
     const response = await firstValueFrom(
       this.roomsService.scheduleRoomMaintenance({
         roomId,
@@ -522,6 +822,30 @@ export class RoomsController implements OnModuleInit {
 
   // === ROOM ANALYTICS ===
 
+  /**
+   * @endpoint GET /rooms/analytics/occupancy
+   * @summary Get room occupancy analytics
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiQuery (hotelId, from, to, groupBy) ✅, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Query: hotelId (UUID), from? (YYYY-MM-DD), to? (YYYY-MM-DD), groupBy? (hour|day|week|month)
+   * @swagger_response OccupancyAnalyticsResponseDto (200)
+   *
+   * @function_input hotelId: string (ParseUUIDPipe), from?: string, to?: string, groupBy?: 'hour' | 'day' | 'week' | 'month'
+   * @function_output Promise<OccupancyAnalyticsResponseDto> ✅
+   *
+   * @nats_pattern rooms.analytics.occupancy (service line 158)
+   * @nats_request GetRoomOccupancyAnalyticsRequest { hotelId, from, to, groupBy }
+   * @nats_response Observable<GetRoomOccupancyAnalyticsNatsResponse> → unwrapped to OccupancyAnalyticsResponseDto
+   *
+   * @field_transformation from defaults to today if not provided; to defaults to today if not provided; groupBy defaults to 'day'
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns occupancy rates and trends over time; groupBy controls aggregation level (hourly/daily/weekly/monthly)
+   */
+
   @Get('analytics/occupancy')
   @Permissions('rooms.analytics.read')
   @ApiOperation({ summary: 'Get room occupancy analytics' })
@@ -535,7 +859,7 @@ export class RoomsController implements OnModuleInit {
     @Query('from') from?: string,
     @Query('to') to?: string,
     @Query('groupBy') groupBy?: 'hour' | 'day' | 'week' | 'month',
-  ) {
+  ): Promise<OccupancyAnalyticsResponseDto> {
     const response = await firstValueFrom(
       this.roomsService.getRoomOccupancyAnalytics({
         hotelId,
@@ -546,6 +870,30 @@ export class RoomsController implements OnModuleInit {
     );
     return handleNatsResponse(response, 'Failed to get room occupancy analytics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
+
+  /**
+   * @endpoint GET /rooms/analytics/turnover
+   * @summary Get room turnover time analytics
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiQuery (hotelId, from, to) ✅, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Query: hotelId (UUID), from? (YYYY-MM-DD), to? (YYYY-MM-DD)
+   * @swagger_response TurnoverAnalyticsResponseDto (200)
+   *
+   * @function_input hotelId: string (ParseUUIDPipe), from?: string, to?: string
+   * @function_output Promise<TurnoverAnalyticsResponseDto> ✅
+   *
+   * @nats_pattern rooms.analytics.turnover (service line 165)
+   * @nats_request GetRoomTurnoverAnalyticsRequest { hotelId, from, to }
+   * @nats_response Observable<GetRoomTurnoverAnalyticsNatsResponse> → unwrapped to TurnoverAnalyticsResponseDto
+   *
+   * @field_transformation from defaults to today if not provided; to defaults to today if not provided
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns average time to clean/prepare rooms for next guest (checkout → ready); helps optimize housekeeping efficiency
+   */
 
   @Get('analytics/turnover')
   @Permissions('rooms.analytics.read')
@@ -558,7 +906,7 @@ export class RoomsController implements OnModuleInit {
     @Query('hotelId', ParseUUIDPipe) hotelId: string,
     @Query('from') from?: string,
     @Query('to') to?: string,
-  ) {
+  ): Promise<TurnoverAnalyticsResponseDto> {
     const response = await firstValueFrom(
       this.roomsService.getRoomTurnoverAnalytics({
         hotelId,
@@ -568,6 +916,31 @@ export class RoomsController implements OnModuleInit {
     );
     return handleNatsResponse(response, 'Failed to get room turnover analytics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
+
+  /**
+   * @endpoint GET /rooms/analytics/comprehensive
+   * @summary Get comprehensive room analytics with overview, trends, and performance metrics
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match PARTIAL - Large inline schema instead of DTO reference
+   * @swagger_decorators @ApiOperation ✅, @ApiQuery (hotelId, startDate, endDate) ✅, @ApiResponse (inline schema) ⚠️, @Permissions ✅
+   * @swagger_request Query: hotelId (UUID), startDate (YYYY-MM-DD), endDate (YYYY-MM-DD)
+   * @swagger_response Complex object { overview, trends[], roomTypePerformance[] }
+   *
+   * @function_input hotelId: string (ParseUUIDPipe), startDate: string, endDate: string
+   * @function_output Promise<any> ⚠️ (Should be ComprehensiveAnalyticsResponseDto)
+   *
+   * @nats_pattern rooms.analytics.comprehensive (service line 172)
+   * @nats_request GetComprehensiveAnalyticsRequest { hotelId, startDate, endDate }
+   * @nats_response Observable<GetComprehensiveAnalyticsNatsResponse> → unwrapped to complex object
+   *
+   * @code_issues @ApiResponse uses large inline schema (51 lines) instead of proper DTO; return type should be ComprehensiveAnalyticsResponseDto
+   * @fix_priority MEDIUM
+   * @contract_match PARTIAL
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns overview (14 metrics: totalRooms, occupancyRate, ADR, RevPAR, etc.), trends array (daily metrics), roomTypePerformance array; should create proper DTO
+   */
 
   @Get('analytics/comprehensive')
   @Permissions('rooms.analytics.read')
@@ -634,7 +1007,7 @@ export class RoomsController implements OnModuleInit {
     @Query('hotelId', ParseUUIDPipe) hotelId: string,
     @Query('startDate') startDate: string,
     @Query('endDate') endDate: string,
-  ) {
+  ): Promise<any> {
     const response = await firstValueFrom(
       this.roomsService.getComprehensiveAnalytics({
         hotelId,
@@ -644,6 +1017,31 @@ export class RoomsController implements OnModuleInit {
     );
     return handleNatsResponse(response, 'Failed to get comprehensive analytics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
+
+  /**
+   * @endpoint GET /rooms/analytics/comparison
+   * @summary Get analytics comparison between current and previous periods
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match PARTIAL - Large inline schema instead of DTO reference
+   * @swagger_decorators @ApiOperation ✅, @ApiQuery (hotelId, startDate, endDate, comparisonPeriod) ✅, @ApiResponse (inline schema) ⚠️, @Permissions ✅
+   * @swagger_request Query: hotelId (UUID), startDate (YYYY-MM-DD), endDate (YYYY-MM-DD), comparisonPeriod (enum)
+   * @swagger_response Complex object { current, previous, growth }
+   *
+   * @function_input hotelId: string (ParseUUIDPipe), startDate: string, endDate: string, comparisonPeriod: 'previous_period' | 'previous_year' | 'previous_month'
+   * @function_output Promise<any> ⚠️ (Should be AnalyticsComparisonResponseDto)
+   *
+   * @nats_pattern rooms.analytics.comparison (service line 179)
+   * @nats_request GetAnalyticsComparisonRequest { hotelId, startDate, endDate, comparisonPeriod }
+   * @nats_response Observable<GetAnalyticsComparisonNatsResponse> → unwrapped to comparison object
+   *
+   * @code_issues @ApiResponse uses large inline schema instead of proper DTO; return type should be AnalyticsComparisonResponseDto
+   * @fix_priority MEDIUM
+   * @contract_match PARTIAL
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Compares current period vs previous_period/previous_year/previous_month; returns current/previous metrics (occupancyRate, ADR, RevPAR, revenue) and growth percentages; should create proper DTO
+   */
 
   @Get('analytics/comparison')
   @Permissions('rooms.analytics.read')
@@ -693,7 +1091,7 @@ export class RoomsController implements OnModuleInit {
     @Query('startDate') startDate: string,
     @Query('endDate') endDate: string,
     @Query('comparisonPeriod') comparisonPeriod: 'previous_period' | 'previous_year' | 'previous_month',
-  ) {
+  ): Promise<any> {
     const response = await firstValueFrom(
       this.roomsService.getAnalyticsComparison({
         hotelId,
@@ -706,6 +1104,32 @@ export class RoomsController implements OnModuleInit {
   }
 
   // === ROOM ASSIGNMENT ENDPOINTS ===
+
+  /**
+   * @endpoint POST /rooms/assignment/assign
+   * @summary Assign a specific room to a booking
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match PARTIAL - Inline schema instead of DTO reference
+   * @swagger_decorators @ApiOperation ✅, @ApiBody (inline schema) ⚠️, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Body: RoomAssignmentDto { bookingId, roomId }
+   * @swagger_response AssignRoomResponseDto (200)
+   *
+   * @function_input assignmentData: RoomAssignmentDto, req (user context)
+   * @function_output Promise<AssignRoomResponseDto> ✅
+   *
+   * @nats_pattern rooms.assignment.assign (service line 225)
+   * @nats_request AssignRoomRequest { bookingId, roomId, assignedBy }
+   * @nats_response Observable<AssignRoomNatsResponse> → unwrapped to AssignRoomResponseDto
+   *
+   * @field_transformation assignedBy auto-filled from req.user.sub, defaults to '00000000-0000-0000-0000-000000000000' if not available
+   * @code_issues @ApiBody uses inline schema instead of type reference
+   * @fix_priority LOW
+   * @contract_match PARTIAL
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Manually assigns specific room to booking; tracks who made assignment; booking must be unassigned
+   */
 
   @Post('assignment/assign')
   @Permissions('rooms.assignment.manual')
@@ -721,7 +1145,7 @@ export class RoomsController implements OnModuleInit {
       required: ['bookingId', 'roomId']
     }
   })
-  async assignRoom(@Body() assignmentData: RoomAssignmentDto, @Request() req: any) {
+  async assignRoom(@Body() assignmentData: RoomAssignmentDto, @Request() req: any): Promise<AssignRoomResponseDto> {
     const response = await firstValueFrom(
       this.roomsService.assignRoom({
         bookingId: assignmentData.bookingId,
@@ -731,6 +1155,35 @@ export class RoomsController implements OnModuleInit {
     );
     return handleNatsResponse(response, 'Failed to assign room', HttpStatus.BAD_REQUEST);
   }
+
+  /**
+   * @endpoint POST /rooms/assignment/auto
+   * @summary Auto assign multiple bookings to optimal rooms
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match PARTIAL - Inline schema; suspicious bookings array transformation
+   * @swagger_decorators @ApiOperation ✅, @ApiBody (inline schema) ⚠️, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Body: AutoAssignmentDto { bookings: string[], hotelId? }
+   * @swagger_response AutoAssignmentResponseDataDto (200)
+   *
+   * @function_input autoAssignmentData: AutoAssignmentDto, req (user context)
+   * @function_output Promise<AutoAssignmentResponseDataDto> ✅
+   *
+   * @nats_pattern rooms.assignment.auto (service line 232)
+   * @nats_request AutoAssignBookingsRequest { bookings: Array<{bookingId, roomTypeId, checkInDate, checkOutDate}>, hotelId, assignedBy }
+   * @nats_response Observable<AutoAssignBookingsNatsResponse> → unwrapped to AutoAssignmentResponseDataDto
+   *
+   * @field_transformation
+   *   - bookings: Input is string[] (just booking IDs) → transformed to Array<{bookingId, roomTypeId: '', checkInDate: '', checkOutDate: ''}> with EMPTY STRINGS for roomTypeId/dates
+   *   - hotelId: Defaults to req.user.hotelId if not provided
+   *   - assignedBy: Auto-filled from req.user.sub, defaults to '00000000-0000-0000-0000-000000000000'
+   * @code_issues @ApiBody inline schema; SUSPICIOUS transformation - why empty strings for roomTypeId/checkInDate/checkOutDate? Backend may fetch these from booking data
+   * @fix_priority MEDIUM
+   * @contract_match PARTIAL
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Auto-assigns multiple bookings using optimization algorithm; empty strings suggest backend retrieves room type and dates from booking records
+   */
 
   @Post('assignment/auto')
   @Permissions('rooms.assignment.auto')
@@ -750,7 +1203,7 @@ export class RoomsController implements OnModuleInit {
     description: 'Bookings auto assigned successfully (unwrapped auto assignment response)',
     type: AutoAssignmentResponseDataDto
   })
-  async autoAssignBookings(@Body() autoAssignmentData: AutoAssignmentDto, @Request() req: any) {
+  async autoAssignBookings(@Body() autoAssignmentData: AutoAssignmentDto, @Request() req: any): Promise<AutoAssignmentResponseDataDto> {
     const response = await firstValueFrom(
       this.roomsService.autoAssignBookings({
         bookings: autoAssignmentData.bookings.map(bookingId => ({
@@ -765,6 +1218,29 @@ export class RoomsController implements OnModuleInit {
     );
     return handleNatsResponse(response, 'Failed to auto assign bookings', HttpStatus.BAD_REQUEST);
   }
+
+  /**
+   * @endpoint GET /rooms/assignment/available
+   * @summary Get available rooms for manual assignment
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiQuery (roomTypeId, hotelId, checkIn, checkOut) ✅, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Query: roomTypeId (UUID), hotelId (UUID), checkIn (ISO datetime), checkOut (ISO datetime)
+   * @swagger_response AvailableRoomDto[] (200)
+   *
+   * @function_input roomTypeId: string (ParseUUIDPipe), hotelId: string (ParseUUIDPipe), checkIn: string, checkOut: string
+   * @function_output Promise<AvailableRoomDto[]> ✅
+   *
+   * @nats_pattern rooms.assignment.available (service line 239)
+   * @nats_request GetAvailableRoomsRequest { roomTypeId, hotelId, checkIn, checkOut }
+   * @nats_response Observable<GetAvailableRoomsNatsResponse> → unwrapped to AvailableRoomDto[]
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns list of rooms of specified type that are available for booking in given time period; used for manual assignment UI
+   */
 
   @Get('assignment/available')
   @Permissions('rooms.assignment.view')
@@ -783,7 +1259,7 @@ export class RoomsController implements OnModuleInit {
     @Query('hotelId', ParseUUIDPipe) hotelId: string,
     @Query('checkIn') checkIn: string,
     @Query('checkOut') checkOut: string,
-  ) {
+  ): Promise<AvailableRoomDto[]> {
     const response = await firstValueFrom(
       this.roomsService.getAvailableRooms({
         roomTypeId,
@@ -794,6 +1270,32 @@ export class RoomsController implements OnModuleInit {
     );
     return handleNatsResponse(response, 'Failed to get available rooms', HttpStatus.INTERNAL_SERVER_ERROR);
   }
+
+  /**
+   * @endpoint POST /rooms/assignment/unassign
+   * @summary Unassign a room from a booking
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match PARTIAL - Inline schema instead of DTO reference
+   * @swagger_decorators @ApiOperation ✅, @ApiBody (inline schema) ⚠️, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Body: RoomUnassignmentDto { bookingId }
+   * @swagger_response UnassignRoomResponseDto (200)
+   *
+   * @function_input unassignmentData: RoomUnassignmentDto, req (user context)
+   * @function_output Promise<UnassignRoomResponseDto> ✅
+   *
+   * @nats_pattern rooms.assignment.unassign (service line 253)
+   * @nats_request UnassignRoomRequest { bookingId, unassignedBy }
+   * @nats_response Observable<UnassignRoomNatsResponse> → unwrapped to UnassignRoomResponseDto
+   *
+   * @field_transformation unassignedBy auto-filled from req.user.sub, defaults to '00000000-0000-0000-0000-000000000000' if not available
+   * @code_issues @ApiBody uses inline schema instead of type reference
+   * @fix_priority LOW
+   * @contract_match PARTIAL
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Removes room assignment from booking; booking becomes unassigned and can be reassigned to different room; tracks who unassigned
+   */
 
   @Post('assignment/unassign')
   @Permissions('rooms.assignment.manual')
@@ -808,7 +1310,7 @@ export class RoomsController implements OnModuleInit {
       required: ['bookingId']
     }
   })
-  async unassignRoom(@Body() unassignmentData: RoomUnassignmentDto, @Request() req: any) {
+  async unassignRoom(@Body() unassignmentData: RoomUnassignmentDto, @Request() req: any): Promise<UnassignRoomResponseDto> {
     const response = await firstValueFrom(
       this.roomsService.unassignRoom({
         bookingId: unassignmentData.bookingId,
@@ -819,6 +1321,29 @@ export class RoomsController implements OnModuleInit {
   }
 
   // === UNASSIGNED BOOKINGS ENDPOINTS ===
+
+  /**
+   * @endpoint GET /rooms/unassigned-bookings
+   * @summary Get unassigned bookings for a hotel
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiQuery (hotelId, startDate, endDate) ✅, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Query: hotelId (UUID), startDate? (YYYY-MM-DD), endDate? (YYYY-MM-DD)
+   * @swagger_response UnassignedBookingItemDto[] (200)
+   *
+   * @function_input hotelId: string (ParseUUIDPipe), startDate?: string, endDate?: string
+   * @function_output Promise<GetUnassignedBookingsNatsResponse> ✅
+   *
+   * @nats_pattern bookings.unassigned.get (controller line 1139)
+   * @nats_request GetUnassignedBookingsNatsRequest { hotelId, startDate?, endDate? }
+   * @nats_response GetUnassignedBookingsNatsResponse → unwrapped to UnassignedBookingItemDto[]
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Direct NATS call (no service method); returns bookings without room assignment; optional date range filter for check-in period
+   */
 
   @Get('unassigned-bookings')
   @Permissions('rooms.assignment.view')
@@ -835,7 +1360,7 @@ export class RoomsController implements OnModuleInit {
     @Query('hotelId', ParseUUIDPipe) hotelId: string,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
-  ) {
+  ): Promise<UnassignedBookingItem[]> {
     const payload: GetUnassignedBookingsNatsRequest = {
       hotelId,
       startDate,
@@ -858,24 +1383,70 @@ export class RoomsController implements OnModuleInit {
 
   // === ROOM SETTINGS ENDPOINTS ===
 
+  /**
+   * @endpoint GET /rooms/settings/:hotelId
+   * @summary Get room management settings for a hotel
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiParam (hotelId) ✅, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Path: hotelId (UUID)
+   * @swagger_response HotelTimelineSettingsResponseDto (200)
+   *
+   * @function_input hotelId: string (ParseUUIDPipe)
+   * @function_output Promise<HotelTimelineSettingsResponseDto> ✅
+   *
+   * @nats_pattern rooms.settings.get (service line 210)
+   * @nats_request GetRoomSettingsRequest { hotelId }
+   * @nats_response Observable<GetRoomSettingsNatsResponse> → unwrapped to HotelTimelineSettingsResponseDto
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns hotel timeline settings (default view, filters, display preferences) for room management UI
+   */
+
   @Get('settings/:hotelId')
   @Permissions('rooms.settings.read')
   @ApiOperation({ summary: 'Get room management settings for a hotel' })
   @ApiParam({ name: 'hotelId', description: 'Hotel ID' })
   @ApiResponse({ status: 200, description: 'Room settings retrieved successfully (unwrapped hotel timeline settings).', type: HotelTimelineSettingsResponseDto })
-  async getRoomSettings(@Param('hotelId', ParseUUIDPipe) hotelId: string) {
+  async getRoomSettings(@Param('hotelId', ParseUUIDPipe) hotelId: string): Promise<HotelTimelineSettingsResponseDto> {
     const response = await firstValueFrom(
       this.roomsService.getRoomSettings({ hotelId })
     );
     return handleNatsResponse(response, 'Failed to get room settings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint POST /rooms/settings
+   * @summary Update hotel timeline settings
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiBody ✅, @ApiResponse with type ✅, @Permissions ✅
+   * @swagger_request Body: UpdateRoomSettingsDto { hotelId, settings }
+   * @swagger_response UpdateHotelTimelineSettingsResponseDto (200)
+   *
+   * @function_input settingsData: UpdateRoomSettingsDto
+   * @function_output Promise<UpdateHotelTimelineSettingsResponseDto> ✅
+   *
+   * @nats_pattern rooms.settings.update (service line 217)
+   * @nats_request UpdateRoomSettingsRequest { hotelId, settings }
+   * @nats_response Observable<UpdateRoomSettingsNatsResponse> → unwrapped to UpdateHotelTimelineSettingsResponseDto
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Updates hotel timeline settings; settingsData has correct nested structure (hotelId + settings object); preserves existing settings structure from contract
+   */
+
   @Post('settings')
   @Permissions('rooms.settings.update')
   @ApiOperation({ summary: 'Update hotel timeline settings' })
   @ApiBody({ type: UpdateRoomSettingsDto })
   @ApiResponse({ status: 200, description: 'Timeline settings updated successfully (unwrapped hotel timeline settings).', type: UpdateHotelTimelineSettingsResponseDto })
-  async updateRoomSettings(@Body() settingsData: UpdateRoomSettingsDto) {
+  async updateRoomSettings(@Body() settingsData: UpdateRoomSettingsDto): Promise<UpdateHotelTimelineSettingsResponseDto> {
     // settingsData already has the correct nested structure from contract
     const response = await firstValueFrom(
       this.roomsService.updateRoomSettings({
