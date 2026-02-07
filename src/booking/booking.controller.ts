@@ -85,6 +85,24 @@ export class BookingController {
     private readonly pricingService: PricingService,
   ) {}
 
+  /**
+   * @endpoint POST /bookings
+   * @summary Create a new booking
+   *
+   * @swagger_request CreateBookingDto
+   * @swagger_response CreateBookingResponseDto (201)
+   *
+   * @function_input bookingData: CreateBookingDto (from @Body), req: any
+   * @function_output Promise<CreateBookingResponse>
+   *
+   * @nats_pattern booking.create
+   * @nats_request CreateBookingDto
+   * @nats_response NatsResponse<CreateBookingResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   */
   @Post()
   @ApiOperation({ summary: 'Create a new booking' })
   @ApiBody({
@@ -174,12 +192,31 @@ export class BookingController {
     return handleNatsResponse(response, 'Failed to create booking', HttpStatus.BAD_REQUEST);
   }
 
-@Get()
+  /**
+   * @endpoint GET /bookings
+   * @summary Get all bookings with filters
+   *
+   * @swagger_request none
+   * @swagger_response BookingListResponseDto[] (200)
+   *
+   * @function_input query: FindBookingsQueryDto (from @Query), req: any
+   * @function_output Promise<BookingListResponseDto>
+   *
+   * @nats_pattern booking.find_all
+   * @nats_request FindBookingsNatsRequest (with transformations: customerId→guestId, status→uppercase)
+   * @nats_response NatsResponse<{ bookings, total, page, limit, totalPages }>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Field transformations: customerId → guestId, status → uppercase
+   */
+  @Get()
   @ApiOperation({ summary: 'Get all bookings with filters' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
   @ApiQuery({ name: 'status', required: false, description: 'Booking status filter' })
-  @ApiResponse({ status: 200, description: 'Returns list of bookings', type: [BookingResponseTypes.BookingListResponseDto] })
+  @ApiResponse({ status: 200, description: 'Returns list of bookings', type: BookingResponseTypes.BookingListResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
 
@@ -215,7 +252,27 @@ export class BookingController {
     return handleNatsResponse(response, 'Failed to find bookings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
-@Get('stats')
+  /**
+   * @endpoint GET /bookings/stats
+   * @summary Get booking statistics
+   *
+   * @swagger_request Query params: tenantId?, hotelId?, period?, startDate?, endDate?
+   * @swagger_response BookingStatsResponseDto (200)
+   *
+   * @function_input query: GetBookingStatsQueryDto (from @Query), req: any
+   * @function_output Promise<any> (returns handleNatsResponse result, not explicitly typed)
+   *
+   * @nats_pattern booking.stats.get
+   * @nats_request GetBookingStatsNatsRequest
+   * @nats_response NatsResponse<GetBookingStatsNatsResponse>
+   *
+   * @contract_match NO
+   * @mismatch_details CRITICAL: Function return type is Promise<any> instead of specific DTO. Controller @ApiQuery decorators incomplete (only show tenantId, hotelId; missing period, startDate, endDate). OpenAPI spec is correct (auto-generated from DTO).
+   * @fix_required Change function signature to: Promise<BookingStatsResponseDto>
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
+  @Get('stats')
   @ApiOperation({ summary: 'Get booking statistics' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
@@ -238,7 +295,27 @@ export class BookingController {
     return handleNatsResponse(response, 'Failed to get booking statistics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
-@Get('stats/summary')
+  /**
+   * @endpoint GET /bookings/stats/summary
+   * @summary Get brief booking statistics
+   *
+   * @swagger_request Query params: tenantId?, hotelId?, period?, startDate?, endDate?
+   * @swagger_response BookingStatsResponseDto (200)
+   *
+   * @function_input query: GetBookingStatsQueryDto (from @Query), req: any
+   * @function_output Promise<BookingStatsResponseDto>
+   *
+   * @nats_pattern booking.stats.get
+   * @nats_request GetBookingStatsNatsRequest
+   * @nats_response NatsResponse<GetBookingStatsNatsResponse>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Controller @ApiQuery decorators incomplete (only show tenantId, hotelId; missing period, startDate, endDate). OpenAPI spec is correct (auto-generated from DTO).
+   * @fix_required Add @ApiQuery decorators for period, startDate, endDate
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
+  @Get('stats/summary')
   @ApiOperation({ summary: 'Get brief booking statistics' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
@@ -264,7 +341,27 @@ export class BookingController {
     return handleNatsResponse(response, 'Failed to get booking statistics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
-@Get('pending-checkins')
+  /**
+   * @endpoint GET /bookings/pending-checkins
+   * @summary Get pending check-ins
+   *
+   * @swagger_request Query params: tenantId?, hotelId?, date?, page?, limit?
+   * @swagger_response PendingCheckinsResponseDto (200)
+   *
+   * @function_input query: PendingCheckinsQueryDto (from @Query), req: any
+   * @function_output Promise<PendingCheckinsResponseDto>
+   *
+   * @nats_pattern booking.checkins.pending
+   * @nats_request GetPendingCheckinsNatsRequest
+   * @nats_response NatsResponse<GetPendingCheckinsNatsResponse>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Controller @ApiQuery decorators incomplete (only show tenantId, hotelId; missing date, page, limit). Controller uses 'as any' cast at line 378.
+   * @fix_required Add @ApiQuery decorators for date, page, limit; Remove 'as any' cast
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
+  @Get('pending-checkins')
   @ApiOperation({ summary: 'Get pending check-ins' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
@@ -292,6 +389,26 @@ export class BookingController {
 
   // Moved to ConflictsController - see /bookings/conflicts endpoints
 
+  /**
+   * @endpoint GET /bookings/calendar-data
+   * @summary Get booking calendar data
+   *
+   * @swagger_request Query params: startDate (required), endDate (required), tenantId?, hotelId?, roomTypeId?, roomId?, status?
+   * @swagger_response CalendarDataResponseDto (200)
+   *
+   * @function_input query: CalendarDataQueryDto (from @Query), req: any
+   * @function_output Promise<CalendarDataResponseDto>
+   *
+   * @nats_pattern booking.calendar.get
+   * @nats_request GetCalendarDataRequest
+   * @nats_response GetCalendarDataNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Controller has no @ApiQuery decorators. OpenAPI spec is correct (auto-generated from DTO with 7 params).
+   * @fix_required Add @ApiQuery decorators for all 7 parameters
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('calendar-data')
   @ApiOperation({ summary: 'Get booking calendar data' })
   @ApiResponse({
@@ -311,6 +428,26 @@ export class BookingController {
     return handleNatsResponse(response, 'Failed to get calendar data', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /bookings/guest-email
+   * @summary Get guest email by booking details
+   *
+   * @swagger_request Query params: tenantId?, hotelId?, guestName (required), roomNumber (required), checkInDate (required)
+   * @swagger_response GuestEmailResponseDto (200), 404, 400
+   *
+   * @function_input query: GuestEmailQueryDto (from @Query)
+   * @function_output Promise<BookingResponseTypes.GuestEmailResponseDto>
+   *
+   * @nats_pattern booking.get_by_room_and_guest
+   * @nats_request { tenantId, hotelId, roomNumber, guestName, checkInDate }
+   * @nats_response NatsResponse<any>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses NatsResponse<any> instead of strongly typed response. Controller manually constructs response { email, guestName, bookingId } from booking.guests array.
+   * @fix_required Change service return type from NatsResponse<any> to NatsResponse<Booking>
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('guest-email')
   @ApiOperation({ summary: 'Get guest email by booking details' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
@@ -360,6 +497,24 @@ export class BookingController {
     };
   }
 
+  /**
+   * @endpoint GET /bookings/:id
+   * @summary Get booking by ID
+   *
+   * @swagger_request Path param: id (required); Query params: tenantId?, hotelId?
+   * @swagger_response GetBookingByIdResponseDto (200)
+   *
+   * @function_input id: string (from @Param), query: BookingByIdQueryDto (from @Query), req: any
+   * @function_output Promise<BookingResponseTypes.GetBookingByIdResponseDto>
+   *
+   * @nats_pattern booking.get_by_id
+   * @nats_request GetBookingByIdRequest { bookingId: id, tenantId, hotelId }
+   * @nats_response GetBookingByIdNatsResponse
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get(':id')
   @ApiOperation({ summary: 'Get booking by ID' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
@@ -383,6 +538,25 @@ export class BookingController {
     return handleNatsResponse(response, 'Booking not found', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint PUT /bookings/:id
+   * @summary Update booking
+   *
+   * @swagger_request Path param: id (required); Body: UpdateBookingDto
+   * @swagger_response BookingSimpleDto (200)
+   *
+   * @function_input id: string (from @Param), updateData: UpdateBookingDto (from @Body), req: any
+   * @function_output Promise<BookingResponseTypes.BookingSimpleDto>
+   *
+   * @nats_pattern booking.update
+   * @nats_request UpdateBookingRequest { bookingId: id, ...updateData, tenantId, hotelId, updatedBy }
+   * @nats_response UpdateBookingNatsResponse
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Status validation ensures only valid enum values (PENDING, CONFIRMED, CHECKED_IN, CHECKED_OUT, COMPLETED, CANCELLED, NO_SHOW). Auto-injects tenantId, hotelId, updatedBy from req.user.
+   */
   @Put(':id')
   @ApiOperation({ summary: 'Update booking' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
@@ -427,6 +601,25 @@ export class BookingController {
     return handleNatsResponse(response, 'Failed to update booking', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /bookings/:id
+   * @summary Cancel booking
+   *
+   * @swagger_request Path param: id (required); Query params: tenantId?, hotelId?, reason?, cancelledBy?
+   * @swagger_response BookingSimpleDto (200)
+   *
+   * @function_input id: string (from @Param), query: CancelBookingQueryDto (from @Query), req: any
+   * @function_output Promise<BookingResponseTypes.BookingSimpleDto>
+   *
+   * @nats_pattern booking.update
+   * @nats_request UpdateBookingRequest { bookingId: id, tenantId, hotelId, status: 'CANCELLED', updatedBy: cancelledBy || 'system' }
+   * @nats_response UpdateBookingNatsResponse
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Cancellation is implemented as an update operation setting status to 'CANCELLED'. Auto-injects tenantId, hotelId, cancelledBy from req.user.
+   */
   @Delete(':id')
   @ApiOperation({ summary: 'Cancel booking' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
@@ -466,10 +659,30 @@ export class BookingController {
     return handleNatsResponse(response, 'Failed to cancel booking', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /bookings/:id/check-in
+   * @summary Check in a booking
+   *
+   * @swagger_request Path param: id (required); Body: CheckInBookingDto
+   * @swagger_response No specific DTO (200), 400, 403
+   *
+   * @function_input id: string (from @Param), checkInData: CheckInBookingDto (from @Body), req: any
+   * @function_output Promise<Booking> (generic Booking interface)
+   *
+   * @nats_pattern booking.check_in
+   * @nats_request CheckInBookingNatsRequest { id, ...checkInData, tenantId, hotelId, checkedInBy }
+   * @nats_response CheckInBookingNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details OpenAPI doesn't specify response DTO for 200 status. Function return type uses generic Booking interface instead of specific DTO. Controller uses 'as any' casts at lines 717-718.
+   * @fix_required Add @ApiResponse type for 200; Change return type to specific DTO; Remove 'as any' casts
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post(':id/check-in')
   @ApiOperation({ summary: 'Check in a booking' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
-  @ApiBody({ 
+  @ApiBody({
     description: 'Check-in data',
     type: CheckInBookingDto,
     examples: {
@@ -524,6 +737,26 @@ export class BookingController {
     return handleNatsResponse(response, 'Failed to check in booking', HttpStatus.BAD_REQUEST) as any;
   }
 
+  /**
+   * @endpoint POST /bookings/:id/check-out
+   * @summary Check out a booking
+   *
+   * @swagger_request Path param: id (required); Body: CheckOutBookingDto
+   * @swagger_response BookingSimpleDto (200)
+   *
+   * @function_input id: string (from @Param), checkOutData: CheckOutBookingDto (from @Body), req: any
+   * @function_output Promise<Booking> (generic Booking interface)
+   *
+   * @nats_pattern booking.check_out
+   * @nats_request CheckOutBookingNatsRequest { bookingId: id, ...checkOutData, tenantId, hotelId, checkedOutBy }
+   * @nats_response CheckOutBookingNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type Promise<Booking> doesn't match Swagger BookingSimpleDto. Controller uses 'as any' casts at lines 802-803. Field transformation: roomInspectionNotes → notes.
+   * @fix_required Change return type from Promise<Booking> to Promise<BookingSimpleDto>; Remove 'as any' casts
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post(':id/check-out')
   @ApiOperation({ summary: 'Check out a booking' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
@@ -572,6 +805,26 @@ export class BookingController {
     return handleNatsResponse(response, 'Failed to check out booking', HttpStatus.BAD_REQUEST) as any;
   }
 
+  /**
+   * @endpoint GET /bookings/:id/room-assignment-history
+   * @summary Get room assignment history for a booking
+   *
+   * @swagger_request Path param: id (required); Query params: tenantId?, hotelId?
+   * @swagger_response RoomAssignmentHistoryResponseDto (200)
+   *
+   * @function_input id: string (from @Param), query: RoomAssignmentHistoryQueryDto (from @Query), req: any
+   * @function_output Promise<BookingResponseTypes.RoomAssignmentHistoryResponseDto>
+   *
+   * @nats_pattern booking.room_assignment_history.get
+   * @nats_request GetRoomAssignmentHistoryNatsRequest { bookingId: id, tenantId, hotelId }
+   * @nats_response GetRoomAssignmentHistoryNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Controller uses 'as any' casts at lines 856-857.
+   * @fix_required Remove 'as any' casts
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get(':id/room-assignment-history')
   @ApiOperation({ summary: 'Get room assignment history for a booking' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
@@ -607,6 +860,26 @@ export class BookingController {
     return handleNatsResponse(response, 'Failed to get room assignment history', HttpStatus.INTERNAL_SERVER_ERROR) as any;
   }
 
+  /**
+   * @endpoint POST /bookings/room/reassign
+   * @summary Reassign booking to a different room
+   *
+   * @swagger_request Body: { bookingId, newRoomId, assignedBy, reason?, tenantId?, hotelId? }
+   * @swagger_response RoomAssignmentDto (200)
+   *
+   * @function_input reassignData: RoomReassignDto (from @Body), req: any
+   * @function_output Promise<BookingResponseTypes.RoomAssignmentDto>
+   *
+   * @nats_pattern booking.room.reassign
+   * @nats_request ReassignRoomNatsRequest { ...reassignData, tenantId, hotelId, assignedBy }
+   * @nats_response ReassignRoomNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses 'as ReassignRoomNatsRequest' cast at line 404. Controller uses 'as any' casts at lines 917-918.
+   * @fix_required Remove unsafe casts; Use proper type narrowing
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('room/reassign')
   @ApiOperation({ summary: 'Reassign booking to a different room' })
   @ApiResponse({ status: 200, description: 'Room reassigned successfully', type: BookingResponseTypes.RoomAssignmentDto })
@@ -650,6 +923,26 @@ export class BookingController {
     return handleNatsResponse(response, 'Failed to reassign room', HttpStatus.BAD_REQUEST) as any;
   }
 
+  /**
+   * @endpoint POST /bookings/:id/services
+   * @summary Add service to booking
+   *
+   * @swagger_request Path param: id (required); Body: Service data
+   * @swagger_response BookingSimpleDto (200)
+   *
+   * @function_input id: string (from @Param), serviceData: AddServiceDto (from @Body), req: any
+   * @function_output Promise<Booking>
+   *
+   * @nats_pattern booking.add_service
+   * @nats_request AddServiceNatsRequest { bookingId: id, ...serviceData, tenantId, hotelId, addedBy }
+   * @nats_response AddServiceNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type Promise<Booking> doesn't match Swagger BookingSimpleDto. Controller uses 'as any' casts at lines 965-966. Response unwrapping: returns result?.booking || result.
+   * @fix_required Change return type from Promise<Booking> to Promise<BookingSimpleDto>; Remove 'as any' casts
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post(':id/services')
   @ApiOperation({ summary: 'Add service to booking' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
@@ -681,6 +974,26 @@ export class BookingController {
     return result?.booking || result;
   }
 
+  /**
+   * @endpoint POST /bookings/:id/payments
+   * @summary Add payment to booking
+   *
+   * @swagger_request Path param: id (required); Body: Payment data
+   * @swagger_response BookingSimpleDto (200)
+   *
+   * @function_input id: string (from @Param), paymentData: AddPaymentDto (from @Body), req: any
+   * @function_output Promise<Booking>
+   *
+   * @nats_pattern booking.add_payment
+   * @nats_request AddPaymentNatsRequest { bookingId: id, ...paymentData, tenantId, hotelId, addedBy }
+   * @nats_response AddPaymentNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type Promise<Booking> doesn't match Swagger BookingSimpleDto. Controller uses 'as any' casts at lines 1014-1015. Response unwrapping: returns result?.booking || result.
+   * @fix_required Change return type from Promise<Booking> to Promise<BookingSimpleDto>; Remove 'as any' casts
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post(':id/payments')
   @ApiOperation({ summary: 'Add payment to booking' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
@@ -712,6 +1025,26 @@ export class BookingController {
     return result?.booking || result;
   }
 
+  /**
+   * @endpoint GET /bookings/recent-activities
+   * @summary Get recent booking activities
+   *
+   * @swagger_request Query params: tenantId?, hotelId?, limit?
+   * @swagger_response RecentActivitiesResponseDto (200)
+   *
+   * @function_input query: RecentActivitiesQueryDto (from @Query), req: any
+   * @function_output Promise<BookingResponseTypes.RecentActivitiesResponseDto>
+   *
+   * @nats_pattern booking.recent_activities
+   * @nats_request { tenantId, hotelId, limit: parseInt(limit) || 10 }
+   * @nats_response NatsResponse<{ activities: BookingTimeline[], total: number }>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses inline type definition instead of contract types. Default limit: 10.
+   * @fix_required Create proper contract type for GetRecentActivitiesNatsRequest/Response
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('recent-activities')
   @ApiOperation({ summary: 'Get recent booking activities' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
@@ -736,6 +1069,26 @@ export class BookingController {
 
   // Advanced Booking Features
 
+  /**
+   * @endpoint PATCH /bookings/:id/move
+   * @summary Move booking to different dates or room
+   *
+   * @swagger_request Path param: id (required); Body: Move booking data
+   * @swagger_response MoveBookingResponseDto (200)
+   *
+   * @function_input id: string (from @Param), moveData: BookingMoveDto (from @Body), req: any
+   * @function_output Promise<MoveBookingResponse>
+   *
+   * @nats_pattern booking.move
+   * @nats_request MoveBookingRequest { id, tenantId, hotelId: req.user.hotelId, checkInDate: newCheckInDate, checkOutDate: newCheckOutDate, roomId: newRoomId, transferReason: reason, movedBy: updatedBy }
+   * @nats_response NatsResponse<MoveBookingResponse>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service manually constructs request with field mapping (newCheckInDate→checkInDate, newCheckOutDate→checkOutDate, newRoomId→roomId, reason→transferReason, updatedBy→movedBy). Uses 'as MoveBookingRequest' cast at line 499.
+   * @fix_required Align field names between BookingMoveDto and MoveBookingRequest; Remove unsafe cast
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Patch(':id/move')
   @ApiOperation({ summary: 'Move booking to different dates or room' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
@@ -765,6 +1118,27 @@ export class BookingController {
 
   // Smart Booking Features
 
+  /**
+   * @endpoint POST /bookings/smart-search
+   * @summary Smart booking search with AI recommendations
+   *
+   * @swagger_request Body: Smart search criteria
+   * @swagger_response SmartSearchResponseDto (200)
+   *
+   * @function_input searchData: SmartSearchDto (from @Body), req: any
+   * @function_output Promise<BookingResponseTypes.SmartSearchResponseDto>
+   *
+   * @nats_pattern booking.find_all
+   * @nats_request SmartSearchRequest { ...searchData, tenantId, hotelId } (cast as any)
+   * @nats_response NatsResponse<{ bookings: Booking[], suggestions: any[], total: number }>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses inline type definition and 'as any' cast at line 520. Currently delegates to booking.find_all pattern. Response structure includes suggestions field not in regular findBookings.
+   * @fix_required Create proper contract type for SmartSearchNatsRequest/Response; Remove 'as any' cast
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Smart search currently delegates to regular find_all. AI optimization to be added in future.
+   */
   @Post('smart-search')
   @ApiOperation({ summary: 'Smart booking search with AI recommendations' })
   @ApiBody({ description: 'Smart search criteria' })
@@ -782,6 +1156,25 @@ export class BookingController {
     return handleNatsResponse(response, 'Failed to perform smart booking search', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint POST /bookings/smart-create
+   * @summary Create smart booking with AI optimization
+   *
+   * @swagger_request Body: Smart booking data
+   * @swagger_response CreateBookingResponseDto (201)
+   *
+   * @function_input bookingData: CreateBookingDto (from @Body), req: any
+   * @function_output Promise<BookingResponseTypes.CreateBookingResponseDto>
+   *
+   * @nats_pattern booking.create
+   * @nats_request CreateBookingRequest { ...bookingData, tenantId, hotelId, createdBy }
+   * @nats_response NatsResponse<CreateBookingResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Smart create currently delegates to regular booking.create. AI optimization to be added in future.
+   */
   @Post('smart-create')
   @ApiOperation({ summary: 'Create smart booking with AI optimization' })
   @ApiBody({ description: 'Smart booking data' })
@@ -802,6 +1195,26 @@ export class BookingController {
     return handleNatsResponse(response, 'Failed to create smart booking', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /bookings/guests/search
+   * @summary Search guests by phone number
+   *
+   * @swagger_request Query params: tenantId (required), hotelId (required), phone (required)
+   * @swagger_response GuestSearchResponseDto (200), 400, 500
+   *
+   * @function_input tenantId: string, hotelId: string, phone: string (from @Query)
+   * @function_output Promise<BookingResponseTypes.GuestSearchResponseDto>
+   *
+   * @nats_pattern booking.guests.search
+   * @nats_request { query: phone, tenantId, hotelId, limit: 10 }
+   * @nats_response NatsResponse<{ data: Array<{ id, fullName, email, phone }>, total: number }>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses inline type definition instead of contract types. Default limit: 10.
+   * @fix_required Create proper contract type for SearchGuestsNatsRequest/Response
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('guests/search')
   @ApiOperation({ summary: 'Search guests by phone number' })
   @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
