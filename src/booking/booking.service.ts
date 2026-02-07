@@ -43,6 +43,7 @@ import {
   AddPaymentNatsResponse,
   FindBookingsNatsRequest,
   FindBookingsNatsResponse,
+  BookingListResponseDto,
 } from '@hotel/contracts/booking';
 
 export { NatsResponse } from '@hotel/contracts/common';
@@ -165,25 +166,11 @@ export class BookingService {
     return this.natsClient.send<CreateBookingNatsResponse, CreateBookingRequest>('booking.create', bookingData);
   }
 
-  findBookings(params: FindBookingsRequest): Observable<
-    NatsResponse<{
-      bookings: Booking[];
-      total: number;
-      page: number;
-      limit: number;
-      totalPages: number;
-    }>
-  > {
-    return this.natsClient.send<
-      NatsResponse<{
-        bookings: Booking[];
-        total: number;
-        page: number;
-        limit: number;
-        totalPages: number;
-      }>,
-      FindBookingsRequest
-    >('booking.find_all', params);
+  findBookings(params: FindBookingsRequest): Observable<FindBookingsNatsResponse> {
+    return this.natsClient.send<FindBookingsNatsResponse, FindBookingsRequest>(
+      'booking.find_all',
+      params
+    );
   }
 
   findBookingById(id: string, tenantId: string, hotelId: string): Observable<GetBookingByIdNatsResponse> {
