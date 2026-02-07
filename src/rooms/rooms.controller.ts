@@ -17,7 +17,9 @@ import {
   RoomStatusOverview,
   TimelineData,
   RoomBookingAvailability,
-  CleaningConfig
+  CleaningConfig,
+  ComprehensiveAnalyticsResponseDto,
+  AnalyticsComparisonResponseDto
 } from '@hotel/contracts/inventory/nats';
 import {
   GetUnassignedBookingsNatsRequest,
@@ -951,63 +953,13 @@ export class RoomsController implements OnModuleInit {
   @ApiResponse({
     status: 200,
     description: 'Comprehensive room analytics retrieved successfully',
-    schema: {
-      type: 'object',
-      properties: {
-        overview: {
-          type: 'object',
-          properties: {
-            totalRooms: { type: 'number' },
-            availableRooms: { type: 'number' },
-            occupiedRooms: { type: 'number' },
-            outOfOrderRooms: { type: 'number' },
-            occupancyRate: { type: 'number' },
-            adr: { type: 'number', description: 'Average Daily Rate' },
-            revpar: { type: 'number', description: 'Revenue Per Available Room' },
-            totalRevenue: { type: 'number' },
-            avgLengthOfStay: { type: 'number' },
-            checkoutOnTime: { type: 'number' },
-            cleaningEfficiency: { type: 'number' }
-          }
-        },
-        trends: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              date: { type: 'string' },
-              occupancyRate: { type: 'number' },
-              adr: { type: 'number' },
-              revpar: { type: 'number' },
-              revenue: { type: 'number' },
-              availableRooms: { type: 'number' },
-              occupiedRooms: { type: 'number' }
-            }
-          }
-        },
-        roomTypePerformance: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              roomType: { type: 'object' },
-              totalRooms: { type: 'number' },
-              occupancyRate: { type: 'number' },
-              adr: { type: 'number' },
-              revpar: { type: 'number' },
-              revenue: { type: 'number' },
-              avgBookingValue: { type: 'number' }
-            }
-          }
-        }
-      }
-    }
+    type: ComprehensiveAnalyticsResponseDto
   })
   async getComprehensiveAnalytics(
     @Query('hotelId', ParseUUIDPipe) hotelId: string,
     @Query('startDate') startDate: string,
     @Query('endDate') endDate: string,
-  ): Promise<any> {
+  ): Promise<ComprehensiveAnalyticsResponseDto> {
     const response = await firstValueFrom(
       this.roomsService.getComprehensiveAnalytics({
         hotelId,
@@ -1053,45 +1005,14 @@ export class RoomsController implements OnModuleInit {
   @ApiResponse({
     status: 200,
     description: 'Analytics comparison retrieved successfully',
-    schema: {
-      type: 'object',
-      properties: {
-        current: {
-          type: 'object',
-          properties: {
-            occupancyRate: { type: 'number' },
-            adr: { type: 'number' },
-            revpar: { type: 'number' },
-            revenue: { type: 'number' }
-          }
-        },
-        previous: {
-          type: 'object',
-          properties: {
-            occupancyRate: { type: 'number' },
-            adr: { type: 'number' },
-            revpar: { type: 'number' },
-            revenue: { type: 'number' }
-          }
-        },
-        growth: {
-          type: 'object',
-          properties: {
-            occupancyRate: { type: 'number' },
-            adr: { type: 'number' },
-            revpar: { type: 'number' },
-            revenue: { type: 'number' }
-          }
-        }
-      }
-    }
+    type: AnalyticsComparisonResponseDto
   })
   async getAnalyticsComparison(
     @Query('hotelId', ParseUUIDPipe) hotelId: string,
     @Query('startDate') startDate: string,
     @Query('endDate') endDate: string,
     @Query('comparisonPeriod') comparisonPeriod: 'previous_period' | 'previous_year' | 'previous_month',
-  ): Promise<any> {
+  ): Promise<AnalyticsComparisonResponseDto> {
     const response = await firstValueFrom(
       this.roomsService.getAnalyticsComparison({
         hotelId,
