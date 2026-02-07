@@ -1,6 +1,7 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { IsString, IsUUID, IsOptional, IsNumber, IsBoolean, IsEnum, IsArray, Min } from 'class-validator';
 import { Type } from 'class-transformer';
+import { CreateRoomTypeRequest, UpdateRoomTypeRequest } from '@hotel/contracts/inventory/nats';
 
 export class CreateRoomDto {
   @ApiProperty({ description: 'Tenant ID' })
@@ -119,112 +120,7 @@ export class UpdateRoomDto {
   notes?: string;
 }
 
-export class CreateRoomTypeDto {
-  @ApiProperty({ description: 'Tenant ID' })
-  @IsUUID()
-  tenantId: string;
+// Room Type DTOs using OmitType from contracts
+export class CreateRoomTypeDto extends OmitType(CreateRoomTypeRequest, ['tenantId', 'hotelId'] as const) {}
 
-  @ApiProperty({ description: 'Hotel ID' })
-  @IsUUID()
-  hotelId: string;
-
-  @ApiProperty({ description: 'Room type name' })
-  @IsString()
-  name: string;
-
-  @ApiPropertyOptional({ description: 'Room type description' })
-  @IsOptional()
-  @IsString()
-  description?: string;
-
-  @ApiProperty({ description: 'Base rate per night' })
-  @IsNumber()
-  @Min(0)
-  baseRate: number;
-
-  @ApiProperty({ description: 'Maximum occupancy' })
-  @IsNumber()
-  @Min(1)
-  maxOccupancy: number;
-
-  @ApiPropertyOptional({ description: 'Room size in square meters' })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  size?: number;
-
-  @ApiPropertyOptional({ description: 'Standard amenities' })
-  @IsOptional()
-  @IsArray()
-  amenities?: string[];
-
-  @ApiPropertyOptional({ description: 'Room type images' })
-  @IsOptional()
-  @IsArray()
-  images?: string[];
-
-  @ApiPropertyOptional({ description: 'Room type category' })
-  @IsOptional()
-  @IsString()
-  category?: string;
-}
-
-export class UpdateRoomTypeDto {
-  @ApiPropertyOptional({ description: 'Tenant ID' })
-  @IsOptional()
-  @IsUUID()
-  tenantId?: string;
-
-  @ApiPropertyOptional({ description: 'Hotel ID' })
-  @IsOptional()
-  @IsUUID()
-  hotelId?: string;
-
-  @ApiPropertyOptional({ description: 'Room type name' })
-  @IsOptional()
-  @IsString()
-  name?: string;
-
-  @ApiPropertyOptional({ description: 'Room type description' })
-  @IsOptional()
-  @IsString()
-  description?: string;
-
-  @ApiPropertyOptional({ description: 'Base rate per night' })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  baseRate?: number;
-
-  @ApiPropertyOptional({ description: 'Maximum occupancy' })
-  @IsOptional()
-  @IsNumber()
-  @Min(1)
-  maxOccupancy?: number;
-
-  @ApiPropertyOptional({ description: 'Room size in square meters' })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  size?: number;
-
-  @ApiPropertyOptional({ description: 'Standard amenities' })
-  @IsOptional()
-  @IsArray()
-  amenities?: string[];
-
-  @ApiPropertyOptional({ description: 'Room type images' })
-  @IsOptional()
-  @IsArray()
-  images?: string[];
-
-  @ApiPropertyOptional({ description: 'Room type category' })
-  @IsOptional()
-  @IsString()
-  category?: string;
-
-  @ApiPropertyOptional({ description: 'Is active' })
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
-}
+export class UpdateRoomTypeDto extends OmitType(UpdateRoomTypeRequest, ['id', 'tenantId'] as const) {}

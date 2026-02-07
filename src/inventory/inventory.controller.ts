@@ -11,8 +11,8 @@ import {
   UpdateRoomTypeRequest,
   GetAlternativeRoomsRequest,
 } from './inventory.service';
-import { FindAllRoomsResponse } from '@hotel/contracts/inventory';
-import { RoomStatusSummary, RoomDetailResponse, DeleteRoomResponse, RoomStatusByDateResponse, FindAvailableRoomsResponse, RoomAvailabilityResponse, BookRoomData, ReleaseRoomResponse, FindAllRoomTypesResponse, CreateRoomTypeResponse, UpdateRoomTypeResponse, DeleteRoomTypeResponse, GetAlternativeRoomsResponse, GenerateAvailabilityRecordsResponse } from '@hotel/contracts/inventory/nats';
+import { FindAllRoomsResponse, RoomType } from '@hotel/contracts/inventory';
+import { RoomStatusSummary, RoomDetailResponse, DeleteRoomResponse, RoomStatusByDateResponse, FindAvailableRoomsResponse, RoomAvailabilityResponse, BookRoomData, ReleaseRoomResponse, FindAllRoomTypesResponse, CreateRoomTypeResponse, UpdateRoomTypeResponse, DeleteRoomTypeResponse, GetAlternativeRoomsResponse, GenerateAvailabilityRecordsResponse, CreateRoomTypeRequest as ContractCreateRoomTypeRequest, UpdateRoomTypeRequest as ContractUpdateRoomTypeRequest } from '@hotel/contracts/inventory/nats';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Public } from '../auth/decorators/public.decorator';
 import { ApiTags, ApiOperation, ApiQuery, ApiBody, ApiResponse } from '@nestjs/swagger';
@@ -42,7 +42,6 @@ import {
   CreateRoomTypeResponseDto,
   UpdateRoomTypeResponseDto,
   DeleteRoomTypeResponseDto,
-  RoomTypeDto,
   AlternativeRoomsResponseDto,
   GenerateAvailabilityResponseDto,
 } from './dto/inventory-response.dto';
@@ -58,6 +57,28 @@ import { CasbinAction } from '../casbin/interfaces/casbin.constants';
 export class InventoryController {
   constructor(private readonly inventoryService: InventoryService) {}
 
+  /**
+   * @endpoint GET /inventory/rooms
+   * @summary Get all rooms
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiQuery (tenantId, hotelId, status, page, limit) ✅, @ApiResponse with type ✅
+   * @swagger_request Query params: tenantId?, hotelId?, status?, page?, limit?
+   * @swagger_response RoomListResponseDto (200)
+   *
+   * @function_input tenantId?, hotelId?, status? (from @Query), req (user context)
+   * @function_output Promise<FindAllRoomsResponse> ✅
+   *
+   * @nats_pattern inventory.rooms.findAll (line 106)
+   * @nats_request { tenantId, hotelId, status? }
+   * @nats_response NatsResponse<FindAllRoomsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns all rooms with pagination; tenant/hotel ID default to user context; optional status filter (AVAILABLE/OCCUPIED/MAINTENANCE/OUT_OF_ORDER/CLEANING); default 50/page
+   */
   @Get('rooms')
   @ApiOperation({ summary: 'Get all rooms' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
@@ -88,6 +109,29 @@ export class InventoryController {
     return handleNatsResponse(response, 'Failed to get rooms', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint POST /inventory/rooms
+   * @summary Create a new room
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiBody ✅, @ApiResponse with type ✅
+   * @swagger_request CreateRoomDto
+   * @swagger_response CreateRoomResponseDto (201)
+   *
+   * @function_input roomData: CreateRoomDto (from @Body), req (user context)
+   * @function_output Promise<RoomDetailResponse> ✅
+   *
+   * @nats_pattern inventory.rooms.create (line 154)
+   * @nats_request { ...roomData, maxOccupancy: 1, baseRate: 0, createdBy }
+   * @nats_response NatsResponse<RoomDetailResponse>
+   *
+   * @field_transformation maxOccupancy defaults to 1, baseRate defaults to 0, tenantId/hotelId auto-filled
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Creates new room; tenant/hotel ID auto-filled from user context; default maxOccupancy=1, baseRate=0; includes createdBy tracking
+   */
   @Post('rooms')
   @ApiOperation({ summary: 'Create a new room' })
   @ApiBody({ type: CreateRoomDto, description: 'Room creation data' })
@@ -117,6 +161,25 @@ export class InventoryController {
     return handleNatsResponse(response, 'Failed to create room', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PUT /inventory/rooms/:id
+   * @summary Update a room
+   *
+   * @swagger_request Path param: id; Body: UpdateRoomDto; Query param: tenantId?
+   * @swagger_response RoomDetailsResponseDto (200, 404)
+   *
+   * @function_input id: string (from @Param), roomData: UpdateRoomDto (from @Body), tenantId? (from @Query), req (user context)
+   * @function_output Promise<RoomDetailResponse | null>
+   *
+   * @nats_pattern inventory.rooms.update
+   * @nats_request { id, ...UpdateRoomDto, tenantId }
+   * @nats_response NatsResponse<updated room>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Updates room details; tenant ID defaults to user context; supports status changes; 404 if not found
+   */
   @Put('rooms/:id')
   @ApiOperation({ summary: 'Update a room' })
   @ApiResponse({
@@ -147,6 +210,25 @@ export class InventoryController {
     return handleNatsResponse(response, 'Failed to update room', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /inventory/rooms/:id
+   * @summary Delete a room
+   *
+   * @swagger_request Path param: id; Query param: tenantId?
+   * @swagger_response No content (204, 400)
+   *
+   * @function_input id: string (from @Param), tenantId? (from @Query), req (user context)
+   * @function_output Promise<void>
+   *
+   * @nats_pattern inventory.rooms.delete
+   * @nats_request { id, tenantId }
+   * @nats_response NatsResponse<void>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Deletes room; 400 if room has active bookings; tenant ID defaults to user context; returns 204 on success
+   */
   @Delete('rooms/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a room' })
@@ -169,6 +251,25 @@ export class InventoryController {
     handleNatsResponse(response, 'Failed to delete room', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /inventory/rooms/available
+   * @summary Find available rooms
+   *
+   * @swagger_request Query params: FindAvailableRoomsDto (date, startTime, endTime, tenantId?, hotelId?, roomTypeId?)
+   * @swagger_response InventoryAvailableRoomsResponseDto (200)
+   *
+   * @function_input query: FindAvailableRoomsDto (from @Query), req (user context)
+   * @function_output Promise<FindAvailableRoomsResponse>
+   *
+   * @nats_pattern inventory.rooms.available
+   * @nats_request { tenantId, hotelId, checkInDate, checkOutDate, guestCount, roomTypeId? }
+   * @nats_response NatsResponse<available rooms>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Finds available rooms for date/time range; tenant/hotel ID default to user context; combines date+startTime/endTime into datetime; default guestCount=1
+   */
   @Get('rooms/available')
   @ApiOperation({ summary: 'Find available rooms' })
   @ApiResponse({ status: 200, description: 'Returns list of available rooms', type: InventoryAvailableRoomsResponseDto })
@@ -192,6 +293,25 @@ export class InventoryController {
     return handleNatsResponse(response, 'Failed to find available rooms', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /inventory/rooms/check-availability
+   * @summary Check if a specific room is available
+   *
+   * @swagger_request Query params: CheckRoomAvailableDto (roomId?, date, startTime, endTime, tenantId?, hotelId?)
+   * @swagger_response InventoryRoomAvailabilityResponseDto (200)
+   *
+   * @function_input query: CheckRoomAvailableDto (from @Query), req (user context)
+   * @function_output Promise<InventoryRoomAvailabilityResponseDto>
+   *
+   * @nats_pattern room.check_availability
+   * @nats_request { tenantId, hotelId, roomIds?, checkInDate, checkOutDate }
+   * @nats_response NatsResponse<availability status>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Checks room availability for specific date/time; tenant/hotel ID default to user context; combines date+time into datetime; returns boolean availability
+   */
   @Get('rooms/check-availability')
   @ApiOperation({ summary: 'Check if a specific room is available' })
   @ApiResponse({
@@ -218,6 +338,25 @@ export class InventoryController {
     return handleNatsResponse(response, 'Failed to check room availability', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint POST /inventory/rooms/book
+   * @summary Book a room
+   *
+   * @swagger_request BookRoomDto
+   * @swagger_response BookingConfirmationResponseDto (200)
+   *
+   * @function_input bookingData: BookRoomDto (from @Body), req (user context)
+   * @function_output Promise<BookRoomData>
+   *
+   * @nats_pattern room.book
+   * @nats_request { tenantId, hotelId, roomIds, bookingId, checkInDate, checkOutDate, startTime, endTime }
+   * @nats_response NatsResponse<booking confirmation>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Books room for specific date/time; tenant/hotel ID default to user context; creates room availability record for booking
+   */
   @Post('rooms/book')
   @ApiOperation({ summary: 'Book a room' })
   @ApiBody({ type: BookRoomDto, description: 'Booking details' })
@@ -244,6 +383,25 @@ export class InventoryController {
     return handleNatsResponse(response, 'Failed to book room', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /inventory/rooms/cancel
+   * @summary Cancel a room booking
+   *
+   * @swagger_request CancelRoomDto
+   * @swagger_response CancellationResponseDto (200)
+   *
+   * @function_input cancelData: CancelRoomDto (from @Body), req (user context)
+   * @function_output Promise<ReleaseRoomResponse>
+   *
+   * @nats_pattern room.release
+   * @nats_request { tenantId, hotelId, bookingId, reason, cancelledBy }
+   * @nats_response NatsResponse<release result>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Cancels room booking; releases room availability; tenant ID defaults to user context; tracks cancellation reason and cancelledBy user
+   */
   @Post('rooms/cancel')
   @ApiOperation({ summary: 'Cancel a room booking' })
   @ApiBody({ type: CancelRoomDto, description: 'Cancellation details' })
@@ -266,6 +424,25 @@ export class InventoryController {
     return handleNatsResponse(response, 'Failed to cancel booking', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /inventory/rooms/status
+   * @summary Get room status by date
+   *
+   * @swagger_request Query params: GetRoomStatusDto (date, tenantId?, hotelId?)
+   * @swagger_response RoomStatusByDateDto (200)
+   *
+   * @function_input query: GetRoomStatusDto (from @Query), req (user context)
+   * @function_output Promise<RoomStatusByDateResponse>
+   *
+   * @nats_pattern inventory.rooms.status
+   * @nats_request { tenantId, hotelId, date }
+   * @nats_response NatsResponse<room status by date>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns room availability status for specific date; tenant/hotel ID default to user context; shows occupied, available, maintenance rooms
+   */
   @Get('rooms/status')
   @ApiOperation({ summary: 'Get room status by date' })
   @ApiResponse({
@@ -293,6 +470,25 @@ export class InventoryController {
     return handleNatsResponse(response, 'Failed to get room status', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /inventory/rooms/:id
+   * @summary Get a room by ID
+   *
+   * @swagger_request Path param: id; Query param: tenantId?
+   * @swagger_response RoomDetailsResponseDto (200, 404)
+   *
+   * @function_input id: string (from @Param), tenantId? (from @Query), req (user context)
+   * @function_output Promise<RoomDetailResponse | null>
+   *
+   * @nats_pattern inventory.rooms.findOne
+   * @nats_request { id, tenantId }
+   * @nats_response NatsResponse<room details>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns room details by ID; tenant ID defaults to user context; 404 if not found; includes room type, status, occupancy
+   */
   @Get('rooms/:id')
   @ApiOperation({ summary: 'Get a room by ID' })
   @ApiResponse({ status: 200, description: 'Returns room details', type: RoomDetailsResponseDto })
@@ -309,6 +505,26 @@ export class InventoryController {
   }
 
   // Room Types Management Endpoints
+
+  /**
+   * @endpoint GET /inventory/room-types
+   * @summary Get all room types
+   *
+   * @swagger_request Query params: tenantId?, hotelId?
+   * @swagger_response GetRoomTypesResponseDto (200)
+   *
+   * @function_input tenantId?, hotelId? (from @Query), req (user context)
+   * @function_output Promise<FindAllRoomTypesResponse>
+   *
+   * @nats_pattern inventory.roomTypes.findAll
+   * @nats_request { tenantId, hotelId }
+   * @nats_response NatsResponse<room types array>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns all room types; tenant/hotel ID default to user context; includes type name, description, amenities, capacity
+   */
   @Get('room-types')
   @ApiOperation({ summary: 'Get all room types' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
@@ -326,14 +542,34 @@ export class InventoryController {
     return handleNatsResponse(response, 'Failed to get room types', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint POST /inventory/room-types
+   * @summary Create a new room type
+   *
+   * @swagger_request CreateRoomTypeRequest (from contracts)
+   * @swagger_response RoomType (201)
+   *
+   * @function_input roomTypeData: CreateRoomTypeRequest (from @Body), req (user context)
+   * @function_output Promise<CreateRoomTypeResponse>
+   *
+   * @nats_pattern inventory.roomTypes.create
+   * @nats_request CreateRoomTypeRequest with auto-filled tenantId, hotelId, default description
+   * @nats_response NatsResponse<created room type>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Creates new room type; tenant/hotel ID auto-filled from user context; default empty description if not provided
+   */
   @Post('room-types')
   @ApiOperation({ summary: 'Create a new room type' })
-  @ApiResponse({ status: 201, description: 'Room type created successfully', type: RoomTypeDto })
+  @ApiBody({ type: CreateRoomTypeDto, description: 'Room type creation data' })
+  @ApiResponse({ status: 201, description: 'Room type created successfully', type: RoomType })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.CREATE)
   async createRoomType(@Body() roomTypeData: CreateRoomTypeDto, @Req() req: any): Promise<CreateRoomTypeResponse> {
-    const tenantId = roomTypeData.tenantId || req.user?.tenantId;
-    const hotelId = roomTypeData.hotelId || req.user?.hotelId;
+    const tenantId = req.user?.tenantId;
+    const hotelId = req.user?.hotelId;
 
     const roomTypeRequest: CreateRoomTypeRequest = {
       ...roomTypeData,
@@ -346,16 +582,36 @@ export class InventoryController {
     return handleNatsResponse(response, 'Failed to create room type', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PUT /inventory/room-types/:id
+   * @summary Update a room type
+   *
+   * @swagger_request Path param: id; Body: UpdateRoomTypeRequest (from contracts)
+   * @swagger_response RoomType (200)
+   *
+   * @function_input id: string (from @Param), roomTypeData: UpdateRoomTypeRequest (from @Body), req (user context)
+   * @function_output Promise<UpdateRoomTypeResponse>
+   *
+   * @nats_pattern inventory.roomTypes.update
+   * @nats_request { id, ...UpdateRoomTypeRequest, tenantId, hotelId }
+   * @nats_response NatsResponse<updated room type>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Updates room type; tenant/hotel ID auto-filled from user context; allows updating name, description, amenities, capacity, features
+   */
   @Put('room-types/:id')
   @ApiOperation({ summary: 'Update a room type' })
-  @ApiResponse({ status: 200, description: 'Room type updated successfully', type: RoomTypeDto })
+  @ApiBody({ type: UpdateRoomTypeDto, description: 'Room type update data' })
+  @ApiResponse({ status: 200, description: 'Room type updated successfully', type: RoomType })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.UPDATE)
   async updateRoomType(@Param('id') id: string, @Body() roomTypeData: UpdateRoomTypeDto, @Req() req: any): Promise<UpdateRoomTypeResponse> {
     const updateRequest: UpdateRoomTypeRequest = {
       id,
+      tenantId: req.user?.tenantId,
       ...roomTypeData,
-      tenantId: roomTypeData.tenantId || req.user?.tenantId,
       hotelId: roomTypeData.hotelId || req.user?.hotelId,
     };
 
@@ -363,6 +619,25 @@ export class InventoryController {
     return handleNatsResponse(response, 'Failed to update room type', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /inventory/room-types/:id
+   * @summary Delete a room type
+   *
+   * @swagger_request Path param: id; Query params: tenantId?, hotelId?
+   * @swagger_response No content (204)
+   *
+   * @function_input id: string (from @Param), tenantId?, hotelId? (from @Query), req (user context)
+   * @function_output Promise<void>
+   *
+   * @nats_pattern inventory.roomTypes.delete
+   * @nats_request { id, tenantId, hotelId }
+   * @nats_response NatsResponse<void>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Deletes room type; tenant/hotel ID default to user context; may fail if rooms of this type exist; returns 204 on success
+   */
   @Delete('room-types/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a room type' })
@@ -384,6 +659,25 @@ export class InventoryController {
     handleNatsResponse(response, 'Failed to delete room type', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /inventory/alternatives
+   * @summary Get alternative rooms for conflict resolution
+   *
+   * @swagger_request Query params: tenantId?, hotelId?, conflictId?, originalRoomId?, checkInDate?, checkOutDate?, guestCount?
+   * @swagger_response Array of RoomDetailsResponseDto (200)
+   *
+   * @function_input various query params (from @Query), req (user context)
+   * @function_output Promise<GetAlternativeRoomsResponse>
+   *
+   * @nats_pattern inventory.rooms.alternatives
+   * @nats_request { tenantId, hotelId, roomId, guestCount, criteria: { checkInDate, checkOutDate } }
+   * @nats_response NatsResponse<alternative rooms>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns alternative rooms for conflict resolution; tenant/hotel ID default to user context; defaults guestCount=1, dates to today+1
+   */
   @Get('alternatives')
   @ApiOperation({ summary: 'Get alternative rooms for conflict resolution' })
   @ApiQuery({ name: 'tenantId', required: false })
@@ -418,6 +712,25 @@ export class InventoryController {
     return handleNatsResponse(response, 'Failed to get alternative rooms', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint POST /inventory/availability/generate
+   * @summary Generate room availability records for date range
+   *
+   * @swagger_request Body: { startDate, endDate, tenantId? }
+   * @swagger_response GenerateAvailabilityResponseDto (200)
+   *
+   * @function_input generateDto: { startDate, endDate, tenantId? } (from @Body), req (user context)
+   * @function_output Promise<GenerateAvailabilityRecordsResponse>
+   *
+   * @nats_pattern inventory.availability.generate
+   * @nats_request { startDate, endDate, tenantId }
+   * @nats_response NatsResponse<generated records count>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Generates availability records for all rooms in date range; tenant ID defaults to user context; used for initializing inventory calendar
+   */
   @Post('availability/generate')
   @ApiOperation({ summary: 'Generate room availability records for date range' })
   @ApiResponse({ status: 200, description: 'Availability records generated successfully', type: GenerateAvailabilityResponseDto })
