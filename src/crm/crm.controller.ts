@@ -2854,7 +2854,7 @@ export class CrmController implements OnModuleInit {
    * @swagger_response FindAllTransactionsByTenantNatsResponse (200)
    *
    * @function_input tenantId: string (from @Param), type?: string, page?: number, limit?: number (from @Query)
-   * @function_output Promise<FindAllTransactionsByTenantNatsResponse> ✅
+   * @function_output Promise<ListLoyaltyTransactionsNatsResponse> ✅
    *
    * @nats_pattern crm.loyalty_transaction.findAllByTenant (line 2904)
    * @nats_request FindAllTransactionsByTenantNatsRequest { tenantId, type?, page?, limit? }
@@ -2878,13 +2878,13 @@ export class CrmController implements OnModuleInit {
   })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
-  @ApiResponse({ status: 200, description: 'List of loyalty transactions for the tenant.', type: FindAllTransactionsByTenantNatsResponse })
+  @ApiResponse({ status: 200, description: 'List of loyalty transactions for the tenant.', type: ListLoyaltyTransactionsNatsResponse })
   async findAllLoyaltyTransactionsForTenant(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('type') type?: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
-  ): Promise<FindAllTransactionsByTenantNatsResponse> {
+  ): Promise<ListLoyaltyTransactionsNatsResponse> {
     const request: FindAllTransactionsByTenantNatsRequest = {
       tenantId,
       type: type ? (type as any) : undefined,
@@ -2956,7 +2956,7 @@ export class CrmController implements OnModuleInit {
    * @swagger_response FindAllTransactionsByCustomerNatsResponse (200, 404)
    *
    * @function_input tenantId: string, customerId: string (from @Param), page?: number, limit?: number (from @Query)
-   * @function_output Promise<FindAllTransactionsByCustomerNatsResponse> ✅
+   * @function_output Promise<ListLoyaltyTransactionsNatsResponse> ✅
    *
    * @nats_pattern crm.loyalty_transaction.findAllByCustomer (line 3002)
    * @nats_request FindAllTransactionsByCustomerNatsRequest { tenantId, customerId, page?, limit? }
@@ -2974,14 +2974,14 @@ export class CrmController implements OnModuleInit {
   @ApiParam({ name: 'customerId', description: 'Customer ID (who is the loyalty member)', type: String })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
-  @ApiResponse({ status: 200, description: 'List of loyalty transactions for the customer.', type: FindAllTransactionsByCustomerNatsResponse })
+  @ApiResponse({ status: 200, description: 'List of loyalty transactions for the customer.', type: ListLoyaltyTransactionsNatsResponse })
   @ApiResponse({ status: 404, description: 'Customer or loyalty member not found.' })
   async findAllLoyaltyTransactionsForCustomer(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('customerId', ParseUUIDPipe) customerId: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
-  ): Promise<FindAllTransactionsByCustomerNatsResponse> {
+  ): Promise<ListLoyaltyTransactionsNatsResponse> {
     const request: FindAllTransactionsByCustomerNatsRequest = {
       tenantId,
       customerId,
@@ -3029,7 +3029,7 @@ export class CrmController implements OnModuleInit {
   @ApiQuery({ name: 'type', required: false, type: String, description: 'Filter by transaction type (e.g., EARN_POINTS, REDEEM_POINTS)' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
-  @ApiResponse({ status: 200, description: 'List of loyalty transactions for the program.', type: FindAllByProgramNatsResponse })
+  @ApiResponse({ status: 200, description: 'List of loyalty transactions for the program.', type: ListLoyaltyTransactionsNatsResponse })
   @ApiResponse({ status: 404, description: 'Loyalty program not found.' })
   async findAllLoyaltyTransactionsForProgram(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
@@ -3037,7 +3037,7 @@ export class CrmController implements OnModuleInit {
     @Query('type') type?: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
-  ): Promise<FindAllByProgramNatsResponse> {
+  ): Promise<ListLoyaltyTransactionsNatsResponse> {
     const request: FindAllByProgramNatsRequest = {
       tenantId,
       programId,

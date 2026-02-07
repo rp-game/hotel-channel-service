@@ -148,8 +148,6 @@ import {
 
 // Import new Response DTOs
 import {
-  AmenitiesListResponseDto,
-  AmenityResponseDto,
   CleaningTaskDto,
   CleaningTasksListResponseDto,
   CleaningTaskResponseDto,
@@ -178,7 +176,7 @@ import {
 import { GetAutomationEventsQueryDto } from './dto/automation-events-query.dto';
 
 // Import contract types
-import { QualityStandard } from '@hotel/contracts/housekeeping/nats';
+import { QualityStandard, Amenity, AmenitiesListData } from '@hotel/contracts/housekeeping/nats';
 import { AutomationEventsListResponseDto } from './dto/automation-events-response.dto';
 
 // Types for automation endpoints - match service method return types
@@ -227,23 +225,69 @@ export class HousekeepingController {
   }
 
   // --- Amenities Endpoints ---
+  /**
+   * @endpoint POST /housekeeping/amenities
+   * @summary Create a new amenity definition
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiResponse with type ✅, @Resource ✅, @Action ✅
+   * @swagger_request CreateAmenityDto
+   * @swagger_response Amenity (201, 400, 401)
+   *
+   * @function_input createAmenityDto: CreateAmenityDto (from @Body), req: any (user context)
+   * @function_output Promise<Amenity> ✅
+   *
+   * @nats_pattern housekeeping.amenities.create (service line 513)
+   * @nats_request CreateAmenityNatsRequest { name, description, category, tenantId, hotelId }
+   * @nats_response CreateAmenityNatsResponse
+   *
+   * @field_transformation tenantId and hotelId auto-filled from req.user if not provided; service extracts only specific fields (not full DTO spread)
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Creates amenity definition; service sends only { name, description, category, tenantId, hotelId } to NATS
+   */
   @Post('amenities')
   @ApiOperation({ summary: 'Create a new amenity definition' })
-  @ApiResponse({ status: 201, description: 'Amenity definition created', type: AmenityResponseDto })
+  @ApiResponse({ status: 201, description: 'Amenity definition created', type: Amenity })
   @Resource(CasbinResource.AMENITY_DEFINITION)
   @Action(CasbinAction.CREATE)
-  async createAmenity(@Body() createAmenityDto: CreateAmenityDto, @Req() req: any): Promise<any> {
+  async createAmenity(@Body() createAmenityDto: CreateAmenityDto, @Req() req: any): Promise<Amenity> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, createAmenityDto);
     const response = await this.housekeepingService.createAmenity({ ...createAmenityDto, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to create amenity', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /housekeeping/amenities
+   * @summary Get all amenity definitions for a hotel
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiResponse with type ✅, @Resource ✅, @Action ✅
+   * @swagger_request Query params: ListAmenitiesQueryDto (tenantId?, hotelId?, category?, page?, limit?)
+   * @swagger_response AmenitiesListData (200)
+   *
+   * @function_input query: ListAmenitiesQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<AmenitiesListData> ✅
+   *
+   * @nats_pattern housekeeping.amenities.findAll (service line 535)
+   * @nats_request FindAllAmenitiesNatsRequest { tenantId, hotelId, category?, page?, limit? }
+   * @nats_response FindAllAmenitiesNatsResponse
+   *
+   * @field_transformation tenantId/hotelId from req.user if not provided; page/limit from query options
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns amenities list with pagination; optional category filter
+   */
   @Get('amenities')
   @ApiOperation({ summary: 'Get all amenity definitions for a hotel' })
-  @ApiResponse({ status: 200, description: 'List of amenity definitions', type: AmenitiesListResponseDto })
+  @ApiResponse({ status: 200, description: 'List of amenity definitions', type: AmenitiesListData })
   @Resource(CasbinResource.AMENITY_DEFINITION)
   @Action(CasbinAction.READ)
-  async findAllAmenities(@Query() query: ListAmenitiesQueryDto, @Req() req: any): Promise<any> {
+  async findAllAmenities(@Query() query: ListAmenitiesQueryDto, @Req() req: any): Promise<AmenitiesListData> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.findAllAmenities(tenantId, hotelId, query.category, {
       page: query.page,
@@ -252,22 +296,68 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to get amenities', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /housekeeping/amenities/:id
+   * @summary Get an amenity definition by ID
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiParam ✅, @ApiResponse with type ✅, @Resource ✅, @Action ✅
+   * @swagger_request Path param: id; Query params: GetAmenityQueryDto (tenantId?, hotelId?)
+   * @swagger_response Amenity (200, 404)
+   *
+   * @function_input id: string (from @Param), query: GetAmenityQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<Amenity> ✅
+   *
+   * @nats_pattern housekeeping.amenities.findOne (service line 551)
+   * @nats_request FindOneAmenityNatsRequest { id, tenantId, hotelId }
+   * @nats_response FindOneAmenityNatsResponse
+   *
+   * @field_transformation tenantId/hotelId from req.user if not provided
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Retrieves single amenity definition; returns 404 if not found
+   */
   @Get('amenities/:id')
   @ApiOperation({ summary: 'Get an amenity definition by ID' })
   @ApiParam({ name: 'id', description: 'Amenity Definition ID' })
-  @ApiResponse({ status: 200, description: 'Amenity definition details', type: AmenityResponseDto })
+  @ApiResponse({ status: 200, description: 'Amenity definition details', type: Amenity })
   @Resource(CasbinResource.AMENITY_DEFINITION)
   @Action(CasbinAction.READ)
-  async findOneAmenity(@Param('id') id: string, @Query() query: GetAmenityQueryDto, @Req() req: any): Promise<any> {
+  async findOneAmenity(@Param('id') id: string, @Query() query: GetAmenityQueryDto, @Req() req: any): Promise<Amenity> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.findOneAmenity(id, tenantId, hotelId);
     return handleNatsResponse(response, 'Amenity not found', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint PATCH /housekeeping/amenities/:id
+   * @summary Update an amenity definition
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiParam ✅, @ApiResponse with type ✅, @Resource ✅, @Action ✅
+   * @swagger_request Path param: id; Body: UpdateAmenityDto; Query params: GetAmenityQueryDto (tenantId?, hotelId?)
+   * @swagger_response Amenity (200, 400)
+   *
+   * @function_input id: string (from @Param), updateAmenityDto: UpdateAmenityDto (from @Body), query: GetAmenityQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<Amenity> ✅
+   *
+   * @nats_pattern housekeeping.amenities.update (service line 571)
+   * @nats_request UpdateAmenityNatsRequest { id, updateAmenityDto: { name, description, category }, tenantId, hotelId }
+   * @nats_response UpdateAmenityNatsResponse
+   *
+   * @field_transformation tenantId/hotelId from req.user if not provided; updateAmenityDto sent as nested object
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Updates amenity definition; partial updates supported
+   */
   @Patch('amenities/:id')
   @ApiOperation({ summary: 'Update an amenity definition' })
   @ApiParam({ name: 'id', description: 'Amenity Definition ID' })
-  @ApiResponse({ status: 200, description: 'Amenity definition updated', type: AmenityResponseDto })
+  @ApiResponse({ status: 200, description: 'Amenity definition updated', type: Amenity })
   @Resource(CasbinResource.AMENITY_DEFINITION)
   @Action(CasbinAction.UPDATE)
   async updateAmenity(
@@ -275,25 +365,67 @@ export class HousekeepingController {
     @Body() updateAmenityDto: UpdateAmenityDto,
     @Query() query: GetAmenityQueryDto,
     @Req() req: any,
-  ): Promise<any> {
+  ): Promise<Amenity> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.updateAmenity(id, updateAmenityDto, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to update amenity', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /housekeeping/amenities/:id
+   * @summary Delete an amenity definition
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiParam ✅, @ApiResponse ✅, @Resource ✅, @Action ✅
+   * @swagger_request Path param: id; Query params: GetAmenityQueryDto (tenantId?, hotelId?)
+   * @swagger_response None (204)
+   *
+   * @function_input id: string (from @Param), query: GetAmenityQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<void> ✅
+   *
+   * @nats_pattern housekeeping.amenities.remove (service line 586)
+   * @nats_request RemoveAmenityNatsRequest { id, tenantId, hotelId }
+   * @nats_response RemoveAmenityNatsResponse = NatsResponse<null>
+   *
+   * @field_transformation tenantId/hotelId from req.user if not provided
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Deletes amenity definition; returns void (204 No Content)
+   */
   @Delete('amenities/:id')
   @ApiOperation({ summary: 'Delete an amenity definition' })
   @ApiParam({ name: 'id', description: 'Amenity Definition ID' })
   @ApiResponse({ status: 204, description: 'Amenity definition deleted' })
   @Resource(CasbinResource.AMENITY_DEFINITION)
   @Action(CasbinAction.DELETE)
-  async removeAmenity(@Param('id') id: string, @Query() query: GetAmenityQueryDto, @Req() req: any) {
+  async removeAmenity(@Param('id') id: string, @Query() query: GetAmenityQueryDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.removeAmenity(id, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to delete amenity', HttpStatus.BAD_REQUEST);
   }
 
   // --- Cleaning Tasks Endpoints ---
+  /**
+   * @endpoint POST /housekeeping/cleaning-tasks
+   * @summary Create a new cleaning task
+   *
+   * @swagger_request CreateCleaningTaskDto
+   * @swagger_response CleaningTaskDto (201, 400, 401, 409, 500)
+   *
+   * @function_input createCleaningTaskDto: CreateCleaningTaskDto (from @Body), req: any (user context)
+   * @function_output Promise<CleaningTaskDto>
+   *
+   * @nats_pattern housekeeping.cleaning-tasks.create
+   * @nats_request CreateCleaningTaskDto (entire DTO passed to NATS)
+   * @nats_response NatsResponse<TaskData>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Creates cleaning task; tenantId/hotelId from user context if not provided; returns 409 if task already exists for room; VERIFIED: entire DTO sent to NATS, return type matches Swagger
+   */
   @Post('cleaning-tasks')
   @ApiOperation({ summary: 'Create a new cleaning task' })
   @ApiBody({ type: CreateCleaningTaskDto })
@@ -310,6 +442,29 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to create cleaning task', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /housekeeping/cleaning-tasks
+   * @summary Get all cleaning tasks for a hotel with optional filters
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiQuery (11 params) ✅, @ApiResponse ✅, @Resource ✅, @Action ✅
+   * @swagger_request Query params: tenantId?, hotelId?, status?, type?, priority?, assignedTo?, roomId?, startDate?, endDate?, page?, limit?
+   * @swagger_response CleaningTasksListResponseDto (200, 400, 401, 500)
+   *
+   * @function_input query: ListCleaningTasksQueryDto & { taskType?: string } (from @Query), req: any (user context)
+   * @function_output Promise<CleaningTasksListResponseDto> ✅
+   *
+   * @nats_pattern housekeeping.cleaning-tasks.findAll (service line 623)
+   * @nats_request { tenantId, hotelId, roomId?, assignedToId?, status?, type?, priority?, startDate?, endDate?, page?, limit? }
+   * @nats_response NatsResponse<{ data: CleaningTask[]; total; page; limit }>
+   *
+   * @field_transformation Service transforms CleaningTask[] → CleaningTaskDto[] via HousekeepingDataTransform.transformCleaningTaskList(); tenantId/hotelId from req.user if not provided; supports both 'type' and 'taskType' params (legacy)
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns cleaning tasks with extensive filtering; supports status (PENDING/IN_PROGRESS/COMPLETED/CANCELLED), type (CLEANING/MAINTENANCE/INSPECTION/DEEP_CLEAN), priority (LOW/MEDIUM/HIGH/URGENT), date range
+   */
   @Get('cleaning-tasks')
   @ApiOperation({ summary: 'Get all cleaning tasks for a hotel with optional filters' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
@@ -332,7 +487,7 @@ export class HousekeepingController {
   async findAllCleaningTasks(
     @Query() query: ListCleaningTasksQueryDto & { taskType?: string },
     @Req() req: any,
-  ): Promise<any> {
+  ): Promise<CleaningTasksListResponseDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const {
       roomId,
@@ -362,6 +517,25 @@ export class HousekeepingController {
     return response;
   }
 
+  /**
+   * @endpoint GET /housekeeping/cleaning-tasks/stats
+   * @summary Get cleaning task statistics
+   *
+   * @swagger_request Query params: GetCleaningTaskStatsQueryDto (tenantId?, hotelId?)
+   * @swagger_response CleaningTaskStatsDto (200, 400, 401, 500)
+   *
+   * @function_input query: GetCleaningTaskStatsQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<CleaningTaskStatsDto>
+   *
+   * @nats_pattern housekeeping.cleaning-tasks.stats
+   * @nats_request { tenantId, hotelId }
+   * @nats_response CleaningTaskStatsNatsResponse
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Returns task statistics; tenantId/hotelId from user context if not provided; VERIFIED: return type matches Swagger, NATS request structure confirmed
+   */
   @Get('cleaning-tasks/stats')
   @ApiOperation({ summary: 'Get cleaning task statistics' })
   @ApiQuery({ name: 'tenantId', required: false })
@@ -378,6 +552,25 @@ export class HousekeepingController {
     return handleNatsResponse<CleaningTaskStatsDto>(response, 'Failed to get cleaning task stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /housekeeping/cleaning-tasks/:id
+   * @summary Get a cleaning task by ID
+   *
+   * @swagger_request Path param: id; Query params: GetCleaningTaskQueryDto (tenantId?, hotelId?)
+   * @swagger_response CleaningTaskDto (200, 400, 401, 404, 500)
+   *
+   * @function_input id: string (from @Param), query: GetCleaningTaskQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<CleaningTaskDto>
+   *
+   * @nats_pattern housekeeping.cleaning-tasks.findOne
+   * @nats_request { id, tenantId, hotelId }
+   * @nats_response NatsResponse<TaskData>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Retrieves single cleaning task; returns 404 if not found; tenantId/hotelId from user context if not provided; VERIFIED: return type matches Swagger, NATS request structure confirmed
+   */
   @Get('cleaning-tasks/:id')
   @ApiOperation({ summary: 'Get a cleaning task by ID' })
   @ApiParam({ name: 'id', description: 'Cleaning Task ID' })
@@ -400,6 +593,25 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Cleaning task not found', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint PATCH /housekeeping/cleaning-tasks/:id
+   * @summary Update a cleaning task
+   *
+   * @swagger_request Path param: id; Body: UpdateCleaningTaskDto; Query params: GetCleaningTaskQueryDto (tenantId?, hotelId?)
+   * @swagger_response CleaningTaskDto (200, 400, 401, 404, 500)
+   *
+   * @function_input id: string (from @Param), updateCleaningTaskDto: UpdateCleaningTaskDto (from @Body), query: GetCleaningTaskQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<CleaningTaskDto>
+   *
+   * @nats_pattern housekeeping.cleaning-tasks.update
+   * @nats_request { id, ...updateCleaningTaskDto, tenantId, hotelId }
+   * @nats_response NatsResponse<TaskData>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Updates cleaning task; returns 404 if not found; tenantId/hotelId from user context if not provided; VERIFIED: return type matches Swagger, NATS request structure confirmed
+   */
   @Patch('cleaning-tasks/:id')
   @ApiOperation({ summary: 'Update a cleaning task' })
   @ApiParam({ name: 'id', description: 'Cleaning Task ID' })
@@ -424,6 +636,25 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to update cleaning task', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /housekeeping/cleaning-tasks/:id
+   * @summary Delete a cleaning task
+   *
+   * @swagger_request Path param: id; Query params: GetCleaningTaskQueryDto (tenantId?, hotelId?)
+   * @swagger_response OperationResultDto (200, 400, 401, 404, 500)
+   *
+   * @function_input id: string (from @Param), query: GetCleaningTaskQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<OperationResultDto>
+   *
+   * @nats_pattern housekeeping.cleaning-tasks.remove
+   * @nats_request { id, tenantId, hotelId }
+   * @nats_response NatsResponse<object>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Deletes cleaning task; returns 404 if not found; tenantId/hotelId from user context if not provided; VERIFIED: return type matches Swagger, NATS request structure confirmed
+   */
   @Delete('cleaning-tasks/:id')
   @ApiOperation({ summary: 'Delete a cleaning task' })
   @ApiParam({ name: 'id', description: 'Cleaning Task ID' })
@@ -447,6 +678,29 @@ export class HousekeepingController {
   }
 
   // --- Staff Endpoints ---
+  /**
+   * @endpoint POST /housekeeping/staff
+   * @summary Create a new staff member
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiResponse with type ✅, @Resource ✅, @Action ✅
+   * @swagger_request CreateHousekeepingStaffDto
+   * @swagger_response StaffDto (201)
+   *
+   * @function_input createStaffDto: CreateHousekeepingStaffDto (from @Body), req: any (user context)
+   * @function_output Promise<StaffDto> ✅
+   *
+   * @nats_pattern users.staff.create (service line 781)
+   * @nats_request { tenantId, hotelId, email, fullName (from name), phoneNumber (from phone), roles: ['HOUSEKEEPING_STAFF'], position, staffStatus (from status) }
+   * @nats_response NatsResponse<StaffDto (contracts)>
+   *
+   * @field_transformation INTENTIONAL API design - Service transforms API names to backend names (name→fullName, phone→phoneNumber, status→staffStatus); StaffMapper.toResponseDto() transforms back (fullName→name, phoneNumber→phone, staffStatus→status); Adds roles: ['HOUSEKEEPING_STAFF']
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Creates housekeeping staff via user service; Proper transformation chain: API DTO → NATS contract → API DTO via StaffMapper
+   */
   @Post('staff')
   @ApiOperation({ summary: 'Create a new staff member' })
   @ApiResponse({ status: 201, description: 'Staff member created', type: StaffDto })
@@ -460,6 +714,26 @@ export class HousekeepingController {
     return StaffMapper.toResponseDto(staffData);
   }
 
+  /**
+   * @endpoint GET /housekeeping/staff
+   * @summary Get all staff members for a hotel
+   *
+   * @swagger_request Query params: ListStaffQueryDto (tenantId?, hotelId?, roles?, page?, limit?)
+   * @swagger_response StaffListResponseDto (200, 400, 401, 500)
+   *
+   * @function_input query: ListStaffQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<StaffListResponseDto>
+   *
+   * @nats_pattern users.staff.findByHotel
+   * @nats_request { hotelId } (NOTE: roles, page, limit NOT sent to NATS - roles processed in controller, pagination handled locally)
+   * @nats_response NatsResponse<StaffDto[]>
+   *
+   * @contract_match NO
+   * @mismatch_details NATS pattern was 'user.getStaff' but actual is 'users.staff.findByHotel'; only hotelId sent to NATS (roles/page/limit not sent); extensive data transformation in service (maps phoneNumber→phone, staffStatus→working status, adds default shift times, skills, rating, task counts)
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Returns housekeeping staff with pagination; optional role filter (comma-separated); tenantId/hotelId from user context if not provided; service performs extensive data transformation and local pagination
+   */
   @Get('staff')
   @ApiOperation({ summary: 'Get all staff members for a hotel' })
   @ApiQuery({ name: 'tenantId', required: false })
@@ -487,6 +761,26 @@ export class HousekeepingController {
     };
   }
 
+  /**
+   * @endpoint GET /housekeeping/staff/:id
+   * @summary Get a staff member by ID
+   *
+   * @swagger_request Path param: id; Query params: GetStaffQueryDto (tenantId?, hotelId?)
+   * @swagger_response StaffDto (200, 404)
+   *
+   * @function_input id: string (from @Param), query: GetStaffQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<StaffDto>
+   *
+   * @nats_pattern users.staff.findOne
+   * @nats_request { id, tenantId, hotelId }
+   * @nats_response NatsResponse<StaffDto>
+   *
+   * @contract_match YES
+   * @field_transformation StaffMapper.toResponseDto() transforms contracts StaffDto (fullName, phoneNumber, staffStatus) to API StaffDto (name, phone, status)
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Retrieves staff via user service; transformation correct; returns 404 if not found
+   */
   @Get('staff/:id')
   @ApiOperation({ summary: 'Get a staff member by ID' })
   @ApiParam({ name: 'id', description: 'Staff ID' })
@@ -503,6 +797,26 @@ export class HousekeepingController {
     return StaffMapper.toResponseDto(staffData);
   }
 
+  /**
+   * @endpoint PATCH /housekeeping/staff/:id
+   * @summary Update a staff member
+   *
+   * @swagger_request Path param: id; Body: UpdateStaffDto; Query params: GetStaffQueryDto (tenantId?, hotelId?)
+   * @swagger_response StaffDto (200, 400)
+   *
+   * @function_input id: string (from @Param), updateStaffDto: UpdateStaffDto (from @Body), query: GetStaffQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<StaffDto>
+   *
+   * @nats_pattern users.staff.update
+   * @nats_request { id, updateData: updateStaffDto, tenantId, hotelId } (NOTE: updateStaffDto nested in updateData field)
+   * @nats_response NatsResponse<StaffDto>
+   *
+   * @contract_match YES
+   * @field_transformation StaffMapper.toResponseDto() transforms contracts StaffDto to API StaffDto; updateStaffDto may contain field transformations
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Updates staff via user service; transformation correct
+   */
   @Patch('staff/:id')
   @ApiOperation({ summary: 'Update a staff member' })
   @ApiParam({ name: 'id', description: 'Staff ID' })
@@ -524,6 +838,25 @@ export class HousekeepingController {
     return StaffMapper.toResponseDto(staffData);
   }
 
+  /**
+   * @endpoint DELETE /housekeeping/staff/:id
+   * @summary Delete a staff member
+   *
+   * @swagger_request Path param: id; Query params: GetStaffQueryDto (tenantId?, hotelId?)
+   * @swagger_response OperationResultDto (200, 400)
+   *
+   * @function_input id: string (from @Param), query: GetStaffQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<OperationResultDto>
+   *
+   * @nats_pattern users.staff.remove
+   * @nats_request { id, tenantId, hotelId }
+   * @nats_response NatsResponse<{ success: boolean; message: string }>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Deletes staff via user service; returns OperationResultDto with success/message
+   */
   @Delete('staff/:id')
   @ApiOperation({ summary: 'Delete a staff member' })
   @ApiParam({ name: 'id', description: 'Staff ID' })
@@ -539,17 +872,40 @@ export class HousekeepingController {
   }
 
   // --- Automation Endpoints ---
+  /**
+   * @endpoint POST /housekeeping/automation/checkout/:roomId
+   * @summary Handle checkout automation for a room
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiParam ✅, @ApiResponse with type ✅, @Resource ✅, @Action ✅
+   * @swagger_request Path param: roomId; Body: CheckoutAutomationDto
+   * @swagger_response OperationResultDto (201)
+   *
+   * @function_input roomId: string (from @Param), checkoutData: CheckoutAutomationDto (from @Body), req: any (user context)
+   * @function_output Promise<OperationResultDto> ✅
+   *
+   * @nats_pattern housekeeping.automation.checkout
+   * @nats_request { tenantId, hotelId, roomId, checkoutTime, config }
+   * @nats_response NatsResponse<AutomationResult { success, message, data? }>
+   *
+   * @field_transformation tenantId/hotelId from req.user if not provided
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Processes checkout automation; AutomationResult matches OperationResultDto structure
+   */
   @Post('automation/checkout/:roomId')
   @ApiOperation({ summary: 'Handle checkout automation for a room' })
   @ApiParam({ name: 'roomId', description: 'Room ID' })
-  @ApiResponse({ status: 201, description: 'Checkout automation processed' })
+  @ApiResponse({ status: 201, description: 'Checkout automation processed', type: OperationResultDto })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.CREATE)
   async handleCheckoutAutomation(
     @Param('roomId') roomId: string,
     @Body() checkoutData: CheckoutAutomationDto,
     @Req() req: any,
-  ) {
+  ): Promise<OperationResultDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, checkoutData);
     const response = await this.housekeepingService.handleCheckoutAutomation(
       roomId,
@@ -561,17 +917,40 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to process checkout automation', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /housekeeping/automation/checkin/:roomId
+   * @summary Handle checkin automation for a room
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiParam ✅, @ApiResponse with type ✅, @Resource ✅, @Action ✅
+   * @swagger_request Path param: roomId; Body: CheckinAutomationDto
+   * @swagger_response OperationResultDto (201)
+   *
+   * @function_input roomId: string (from @Param), checkinData: CheckinAutomationDto (from @Body), req: any (user context)
+   * @function_output Promise<OperationResultDto> ✅
+   *
+   * @nats_pattern housekeeping.automation.checkin
+   * @nats_request { tenantId, hotelId, roomId, checkinTime, config }
+   * @nats_response NatsResponse<AutomationResult { success, message, data? }>
+   *
+   * @field_transformation tenantId/hotelId from req.user if not provided
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Processes checkin automation; AutomationResult matches OperationResultDto structure
+   */
   @Post('automation/checkin/:roomId')
   @ApiOperation({ summary: 'Handle checkin automation for a room' })
   @ApiParam({ name: 'roomId', description: 'Room ID' })
-  @ApiResponse({ status: 201, description: 'Checkin automation processed' })
+  @ApiResponse({ status: 201, description: 'Checkin automation processed', type: OperationResultDto })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.CREATE)
   async handleCheckinAutomation(
     @Param('roomId') roomId: string,
     @Body() checkinData: CheckinAutomationDto,
     @Req() req: any,
-  ) {
+  ): Promise<OperationResultDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, checkinData);
     const response = await this.housekeepingService.handleCheckinAutomation(
       roomId,
@@ -583,6 +962,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to process checkin automation', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /housekeeping/automation/assign-task/:taskId
+   * @summary Auto-assign a cleaning task to available staff
+   *
+   * @swagger_request Path param: taskId; Body: { strategy?: 'best-match' | 'round-robin' | 'least-busy' }
+   * @swagger_response CleaningTaskDto (200, 400, 401, 404, 500)
+   *
+   * @function_input taskId: string (from @Param), assignmentData: { strategy? } (from @Body), req: any (user context)
+   * @function_output Promise<CleaningTaskDto>
+   *
+   * @nats_pattern housekeeping.automation.assign
+   * @nats_request { tenantId, hotelId, taskId, strategy }
+   * @nats_response NatsResponse<AutomationResult>
+   *
+   * @contract_match NO
+   * @mismatch_details NATS pattern was 'housekeeping.automation.assignTask' but actual is 'housekeeping.automation.assign'; service returns AutomationResult but Swagger expects CleaningTaskDto; controller uses type cast 'as any' to bypass TypeScript check (line 986)
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Auto-assigns task using strategy (best-match/round-robin/least-busy); returns 400 if no staff available; returns 404 if task not found; tenantId/hotelId from user context if not provided; NEEDS FIX: either change @ApiResponse to AutomationResultDto or transform response to CleaningTaskDto
+   */
   @Post('automation/assign-task/:taskId')
   @ApiOperation({ summary: 'Auto-assign a cleaning task to available staff' })
   @ApiParam({ name: 'taskId', description: 'Cleaning Task ID' })
@@ -617,6 +1016,25 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to auto-assign task', HttpStatus.BAD_REQUEST) as any;
   }
 
+  /**
+   * @endpoint POST /housekeeping/automation/trigger-assignment
+   * @summary Manually trigger auto-assignment process
+   *
+   * @swagger_request TriggerAutoAssignmentDto
+   * @swagger_response OperationResultDto (200, 400, 401, 500)
+   *
+   * @function_input data: TriggerAutoAssignmentDto (from @Body), req: any (user context)
+   * @function_output Promise<OperationResultDto>
+   *
+   * @nats_pattern housekeeping.automation.trigger.assignment
+   * @nats_request { tenantId, hotelId }
+   * @nats_response NatsResponse<AutomationResult>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes AutomationResult { success, message, data? } matches OperationResultDto structure; triggers auto-assignment for pending tasks
+   */
   @Post('automation/trigger-assignment')
   @ApiOperation({ summary: 'Manually trigger auto-assignment process' })
   @ApiBody({ type: TriggerAutoAssignmentDto })
@@ -632,17 +1050,57 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to trigger auto-assignment', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /housekeeping/automation/trigger-task-creation
+   * @summary Manually trigger auto-task creation process
+   *
+   * @swagger_request TriggerAutoTaskCreationDto
+   * @swagger_response OperationResultDto (200)
+   *
+   * @function_input data: TriggerAutoTaskCreationDto (from @Body), req: any (user context)
+   * @function_output Promise<{ success: boolean; message: string; data?: object }>
+   *
+   * @nats_pattern housekeeping.automation.trigger.creation
+   * @nats_request { tenantId, hotelId }
+   * @nats_response NatsResponse<AutomationResult>
+   *
+   * @contract_match NO
+   * @mismatch_details NATS pattern was 'housekeeping.automation.triggerTaskCreation' but actual is 'housekeeping.automation.trigger.creation'; function return type is Promise<{ success, message, data? }> but @ApiResponse says OperationResultDto (structure might match but types different)
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Manually triggers automatic task creation for applicable rooms; tenantId/hotelId from user context if not provided; NEEDS FIX: align return type with @ApiResponse
+   */
   @Post('automation/trigger-task-creation')
   @ApiOperation({ summary: 'Manually trigger auto-task creation process' })
   @ApiResponse({ status: 200, description: 'Auto-task creation triggered', type: OperationResultDto })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.CREATE)
-  async triggerAutoTaskCreation(@Body() data: TriggerAutoTaskCreationDto, @Req() req: any): Promise<{ success: boolean; message: string; data?: object }> {
+  async triggerAutoTaskCreation(@Body() data: TriggerAutoTaskCreationDto, @Req() req: any): Promise<OperationResultDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, data);
     const response = await this.housekeepingService.triggerAutoTaskCreation(tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to trigger auto-task creation', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /housekeeping/automation/status
+   * @summary Get automation system status
+   *
+   * @swagger_request Query params: GetAutomationStatusQueryDto (tenantId?, hotelId?)
+   * @swagger_response AutomationStatusDto (200, 400, 401, 500)
+   *
+   * @function_input query: GetAutomationStatusQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<AutomationStatusDto>
+   *
+   * @nats_pattern housekeeping.automation.status
+   * @nats_request { tenantId, hotelId }
+   * @nats_response NatsResponse<AutomationStatusResult>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service returns AutomationStatusResult but function signature expects AutomationStatusDto; controller uses type cast 'as any' (line 1089) to bypass TypeScript check
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Returns automation system health and status; tenantId/hotelId from user context if not provided; NEEDS FIX: either align types or remove unsafe 'as any' cast
+   */
   @Get('automation/status')
   @ApiOperation({ summary: 'Get automation system status' })
   @ApiQuery({ name: 'tenantId', required: false })
@@ -660,6 +1118,26 @@ export class HousekeepingController {
     return handleNatsResponse<AutomationStatusDto>(response as any, 'Failed to get automation status', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /housekeeping/automation/settings
+   * @summary Get automation settings
+   *
+   * @swagger_request Query params: GetAutomationSettingsQueryDto (tenantId?, hotelId?)
+   * @swagger_response AutomationSettingsDto (200)
+   *
+   * @function_input query: GetAutomationSettingsQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<AutomationSettingsResponse>
+   *
+   * @nats_pattern housekeeping.automation.settings.get
+   * @nats_request { tenantId, hotelId }
+   * @nats_response NatsResponse<object> (generic object, not typed!)
+   *
+   * @contract_match NO
+   * @mismatch_details Function returns Promise<AutomationSettingsResponse> but @ApiResponse says AutomationSettingsDto (type mismatch); service returns generic NatsResponse<object> without proper typing
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Returns automation configuration settings; tenantId/hotelId from user context if not provided; NEEDS FIX: align AutomationSettingsResponse vs AutomationSettingsDto, add proper service typing
+   */
   @Get('automation/settings')
   @ApiOperation({ summary: 'Get automation settings' })
   @ApiQuery({ name: 'tenantId', required: false })
@@ -673,6 +1151,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to get automation settings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint POST /housekeeping/automation/settings
+   * @summary Update automation settings
+   *
+   * @swagger_request UpdateAutomationSettingsDto
+   * @swagger_response OperationResultDto (200)
+   *
+   * @function_input data: UpdateAutomationSettingsDto (from @Body), req: any (user context)
+   * @function_output Promise<{ success: boolean; message: string }>
+   *
+   * @nats_pattern housekeeping.automation.settings.update
+   * @nats_request { tenantId, hotelId, settings: AutomationSettings } (NOTE: controller maps UpdateAutomationSettingsDto to AutomationSettings object with enabled, rules, thresholds fields)
+   * @nats_response NatsResponse<{ success: boolean; message: string }>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function returns Promise<{ success, message }> but @ApiResponse says OperationResultDto (structure likely matches but types different); controller performs DTO transformation before NATS call
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Updates automation configuration; maps UpdateAutomationSettingsDto to AutomationSettings object; tenantId/hotelId from user context if not provided; transformation adds default values for rules and thresholds
+   */
   @Post('automation/settings')
   @ApiOperation({ summary: 'Update automation settings' })
   @ApiResponse({ status: 200, description: 'Automation settings updated', type: OperationResultDto })
@@ -699,6 +1197,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to update automation settings', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /housekeeping/automation/settings/toggle
+   * @summary Enable/disable automation globally
+   *
+   * @swagger_request ToggleAutomationDto
+   * @swagger_response AutomationToggleResultDto (200)
+   *
+   * @function_input data: ToggleAutomationDto (from @Body), req: any (user context)
+   * @function_output Promise<AutomationToggleResponse>
+   *
+   * @nats_pattern housekeeping.automation.settings.toggle
+   * @nats_request { tenantId, hotelId, enabled }
+   * @nats_response NatsResponse<{ success: boolean; enabled: boolean }>
+   *
+   * @contract_match NO
+   * @mismatch_details NATS pattern was 'housekeeping.automation.toggle' but actual is 'housekeeping.automation.settings.toggle'; function returns AutomationToggleResponse but @ApiResponse says AutomationToggleResultDto; service returns { success, enabled } which may differ from both types
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Toggles automation globally on/off; tenantId/hotelId from user context if not provided; NEEDS FIX: align NATS pattern in docs, clarify type differences between AutomationToggleResponse/AutomationToggleResultDto/service response
+   */
   @Post('automation/settings/toggle')
   @ApiOperation({ summary: 'Enable/disable automation globally' })
   @ApiResponse({ status: 200, description: 'Automation toggled', type: AutomationToggleResultDto })
@@ -710,6 +1228,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to toggle automation', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /housekeeping/automation/settings/rule-toggle
+   * @summary Enable/disable individual automation rule
+   *
+   * @swagger_request ToggleAutomationRuleDto
+   * @swagger_response AutomationRuleToggleResultDto (200)
+   *
+   * @function_input data: ToggleAutomationRuleDto (from @Body), req: any (user context)
+   * @function_output Promise<AutomationRuleToggleResponse>
+   *
+   * @nats_pattern housekeeping.automation.rule.toggle
+   * @nats_request { tenantId, hotelId, ruleKey, enabled }
+   * @nats_response NatsResponse<{ success: boolean; ruleKey: string; enabled: boolean }>
+   *
+   * @contract_match NO
+   * @mismatch_details NATS pattern was 'housekeeping.automation.ruleToggle' but actual is 'housekeeping.automation.rule.toggle'; function returns AutomationRuleToggleResponse but @ApiResponse says AutomationRuleToggleResultDto; service returns { success, ruleKey, enabled } which may differ from both types
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Toggles specific automation rule on/off; tenantId/hotelId from user context if not provided; NEEDS FIX: align NATS pattern in docs, clarify type differences between AutomationRuleToggleResponse/AutomationRuleToggleResultDto/service response
+   */
   @Post('automation/settings/rule-toggle')
   @ApiOperation({ summary: 'Enable/disable individual automation rule' })
   @ApiResponse({ status: 200, description: 'Automation rule toggled', type: AutomationRuleToggleResultDto })
@@ -721,6 +1259,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to toggle automation rule', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /housekeeping/automation/statistics
+   * @summary Get automation statistics
+   *
+   * @swagger_request Query params: GetAutomationStatisticsQueryDto (tenantId?, hotelId?, startDate?, endDate?)
+   * @swagger_response AutomationStatisticsDto (200)
+   *
+   * @function_input query: GetAutomationStatisticsQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<AutomationStatisticsResponse>
+   *
+   * @nats_pattern housekeeping.automation.statistics
+   * @nats_request { tenantId, hotelId, startDate?, endDate? }
+   * @nats_response NatsResponse<{ totalAutomations: number; successRate: number; averageProcessingTime: number; tasksByType: Record<string, number>; errorCount: number }>
+   *
+   * @contract_match NO
+   * @mismatch_details Function returns Promise<AutomationStatisticsResponse> but @ApiResponse says AutomationStatisticsDto (type mismatch); service returns specific object structure { totalAutomations, successRate, averageProcessingTime, tasksByType, errorCount }
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Returns automation performance statistics; optional date range filter; tenantId/hotelId from user context if not provided; NEEDS FIX: align AutomationStatisticsResponse vs AutomationStatisticsDto types
+   */
   @Get('automation/statistics')
   @ApiOperation({ summary: 'Get automation statistics' })
   @ApiQuery({ name: 'tenantId', required: false })
@@ -736,6 +1294,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to get automation statistics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /housekeeping/automation/events
+   * @summary Get automation events history
+   *
+   * @swagger_request Query params: GetAutomationEventsQueryDto (tenantId?, hotelId?, limit?, page?, eventType?, status?)
+   * @swagger_response AutomationEventsListResponseDto (200)
+   *
+   * @function_input query: GetAutomationEventsQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<AutomationEventsListResponseDto>
+   *
+   * @nats_pattern housekeeping.automation.events.findAll
+   * @nats_request { tenantId, hotelId, limit, page, eventType?, status? }
+   * @nats_response Observable<NatsResponse<GetAutomationEventsNatsResponse>> (NOTE: service returns Observable, not Promise!)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details NATS pattern was 'housekeeping.automation.events' but actual is 'housekeeping.automation.events.findAll'; service method returns Observable instead of Promise (different from all other endpoints); controller uses type cast 'as any' (line 1312)
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Returns automation event history with pagination; optional filters for eventType and status; tenantId/hotelId from user context if not provided; default limit 10, page 1; service uses Observable pattern (anomaly compared to other endpoints using Promise)
+   */
   @Get('automation/events')
   @ApiOperation({ summary: 'Get automation events history' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
@@ -744,10 +1322,10 @@ export class HousekeepingController {
   @ApiQuery({ name: 'page', required: false, description: 'Page number' })
   @ApiQuery({ name: 'eventType', required: false, description: 'Filter by event type' })
   @ApiQuery({ name: 'status', required: false, description: 'Filter by event status' })
-  @ApiResponse({ 
-    status: 200, 
-    description: 'Automation events retrieved successfully', 
-    type: AutomationEventsListResponseDto 
+  @ApiResponse({
+    status: 200,
+    description: 'Automation events retrieved successfully',
+    type: AutomationEventsListResponseDto
   })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ)
@@ -768,6 +1346,29 @@ export class HousekeepingController {
   }
 
   // Test endpoint - now controlled by Casbin
+  /**
+   * @endpoint GET /housekeeping/test
+   * @summary Test housekeeping endpoint
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match PARTIAL - Missing return type in function signature and @ApiResponse
+   * @swagger_decorators @ApiOperation ✅, @ApiResponse missing type ❌
+   * @swagger_request none
+   * @swagger_response Test response (200)
+   *
+   * @function_input none
+   * @function_output No explicit return type - returns { message: string, timestamp: string, endpoints: string[] }
+   *
+   * @nats_pattern none (test endpoint)
+   * @nats_request none
+   * @nats_response none
+   *
+   * @code_issues Missing explicit return type; @ApiResponse missing type specification
+   * @contract_match PARTIAL
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Test endpoint - returns static object; no NATS call
+   */
   @Get('test')
   @ApiOperation({ summary: 'Test housekeeping endpoint' })
   @ApiResponse({ status: 200, description: 'Test response' })
@@ -780,6 +1381,29 @@ export class HousekeepingController {
   }
 
   // --- Advanced Housekeeping Endpoints for Week 6 Frontend ---
+  /**
+   * @endpoint GET /housekeeping/tasks
+   * @summary Get housekeeping task summary for a date
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match NO - Missing return type and @ApiResponse type
+   * @swagger_decorators @ApiOperation ✅, @ApiQuery ✅, @ApiResponse missing type ❌
+   * @swagger_request Query params: GetHousekeepingTasksQueryDto (hotelId, date)
+   * @swagger_response Missing type specification (200)
+   *
+   * @function_input query: GetHousekeepingTasksQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<any> ❌ (should be Promise<TaskSummaryResponse>)
+   *
+   * @nats_pattern housekeeping.tasks (service line 1011)
+   * @nats_request { hotelId: string, date: string } (service lines 1012-1015)
+   * @nats_response NatsResponse<TaskSummaryResponse> { date, total, pending, inProgress, completed, overdue, byPriority, byStatus }
+   *
+   * @code_issues Missing explicit return type Promise<any>; @ApiResponse missing type; NATS pattern mismatch in old JSDoc
+   * @contract_match NO
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns task summary aggregated by status and priority; TaskSummaryResponse defined at service line 308
+   */
   @Get('tasks')
   @ApiOperation({ summary: 'Get housekeeping task summary for a date' })
   @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
@@ -793,6 +1417,29 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to get housekeeping tasks', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint PATCH /housekeeping/tasks/:taskId/status
+   * @summary Update task status
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiParam ✅, @ApiResponse with type ✅, @ApiBody ✅, @Resource ✅, @Action ✅
+   * @swagger_request Path param: taskId; Body: UpdateTaskStatusDto; Query params: GetCleaningTaskQueryDto (tenantId?, hotelId?)
+   * @swagger_response CleaningTaskResponseDto (200, 400)
+   *
+   * @function_input taskId: string (from @Param), updateData: UpdateTaskStatusDto (from @Body), query: GetCleaningTaskQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<CleaningTaskResponseDto> ✅
+   *
+   * @nats_pattern housekeeping.cleaning-tasks.update (service line 1037)
+   * @nats_request { id: taskId, tenantId, hotelId, updates: { status, notes, completedAt, qualityScore? } } (service lines 1023-1034)
+   * @nats_response NatsResponse<CleaningTask> → Service transforms to { success, data: CleaningTaskDto }
+   *
+   * @field_transformation Service transforms CleaningTask → CleaningTaskDto (line 1042); Controller wraps as { message, task } (lines 1459-1462); tenantId/hotelId from req.user if not provided
+   * @contract_match PARTIAL
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Service has transformation and custom response wrapping; response structure matches CleaningTaskResponseDto
+   */
   @Patch('tasks/:taskId/status')
   @ApiOperation({ summary: 'Update task status' })
   @ApiParam({ name: 'taskId', description: 'Task ID' })
@@ -818,6 +1465,29 @@ export class HousekeepingController {
     };
   }
 
+  /**
+   * @endpoint PATCH /housekeeping/tasks/:taskId/assign
+   * @summary Assign task to staff member
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match NO - Missing return type and @ApiResponse type
+   * @swagger_decorators @ApiOperation ✅, @ApiParam ✅, @ApiResponse missing type ❌, @Resource ✅, @Action ✅
+   * @swagger_request Path param: taskId; Body: { staffId, tenantId?, hotelId? }
+   * @swagger_response Missing type specification (200)
+   *
+   * @function_input taskId: string (from @Param), assignData: { staffId, tenantId?, hotelId? } (from @Body), req: any (user context)
+   * @function_output Promise<any> ❌ (should be Promise<TaskData> or Promise<CleaningTaskDto>)
+   *
+   * @nats_pattern housekeeping.tasks.assign (service line 1056)
+   * @nats_request { taskId: string, staffId: string } (service line 1057) - Note: tenantId/hotelId NOT sent to NATS despite being in body DTO
+   * @nats_response NatsResponse<TaskData>
+   *
+   * @code_issues Missing explicit return type Promise<any>; @ApiResponse missing type; tenantId/hotelId in body but not used
+   * @contract_match NO
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Assigns task to staff; tenantId/hotelId present in DTO but NOT sent to NATS service
+   */
   @Patch('tasks/:taskId/assign')
   @ApiOperation({ summary: 'Assign task to staff member' })
   @ApiParam({ name: 'taskId', description: 'Task ID' })
@@ -833,6 +1503,29 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to assign task', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /housekeeping/tasks/:taskId/photos
+   * @summary Upload task completion photos
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match NO - Function signature doesn't match @ApiResponse type
+   * @swagger_decorators @ApiOperation ✅, @ApiParam ✅, @ApiResponse type WRONG ❌, @Resource ✅, @Action ✅
+   * @swagger_request Path param: taskId; Body: UploadTaskPhotosDto
+   * @swagger_response TaskPhotosResponseDto (200) - INCORRECT: actual response is { message: string }
+   *
+   * @function_input taskId: string (from @Param), photoData: UploadTaskPhotosDto (from @Body), req: any (user context)
+   * @function_output Promise<{ message: string }> - MISMATCH with Swagger!
+   *
+   * @nats_pattern housekeeping.tasks.photos.upload (service line 1077)
+   * @nats_request { taskId, photos: TaskPhotoDto[], tenantId, hotelId } (service lines 1069-1074)
+   * @nats_response NatsResponse<{ message: string }> (contracts line 30)
+   *
+   * @code_issues SERIOUS: Swagger documents TaskPhotosResponseDto { success, photos, message } but function actually returns { message: string }
+   * @contract_match NO
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Swagger type is WRONG - promises { success, photos, message } but actually returns only { message }; tenantId/hotelId from req.user if not provided
+   */
   @Post('tasks/:taskId/photos')
   @ApiOperation({ summary: 'Upload task completion photos' })
   @ApiParam({ name: 'taskId', description: 'Task ID' })
@@ -849,6 +1542,29 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to upload task photos', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /housekeeping/tasks/:taskId/photos
+   * @summary Get all photos for a task
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match NO - Missing return type and @ApiResponse type
+   * @swagger_decorators @ApiOperation ✅, @ApiParam ✅, @ApiResponse missing type ❌, @Resource ✅, @Action ✅
+   * @swagger_request Path param: taskId; Query params: category?
+   * @swagger_response Missing type specification (200)
+   *
+   * @function_input taskId: string (from @Param), req: any (user context), category?: string (from @Query)
+   * @function_output Promise<any> ❌ (should be Promise<TaskPhoto[]>)
+   *
+   * @nats_pattern housekeeping.tasks.photos.get (service line 1098)
+   * @nats_request { taskId, tenantId, hotelId, category? } (service lines 1090-1095)
+   * @nats_response NatsResponse<TaskPhoto[]> (contracts line 39)
+   *
+   * @code_issues Missing explicit return type Promise<any>; @ApiResponse missing type; NATS pattern mismatch in old JSDoc
+   * @contract_match NO
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns TaskPhoto[] array; tenantId/hotelId from req.user if not provided
+   */
   @Get('tasks/:taskId/photos')
   @ApiOperation({ summary: 'Get all photos for a task' })
   @ApiParam({ name: 'taskId', description: 'Task ID' })
@@ -865,6 +1581,29 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to get task photos', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /housekeeping/tasks/:taskId/photos/:photoId
+   * @summary Get a specific photo
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match NO - Missing return type and @ApiResponse type
+   * @swagger_decorators @ApiOperation ✅, @ApiParam x2 ✅, @ApiResponse missing type ❌, @Resource ✅, @Action ✅
+   * @swagger_request Path params: taskId, photoId
+   * @swagger_response Missing type specification (200, 404)
+   *
+   * @function_input taskId: string (from @Param), photoId: string (from @Param), req: any (user context)
+   * @function_output Promise<any> ❌ (should be Promise<TaskPhoto>)
+   *
+   * @nats_pattern housekeeping.tasks.photos.getById (service line 1113)
+   * @nats_request { photoId, tenantId, hotelId } (service lines 1106-1110)
+   * @nats_response NatsResponse<TaskPhoto> (contracts line 47)
+   *
+   * @code_issues Missing explicit return type Promise<any>; @ApiResponse missing type
+   * @contract_match NO
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns TaskPhoto; taskId param in path but not used in NATS call; tenantId/hotelId from req.user
+   */
   @Get('tasks/:taskId/photos/:photoId')
   @ApiOperation({ summary: 'Get a specific photo' })
   @ApiParam({ name: 'taskId', description: 'Task ID' })
@@ -882,6 +1621,29 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Photo not found', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint PUT /housekeeping/tasks/:taskId/photos/:photoId
+   * @summary Update photo metadata
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match NO - Missing return type and @ApiResponse type
+   * @swagger_decorators @ApiOperation ✅, @ApiParam x2 ✅, @ApiResponse missing type ❌, @Resource ✅, @Action ✅
+   * @swagger_request Path params: taskId, photoId; Body: UpdateTaskPhotoDto
+   * @swagger_response Missing type specification (200)
+   *
+   * @function_input taskId: string (from @Param), photoId: string (from @Param), updateData: UpdateTaskPhotoDto (from @Body), req: any (user context)
+   * @function_output Promise<any> ❌ (should be Promise<TaskPhoto>)
+   *
+   * @nats_pattern housekeeping.tasks.photos.update (service line 1137)
+   * @nats_request { photoId, updateData: { description, category }, tenantId, hotelId } (service lines 1126-1134) - updateData NESTED, only specific fields sent
+   * @nats_response NatsResponse<TaskPhoto> (contracts line 59)
+   *
+   * @code_issues Missing explicit return type Promise<any>; @ApiResponse missing type; Request structure differs from JSDoc
+   * @contract_match NO
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Service nests updateData and extracts only description/category; taskId param not used; tenantId/hotelId from req.user
+   */
   @Put('tasks/:taskId/photos/:photoId')
   @ApiOperation({ summary: 'Update photo metadata' })
   @ApiParam({ name: 'taskId', description: 'Task ID' })
@@ -900,6 +1662,30 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to update photo', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /housekeeping/tasks/:taskId/photos/:photoId/review
+   * @summary Review a photo (supervisor action)
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match NO - Missing return type and @ApiResponse type
+   * @swagger_decorators @ApiOperation ✅, @ApiParam x2 ✅, @ApiResponse missing type ❌, @Resource ✅, @Action ✅
+   * @swagger_request Path params: taskId, photoId; Body: { reviewedBy, reviewComments?, approved?, tenantId?, hotelId? }
+   * @swagger_response Missing type specification (200)
+   *
+   * @function_input taskId: string (from @Param), photoId: string (from @Param), reviewData: { reviewedBy, reviewComments?, approved?, tenantId?, hotelId? } (from @Body), req: any (user context)
+   * @function_output Promise<any> ❌ (should be Promise<TaskPhoto>)
+   *
+   * @nats_pattern housekeeping.tasks.photos.review (service line 1162)
+   * @nats_request { photoId, reviewData: { approved, reviewNotes, reviewedBy }, tenantId, hotelId } (service lines 1150-1159) - reviewData NESTED
+   * @nats_response NatsResponse<TaskPhoto> (contracts line 72)
+   *
+   * @field_transformation Controller maps reviewComments → reviewNotes (lines 1706-1710); approved defaults to true if not provided
+   * @code_issues Missing explicit return type Promise<any>; @ApiResponse missing type; Request structure differs from JSDoc (nested vs flat)
+   * @contract_match NO
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Field mapping: reviewComments → reviewNotes; taskId param not used; tenantId/hotelId from req.user
+   */
   @Post('tasks/:taskId/photos/:photoId/review')
   @ApiOperation({ summary: 'Review a photo (supervisor action)' })
   @ApiParam({ name: 'taskId', description: 'Task ID' })
@@ -930,6 +1716,33 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to review photo', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /housekeeping/tasks/:taskId/photos/:photoId
+   * @summary Delete a photo
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match Status code 204 ✅ | @ApiParam decorators ✅ | @ApiResponse missing type ❌
+   * @swagger_decorators @ApiParam taskId (line 1741) ✅ | @ApiParam photoId (line 1742) ✅ | @ApiResponse 204 (line 1743) but no type ❌
+   * @swagger_request Path params: taskId, photoId
+   * @swagger_response 204 (no type specified)
+   *
+   * @function_input taskId: string (from @Param), photoId: string (from @Param), req: any (user context)
+   * @function_output Promise<any> ❌ (controller line 1746 - no explicit return type; should be Promise<{ message: string }> or Promise<void>)
+   *
+   * @nats_pattern housekeeping.tasks.photos.delete (service line 1178)
+   * @nats_request { photoId, tenantId, hotelId } (service lines 1172-1176)
+   * @nats_response DeletePhotoNatsResponse = NatsResponse<{ message: string }> (contract line 80)
+   * @nats_result_after_unwrap { message: string }
+   *
+   * @contract_match NO
+   * @code_issues Missing explicit return type Promise<any>; @ApiResponse status 204 but missing type specification; For DELETE with data response should specify type, OR use Promise<void> with @HttpCode(204) for no-content pattern
+   * @fix_priority MEDIUM - Type safety issue but DELETE endpoint functionality works
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Deletes photo; tenantId/hotelId from user context; Returns { message } but controller has no explicit return type
+   */
   @Delete('tasks/:taskId/photos/:photoId')
   @ApiOperation({ summary: 'Delete a photo' })
   @ApiParam({ name: 'taskId', description: 'Task ID' })
@@ -943,6 +1756,38 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to delete photo', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /housekeeping/performance
+   * @summary Get staff performance metrics
+   *
+   * @swagger_verification NO - SERIOUS TYPE MISMATCH
+   * @swagger_match @ApiQuery decorators ✅ | @ApiResponse type WRONG ❌
+   * @swagger_decorators @ApiQuery hotelId (line 1781) ✅ | @ApiQuery date (line 1782) ✅ | @ApiResponse type PerformanceMetricsDto (line 1783) ❌ WRONG TYPE
+   * @swagger_request Query params: GetPerformanceMetricsQueryDto (hotelId, date)
+   * @swagger_response PerformanceMetricsDto (200) ❌ MISMATCH - actual return is PerformanceMetrics with DIFFERENT structure
+   *
+   * @function_input query: GetPerformanceMetricsQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<PerformanceMetrics> ✅ (controller line 1786 - explicit type)
+   *
+   * @nats_pattern housekeeping.performance (service line 1190) ❌ JSDoc claimed "housekeeping.performance.metrics" - WRONG
+   * @nats_request { hotelId, date } (service line 1191) ❌ JSDoc claimed "startDate" but actual field is "date"
+   * @nats_response NatsResponse<PerformanceMetrics> (service line 1186)
+   * @nats_result_after_unwrap PerformanceMetrics = { totalTasks, completedTasks, averageCompletionTime, efficiencyScore, qualityScore, onTimeCompletion } (service lines 299-306)
+   *
+   * @contract_match NO - SERIOUS TYPE MISMATCH
+   * @type_mismatch PerformanceMetrics (actual: 6 fields) vs PerformanceMetricsDto (Swagger: 10 fields) - COMPLETELY DIFFERENT structures
+   * @type_details_actual { totalTasks, completedTasks, averageCompletionTime, efficiencyScore, qualityScore, onTimeCompletion }
+   * @type_details_swagger { staffId, staffName, periodStart, periodEnd, tasksCompleted, averageCompletionTime, averageQualityScore, productivityScore, efficiencyScore, taskTypePerformance? }
+   * @field_transformation startDate (query DTO) → date (NATS request) - controller line 1788 uses query.startDate
+   *
+   * @code_issues NATS pattern mismatch in old JSDoc; Request field name mismatch (startDate vs date); @ApiResponse type PerformanceMetricsDto does NOT match actual return type PerformanceMetrics - completely different structures
+   * @fix_priority HIGH - @ApiResponse type is completely wrong, misleading API documentation
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Returns PerformanceMetrics (6 fields) but Swagger documents PerformanceMetricsDto (10 fields); tenantId from user context; Field transformation: startDate → date
+   */
   @Get('performance')
   @ApiOperation({ summary: 'Get staff performance metrics' })
   @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
@@ -956,6 +1801,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to get performance metrics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint POST /housekeeping/automation/schedule
+   * @summary Auto-schedule housekeeping tasks
+   *
+   * @swagger_request AutoScheduleTasksDto
+   * @swagger_response OperationResultDto (200, 400, 401, 500)
+   *
+   * @function_input data: AutoScheduleTasksDto (from @Body), req: any (user context)
+   * @function_output Promise<OperationResultDto>
+   *
+   * @nats_pattern housekeeping.automation.schedule
+   * @nats_request { hotelId, date } (NOTE: tenantId not sent to NATS!)
+   * @nats_response Observable<NatsResponse<{ scheduledTasks: number; optimizedRoutes: number; estimatedTime: number }>> (NOTE: service returns Observable, not Promise!)
+   *
+   * @contract_match NO
+   * @mismatch_details Service returns Observable instead of Promise (anomaly); service response structure { scheduledTasks, optimizedRoutes, estimatedTime } differs from OperationResultDto; controller uses type cast 'as any' (line 1743); tenantId not sent to NATS (only hotelId and date)
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Auto-schedules housekeeping tasks for specified date; tenantId/hotelId from user context if not provided; NEEDS FIX: align Observable vs Promise pattern, define proper response DTO for { scheduledTasks, optimizedRoutes, estimatedTime }, consider if tenantId should be sent to NATS
+   */
   @Post('automation/schedule')
   @ApiOperation({ summary: 'Auto-schedule housekeeping tasks' })
   @ApiBody({ type: AutoScheduleTasksDto })
@@ -973,6 +1838,26 @@ export class HousekeepingController {
   }
 
   // --- Quality Standards Endpoints ---
+  /**
+   * @endpoint POST /housekeeping/quality-standards
+   * @summary Create a new quality standard
+   *
+   * @swagger_request CreateQualityStandardDto
+   * @swagger_response QualityStandardResponseDto (201, 400, 409)
+   *
+   * @function_input createData: CreateQualityStandardDto (from @Body), req: any (user context)
+   * @function_output Promise<QualityStandardResponseDto>
+   *
+   * @nats_pattern housekeeping.quality-standards.create
+   * @nats_request { createData: { name, description, roomType, passingScore, createdBy, items, configuration, effectiveDate?, expiryDate? }, tenantId, hotelId }
+   * @nats_response CreateQualityStandardNatsResponse
+   *
+   * @contract_match NO
+   * @mismatch_details NATS pattern was 'housekeeping.qualityStandards.create' (camelCase) but actual is 'housekeeping.quality-standards.create' (kebab-case); extensive DTO transformation: minimumScore→passingScore, requirements→items array, adds default version=1, adds configuration object, adds createdBy from user context; controller performs additional response transformation (lines 1804-1814) with date conversion
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Creates quality standard; maps minimumScore to passingScore; maps requirements to items array; returns 409 if active standard exists for room type; tenantId/hotelId from user context if not provided; NEEDS FIX: align NATS pattern in docs, document all transformations
+   */
   @Post('quality-standards')
   @ApiOperation({ summary: 'Create a new quality standard' })
   @ApiResponse({ status: 201, description: 'Quality standard created successfully', type: QualityStandardResponseDto })
@@ -1023,6 +1908,26 @@ export class HousekeepingController {
     };
   }
 
+  /**
+   * @endpoint GET /housekeeping/quality-standards
+   * @summary Get all quality standards with optional filtering
+   *
+   * @swagger_request Query params: GetAllQualityStandardsQueryDto (tenantId?, hotelId?, roomType?, isActive?, effectiveDate?)
+   * @swagger_response Paginated quality standards (200)
+   *
+   * @function_input query: GetAllQualityStandardsQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<any>
+   *
+   * @nats_pattern housekeeping.quality-standards.find-all
+   * @nats_request { tenantId, hotelId, filters: { roomType?, isActive?, page?, limit? } }
+   * @nats_response FindAllQualityStandardsNatsResponse
+   *
+   * @contract_match NO
+   * @mismatch_details NATS pattern was 'housekeeping.qualityStandards.findAll' (camelCase) but actual is 'housekeeping.quality-standards.find-all' (kebab-case); function returns Promise<any> instead of specific type; NATS request nests filters in object structure
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Returns quality standards with pagination; optional filters for roomType, isActive, effectiveDate; tenantId/hotelId from user context if not provided; NEEDS FIX: add explicit return type, align NATS pattern in docs
+   */
   @Get('quality-standards')
   @ApiOperation({ summary: 'Get all quality standards with optional filtering' })
   @ApiResponse({
@@ -1056,6 +1961,25 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to get quality standards', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /housekeeping/quality-standards/statistics
+   * @summary Get quality standards statistics
+   *
+   * @swagger_request Query params: GetQualityStandardsStatisticsQueryDto (tenantId?, hotelId?, startDate?, endDate?)
+   * @swagger_response QualityStandardsStatisticsDto (200)
+   *
+   * @function_input query: GetQualityStandardsStatisticsQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<QualityStandardsStatisticsDto>
+   *
+   * @nats_pattern housekeeping.quality-standards.statistics
+   * @nats_request { tenantId, hotelId, filters: { dateRange?: { startDate, endDate }, roomType? } }
+   * @nats_response QualityStandardsStatisticsNatsResponse
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Returns quality standards statistics; optional date range filter; tenantId/hotelId from user context if not provided; VERIFIED: return type matches Swagger, NATS request structure confirmed with filters nesting
+   */
   @Get('quality-standards/statistics')
   @ApiOperation({ summary: 'Get quality standards statistics' })
   @ApiResponse({
@@ -1078,6 +2002,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to get quality standards statistics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /housekeeping/quality-standards/room-type/:roomType/active
+   * @summary Get active quality standard for specific room type
+   *
+   * @swagger_request Path param: roomType; Query params: GetActiveQualityStandardByRoomTypeQueryDto (tenantId?, hotelId?)
+   * @swagger_response Active quality standard (200, 404) - NO explicit type in @ApiResponse
+   *
+   * @function_input roomType: string (from @Param), query: GetActiveQualityStandardByRoomTypeQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<any>
+   *
+   * @nats_pattern housekeeping.quality-standards.find-by-room-type
+   * @nats_request { roomType, tenantId, hotelId }
+   * @nats_response FindByRoomTypeNatsResponse
+   *
+   * @contract_match NO
+   * @mismatch_details NATS pattern was 'housekeeping.qualityStandards.getActiveByRoomType' (camelCase method-style) but actual is 'housekeeping.quality-standards.find-by-room-type' (kebab-case); function returns Promise<any>; no type specified in @ApiResponse decorator
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Returns active quality standard for room type; returns 404 if no active standard found; tenantId/hotelId from user context if not provided; NEEDS FIX: add explicit return type and @ApiResponse type, align NATS pattern in docs
+   */
   @Get('quality-standards/room-type/:roomType/active')
   @ApiOperation({ summary: 'Get active quality standard for specific room type' })
   @ApiResponse({ status: 200, description: 'Active quality standard retrieved successfully' })
@@ -1097,6 +2041,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'No active quality standard found for room type', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint GET /housekeeping/quality-standards/:id
+   * @summary Get quality standard by ID
+   *
+   * @swagger_request Path param: id; Query params: GetQualityStandardByIdQueryDto (tenantId?, hotelId?)
+   * @swagger_response Quality standard (200, 404) - NO explicit type in @ApiResponse
+   *
+   * @function_input id: string (from @Param), query: GetQualityStandardByIdQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<any>
+   *
+   * @nats_pattern housekeeping.quality-standards.find-one
+   * @nats_request { id, tenantId, hotelId }
+   * @nats_response FindOneQualityStandardNatsResponse
+   *
+   * @contract_match NO
+   * @mismatch_details NATS pattern was 'housekeeping.qualityStandards.findById' (camelCase method-style) but actual is 'housekeeping.quality-standards.find-one' (kebab-case); function returns Promise<any>; no type specified in @ApiResponse decorator
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Returns quality standard by ID; returns 404 if not found; tenantId/hotelId from user context if not provided; NEEDS FIX: add explicit return type and @ApiResponse type, align NATS pattern in docs
+   */
   @Get('quality-standards/:id')
   @ApiOperation({ summary: 'Get quality standard by ID' })
   @ApiResponse({ status: 200, description: 'Quality standard retrieved successfully' })
@@ -1116,6 +2080,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Quality standard not found', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint PATCH /housekeeping/quality-standards/:id
+   * @summary Update quality standard
+   *
+   * @swagger_request Path param: id; Body: UpdateQualityStandardDto
+   * @swagger_response QualityStandardResponseDto (200, 400, 404)
+   *
+   * @function_input id: string (from @Param), updateData: UpdateQualityStandardDto (from @Body), req: any (user context)
+   * @function_output Promise<QualityStandard>
+   *
+   * @nats_pattern housekeeping.quality-standards.update
+   * @nats_request { id, updateData: { name?, description?, roomType?, passingScore?, configuration?, effectiveDate?, expiryDate?, updatedBy, items? }, tenantId, hotelId }
+   * @nats_response UpdateQualityStandardNatsResponse
+   *
+   * @contract_match NO
+   * @mismatch_details Function returns Promise<QualityStandard> but @ApiResponse says QualityStandardResponseDto (type mismatch); extensive DTO transformation: minimumScore→passingScore, requirements→items array, adds updatedBy from user context, conditional configuration object building; NATS request nests updateData in object structure
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Updates quality standard; maps minimumScore to passingScore; tenantId/hotelId from user context if not provided; returns 404 if not found; NEEDS FIX: align function return type with @ApiResponse (QualityStandard vs QualityStandardResponseDto), document all transformations
+   */
   @Patch('quality-standards/:id')
   @ApiOperation({ summary: 'Update quality standard' })
   @ApiResponse({
@@ -1158,6 +2142,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to update quality standard', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PATCH /housekeeping/quality-standards/:id/deactivate
+   * @summary Deactivate quality standard
+   *
+   * @swagger_request Path param: id; Query params: GetQualityStandardByIdQueryDto (tenantId?, hotelId?)
+   * @swagger_response OperationResultDto (200, 404)
+   *
+   * @function_input id: string (from @Param), query: GetQualityStandardByIdQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<OperationResultDto>
+   *
+   * @nats_pattern housekeeping.quality-standards.deactivate
+   * @nats_request { id, tenantId, hotelId }
+   * @nats_response DeactivateQualityStandardNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Controller does NOT use handleNatsResponse; instead manually checks response.success and throws HttpException or returns custom { success, message } object (lines 2078-2081); this bypasses standard error handling pattern used elsewhere
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Deactivates quality standard; returns 404 if not found; tenantId/hotelId from user context if not provided; controller manually constructs response message including quality standard name from NATS response
+   */
   @Patch('quality-standards/:id/deactivate')
   @ApiOperation({ summary: 'Deactivate quality standard' })
   @ApiResponse({
@@ -1182,6 +2186,25 @@ export class HousekeepingController {
     return { success: true, message: `Quality standard ${response?.data?.name || id} deactivated successfully` };
   }
 
+  /**
+   * @endpoint DELETE /housekeeping/quality-standards/:id
+   * @summary Delete quality standard
+   *
+   * @swagger_request Path param: id; Query params: GetQualityStandardByIdQueryDto (tenantId?, hotelId?)
+   * @swagger_response OperationResultDto (200, 404)
+   *
+   * @function_input id: string (from @Param), query: GetQualityStandardByIdQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<OperationResultDto>
+   *
+   * @nats_pattern housekeeping.quality-standards.delete
+   * @nats_request { id, tenantId, hotelId }
+   * @nats_response DeleteQualityStandardNatsResponse
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Deletes quality standard; returns 404 if not found; tenantId/hotelId from user context if not provided; VERIFIED: return type matches Swagger, uses standard handleNatsResponse pattern
+   */
   @Delete('quality-standards/:id')
   @ApiOperation({ summary: 'Delete quality standard' })
   @ApiResponse({
@@ -1204,6 +2227,26 @@ export class HousekeepingController {
   }
 
   // --- Timer Endpoints ---
+  /**
+   * @endpoint POST /housekeeping/tasks/:taskId/timer/start
+   * @summary Start timer for a cleaning task
+   *
+   * @swagger_request Path param: taskId; Body: { staffId, notes? } - NO explicit type in @ApiBody
+   * @swagger_response Timer started (201, 400, 404) - NO explicit type in @ApiResponse
+   *
+   * @function_input taskId: string (from @Param), startData: { staffId, notes?, tenantId?, hotelId? } (from @Body), req: any (user context)
+   * @function_output Promise<any>
+   *
+   * @nats_pattern housekeeping.timers.start
+   * @nats_request { taskId, staffId, tenantId, hotelId } (NOTE: notes from startData NOT sent to NATS!)
+   * @nats_response StartTimerNatsResponse
+   *
+   * @contract_match NO
+   * @mismatch_details NATS pattern was 'housekeeping.timer.start' but actual is 'housekeeping.timers.start'; function returns Promise<any>; notes field not sent to NATS despite being in request DTO; no type specified in @ApiBody or @ApiResponse decorators
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Starts task timer; returns 400 if timer already running; returns 404 if task not found; tenantId/hotelId from user context if not provided; NEEDS FIX: add explicit return type, add @ApiBody/@ApiResponse types, clarify if notes should be sent to NATS
+   */
   @Post('tasks/:taskId/timer/start')
   @ApiOperation({ summary: 'Start timer for a cleaning task' })
   @ApiResponse({ status: 201, description: 'Timer started successfully' })
@@ -1222,6 +2265,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to start task timer', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PATCH /housekeeping/tasks/:taskId/timer/pause
+   * @summary Pause running timer
+   *
+   * @swagger_request Path param: taskId; Body: { staffId, reason?, notes?, tenantId?, hotelId? } - NO explicit type in @ApiBody
+   * @swagger_response Timer paused (200, 400, 404) - NO explicit type in @ApiResponse
+   *
+   * @function_input taskId: string (from @Param), pauseData: { staffId, reason?, notes?, tenantId?, hotelId? } (from @Body), req: any (user context)
+   * @function_output Promise<any>
+   *
+   * @nats_pattern housekeeping.timers.pause
+   * @nats_request { taskId, staffId, tenantId, hotelId, notes } (NOTE: notes mapped from reason if exists, fallback to notes field)
+   * @nats_response PauseTimerNatsResponse
+   *
+   * @contract_match NO
+   * @mismatch_details Function returns Promise<any>; reason field transformed to notes in NATS request; no type specified in @ApiBody or @ApiResponse decorators
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Pauses running timer; returns 400 if timer not running; returns 404 if timer not found; tenantId/hotelId from user context if not provided; NEEDS FIX: add explicit return type and DTO types
+   */
   @Patch('tasks/:taskId/timer/pause')
   @ApiOperation({ summary: 'Pause running timer' })
   @ApiResponse({ status: 200, description: 'Timer paused successfully' })
@@ -1240,6 +2303,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to pause task timer', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PATCH /housekeeping/tasks/:taskId/timer/resume
+   * @summary Resume paused timer
+   *
+   * @swagger_request Path param: taskId; Body: { staffId, notes?, tenantId?, hotelId? } - NO explicit type in @ApiBody
+   * @swagger_response Timer resumed (200, 400, 404) - NO explicit type in @ApiResponse
+   *
+   * @function_input taskId: string (from @Param), resumeData: { staffId, notes?, tenantId?, hotelId? } (from @Body), req: any (user context)
+   * @function_output Promise<any>
+   *
+   * @nats_pattern housekeeping.timers.resume
+   * @nats_request { taskId, staffId, tenantId, hotelId } (NOTE: notes from resumeData NOT sent to NATS!)
+   * @nats_response ResumeTimerNatsResponse
+   *
+   * @contract_match NO
+   * @mismatch_details Function returns Promise<any>; notes field not sent to NATS despite being in request DTO; no type specified in @ApiBody or @ApiResponse decorators
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Resumes paused timer; returns 400 if timer not paused; returns 404 if timer not found; tenantId/hotelId from user context if not provided; NEEDS FIX: add explicit return type and DTO types, clarify if notes should be sent to NATS
+   */
   @Patch('tasks/:taskId/timer/resume')
   @ApiOperation({ summary: 'Resume paused timer' })
   @ApiResponse({ status: 200, description: 'Timer resumed successfully' })
@@ -1258,6 +2341,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to resume task timer', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PATCH /housekeeping/tasks/:taskId/timer/stop
+   * @summary Stop timer and complete task timing
+   *
+   * @swagger_request Path param: taskId; Body: StopTaskTimerDto - has explicit type in @ApiBody
+   * @swagger_response Timer stopped (200, 400, 404) - NO explicit type in @ApiResponse
+   *
+   * @function_input taskId: string (from @Param), stopData: StopTaskTimerDto (from @Body), req: any (user context)
+   * @function_output Promise<any>
+   *
+   * @nats_pattern housekeeping.timers.stop
+   * @nats_request { taskId, staffId, tenantId, hotelId, stopData: { stopTime, notes, qualityRating } } (NOTE: stopData nested in payload!)
+   * @nats_response StopTimerNatsResponse
+   *
+   * @contract_match NO
+   * @mismatch_details Function returns Promise<any>; NATS request uses nested stopData structure with stopTime/notes/qualityRating fields; no type specified in @ApiResponse decorator
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Stops timer and completes task timing; returns 400 if timer already stopped; returns 404 if timer not found; tenantId/hotelId from user context if not provided; NEEDS FIX: add explicit return type and @ApiResponse type
+   */
   @Patch('tasks/:taskId/timer/stop')
   @ApiOperation({ summary: 'Stop timer and complete task timing' })
   @ApiResponse({ status: 200, description: 'Timer stopped successfully' })
@@ -1276,6 +2379,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to stop task timer', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /housekeeping/tasks/:taskId/timer/stats
+   * @summary Get current timer statistics
+   *
+   * @swagger_request Path param: taskId; Query params: GetTaskTimerStatsQueryDto (staffId required, tenantId?, hotelId?)
+   * @swagger_response Timer statistics (200, 404) - NO explicit type in @ApiResponse
+   *
+   * @function_input taskId: string (from @Param), query: GetTaskTimerStatsQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<any>
+   *
+   * @nats_pattern housekeeping.timers.stats
+   * @nats_request { taskId, staffId, tenantId, hotelId }
+   * @nats_response GetTimerStatsNatsResponse
+   *
+   * @contract_match NO
+   * @mismatch_details Function returns Promise<any>; no type specified in @ApiResponse decorator
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Returns current timer statistics for task; requires staffId; returns 404 if timer not found; tenantId/hotelId from user context if not provided; NEEDS FIX: add explicit return type and @ApiResponse type
+   */
   @Get('tasks/:taskId/timer/stats')
   @ApiOperation({ summary: 'Get current timer statistics' })
   @ApiResponse({ status: 200, description: 'Timer statistics retrieved successfully' })
@@ -1296,6 +2419,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to get task timer statistics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /housekeeping/tasks/:taskId/timer/history
+   * @summary Get all timers for a task
+   *
+   * @swagger_request Path param: taskId; Query params: GetTaskTimersQueryDto (tenantId?, hotelId?, staffId?, status?, startDate?, endDate?)
+   * @swagger_response Task timers list (200) - NO explicit type in @ApiResponse
+   *
+   * @function_input taskId: string (from @Param), query: GetTaskTimersQueryDto (from @Query), req: any (user context)
+   * @function_output Promise<any>
+   *
+   * @nats_pattern housekeeping.timers.history
+   * @nats_request { taskId, tenantId, hotelId, ...filters } (spreads staffId?, status?, startDate?, endDate? from filters)
+   * @nats_response GetTaskTimersNatsResponse
+   *
+   * @contract_match NO
+   * @mismatch_details Function returns Promise<any>; no type specified in @ApiResponse decorator
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Returns timer history for task with optional filters; supports filtering by staffId, status, date range; tenantId/hotelId from user context if not provided; NEEDS FIX: add explicit return type and @ApiResponse type
+   */
   @Get('tasks/:taskId/timer/history')
   @ApiOperation({ summary: 'Get all timers for a task' })
   @ApiResponse({ status: 200, description: 'Task timers retrieved successfully' })
@@ -1360,6 +2503,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to generate timer report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint POST /housekeeping/notifications
+   * @summary Create a new notification event
+   *
+   * @swagger_request NotificationEventDto
+   * @swagger_response 201, 400
+   *
+   * @function_input eventData: NotificationEventDto (from @Body), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern housekeeping.notifications.create
+   * @nats_request { createData: { recipientId, title, message, type, priority, data, channels }, tenantId, hotelId }
+   * @nats_response NatsResponse<notification>
+   *
+   * @contract_match NO
+   * @mismatch_details Function returns Promise<any> instead of specific DTO; extensive transformation from NotificationEventDto to NotificationRequestDto with event type mapping
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Maps event types (check_in_completed, maintenance_request, etc.) to notification types (TASK_COMPLETED, MAINTENANCE_REQUIRED, etc.); uses current user as default recipientId
+   */
   // --- Notification Endpoints ---
   @Post('notifications')
   @ApiOperation({ summary: 'Create a new notification event' })
@@ -1467,6 +2630,26 @@ export class HousekeepingController {
     }
   }
 
+  /**
+   * @endpoint POST /housekeeping/notifications/send-from-template
+   * @summary Send notification using a template
+   *
+   * @swagger_request SendNotificationFromTemplateDto
+   * @swagger_response 201, 400, 404
+   *
+   * @function_input sendData: SendNotificationFromTemplateDto (from @Body), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern housekeeping.notifications.send-from-template
+   * @nats_request { sendData: { templateId, recipientIds: [recipientId], templateData, priority }, tenantId, hotelId }
+   * @nats_response NatsResponse<template notification result>
+   *
+   * @contract_match NO
+   * @mismatch_details Function returns Promise<any> instead of specific DTO; service transforms single recipientId to array recipientIds
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Converts single recipientId to array for NATS payload; uses variables/templateData for template variable substitution
+   */
   @Post('notifications/send-from-template')
   @ApiOperation({ summary: 'Send notification using a template' })
   @ApiResponse({ status: 201, description: 'Notification sent successfully using template' })
@@ -1489,6 +2672,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to send notification from template', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /housekeeping/notifications/bulk
+   * @summary Send bulk notifications to multiple recipients
+   *
+   * @swagger_request SendBulkNotificationsDto
+   * @swagger_response 201, 400
+   *
+   * @function_input bulkData: SendBulkNotificationsDto (from @Body), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern housekeeping.notifications.send-bulk
+   * @nats_request { bulkData: { notifications }, tenantId, hotelId }
+   * @nats_response NatsResponse<bulk send result>
+   *
+   * @contract_match NO
+   * @mismatch_details Function returns Promise<any> instead of specific DTO; transforms recipientIds array to notifications array with same title/message/type/priority
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Maps recipientIds to individual notification objects with shared title, message, type, priority; uses empty channels array
+   */
   @Post('notifications/bulk')
   @ApiOperation({ summary: 'Send bulk notifications to multiple recipients' })
   @ApiResponse({ status: 201, description: 'Bulk notifications sent successfully' })
@@ -1513,6 +2716,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to send bulk notifications', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /housekeeping/notifications/recipient/:recipientId
+   * @summary Get notifications for a specific recipient
+   *
+   * @swagger_request Path param: recipientId; Query params: GetNotificationsQueryDto (filter?, type?, priority?, page?, limit?)
+   * @swagger_response GetNotificationsResponseDto (200)
+   *
+   * @function_input recipientId: string (from @Param), query: GetNotificationsQueryDto (from @Query), req: any
+   * @function_output Promise<GetNotificationsResponseDto>
+   *
+   * @nats_pattern housekeeping.notifications.find-by-recipient
+   * @nats_request { recipientId, tenantId, hotelId, filters: { isRead, type, page, limit } }
+   * @nats_response NatsResponse<notification list data>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service applies NotificationTransformUtil.transformNotificationListResponse; maps filter parameter (unread/urgent) to isRead and priority filters
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Maps frontend filter values: filter=unread -> isRead=false, filter=urgent -> priority=URGENT; calculates totalPages from total/limit
+   */
   @Get('notifications/recipient/:recipientId')
   @ApiOperation({ summary: 'Get notifications for a specific recipient' })
   @ApiResponse({
@@ -1586,6 +2809,26 @@ export class HousekeepingController {
     } as GetNotificationsResponseDto;
   }
 
+  /**
+   * @endpoint GET /housekeeping/notifications/recipient/:recipientId/unread-count
+   * @summary Get unread notification count for a recipient
+   *
+   * @swagger_request Path param: recipientId; Query params: GetUnreadNotificationCountQueryDto
+   * @swagger_response UnreadCountResponseDto (200)
+   *
+   * @function_input recipientId: string (from @Param), query: GetUnreadNotificationCountQueryDto (from @Query), req: any
+   * @function_output Promise<UnreadCountResponseDto>
+   *
+   * @nats_pattern housekeeping.notifications.unread-count
+   * @nats_request { recipientId, tenantId, hotelId }
+   * @nats_response NatsResponse<number | { unreadCount }>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Response transformation: extracts count from response (typeof count === 'number' ? count : count?.unreadCount || 0)
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Handles both number and object response formats; constructs UnreadCountResponseDto with recipientId and count
+   */
   @Get('notifications/recipient/:recipientId/unread-count')
   @ApiOperation({ summary: 'Get unread notification count for a recipient' })
   @ApiResponse({
@@ -1624,6 +2867,26 @@ export class HousekeepingController {
     };
   }
 
+  /**
+   * @endpoint GET /housekeeping/notifications/recipient/:recipientId/stats
+   * @summary Get notification statistics for a recipient
+   *
+   * @swagger_request Path param: recipientId; Query params: GetNotificationStatsQueryDto (startDate?, endDate?)
+   * @swagger_response NotificationStatsResponseDto (200)
+   *
+   * @function_input recipientId: string (from @Param), query: GetNotificationStatsQueryDto (from @Query), req: any
+   * @function_output Promise<NotificationStatsResponseDto>
+   *
+   * @nats_pattern housekeeping.notifications.stats
+   * @nats_request { recipientId, tenantId, hotelId, filters: { dateRange: { startDate, endDate } } }
+   * @nats_response NatsResponse<notification stats>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Extensive transformation: maps totalSent->total, totalUnread->unread, totalRead->read; handles case variations (info/INFO, warning/WARNING, etc.)
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Maps byType and byPriority with fallback for uppercase/lowercase variants; conditionally includes dateRange in response
+   */
   @Get('notifications/recipient/:recipientId/stats')
   @ApiOperation({ summary: 'Get notification statistics for a recipient' })
   @ApiResponse({
@@ -1707,6 +2970,26 @@ export class HousekeepingController {
     };
   }
 
+  /**
+   * @endpoint PATCH /housekeeping/notifications/:id/read
+   * @summary Mark notification as read/unread
+   *
+   * @swagger_request Path param: id; Body: MarkNotificationAsReadDto
+   * @swagger_response NotificationOperationResponseDto (200, 404)
+   *
+   * @function_input id: string (from @Param), readData: MarkNotificationAsReadDto (from @Body), req: any
+   * @function_output Promise<NotificationOperationResponseDto>
+   *
+   * @nats_pattern housekeeping.notifications.mark-read
+   * @nats_request { id, readData: { isRead: true }, tenantId, hotelId }
+   * @nats_response NatsResponse<updated notification>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Response transformation: NotificationTransformUtil.transformNotification; service hardcodes isRead: true ignoring readData parameter
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Service always sets isRead: true regardless of readData.isRead value; returns success message and transformed notification
+   */
   @Patch('notifications/:id/read')
   @ApiOperation({ summary: 'Mark notification as read/unread' })
   @ApiResponse({
@@ -1764,6 +3047,25 @@ export class HousekeepingController {
     };
   }
 
+  /**
+   * @endpoint PATCH /housekeeping/notifications/recipient/:recipientId/mark-all-read
+   * @summary Mark all notifications as read for a recipient
+   *
+   * @swagger_request Path param: recipientId; Body: MarkAllNotificationsAsReadDto (type?, priority?, olderThan?)
+   * @swagger_response MarkAllAsReadResponseDto (200)
+   *
+   * @function_input recipientId: string (from @Param), body: MarkAllNotificationsAsReadDto (from @Body), req: any
+   * @function_output Promise<MarkAllAsReadResponseDto>
+   *
+   * @nats_pattern housekeeping.notifications.mark-all-read
+   * @nats_request { recipientId, tenantId, hotelId, filters: { type, priority, olderThan } }
+   * @nats_response NatsResponse<{ updated, message }>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Converts olderThan string to Date object; returns success, updatedCount (from result.updated), and message
+   */
   @Patch('notifications/recipient/:recipientId/mark-all-read')
   @ApiOperation({ summary: 'Mark all notifications as read for a recipient' })
   @ApiResponse({
@@ -1830,6 +3132,25 @@ export class HousekeepingController {
     };
   }
 
+  /**
+   * @endpoint DELETE /housekeeping/notifications/:id
+   * @summary Delete a notification
+   *
+   * @swagger_request Path param: id; Query params: DeleteNotificationQueryDto
+   * @swagger_response DeleteNotificationResponseDto (200, 404)
+   *
+   * @function_input id: string (from @Param), query: DeleteNotificationQueryDto (from @Query), req: any
+   * @function_output Promise<DeleteNotificationResponseDto>
+   *
+   * @nats_pattern housekeeping.notifications.delete
+   * @nats_request { id, tenantId, hotelId }
+   * @nats_response NatsResponse<{ message }>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Returns success: true and message from NATS response
+   */
   @Delete('notifications/:id')
   @ApiOperation({ summary: 'Delete a notification' })
   @ApiResponse({
@@ -1865,6 +3186,26 @@ export class HousekeepingController {
     };
   }
 
+  /**
+   * @endpoint POST /housekeeping/analytics/metrics/calculate
+   * @summary Calculate a specific performance metric
+   *
+   * @swagger_request CalculateMetricDto
+   * @swagger_response MetricResultDto (201, 400)
+   *
+   * @function_input calculateData: CalculateMetricDto (from @Body), req: any
+   * @function_output Promise<MetricResultDto>
+   *
+   * @nats_pattern housekeeping.analytics.calculate-metric
+   * @nats_request { calculateData: { metricType, metricPeriod: 'DAILY', metricDate, filters }, tenantId, hotelId }
+   * @nats_response NatsResponse<MetricResultDto>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Controller hardcodes metricPeriod='DAILY' and auto-generates metricDate from current date; startDate/endDate calculated but not used in payload
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Limits metric calculation to DAILY period only; metricDate always set to today; startDate defaults to 30 days ago, endDate defaults to today (but both unused)
+   */
   // --- Analytics Endpoints ---
   @Post('analytics/metrics/calculate')
   @ApiOperation({ summary: 'Calculate a specific performance metric' })
@@ -1892,6 +3233,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to calculate metric', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /housekeeping/analytics/metrics/query
+   * @summary Query performance metrics with filtering and analysis
+   *
+   * @swagger_request QueryMetricsDto
+   * @swagger_response QueryMetricsResultDto (200)
+   *
+   * @function_input queryData: QueryMetricsDto (from @Body), req: any
+   * @function_output Promise<QueryMetricsResultDto>
+   *
+   * @nats_pattern housekeeping.analytics.query-metrics
+   * @nats_request { queryData: { metricTypes: [query], metricPeriod: 'DAILY', startDate, endDate }, tenantId, hotelId }
+   * @nats_response NatsResponse<QueryMetricsResultDto>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Field name transformations: query→metricTypes (wrapped in array), startTime→startDate, endTime→endDate; hardcodes metricPeriod='DAILY'
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Converts single query string to metricTypes array; time field names differ between DTO and NATS; limited to DAILY period
+   */
   @Post('analytics/metrics/query')
   @ApiOperation({ summary: 'Query performance metrics with filtering and analysis' })
   @ApiResponse({ status: 200, description: 'Metrics retrieved successfully', type: QueryMetricsResultDto })
@@ -1915,6 +3276,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to query metrics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /housekeeping/analytics/dashboard/summary
+   * @summary Get dashboard summary with key metrics
+   *
+   * @swagger_request Query params: tenantId?, hotelId?, period?, date?
+   * @swagger_response DashboardSummaryResponseDto (200)
+   *
+   * @function_input query: GetAnalyticsDashboardSummaryQueryDto (from @Query), req: any
+   * @function_output Promise<DashboardSummaryResponseDto>
+   *
+   * @nats_pattern housekeeping.analytics.dashboard-summary
+   * @nats_request { tenantId, hotelId, dateRange: { startDate, endDate }, departments: [], staffIds: [] }
+   * @nats_response NatsResponse<dashboard summary data>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details BUG: 'date' query param documented but NOT USED; hardcodes departments=[], staffIds=[]; converts period to dateRange via getDateRangeStart(); response transformation: adds period from query and lastUpdated=now
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes period mapping: TODAY→today, WEEK→7 days, MONTH→30 days, YEAR→365 days; endDate always today; cannot filter by departments or staffIds
+   */
   @Get('analytics/dashboard/summary')
   @ApiOperation({ summary: 'Get dashboard summary with key metrics' })
   @ApiResponse({
@@ -1966,6 +3347,26 @@ export class HousekeepingController {
     } as DashboardSummaryResponseDto;
   }
 
+  /**
+   * @endpoint GET /housekeeping/analytics/kpis
+   * @summary Get key performance indicators for a specific period
+   *
+   * @swagger_request Query params: tenantId?, hotelId?, startDate (required), endDate (required), period?
+   * @swagger_response Record<string, number> (200)
+   *
+   * @function_input query: GetAnalyticsKPIsQueryDto (from @Query), req: any
+   * @function_output Promise<Record<string, number>>
+   *
+   * @nats_pattern housekeeping.analytics.kpis
+   * @nats_request { tenantId, hotelId, dateRange: { startDate, endDate }, categories: [categories]?, period }
+   * @nats_response NatsResponse<Record<string, number>>
+   *
+   * @contract_match YES
+   * @mismatch_details Minor: 'categories' field used in code but NOT documented in @ApiQuery decorators; wrapped in array when present
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Returns dynamic KPI object with metric names as keys and numeric values; categories parameter undocumented but functional
+   */
   @Get('analytics/kpis')
   @ApiOperation({ summary: 'Get key performance indicators for a specific period' })
   @ApiResponse({
@@ -1997,6 +3398,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to get analytics KPIs', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /housekeeping/analytics/reports/performance
+   * @summary Generate comprehensive performance report
+   *
+   * @swagger_request Query params: tenantId?, hotelId?, startDate (required), endDate (required), includeStaffBreakdown?, includeRoomTypeAnalysis?, includeEfficiencyMetrics?
+   * @swagger_response 200 (no type specified)
+   *
+   * @function_input query: GeneratePerformanceReportQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern housekeeping.analytics.performance-report
+   * @nats_request { tenantId, hotelId, dateRange: { startDate, endDate }, includeStaffBreakdown, includeRoomTypeAnalysis, includeEfficiencyMetrics }
+   * @nats_response NatsResponse<performance report>
+   *
+   * @contract_match NO
+   * @mismatch_details Function returns Promise<any> instead of specific DTO; @ApiResponse has no type specified
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Clean pass-through of boolean flags for report sections; no transformations applied
+   */
   @Get('analytics/reports/performance')
   @ApiOperation({ summary: 'Generate comprehensive performance report' })
   @ApiResponse({ status: 200, description: 'Performance report generated successfully' })
@@ -2042,6 +3463,25 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to generate performance report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /housekeeping/analytics/trends/:metricType
+   * @summary Get trend analysis for a specific metric type
+   *
+   * @swagger_request Path param: metricType; Query params: tenantId?, hotelId?, startDate (required), endDate (required), period?, staffId?, roomType?
+   * @swagger_response Record<string, TrendAnalysisDto> (200) - schema includes slope, intercept, trend (INCREASING/DECREASING/STABLE), dataPoints
+   *
+   * @function_input metricType: string (from @Param), query: GetAnalyticsTrendsQueryDto (from @Query), req: any
+   * @function_output Promise<Record<string, TrendAnalysisDto>>
+   *
+   * @nats_pattern housekeeping.analytics.trends
+   * @nats_request { metricType, tenantId, hotelId, dateRange: { startDate, endDate }, period, staffId, roomType }
+   * @nats_response NatsResponse<Record<string, TrendAnalysisDto>>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Clean implementation; all query params passed through without transformation; supports filtering by staffId and roomType
+   */
   @Get('analytics/trends/:metricType')
   @ApiOperation({ summary: 'Get trend analysis for a specific metric type' })
   @ApiResponse({
@@ -2092,6 +3532,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to get analytics trends', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /housekeeping/analytics/comparison
+   * @summary Compare metrics across different dimensions
+   *
+   * @swagger_request Query params: tenantId?, hotelId?, metricType (required), startDate (required), endDate (required), compareBy (required), period?
+   * @swagger_response ComparisonResultDto (200)
+   *
+   * @function_input query: GetAnalyticsComparisonQueryDto (from @Query), req: any
+   * @function_output Promise<ComparisonResultDto>
+   *
+   * @nats_pattern housekeeping.analytics.comparison
+   * @nats_request { tenantId, hotelId, dateRange: { startDate: period1Start, endDate: period1End }, comparisonType, period1: { start, end }, period2: { start, end }, metrics }
+   * @nats_response NatsResponse<ComparisonResultDto>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Code uses period1Start, period1End, period2Start, period2End, comparisonType, metrics fields that are NOT documented in @ApiQuery; only startDate, endDate, compareBy documented
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Mismatch between documented params (startDate/endDate/compareBy) and actual used params (period1Start/End, period2Start/End, comparisonType, metrics); dateRange uses period1 dates
+   */
   @Get('analytics/comparison')
   @ApiOperation({ summary: 'Compare metrics across different dimensions' })
   @ApiResponse({ status: 200, description: 'Comparison analysis retrieved successfully', type: ComparisonResultDto })

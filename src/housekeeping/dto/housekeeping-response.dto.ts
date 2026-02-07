@@ -47,8 +47,8 @@ export class AmenityDto {
   @ApiPropertyOptional({ description: 'Amenity category' })
   category?: string;
 
-  @ApiPropertyOptional({ description: 'Is amenity available' })
-  isAvailable?: boolean;
+  @ApiProperty({ description: 'Is amenity available' })
+  isAvailable: boolean;
 
   @ApiPropertyOptional({ description: 'Amenity cost' })
   cost?: number;
