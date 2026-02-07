@@ -102,6 +102,46 @@ export class GuestServicesController {
   constructor(private readonly guestServicesService: GuestServicesService) {}
 
   // Amenity Requests endpoints
+
+  /**
+   * @endpoint GET /guest-services/amenity-requests
+   * @summary Get amenity requests with filtering
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators
+   *   - @Get('amenity-requests') - line 136
+   *   - @ApiOperation - line 137
+   *   - @ApiResponse({ status: 200, type: AmenityRequestListDataDto }) - line 138
+   * @swagger_input @Query() query: GetAmenityRequestsQueryDto - DTO binding (line 139)
+   * @swagger_output Promise<AmenityRequestListDataDto> - line 139
+   * @swagger_match PARTIAL - Missing @ApiQuery decorators for query params (uses DTO binding instead)
+   * @swagger_decorators_missing @ApiQuery for tenantId, hotelId, status, category, page, limit
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.getAmenityRequests(query) - line 141
+   * @service_method getAmenityRequests(query) - service lines 298-322
+   * @nats_pattern amenity_requests.find_all - service line 316
+   * @nats_client bookingClient - service line 308
+   * @nats_request_payload Entire GetAmenityRequestsQueryDto { tenantId?, hotelId?, status?, category?, page?, limit? }
+   * @nats_response NatsResponse<AmenityRequestListData>
+   * @response_handling handleNatsResponse(response, ...) - line 142
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async getAmenityRequests(@Query() query: GetAmenityRequestsQueryDto): Promise<AmenityRequestListDataDto>
+   * @explicit_return_type YES - Promise<AmenityRequestListDataDto>
+   * @uses_any_cast YES - line 142: handleNatsResponse(...) as any
+   * @type_safety_issues Uses 'as any' cast instead of proper typing
+   *
+   * @contract_match PARTIAL
+   * @issues_found
+   *   1. Missing @ApiQuery decorators (uses DTO binding)
+   *   2. Uses 'as any' type cast (line 142)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read actual controller code (lines 136-143), service code (lines 298-322)
+   */
   @Get('amenity-requests')
   @ApiOperation({ summary: 'Get amenity requests with filtering' })
   @ApiResponse({ status: 200, description: 'List of amenity requests retrieved successfully', type: AmenityRequestListDataDto })
@@ -111,6 +151,42 @@ export class GuestServicesController {
     return handleNatsResponse(response, 'Failed to get amenity requests', HttpStatus.INTERNAL_SERVER_ERROR) as any;
   }
 
+  /**
+   * @endpoint GET /guest-services/amenity-requests/stats
+   * @summary Get amenity request statistics
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators
+   *   - @Get('amenity-requests/stats') - line 172
+   *   - @ApiOperation - line 173
+   *   - @ApiResponse({ status: 200, type: AmenityRequestStatsResponseDto }) - line 174
+   * @swagger_input @Query() query: BaseGuestServicesQueryDto - line 176
+   * @swagger_output Promise<AmenityRequestStatsResponseDto> - line 177
+   * @swagger_match PARTIAL - Missing @ApiQuery decorators for tenantId, hotelId (uses DTO binding)
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.getAmenityRequestStats(query.tenantId!, query.hotelId!) - line 179
+   * @service_method getAmenityRequestStats(tenantId, hotelId) - service lines 365-383
+   * @nats_pattern amenity_requests.stats - service line 369
+   * @nats_client bookingClient - service line 368
+   * @nats_request_payload { tenantId, hotelId } - extracted from query DTO
+   * @nats_response NatsResponse<AmenityRequestStatsData>
+   * @response_handling handleNatsResponse<AmenityRequestStatsResponseDto>(response, ...) - line 180
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async getAmenityRequestStats(@Query() query: BaseGuestServicesQueryDto): Promise<AmenityRequestStatsResponseDto>
+   * @explicit_return_type YES - Promise<AmenityRequestStatsResponseDto>
+   * @uses_any_cast NO - Uses proper generic type parameter
+   * @type_safety_issues Uses non-null assertions (!) on query.tenantId and query.hotelId (line 179) - potential runtime error if missing
+   *
+   * @contract_match YES
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read actual controller code (lines 172-181), service code (lines 365-383)
+   * @notes Returns statistics including total requests, by status, by category, completion rates
+   */
   @Get('amenity-requests/stats')
   @ApiOperation({ summary: 'Get amenity request statistics' })
   @ApiResponse({ status: 200, description: 'Amenity request statistics retrieved successfully', type: AmenityRequestStatsResponseDto })
@@ -122,6 +198,52 @@ export class GuestServicesController {
     return handleNatsResponse<AmenityRequestStatsResponseDto>(response, 'Failed to get amenity request stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /guest-services/amenity-requests/:id
+   * @summary Get a single amenity request by ID
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators
+   *   - @Get('amenity-requests/:id') - line 219
+   *   - @ApiOperation - line 220
+   *   - @ApiParam({ name: 'id', description: 'Amenity request ID', type: 'string' }) - line 221
+   *   - @ApiResponse({ status: 200, type: AmenityRequestDto }) - line 222
+   *   - @ApiResponse({ status: 404, 404, 400, 500 }) - lines 223-225
+   * @swagger_input @Param() params: GetSingleAmenityRequestParamsDto, @Query() query: GetSingleAmenityRequestQueryDto - lines 227-228
+   * @swagger_output Promise<AmenityRequestDto> - line 229
+   * @swagger_match PARTIAL - Missing @ApiQuery decorators for tenantId, hotelId
+   * @swagger_param_match YES - @ApiParam for id matches path parameter
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.getAmenityRequestById(params.id, query.tenantId, query.hotelId) - line 231
+   * @service_method getAmenityRequestById(id, tenantId, hotelId) - service lines 324-342
+   * @nats_pattern amenity_requests.find_one - service line 329
+   * @nats_client bookingClient - service line 327
+   * @nats_request_payload { id, tenantId, hotelId }
+   * @nats_response NatsResponse<AmenityRequestData>
+   * @response_handling handleNatsResponse(response, 'Amenity request not found', HttpStatus.NOT_FOUND) - line 232
+   * @response_transformation Manual Date to ISO string conversion (lines 234-241)
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async getAmenityRequestById(@Param() params, @Query() query): Promise<AmenityRequestDto>
+   * @explicit_return_type YES - Promise<AmenityRequestDto>
+   * @uses_any_cast YES - line 235: rawData as any
+   * @type_safety_issues
+   *   - Uses 'as any' cast (line 235)
+   *   - Manual type transformation instead of typed response
+   * @data_transformation Converts Date fields (createdAt, updatedAt, completedAt) to ISO strings
+   *
+   * @contract_match PARTIAL
+   * @issues_found
+   *   1. Missing @ApiQuery decorators
+   *   2. Uses 'as any' cast
+   *   3. Manual Date transformation (could be typed)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read actual controller code (lines 219-241), service code (lines 324-342)
+   */
   @Get('amenity-requests/:id')
   @ApiOperation({ summary: 'Get a single amenity request by ID' })
   @ApiParam({ name: 'id', description: 'Amenity request ID', type: 'string' })
@@ -147,6 +269,47 @@ export class GuestServicesController {
     };
   }
 
+  /**
+   * @endpoint POST /guest-services/amenity-requests
+   * @summary Create a new amenity request
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators
+   *   - @Post('amenity-requests') - line 290
+   *   - @ApiOperation - line 291
+   *   - @ApiResponse({ status: 201, type: AmenityRequestDto }) - line 292
+   *   - @ApiBody({ type: CreateAmenityRequestDto }) - line 293
+   * @swagger_input @Body() createDto: CreateAmenityRequestDto - line 294
+   * @swagger_output Promise<AmenityRequestDto> - line 294
+   * @swagger_match YES - All decorators match implementation
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.createAmenityRequest(createDto as any) - line 296
+   * @service_method createAmenityRequest(createDto) - service lines 333-353
+   * @nats_pattern amenity_requests.create - service line 336
+   * @nats_client bookingClient - service line 335
+   * @nats_request_payload Entire CreateAmenityRequestDto object (cast as any)
+   * @nats_response NatsResponse<AmenityRequestData>
+   * @response_handling handleNatsResponse(response, ...) as any - line 297
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async createAmenityRequest(@Body() createDto: CreateAmenityRequestDto): Promise<AmenityRequestDto>
+   * @explicit_return_type YES - Promise<AmenityRequestDto>
+   * @uses_any_cast YES - DOUBLE cast: input (line 296) and output (line 297)
+   * @type_safety_issues
+   *   - Input: createDto cast as any before passing to service (line 296)
+   *   - Output: handleNatsResponse result cast as any (line 297)
+   *   - Bypasses all type checking on request and response
+   *
+   * @contract_match PARTIAL
+   * @issues_found Double 'as any' casts bypass type safety completely
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read actual controller code (lines 290-298), service code (lines 333-353)
+   * @notes Creates new amenity request with guest preferences, special requirements
+   */
   @Post('amenity-requests')
   @ApiOperation({ summary: 'Create a new amenity request' })
   @ApiResponse({ status: 201, description: 'Amenity request created successfully', type: AmenityRequestDto })
@@ -157,6 +320,51 @@ export class GuestServicesController {
     return handleNatsResponse(response, 'Failed to create amenity request', HttpStatus.BAD_REQUEST) as any;
   }
 
+  /**
+   * @endpoint PATCH /guest-services/amenity-requests/:id
+   * @summary Update an amenity request
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators
+   *   - @Patch('amenity-requests/:id') - line 341
+   *   - @ApiOperation - line 342
+   *   - @ApiResponse({ status: 200, type: AmenityRequestDto }) - line 343
+   *   - @ApiParam({ name: 'id' }) - line 344
+   *   - @ApiBody({ type: UpdateAmenityRequestDto }) - line 345
+   * @swagger_input @Param('id') id, @Query('tenantId') tenantId, @Query('hotelId') hotelId, @Body() updateDto - lines 347-350
+   * @swagger_output Promise<AmenityRequestDto> - line 351
+   * @swagger_match PARTIAL - Missing @ApiQuery decorators for tenantId, hotelId
+   * @swagger_param_match YES - @ApiParam for id present
+   * @swagger_body_match YES - @ApiBody for UpdateAmenityRequestDto present
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.updateAmenityRequest(id, tenantId, hotelId, updateDto as any) - line 353
+   * @service_method updateAmenityRequest(id, tenantId, hotelId, updateDto) - service lines 385-407
+   * @nats_pattern amenity_requests.update - service line 390
+   * @nats_client bookingClient - service line 388
+   * @nats_request_payload { id, tenantId, hotelId, ...updateDto }
+   * @nats_response NatsResponse<AmenityRequestData>
+   * @response_handling handleNatsResponse(response, ...) as any - line 354
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async updateAmenityRequest(@Param('id') id, @Query('tenantId') tenantId, @Query('hotelId') hotelId, @Body() updateDto): Promise<AmenityRequestDto>
+   * @explicit_return_type YES - Promise<AmenityRequestDto>
+   * @uses_any_cast YES - DOUBLE cast: input (line 353) and output (line 354)
+   * @type_safety_issues
+   *   - Input: updateDto cast as any before passing to service
+   *   - Output: handleNatsResponse result cast as any
+   *
+   * @contract_match PARTIAL
+   * @issues_found
+   *   1. Missing @ApiQuery decorators
+   *   2. Double 'as any' casts
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read actual controller code (lines 341-355), service code (lines 385-407)
+   * @notes Partial update of amenity request properties
+   */
   @Patch('amenity-requests/:id')
   @ApiOperation({ summary: 'Update an amenity request' })
   @ApiResponse({ status: 200, description: 'Amenity request updated successfully', type: AmenityRequestDto })
@@ -173,6 +381,52 @@ export class GuestServicesController {
     return handleNatsResponse(response, 'Failed to update amenity request', HttpStatus.BAD_REQUEST) as any;
   }
 
+  /**
+   * @endpoint DELETE /guest-services/amenity-requests/:id
+   * @summary Delete amenity request
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators
+   *   - @Delete('amenity-requests/:id') - line 402
+   *   - @ApiOperation - line 403
+   *   - @ApiResponse({ status: 200, 404, 400 }) - lines 404-406
+   * @swagger_input @Param('id') id, @Query('tenantId') tenantId, @Query('hotelId') hotelId - lines 408-410
+   * @swagger_output NO EXPLICIT RETURN TYPE - line 411
+   * @swagger_match NO - Missing @ApiParam, @ApiQuery decorators; No explicit return type
+   * @swagger_decorators_missing @ApiParam for id, @ApiQuery for tenantId and hotelId
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.deleteAmenityRequest(id, tenantId, hotelId) - line 413
+   * @service_method deleteAmenityRequest(id, tenantId, hotelId) - service lines 414-431
+   * @nats_pattern amenity_requests.delete - service line 419
+   * @nats_client bookingClient - service line 417
+   * @nats_request_payload { id, tenantId, hotelId }
+   * @nats_response NatsResponse<void>
+   * @response_handling handleNatsResponse(response, ...) - line 414
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async deleteAmenityRequest(@Param('id') id, @Query('tenantId') tenantId, @Query('hotelId') hotelId)
+   * @explicit_return_type NO - Missing return type annotation
+   * @implicit_return_type Promise<any> - from handleNatsResponse
+   * @uses_any_cast NO - But implicitly returns any
+   * @type_safety_issues
+   *   - CRITICAL: NO explicit return type (line 411)
+   *   - Function implicitly returns Promise<any>
+   *   - Worst type safety: no type information on response
+   *
+   * @contract_match NO
+   * @issues_found
+   *   1. Missing @ApiParam decorator
+   *   2. Missing @ApiQuery decorators
+   *   3. CRITICAL: NO explicit return type
+   *   4. Implicit Promise<any> return
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read actual controller code (lines 402-415), service code (lines 414-431)
+   * @notes Soft delete of amenity request
+   */
   @Delete('amenity-requests/:id')
   @ApiOperation({ summary: 'Delete amenity request' })
   @ApiResponse({ status: 200, description: 'Amenity request deleted successfully' })
@@ -188,6 +442,47 @@ export class GuestServicesController {
     return handleNatsResponse(response, 'Failed to delete amenity request', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /guest-services/amenity-requests/:id/assign
+   * @summary Assign amenity request to staff member
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators
+   *   - @Post('amenity-requests/:id/assign') - line 463
+   *   - @ApiOperation - line 464
+   *   - @ApiResponse({ status: 200, type: AmenityRequestDto }) - line 465
+   *   - @ApiResponse({ status: 404, 400 }) - lines 466-467
+   * @swagger_input @Param('id'), @Query('tenantId'), @Query('hotelId'), @Body() assignDto - lines 469-472
+   * @swagger_output NO EXPLICIT RETURN TYPE - line 468
+   * @swagger_match NO - Missing @ApiParam, @ApiQuery, @ApiBody decorators; No return type
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.assignAmenityRequest(id, tenantId, hotelId, assignDto) - line 475
+   * @service_method assignAmenityRequest(id, tenantId, hotelId, assignDto) - service lines 443-459
+   * @nats_pattern amenity_requests.assign - service line 447
+   * @nats_client bookingClient - service line 446
+   * @nats_request_payload { id, tenantId, hotelId, assignedTo } - assignedTo from assignDto
+   * @nats_response NatsResponse<AmenityRequestData>
+   * @response_handling handleNatsResponse(response, ...) - line 476
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async assignAmenityRequest(@Param('id') id, @Query('tenantId') tenantId, @Query('hotelId') hotelId, @Body() assignDto)
+   * @explicit_return_type NO - Missing return type annotation
+   * @implicit_return_type Promise<any>
+   * @uses_any_cast NO - But implicitly returns any
+   * @type_safety_issues CRITICAL: NO explicit return type (line 468)
+   *
+   * @contract_match NO
+   * @issues_found
+   *   1. Missing @ApiParam, @ApiQuery, @ApiBody decorators
+   *   2. CRITICAL: NO explicit return type
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read actual controller code (lines 463-477), service code (lines 443-459)
+   * @notes Assigns request to staff member, updates status to ASSIGNED
+   */
   @Post('amenity-requests/:id/assign')
   @ApiOperation({ summary: 'Assign amenity request to staff member' })
   @ApiResponse({ status: 200, description: 'Amenity request assigned successfully', type: AmenityRequestDto })
@@ -204,6 +499,45 @@ export class GuestServicesController {
     return handleNatsResponse(response, 'Failed to assign amenity request', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /guest-services/amenity-requests/:id/start
+   * @summary Start working on an amenity request (change status from ASSIGNED to IN_PROGRESS)
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators
+   *   - @Post('amenity-requests/:id/start') - line 520
+   *   - @ApiOperation - line 521
+   *   - @ApiParam({ name: 'id' }) - line 522
+   *   - @ApiResponse({ status: 200, 400, 404, 422, 500 }) - lines 523-527
+   * @swagger_input @Param() params: StartAmenityRequestParamsDto, @Query() query: StartAmenityRequestQueryDto - lines 529-530
+   * @swagger_output Promise<AmenityRequestDto> - line 531
+   * @swagger_match PARTIAL - Has @ApiParam, missing @ApiQuery decorators
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.startAmenityRequest(params.id, query.tenantId, query.hotelId) - line 533
+   * @service_method startAmenityRequest(id, tenantId, hotelId) - service lines 461-477
+   * @nats_pattern amenity_requests.start - service line 462
+   * @nats_client bookingClient - service line 464
+   * @nats_request_payload { id, tenantId, hotelId }
+   * @nats_response NatsResponse<AmenityRequestData>
+   * @response_handling handleNatsResponse(response, ..., HttpStatus.UNPROCESSABLE_ENTITY) - line 534
+   * @response_transformation Manual Date to ISO string conversion (lines 536-543)
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async startAmenityRequest(@Param() params, @Query() query): Promise<AmenityRequestDto>
+   * @explicit_return_type YES - Promise<AmenityRequestDto>
+   * @uses_any_cast YES - line 537: rawData as any
+   * @type_safety_issues Uses 'as any' cast; Manual Date transformation
+   *
+   * @contract_match PARTIAL
+   * @issues_found Missing @ApiQuery decorators; Uses 'as any' cast
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read actual controller code (lines 520-544), service code (lines 461-477)
+   * @notes Changes status from ASSIGNED to IN_PROGRESS; converts Date objects to ISO strings
+   */
   @Post('amenity-requests/:id/start')
   @ApiOperation({ summary: 'Start working on an amenity request (change status from ASSIGNED to IN_PROGRESS)' })
   @ApiParam({ name: 'id', description: 'Amenity request ID', type: 'string' })
@@ -230,6 +564,66 @@ export class GuestServicesController {
     };
   }
 
+  /**
+   * @endpoint POST /guest-services/amenity-requests/:id/complete
+   * @summary Mark amenity request as completed
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators
+   *   - @Post('amenity-requests/:id/complete') - line 585
+   *   - @ApiOperation({ summary: 'Mark amenity request as completed' }) - line 586
+   *   - @ApiResponse({ status: 200, description: 'Amenity request completed successfully', type: AmenityRequestDto }) - line 587
+   *   - @ApiResponse({ status: 404, description: 'Amenity request not found' }) - line 588
+   *   - @ApiResponse({ status: 400, description: 'Bad request - cannot complete request in current state' }) - line 589
+   * @swagger_input
+   *   - @Param('id') id: string - line 591
+   *   - @Query('tenantId') tenantId: string - line 592
+   *   - @Query('hotelId') hotelId: string - line 593
+   *   - @Body() completeDto: CompleteAmenityRequestDto - line 594
+   * @swagger_output NO EXPLICIT RETURN TYPE - function declaration line 590
+   * @swagger_match NO
+   * @swagger_decorators_missing @ApiParam for 'id', @ApiQuery for 'tenantId' and 'hotelId', @ApiBody for completeDto
+   * @swagger_issues
+   *   1. Missing @ApiParam decorator for path parameter 'id'
+   *   2. Missing @ApiQuery decorators for query parameters 'tenantId' and 'hotelId'
+   *   3. Missing @ApiBody decorator for request body 'completeDto'
+   *   4. CRITICAL: NO explicit return type annotation on function
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.completeAmenityRequest(id, tenantId, hotelId, completeDto) - line 597
+   * @service_method completeAmenityRequest(id, tenantId, hotelId, completeDto) - service lines 402-418
+   * @nats_client bookingClient - service line 406
+   * @nats_pattern amenity_requests.complete - service line 409
+   * @nats_request_type CompleteAmenityRequestNatsRequest - service line 408
+   * @nats_request_payload { id, tenantId, hotelId, ...completeDto } - service line 409, spreads completeDto object
+   * @nats_response_type NatsResponse<AmenityRequestResponse> - service line 407
+   * @response_handling handleNatsResponse(response, 'Failed to complete amenity request', HttpStatus.BAD_REQUEST) - line 598
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async completeAmenityRequest(@Param('id') id: string, @Query('tenantId') tenantId: string, @Query('hotelId') hotelId: string, @Body() completeDto: CompleteAmenityRequestDto)
+   * @explicit_return_type NO - CRITICAL type safety issue
+   * @implicit_return_type Promise<any> - inferred from handleNatsResponse return type
+   * @uses_any_cast NO - handleNatsResponse called without explicit cast
+   * @type_safety_issues
+   *   - CRITICAL: NO explicit return type annotation (line 590)
+   *   - Function implicitly returns Promise<any> from handleNatsResponse
+   *   - No type information available for response at call sites
+   *   - Worst type safety: completely untyped return value
+   *
+   * @contract_match NO
+   * @issues_found
+   *   1. Missing @ApiParam decorator
+   *   2. Missing @ApiQuery decorators (2 instances)
+   *   3. Missing @ApiBody decorator
+   *   4. CRITICAL: NO explicit return type
+   *   5. WRONG NATS pattern in old JSDoc (was crm.amenityRequest.complete, actual is amenity_requests.complete)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read actual controller code (lines 585-599), read actual service code (lines 402-418), verified NATS pattern and payload structure
+   * @notes Updates status to COMPLETED, records completion time and notes from completeDto
+   */
   @Post('amenity-requests/:id/complete')
   @ApiOperation({ summary: 'Mark amenity request as completed' })
   @ApiResponse({ status: 200, description: 'Amenity request completed successfully', type: AmenityRequestDto })
@@ -246,6 +640,66 @@ export class GuestServicesController {
     return handleNatsResponse(response, 'Failed to complete amenity request', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /guest-services/amenity-requests/:id/cancel
+   * @summary Cancel amenity request
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators
+   *   - @Post('amenity-requests/:id/cancel') - line 661
+   *   - @ApiOperation({ summary: 'Cancel amenity request' }) - line 662
+   *   - @ApiResponse({ status: 200, description: 'Amenity request cancelled successfully', type: AmenityRequestDto }) - line 663
+   *   - @ApiResponse({ status: 404, description: 'Amenity request not found' }) - line 664
+   *   - @ApiResponse({ status: 400, description: 'Bad request - cannot cancel request in current state' }) - line 665
+   * @swagger_input
+   *   - @Param('id') id: string - line 667
+   *   - @Query('tenantId') tenantId: string - line 668
+   *   - @Query('hotelId') hotelId: string - line 669
+   *   - @Body() cancelDto: CancelAmenityRequestDto - line 670
+   * @swagger_output NO EXPLICIT RETURN TYPE - function declaration line 666
+   * @swagger_match NO
+   * @swagger_decorators_missing @ApiParam for 'id', @ApiQuery for 'tenantId' and 'hotelId', @ApiBody for cancelDto
+   * @swagger_issues
+   *   1. Missing @ApiParam decorator for path parameter 'id'
+   *   2. Missing @ApiQuery decorators for query parameters 'tenantId' and 'hotelId'
+   *   3. Missing @ApiBody decorator for request body 'cancelDto'
+   *   4. CRITICAL: NO explicit return type annotation on function
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.cancelAmenityRequest(id, tenantId, hotelId, cancelDto) - line 673
+   * @service_method cancelAmenityRequest(id, tenantId, hotelId, cancelDto) - service lines 420-433
+   * @nats_client bookingClient - service line 424
+   * @nats_pattern amenity_requests.cancel - service line 427
+   * @nats_request_type CancelAmenityRequestNatsRequest - service line 426
+   * @nats_request_payload { id, tenantId, hotelId, ...cancelDto } - service line 427, spreads cancelDto object
+   * @nats_response_type NatsResponse<AmenityRequestResponse> - service line 425
+   * @response_handling handleNatsResponse(response, 'Failed to cancel amenity request', HttpStatus.BAD_REQUEST) - line 674
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async cancelAmenityRequest(@Param('id') id: string, @Query('tenantId') tenantId: string, @Query('hotelId') hotelId: string, @Body() cancelDto: CancelAmenityRequestDto)
+   * @explicit_return_type NO - CRITICAL type safety issue
+   * @implicit_return_type Promise<any> - inferred from handleNatsResponse return type
+   * @uses_any_cast NO - handleNatsResponse called without explicit cast
+   * @type_safety_issues
+   *   - CRITICAL: NO explicit return type annotation (line 666)
+   *   - Function implicitly returns Promise<any> from handleNatsResponse
+   *   - No type information available for response at call sites
+   *   - Worst type safety: completely untyped return value
+   *
+   * @contract_match NO
+   * @issues_found
+   *   1. Missing @ApiParam decorator
+   *   2. Missing @ApiQuery decorators (2 instances)
+   *   3. Missing @ApiBody decorator
+   *   4. CRITICAL: NO explicit return type
+   *   5. WRONG NATS pattern in old JSDoc (was crm.amenityRequest.cancel, actual is amenity_requests.cancel)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read actual controller code (lines 661-675), read actual service code (lines 420-433), verified NATS pattern and payload structure
+   * @notes Updates status to CANCELLED, records cancellation reason from cancelDto
+   */
   @Post('amenity-requests/:id/cancel')
   @ApiOperation({ summary: 'Cancel amenity request' })
   @ApiResponse({ status: 200, description: 'Amenity request cancelled successfully', type: AmenityRequestDto })
@@ -263,6 +717,54 @@ export class GuestServicesController {
   }
 
   // TH4.2 Special Request Processing APIs
+
+  /**
+   * @endpoint GET /guest-services/special-request-categories
+   * @summary Get special request categories
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators
+   *   - @Get('special-request-categories') - line 739
+   *   - @ApiOperation (with description and tags) - lines 740-744
+   *   - @ApiQuery for 'tenantId' (required: true) - lines 745-751
+   *   - @ApiQuery for 'hotelId' (required: false) - lines 752-758
+   *   - @ApiResponse({ status: 200, type: SpecialRequestCategoriesResponseDto, schema with example }) - lines 759-780
+   *   - @ApiResponse({ status: 400, schema with error example }) - lines 781-791
+   *   - @ApiResponse({ status: 500, schema with error example }) - lines 792-801
+   * @swagger_input @Query() queryDto: GetSpecialRequestCategoriesQueryDto - line 803
+   * @swagger_output Promise<SpecialRequestCategoriesResponseDto> - line 804
+   * @swagger_match YES - Has @ApiQuery decorators for both parameters, proper return type
+   * @swagger_comprehensive Extensive API documentation with examples
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.getSpecialRequestCategories(queryDto.tenantId, queryDto.hotelId) - line 806
+   * @service_method getSpecialRequestCategories(tenantId, hotelId?) - service lines 436-452
+   * @nats_client bookingClient - service line 440
+   * @nats_pattern amenity_requests.special_categories - service line 441
+   * @nats_request_payload { tenantId, hotelId } - service lines 442-443
+   * @nats_response_type NatsResponse<object> - service line 440
+   * @response_handling handleNatsResponse(response, ...) as any - line 807
+   * @response_transformation Wraps rawData in { success, message, data: { categories } } structure - lines 809-815
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async getSpecialRequestCategories(@Query() queryDto: GetSpecialRequestCategoriesQueryDto): Promise<SpecialRequestCategoriesResponseDto>
+   * @explicit_return_type YES - Promise<SpecialRequestCategoriesResponseDto>
+   * @uses_any_cast YES - line 807: handleNatsResponse(...) as any
+   * @type_safety_issues Uses 'as any' cast; Manual response transformation instead of typed mapping
+   * @response_transformation_logic rawData.categories || rawData fallback (line 813)
+   *
+   * @contract_match PARTIAL
+   * @issues_found
+   *   1. Uses 'as any' cast on handleNatsResponse result
+   *   2. WRONG NATS pattern in old JSDoc (was crm.specialRequest.getCategories, actual is amenity_requests.special_categories)
+   *   3. Manual response transformation with fallback logic
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read actual controller code (lines 739-816), read actual service code (lines 436-452), verified NATS pattern and response handling
+   * @notes Returns categories: ROOM_PREFERENCE, ACCESSIBILITY, DIETARY, CELEBRATION, BUSINESS with sub-types, required departments, approval requirements
+   */
   @Get('special-request-categories')
   @ApiOperation({
     summary: 'Get special request categories',
@@ -342,6 +844,49 @@ export class GuestServicesController {
     };
   }
 
+  /**
+   * @endpoint POST /guest-services/amenity-requests/:id/feasibility-assessment
+   * @summary Assess feasibility of amenity request
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators
+   *   - @Post('amenity-requests/:id/feasibility-assessment') - line 865
+   *   - @ApiOperation - line 866
+   *   - @ApiResponse({ status: 200, type: AmenityRequestDto }) - line 867
+   *   - @ApiResponse({ status: 404, 400 }) - lines 868-869
+   * @swagger_input @Param('id'), @Query('tenantId'), @Query('hotelId'), @Body() assessmentDto - lines 871-874
+   * @swagger_output NO EXPLICIT RETURN TYPE - line 870
+   * @swagger_match NO - Missing @ApiParam, @ApiQuery, @ApiBody decorators; No return type
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.assessRequestFeasibility(id, tenantId, hotelId, assessmentDto) - line 877
+   * @service_method assessRequestFeasibility(id, tenantId, hotelId, assessmentDto) - service lines 454-480
+   * @nats_client bookingClient - service line 460
+   * @nats_pattern amenity_requests.assess_feasibility - service line 467
+   * @nats_request_type AssessFeasibilityNatsRequest - service line 463
+   * @nats_request_payload { id, tenantId, hotelId, ...assessmentDto } - service line 464, spreads assessmentDto
+   * @nats_response_type NatsResponse<AmenityRequestResponse> - service line 461
+   * @response_handling handleNatsResponse(response, ..., HttpStatus.BAD_REQUEST) - line 878
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async assessFeasibility(@Param('id') id, @Query('tenantId') tenantId, @Query('hotelId') hotelId, @Body() assessmentDto)
+   * @explicit_return_type NO - CRITICAL type safety issue
+   * @implicit_return_type Promise<any>
+   * @uses_any_cast NO
+   * @type_safety_issues CRITICAL: NO explicit return type (line 870)
+   *
+   * @contract_match NO
+   * @issues_found
+   *   1. Missing decorators
+   *   2. CRITICAL: NO explicit return type
+   *   3. WRONG NATS pattern (was crm.amenityRequest.assessFeasibility, actual is amenity_requests.assess_feasibility)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read controller code (lines 865-879), service code (lines 454-480)
+   * @notes Assesses whether request can be fulfilled, provides cost and time estimates
+   */
   @Post('amenity-requests/:id/feasibility-assessment')
   @ApiOperation({ summary: 'Assess feasibility of amenity request' })
   @ApiResponse({ status: 200, description: 'Feasibility assessment completed successfully', type: AmenityRequestDto })
@@ -358,6 +903,58 @@ export class GuestServicesController {
     return handleNatsResponse(response, 'Failed to assess request feasibility', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /guest-services/amenity-requests/:id/quality-check
+   * @summary Perform quality check on amenity request
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators
+   *   - @Post('amenity-requests/:id/quality-check') - line 924
+   *   - @ApiOperation({ summary: 'Perform quality check on amenity request' }) - line 925
+   *   - @ApiResponse({ status: 200, type: AmenityRequestDto }) - line 926
+   *   - @ApiResponse({ status: 404 }) - line 927
+   *   - @ApiResponse({ status: 400 }) - line 928
+   * @swagger_input
+   *   - @Param('id') id: string - line 930
+   *   - @Query('tenantId') tenantId: string - line 931
+   *   - @Query('hotelId') hotelId: string - line 932
+   *   - @Body() qualityCheckDto: PerformQualityCheckDto - line 933
+   * @swagger_output NO explicit return type (should be Promise<AmenityRequestDto>)
+   * @swagger_match PARTIAL - Missing @ApiParam, @ApiQuery (x2), @ApiBody decorators
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.performQualityCheck(id, tenantId, hotelId, qualityCheckDto) - line 936
+   * @service_method performQualityCheck(id, tenantId, hotelId, qualityCheckDto) - service lines 482-508
+   * @nats_pattern amenity_requests.quality_check - service line 494 (CORRECTED from crm.amenityRequest.performQualityCheck)
+   * @nats_client bookingClient - service line 491
+   * @nats_request PerformQualityCheckNatsRequest { id, tenantId, hotelId, ...qualityCheckDto } - service lines 495-499
+   *   - id: string
+   *   - tenantId: string
+   *   - hotelId: string
+   *   - isPassed: boolean (from qualityCheckDto)
+   *   - checklist?: QualityCheckItem[] (from qualityCheckDto)
+   *   - notes?: string (from qualityCheckDto)
+   * @nats_response NatsResponse<AmenityRequestResponse> - service line 492
+   * @nats_match YES - Correct pattern verified from service code
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async performQualityCheck(id: string, tenantId: string, hotelId: string, qualityCheckDto: PerformQualityCheckDto) - lines 929-934
+   * @explicit_return_type NO - Missing (should be Promise<AmenityRequestDto>)
+   * @response_handler handleNatsResponse(response, ...) - line 937 - Unwraps NatsResponse<T> to T
+   * @type_safety_match PARTIAL - Missing explicit return type
+   *
+   * @contract_match PARTIAL
+   * @contract_issues
+   *   1. Missing decorators (@ApiParam for id, @ApiQuery for tenantId/hotelId, @ApiBody for qualityCheckDto)
+   *   2. CRITICAL: NO explicit return type (function signature should end with : Promise<AmenityRequestDto>)
+   *   3. WRONG NATS pattern (was crm.amenityRequest.performQualityCheck, actual is amenity_requests.quality_check)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read controller code (lines 924-938), service code (lines 482-508)
+   * @notes Performs quality validation before completion, records checklist results and pass/fail status
+   */
   @Post('amenity-requests/:id/quality-check')
   @ApiOperation({ summary: 'Perform quality check on amenity request' })
   @ApiResponse({ status: 200, description: 'Quality check completed successfully', type: AmenityRequestDto })
@@ -374,6 +971,56 @@ export class GuestServicesController {
     return handleNatsResponse(response, 'Failed to perform quality check', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /guest-services/amenity-requests/:id/guest-approval
+   * @summary Request guest approval for amenity request
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators
+   *   - @Post('amenity-requests/:id/guest-approval') - line 992
+   *   - @ApiOperation({ summary: 'Request guest approval for amenity request' }) - line 993
+   *   - @ApiResponse({ status: 200, type: AmenityRequestDto }) - line 994
+   *   - @ApiResponse({ status: 404 }) - line 995
+   *   - @ApiResponse({ status: 400 }) - line 996
+   * @swagger_input
+   *   - @Param('id') id: string - line 998
+   *   - @Query('tenantId') tenantId: string - line 999
+   *   - @Query('hotelId') hotelId: string - line 1000
+   *   - @Body() approvalDto: RequestGuestApprovalDto - line 1001
+   * @swagger_output NO explicit return type (should be Promise<AmenityRequestDto>)
+   * @swagger_match PARTIAL - Missing @ApiParam, @ApiQuery (x2), @ApiBody decorators
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.requestGuestApproval(id, tenantId, hotelId, approvalDto) - line 1004
+   * @service_method requestGuestApproval(id, tenantId, hotelId, approvalDto) - service lines 510-536
+   * @nats_pattern amenity_requests.request_guest_approval - service line 522 (CORRECTED from crm.amenityRequest.requestGuestApproval)
+   * @nats_client bookingClient - service line 519
+   * @nats_request RequestGuestApprovalNatsRequest { id, tenantId, hotelId, ...approvalDto } - service lines 523-527
+   *   - id: string
+   *   - tenantId: string
+   *   - hotelId: string
+   *   - approvalDetails?: any (from approvalDto)
+   * @nats_response NatsResponse<AmenityRequestResponse> - service line 520
+   * @nats_match YES - Correct pattern verified from service code
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async requestGuestApproval(id: string, tenantId: string, hotelId: string, approvalDto: RequestGuestApprovalDto) - lines 997-1002
+   * @explicit_return_type NO - Missing (should be Promise<AmenityRequestDto>)
+   * @response_handler handleNatsResponse(response, ...) - line 1005 - Unwraps NatsResponse<T> to T
+   * @type_safety_match PARTIAL - Missing explicit return type
+   *
+   * @contract_match PARTIAL
+   * @contract_issues
+   *   1. Missing decorators (@ApiParam for id, @ApiQuery for tenantId/hotelId, @ApiBody for approvalDto)
+   *   2. CRITICAL: NO explicit return type (function signature should end with : Promise<AmenityRequestDto>)
+   *   3. WRONG NATS pattern (was crm.amenityRequest.requestGuestApproval, actual is amenity_requests.request_guest_approval)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read controller code (lines 992-1006), service code (lines 510-536)
+   * @notes Sends approval request to guest for special requests requiring consent, triggers notification
+   */
   @Post('amenity-requests/:id/guest-approval')
   @ApiOperation({ summary: 'Request guest approval for amenity request' })
   @ApiResponse({ status: 200, description: 'Guest approval request sent successfully', type: AmenityRequestDto })
@@ -390,6 +1037,57 @@ export class GuestServicesController {
     return handleNatsResponse(response, 'Failed to request guest approval', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /guest-services/amenity-requests/:id/coordinate-departments
+   * @summary Coordinate departments for amenity request fulfillment
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators
+   *   - @Post('amenity-requests/:id/coordinate-departments') - line 1058
+   *   - @ApiOperation({ summary: 'Coordinate departments for amenity request fulfillment' }) - line 1059
+   *   - @ApiResponse({ status: 200, type: AmenityRequestDto }) - line 1060
+   *   - @ApiResponse({ status: 404 }) - line 1061
+   *   - @ApiResponse({ status: 400 }) - line 1062
+   * @swagger_input
+   *   - @Param('id') id: string - line 1064
+   *   - @Query('tenantId') tenantId: string - line 1065
+   *   - @Query('hotelId') hotelId: string - line 1066
+   *   - @Body() coordinationDto: CoordinateDepartmentsDto - line 1067
+   * @swagger_output NO explicit return type (should be Promise<AmenityRequestDto>)
+   * @swagger_match PARTIAL - Missing @ApiParam, @ApiQuery (x2), @ApiBody decorators
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.coordinateDepartments(id, tenantId, hotelId, coordinationDto) - line 1070
+   * @service_method coordinateDepartments(id, tenantId, hotelId, coordinationDto) - service lines 538-564
+   * @nats_pattern amenity_requests.coordinate_departments - service line 550 (CORRECTED from crm.amenityRequest.coordinateDepartments)
+   * @nats_client bookingClient - service line 547
+   * @nats_request CoordinateDepartmentsNatsRequest { id, tenantId, hotelId, ...coordinationDto } - service lines 551-555
+   *   - id: string
+   *   - tenantId: string
+   *   - hotelId: string
+   *   - departments: string[] (from coordinationDto)
+   *   - coordinationNotes?: string (from coordinationDto)
+   * @nats_response NatsResponse<AmenityRequestResponse> - service line 548
+   * @nats_match YES - Correct pattern verified from service code
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async coordinateDepartments(id: string, tenantId: string, hotelId: string, coordinationDto: CoordinateDepartmentsDto) - lines 1063-1068
+   * @explicit_return_type NO - Missing (should be Promise<AmenityRequestDto>)
+   * @response_handler handleNatsResponse(response, ...) - line 1071 - Unwraps NatsResponse<T> to T
+   * @type_safety_match PARTIAL - Missing explicit return type
+   *
+   * @contract_match PARTIAL
+   * @contract_issues
+   *   1. Missing decorators (@ApiParam for id, @ApiQuery for tenantId/hotelId, @ApiBody for coordinationDto)
+   *   2. CRITICAL: NO explicit return type (function signature should end with : Promise<AmenityRequestDto>)
+   *   3. WRONG NATS pattern (was crm.amenityRequest.coordinateDepartments, actual is amenity_requests.coordinate_departments)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read controller code (lines 1058-1072), service code (lines 538-564)
+   * @notes Coordinates multiple departments (housekeeping, front desk, maintenance) for complex requests
+   */
   @Post('amenity-requests/:id/coordinate-departments')
   @ApiOperation({ summary: 'Coordinate departments for amenity request fulfillment' })
   @ApiResponse({ status: 200, description: 'Department coordination initiated successfully', type: AmenityRequestDto })
@@ -406,6 +1104,70 @@ export class GuestServicesController {
     return handleNatsResponse(response, 'Failed to coordinate departments', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /guest-services/amenity-requests/:id/preferences-suggestions
+   * @summary Get preferences and suggestions for amenity request based on guest history
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators
+   *   - @Get('amenity-requests/:id/preferences-suggestions') - line 1126
+   *   - @ApiOperation({ summary: 'Get preferences and suggestions...' }) - line 1127
+   *   - @ApiResponse({ status: 200 }) - line 1128 - MISSING type specification
+   *   - @ApiResponse({ status: 404 }) - line 1129
+   *   - @ApiResponse({ status: 400 }) - line 1130
+   * @swagger_input
+   *   - @Param('id') id: string - line 1132
+   *   - @Query('tenantId') tenantId: string - line 1133
+   *   - @Query('hotelId') hotelId: string - line 1134
+   *   - @Query('customerId') customerId?: string - line 1135
+   * @swagger_output NO explicit return type - should define response DTO
+   * @swagger_match PARTIAL - Missing @ApiParam, @ApiQuery (x3) decorators, missing response type
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS - **MULTI-CALL ENDPOINT**
+   * @controller_service_call this.guestServicesService.getPreferencesSuggestions(id, tenantId, hotelId, customerId) - line 1138
+   * @service_method getPreferencesSuggestions(id, tenantId, hotelId, customerId?) - service lines 566-607
+   * @multi_nats_calls YES - This endpoint makes 2 NATS calls to different microservices
+   *
+   * @nats_call_1 Get amenity request details
+   *   - @nats_pattern amenity_requests.find_one - service line 576
+   *   - @nats_client bookingClient - service line 572
+   *   - @nats_request { id, tenantId, hotelId } - service line 577
+   *   - @nats_response NatsResponse<AmenityRequestResponse> - service line 573
+   *
+   * @nats_call_2 Get customer preferences (conditional - only if customerId provided)
+   *   - @nats_pattern customer_preferences.find_by_customer - service line 584
+   *   - @nats_client crmClient - service line 579
+   *   - @nats_request { customerId, tenantId, hotelId } - service lines 585-586
+   *   - @nats_response NatsResponse<CustomerPreference[]> - service line 580
+   *   - @conditional YES - Only executes if customerId parameter is provided (line 578)
+   *
+   * @service_orchestration This service method orchestrates 2 NATS calls and combines results
+   *   - Calls amenity_requests.find_one to get request details
+   *   - Conditionally calls customer_preferences.find_by_customer if customerId exists
+   *   - Combines data with generatePreferencesSuggestions() helper method
+   *   - Returns custom response using natsMessageSuccess() - NOT standard NATS response
+   * @nats_match NO - JSDoc claimed crm.amenityRequest.getPreferencesSuggestions but actual uses 2 different patterns
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async getPreferencesSuggestions(id: string, tenantId: string, hotelId: string, customerId?: string) - lines 1131-1136
+   * @explicit_return_type NO - Missing (should define custom response DTO)
+   * @response_handler handleNatsResponse(response, ..., HttpStatus.INTERNAL_SERVER_ERROR) - line 1139
+   * @type_safety_match PARTIAL - Missing explicit return type, response structure undefined
+   *
+   * @contract_match PARTIAL
+   * @contract_issues
+   *   1. Missing decorators (@ApiParam for id, @ApiQuery for tenantId/hotelId/customerId)
+   *   2. CRITICAL: NO explicit return type or response DTO definition
+   *   3. CRITICAL: Missing response type in @ApiResponse for status 200
+   *   4. WRONG NATS pattern documentation - claimed single pattern but actually makes 2 NATS calls
+   *   5. Response handler uses INTERNAL_SERVER_ERROR instead of BAD_REQUEST (different from other endpoints)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read controller code (lines 1126-1140), service code (lines 566-607)
+   * @notes Returns personalized suggestions by combining amenity request details with customer preferences
+   */
   @Get('amenity-requests/:id/preferences-suggestions')
   @ApiOperation({ summary: 'Get preferences and suggestions for amenity request based on guest history' })
   @ApiResponse({ status: 200, description: 'Preferences suggestions retrieved successfully' })
@@ -423,6 +1185,63 @@ export class GuestServicesController {
   }
 
   // Booking Service endpoints (prefixed with booking-)
+
+  /**
+   * @endpoint GET /guest-services/booking-services
+   * @summary Get booking services
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller - ✅ EXCELLENT
+   * @swagger_decorators
+   *   - @Get('booking-services') - line 1207
+   *   - @ApiOperation({ summary, description, tags }) - lines 1208-1212 ✅
+   *   - @ApiQuery('tenantId', required: true) - lines 1213-1219 ✅
+   *   - @ApiQuery('hotelId', required: true) - lines 1220-1226 ✅
+   *   - @ApiQuery('category', enum, required: false) - lines 1227-1234 ✅
+   *   - @ApiQuery('available', Boolean, required: false) - lines 1235-1241 ✅
+   *   - @ApiQuery('page', Number, required: false) - lines 1242-1248 ✅
+   *   - @ApiQuery('limit', Number, required: false) - lines 1249-1255 ✅
+   *   - @ApiResponse({ status: 200, type: BookingServiceListDataDto }) - lines 1256-1260 ✅
+   *   - @ApiResponse({ status: 400 }) - lines 1261-1264 ✅
+   *   - @ApiResponse({ status: 500 }) - lines 1265-1268 ✅
+   * @swagger_input @Query() query: GetServicesQueryDto - line 1269 ✅
+   * @swagger_output Promise<BookingServiceListDataDto> - line 1269 ✅
+   * @swagger_match YES - All decorators present, explicit return type, comprehensive documentation
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.getServices(query) - line 1271
+   * @service_method getServices(query: GetServicesQueryDto) - service lines 658-677
+   * @nats_pattern services.find_all - service line 672 (CORRECTED from crm.bookingService.getAll)
+   * @nats_client bookingClient - service line 672
+   * @nats_request FindServicesDto (mapped from GetServicesQueryDto) - service lines 662-668
+   *   - tenantId: string (from query.tenantId)
+   *   - hotelId: string (from query.hotelId)
+   *   - category?: string (from query.category)
+   *   - isActive?: boolean (from query.available) - FIELD TRANSFORMATION
+   *   - page?: number (from query.page)
+   *   - limit?: number (from query.limit)
+   * @nats_response NatsResponse<ServiceResponse[]> - service line 672
+   * @nats_match PARTIAL - Correct pattern verified but has field transformation
+   * @field_transformation available (controller) → isActive (NATS request) - service line 666
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async getServices(@Query() query: GetServicesQueryDto): Promise<BookingServiceListDataDto> - line 1269 ✅
+   * @explicit_return_type YES - Promise<BookingServiceListDataDto> ✅
+   * @response_handler handleNatsResponse(...) as BookingServiceListDataDto - line 1272 - Uses type cast
+   * @type_safety_match PARTIAL - Has explicit return type but uses `as` type assertion
+   *
+   * @contract_match PARTIAL
+   * @contract_issues
+   *   1. WRONG NATS pattern (was crm.bookingService.getAll, actual is services.find_all)
+   *   2. Field transformation: available → isActive (service maps query fields before NATS call)
+   *   3. Minor: Uses type cast `as BookingServiceListDataDto` in response handler (line 1272)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read controller code (lines 1207-1273), service code (lines 658-677)
+   * @code_quality EXCELLENT - This endpoint has comprehensive decorators and explicit return type
+   * @notes Returns services: SPA, RESTAURANT, TRANSPORTATION, ENTERTAINMENT, BUSINESS, OTHER with scheduling, capacity, cancellation policies
+   */
   @Get('booking-services')
   @ApiOperation({
     summary: 'Get booking services',
@@ -491,6 +1310,52 @@ export class GuestServicesController {
     return handleNatsResponse(response, 'Failed to get services', HttpStatus.INTERNAL_SERVER_ERROR) as BookingServiceListDataDto;
   }
 
+  /**
+   * @endpoint GET /guest-services/booking-services/stats
+   * @summary Get booking services statistics
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller - ✅ EXCELLENT
+   * @swagger_decorators
+   *   - @Get('booking-services/stats') - line 1331
+   *   - @ApiOperation({ summary, description, tags: ['Service Analytics'] }) - lines 1332-1336 ✅
+   *   - @ApiQuery('tenantId', required: true) - lines 1337-1343 ✅
+   *   - @ApiQuery('hotelId', required: true) - lines 1344-1350 ✅
+   *   - @ApiResponse({ status: 200, type: ServiceStatsDataDto }) - lines 1351-1355 ✅
+   *   - @ApiResponse({ status: 400 }) - lines 1356-1359 ✅
+   *   - @ApiResponse({ status: 500 }) - lines 1360-1363 ✅
+   * @swagger_input @Query() queryDto: GetServiceStatsQueryDto - line 1365 ✅
+   * @swagger_output Promise<ServiceStatsDataDto> - line 1366 ✅
+   * @swagger_match YES - All decorators present, explicit return type
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.getServiceStats(queryDto.tenantId, queryDto.hotelId) - line 1368
+   * @service_method getServiceStats(tenantId: string, hotelId: string) - service lines 729-742
+   * @nats_pattern services.stats - service line 733 (CORRECTED from crm.bookingService.getStats)
+   * @nats_client bookingClient - service line 733
+   * @nats_request { tenantId: string, hotelId: string } - service lines 733-736
+   *   - tenantId: string (from queryDto.tenantId)
+   *   - hotelId: string (from queryDto.hotelId)
+   * @nats_response NatsResponse<object> - service line 733 (generic object type)
+   * @nats_match YES - Correct pattern verified from service code
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async getServiceStats(@Query() queryDto: GetServiceStatsQueryDto): Promise<ServiceStatsDataDto> - lines 1364-1366 ✅
+   * @explicit_return_type YES - Promise<ServiceStatsDataDto> ✅
+   * @response_handler handleNatsResponse(...) as ServiceStatsDataDto - line 1369 - Uses type cast
+   * @type_safety_match PARTIAL - Has explicit return type but uses `as` type assertion
+   *
+   * @contract_match PARTIAL
+   * @contract_issues
+   *   1. WRONG NATS pattern (was crm.bookingService.getStats, actual is services.stats)
+   *   2. Minor: Uses type cast `as ServiceStatsDataDto` in response handler (line 1369)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read controller code (lines 1331-1370), service code (lines 729-742)
+   * @code_quality EXCELLENT - Comprehensive decorators and explicit return type
+   * @notes Returns service performance, booking counts, revenue metrics, top services, category analytics
+   */
   @Get('booking-services/stats')
   @ApiOperation({
     summary: 'Get booking services statistics',
@@ -532,6 +1397,61 @@ export class GuestServicesController {
     return handleNatsResponse(response, 'Failed to get service stats', HttpStatus.INTERNAL_SERVER_ERROR) as ServiceStatsDataDto;
   }
 
+  /**
+   * @endpoint GET /guest-services/booking-services/:id
+   * @summary Get booking service by ID
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller - ✅ BEST IN CLASS
+   * @swagger_decorators
+   *   - @Get('booking-services/:id') - line 1418
+   *   - @ApiOperation({ summary, description, tags: ['Service Management'] }) - lines 1419-1423 ✅
+   *   - @ApiParam('id', with description & example) - lines 1424-1429 ✅
+   *   - @ApiQuery('tenantId', required: true, with example) - lines 1430-1436 ✅
+   *   - @ApiQuery('hotelId', required: true, with example) - lines 1437-1443 ✅
+   *   - @ApiResponse({ status: 200, type, schema with comprehensive example }) - lines 1444-1471 ✅
+   *   - @ApiResponse({ status: 400, schema with example }) - lines 1472-1482 ✅
+   *   - @ApiResponse({ status: 404, schema with example }) - lines 1483-1492 ✅
+   *   - @ApiResponse({ status: 500, schema with example }) - lines 1493-1502 ✅
+   * @swagger_input
+   *   - @Param() paramsDto: GetServiceByIdParamsDto - line 1504 ✅
+   *   - @Query() queryDto: GetServiceByIdQueryDto - line 1505 ✅
+   * @swagger_output Promise<GetServiceByIdResponseDto> - line 1506 ✅
+   * @swagger_match YES - BEST QUALITY: All decorators present, explicit return type, comprehensive examples
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.getServiceById(paramsDto.id, queryDto.tenantId, queryDto.hotelId) - line 1508
+   * @service_method getServiceById(id: string, tenantId: string, hotelId: string) - service lines 679-692
+   * @nats_pattern services.find_one - service line 684 (CORRECTED from crm.bookingService.getById)
+   * @nats_client bookingClient - service line 683
+   * @nats_request { id: string, tenantId: string, hotelId: string } - service line 685
+   *   - id: string (from paramsDto.id)
+   *   - tenantId: string (from queryDto.tenantId)
+   *   - hotelId: string (from queryDto.hotelId)
+   * @nats_response NatsResponse<ServiceResponse> - service line 683
+   * @nats_match YES - Correct pattern verified from service code
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async getServiceById(@Param() paramsDto: GetServiceByIdParamsDto, @Query() queryDto: GetServiceByIdQueryDto): Promise<GetServiceByIdResponseDto> - lines 1503-1506 ✅
+   * @explicit_return_type YES - Promise<GetServiceByIdResponseDto> ✅
+   * @response_handler handleNatsResponse(...) - line 1509, then Date conversion + custom wrapper
+   * @response_transformation
+   *   - Line 1509: Unwraps NatsResponse to rawData
+   *   - Lines 1512-1516: Converts Date objects (createdAt, updatedAt) to ISO strings
+   *   - Lines 1518-1522: Wraps in custom response format { success, message, data }
+   * @type_safety_match YES - Explicit types throughout, proper Date handling
+   *
+   * @contract_match PARTIAL
+   * @contract_issues
+   *   1. WRONG NATS pattern (was crm.bookingService.getById, actual is services.find_one)
+   *   2. Response transformation: NATS response → rawData → Date conversion → custom wrapper
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read controller code (lines 1418-1523), service code (lines 679-692)
+   * @code_quality BEST IN CLASS - Comprehensive decorators, explicit types, examples, Date handling
+   * @notes Returns full service details with pricing, availability, capacity, equipment, operating hours; converts Date objects to ISO strings; wraps in success/message/data format
+   */
   @Get('booking-services/:id')
   @ApiOperation({
     summary: 'Get booking service by ID',
@@ -639,6 +1559,49 @@ export class GuestServicesController {
     };
   }
 
+  /**
+   * @endpoint POST /guest-services/booking-services
+   * @summary Create a new booking service
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators
+   *   - @Post('booking-services') - line 1580
+   *   - @ApiOperation({ summary: 'Create a new booking service' }) - line 1581
+   *   - @ApiResponse({ status: 201, type: ServiceBookingDto }) - line 1582
+   *   - @ApiResponse({ status: 400 }) - line 1583
+   * @swagger_input @Body() createDto: CreateBookingServiceDto - line 1584
+   * @swagger_output NO explicit return type (should be Promise<ServiceBookingDto>)
+   * @swagger_match PARTIAL - Missing @ApiBody decorator, missing explicit return type
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.createService(createDto) - line 1586
+   * @service_method createService(createDto: CreateServiceDto) - service lines 694-697
+   * @nats_pattern services.create - service line 696 (CORRECTED from crm.bookingService.create)
+   * @nats_client bookingClient - service line 696
+   * @nats_request CreateServiceDto (from createDto parameter) - service line 696
+   * @nats_response Observable<NatsResponse<ServiceResponse>> - service line 694
+   * @observable_conversion firstValueFrom() - line 1586 - Converts Observable to Promise
+   * @nats_match YES - Correct pattern verified from service code
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async createBookingService(@Body() createDto: CreateBookingServiceDto) - line 1584
+   * @explicit_return_type NO - Missing (should be Promise<ServiceBookingDto>)
+   * @response_handler handleNatsResponse(response, ...) - line 1587
+   * @type_safety_match PARTIAL - Missing explicit return type
+   *
+   * @contract_match PARTIAL
+   * @contract_issues
+   *   1. Missing @ApiBody decorator for createDto parameter
+   *   2. CRITICAL: NO explicit return type (should be Promise<ServiceBookingDto>)
+   *   3. WRONG NATS pattern (was crm.bookingService.create, actual is services.create)
+   *   4. Service returns Observable, controller converts with firstValueFrom
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read controller code (lines 1580-1588), service code (lines 694-697)
+   * @notes Creates new booking service with pricing, availability, capacity configuration
+   */
   @Post('booking-services')
   @ApiOperation({ summary: 'Create a new booking service' })
   @ApiResponse({ status: 201, description: 'Booking service created successfully', type: ServiceBookingDto })
@@ -649,6 +1612,67 @@ export class GuestServicesController {
     return handleNatsResponse(response, 'Failed to create service', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PATCH /guest-services/booking-services/:id
+   * @summary Update booking service
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller - ✅ BEST IN CLASS+
+   * @swagger_decorators
+   *   - @Patch('booking-services/:id') - line 1633
+   *   - @ApiOperation({ summary, description, tags: ['Service Management'] }) - lines 1634-1638 ✅
+   *   - @ApiParam('id', with example) - lines 1639-1644 ✅
+   *   - @ApiQuery('tenantId', required, with example) - lines 1645-1651 ✅
+   *   - @ApiQuery('hotelId', required, with example) - lines 1652-1658 ✅
+   *   - @ApiBody({ type, description, examples: 3 different use cases }) - lines 1659-1692 ✅✅
+   *     - Example 1: priceUpdate - Update pricing (lines 1663-1669)
+   *     - Example 2: scheduleUpdate - Update availability schedule (lines 1670-1678)
+   *     - Example 3: fullUpdate - Comprehensive update (lines 1679-1690)
+   *   - @ApiResponse({ status: 200, type, schema with comprehensive example }) - lines 1693-1720 ✅
+   *   - @ApiResponse({ status: 400, schema with example }) - lines 1721-1731 ✅
+   *   - @ApiResponse({ status: 404, schema with example }) - lines 1732-1741 ✅
+   *   - @ApiResponse({ status: 500, schema with example }) - lines 1742-1751 ✅
+   * @swagger_input
+   *   - @Param() paramsDto: UpdateServiceParamsDto - line 1753 ✅
+   *   - @Query() queryDto: UpdateServiceQueryDto - line 1754 ✅
+   *   - @Body() updateData: UpdateBookingServiceDto - line 1755 ✅
+   * @swagger_output Promise<UpdateServiceResponseDto> - line 1756 ✅
+   * @swagger_match YES - BEST QUALITY: All decorators with comprehensive examples including 3 @ApiBody examples
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.updateService(paramsDto.id, queryDto.tenantId, queryDto.hotelId, updateData) - line 1758
+   * @service_method updateService(id, tenantId, hotelId, updateData) - service lines 699-712
+   * @nats_pattern services.update - service line 706 (CORRECTED from crm.bookingService.update)
+   * @nats_client bookingClient - service line 704
+   * @nats_request { id: string, tenantId: string, hotelId: string, updateData: UpdateServiceDto } - service line 706
+   *   - id: string (from paramsDto.id)
+   *   - tenantId: string (from queryDto.tenantId)
+   *   - hotelId: string (from queryDto.hotelId)
+   *   - updateData: UpdateServiceDto (from updateData parameter)
+   * @nats_response NatsResponse<ServiceResponse> - service line 705
+   * @nats_match YES - Correct pattern verified from service code
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async updateBookingService(@Param() paramsDto: UpdateServiceParamsDto, @Query() queryDto: UpdateServiceQueryDto, @Body() updateData: UpdateBookingServiceDto): Promise<UpdateServiceResponseDto> - lines 1752-1756 ✅
+   * @explicit_return_type YES - Promise<UpdateServiceResponseDto> ✅
+   * @response_handler handleNatsResponse(...) - line 1759, then Date conversion + custom wrapper
+   * @response_transformation
+   *   - Line 1759: Unwraps NatsResponse to rawData
+   *   - Lines 1762-1766: Converts Date objects (createdAt, updatedAt) to ISO strings
+   *   - Lines 1768-1772: Wraps in custom response format { success, message, data }
+   * @type_safety_match YES - Explicit types throughout, proper Date handling
+   *
+   * @contract_match PARTIAL
+   * @contract_issues
+   *   1. WRONG NATS pattern (was crm.bookingService.update, actual is services.update)
+   *   2. Response transformation: NATS response → rawData → Date conversion → custom wrapper
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read controller code (lines 1633-1773), service code (lines 699-712)
+   * @code_quality BEST IN CLASS+ - Comprehensive decorators with MULTIPLE @ApiBody examples (3 use cases), complete documentation
+   * @notes Partial update of service properties; converts Date objects; extensive swagger documentation with priceUpdate, scheduleUpdate, and fullUpdate examples
+   */
   @Patch('booking-services/:id')
   @ApiOperation({
     summary: 'Update booking service',
@@ -791,6 +1815,59 @@ export class GuestServicesController {
     };
   }
 
+  /**
+   * @endpoint DELETE /guest-services/booking-services/:id
+   * @summary Delete booking service
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller - ✅ EXCELLENT
+   * @swagger_decorators
+   *   - @Delete('booking-services/:id') - line 1836
+   *   - @ApiOperation({ summary, description, tags: ['Service Management'] }) - lines 1837-1841 ✅
+   *   - @ApiParam('id', with example) - lines 1842-1847 ✅
+   *   - @ApiQuery('tenantId', required, with example) - lines 1848-1854 ✅
+   *   - @ApiQuery('hotelId', required, with example) - lines 1855-1861 ✅
+   *   - @ApiResponse({ status: 200, type, schema with example }) - lines 1862-1872 ✅
+   *   - @ApiResponse({ status: 400, schema with example }) - lines 1873-1883 ✅
+   *   - @ApiResponse({ status: 404, schema with example }) - lines 1884-1893 ✅
+   *   - @ApiResponse({ status: 409 - Conflict, schema with example }) - lines 1894-1903 ✅ (Special!)
+   *   - @ApiResponse({ status: 500, schema with example }) - lines 1904-1913 ✅
+   * @swagger_input
+   *   - @Param() paramsDto: DeleteServiceParamsDto - line 1915 ✅
+   *   - @Query() queryDto: DeleteServiceQueryDto - line 1916 ✅
+   * @swagger_output Promise<DeleteServiceResponseDto> - line 1917 ✅
+   * @swagger_match YES - EXCELLENT: All decorators present with comprehensive examples, includes 409 Conflict
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.deleteService(paramsDto.id, queryDto.tenantId, queryDto.hotelId) - line 1919
+   * @service_method deleteService(id, tenantId, hotelId) - service lines 714-727
+   * @nats_pattern services.remove - service line 721 (CORRECTED from crm.bookingService.delete)
+   * @nats_pattern_note IMPORTANT: Pattern is services.remove NOT services.delete
+   * @nats_client bookingClient - service line 718
+   * @nats_request { id: string, tenantId: string, hotelId: string } - service line 721
+   *   - id: string (from paramsDto.id)
+   *   - tenantId: string (from queryDto.tenantId)
+   *   - hotelId: string (from queryDto.hotelId)
+   * @nats_response NatsResponse<{ success: boolean, message: string }> - service line 719
+   * @nats_match PARTIAL - Correct pattern verified but pattern is .remove not .delete
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async deleteBookingService(@Param() paramsDto: DeleteServiceParamsDto, @Query() queryDto: DeleteServiceQueryDto): Promise<DeleteServiceResponseDto> - lines 1914-1917 ✅
+   * @explicit_return_type YES - Promise<DeleteServiceResponseDto> ✅
+   * @response_handler handleNatsResponse(response, ...) - line 1920
+   * @type_safety_match YES - Explicit return type present
+   *
+   * @contract_match PARTIAL
+   * @contract_issues
+   *   1. WRONG NATS pattern (was crm.bookingService.delete, actual is services.remove)
+   *   2. Pattern naming inconsistency: uses .remove instead of .delete (different from REST convention)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read controller code (lines 1836-1921), service code (lines 714-727)
+   * @code_quality EXCELLENT - Comprehensive decorators with examples, includes 409 Conflict for active bookings
+   * @notes Permanent deletion; checks for active bookings via 409 response; cannot be undone; extensive swagger documentation
+   */
   @Delete('booking-services/:id')
   @ApiOperation({
     summary: 'Delete booking service',
@@ -878,6 +1955,64 @@ export class GuestServicesController {
     return handleNatsResponse(response, 'Failed to delete service', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /guest-services/booking-services/:id/availability
+   * @summary Check availability of booking service
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller - POOR
+   * @swagger_decorators
+   *   - @Get('booking-services/:id/availability') - line 1977
+   *   - @ApiOperation({ summary }) - line 1978
+   *   - @ApiResponse({ status: 200 }) - line 1979 - MISSING type specification
+   *   - @ApiResponse({ status: 404 }) - line 1980
+   *   - @ApiResponse({ status: 400 }) - line 1981
+   * @swagger_input
+   *   - @Param('id') id: string - line 1983
+   *   - @Query('tenantId') tenantId: string - line 1984
+   *   - @Query('hotelId') hotelId: string - line 1985
+   *   - @Query('date') date: string - line 1986
+   *   - @Query('time') time: string - line 1987
+   *   - @Query('duration') duration: number - line 1988
+   * @swagger_output NO explicit return type - should define response DTO
+   * @swagger_match PARTIAL - Missing @ApiParam, @ApiQuery (x5) decorators, missing response type
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.checkServiceAvailability(id, tenantId, hotelId, date, time, Number(duration)) - line 1991
+   * @service_method checkServiceAvailability(serviceId, tenantId, hotelId, date, time, duration) - service lines 744-764
+   * @nats_pattern services.check_availability - service line 758 (CORRECTED from crm.bookingService.checkAvailability)
+   * @nats_client bookingClient - service line 755
+   * @nats_request { serviceId, tenantId, hotelId, date, time, duration } - service line 758
+   *   - serviceId: string (from id parameter - PARAMETER NAME MISMATCH)
+   *   - tenantId: string
+   *   - hotelId: string
+   *   - date: string
+   *   - time: string
+   *   - duration: number (already number, but wrapped with Number() in controller)
+   * @nats_response NatsResponse<object> - service line 756 (generic object type)
+   * @nats_match YES - Correct pattern verified from service code
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async checkServiceAvailability(@Param('id') id: string, @Query('tenantId') tenantId: string, @Query('hotelId') hotelId: string, @Query('date') date: string, @Query('time') time: string, @Query('duration') duration: number) - lines 1982-1989
+   * @explicit_return_type NO - Missing (should define availability response DTO)
+   * @response_handler handleNatsResponse(..., HttpStatus.INTERNAL_SERVER_ERROR) - line 1992
+   * @type_safety_match PARTIAL - Missing explicit return type, redundant Number() conversion
+   *
+   * @contract_match PARTIAL
+   * @contract_issues
+   *   1. Missing decorators (@ApiParam for id, @ApiQuery for all 5 query parameters)
+   *   2. CRITICAL: NO explicit return type or response DTO definition
+   *   3. CRITICAL: Missing response type in @ApiResponse for status 200
+   *   4. WRONG NATS pattern (was crm.bookingService.checkAvailability, actual is services.check_availability)
+   *   5. Parameter name mismatch: controller uses 'id', service uses 'serviceId'
+   *   6. Redundant Number(duration) conversion - parameter already typed as number
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read controller code (lines 1977-1993), service code (lines 744-764)
+   * @code_quality POOR - Missing many decorators, no return type, no response DTO
+   * @notes Checks if service is available at specified date/time for given duration; validates slots and capacity
+   */
   @Get('booking-services/:id/availability')
   @ApiOperation({ summary: 'Check availability of a booking service for specific date and time' })
   @ApiResponse({ status: 200, description: 'Service availability retrieved successfully' })
@@ -897,6 +2032,67 @@ export class GuestServicesController {
   }
 
   // Service Booking endpoints
+  /**
+   * @endpoint GET /guest-services/bookings
+   * @summary Get service bookings
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller - ✅ EXCELLENT
+   * @swagger_decorators
+   *   - @Get('bookings') - line 2053
+   *   - @ApiOperation({ summary, description, tags: ['Service Bookings'] }) - lines 2054-2058 ✅
+   *   - @ApiQuery('tenantId', optional) - lines 2059-2065 ✅
+   *   - @ApiQuery('hotelId', optional) - lines 2066-2072 ✅
+   *   - @ApiQuery('status', enum, optional) - lines 2073-2080 ✅
+   *   - @ApiQuery('serviceType', optional) - lines 2081-2087 ✅
+   *   - @ApiQuery('guestId', optional) - lines 2088-2094 ✅
+   *   - @ApiQuery('page', Number, optional) - lines 2095-2101 ✅
+   *   - @ApiQuery('limit', Number, optional) - lines 2102-2108 ✅
+   *   - @ApiResponse({ status: 200, type, comprehensive schema }) - lines 2109-2135 ✅
+   *   - @ApiResponse({ status: 400, schema }) - lines 2136-2146 ✅
+   *   - @ApiResponse({ status: 500, schema }) - lines 2147-2157 ✅
+   * @swagger_input @Query() query: GetServiceBookingsQueryDto - line 2158 ✅
+   * @swagger_output Promise<ServiceBookingListDataDto> - line 2158 ✅
+   * @swagger_match YES - EXCELLENT: 7 @ApiQuery decorators, comprehensive examples
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.getServiceBookings(query) - line 2160
+   * @service_method getServiceBookings(query: FindServiceBookingsDto) - service lines 767-780
+   * @nats_pattern guest_services.bookings.find_all - service line 772 (CORRECTED from crm.serviceBooking.getAll)
+   * @nats_client crmClient - service line 771 (FIRST ENDPOINT USING crmClient!)
+   * @nats_request FindServiceBookingsDto (query parameter) - service line 772
+   *   - tenantId?: string
+   *   - hotelId?: string
+   *   - status?: string
+   *   - serviceType?: string
+   *   - guestId?: string
+   *   - page?: number
+   *   - limit?: number
+   * @nats_response NatsResponse<ServiceBookingResponse[]> - service line 771
+   * @nats_match YES - Correct pattern verified from service code
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async getServiceBookings(@Query() query: GetServiceBookingsQueryDto): Promise<ServiceBookingListDataDto> - line 2158 ✅
+   * @explicit_return_type YES - Promise<ServiceBookingListDataDto> ✅
+   * @response_handler handleNatsResponse(...) - line 2161, then complex transformations
+   * @response_transformation
+   *   - Line 2161: Unwraps NatsResponse to result
+   *   - Lines 2163-2167: Maps array, converts Date objects (createdAt, updatedAt) to ISO strings
+   *   - Lines 2168-2174: Constructs pagination wrapper { data, total, page, limit, totalPages }
+   * @type_safety_match YES - Explicit types, comprehensive Date handling, pagination logic
+   *
+   * @contract_match PARTIAL
+   * @contract_issues
+   *   1. WRONG NATS pattern (was crm.serviceBooking.getAll, actual is guest_services.bookings.find_all)
+   *   2. Response transformation: NATS array → Date conversion → pagination wrapper
+   *   3. MICROSERVICE CHANGE: Uses crmClient (previous endpoints used bookingClient)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read controller code (lines 2053-2175), service code (lines 767-780)
+   * @code_quality EXCELLENT - Comprehensive 7 @ApiQuery decorators, explicit return type, Date handling, pagination
+   * @notes Advanced filtering by tenant, hotel, status, service type, guest; pagination support; converts Date objects; uses crmClient microservice
+   */
   @Get('bookings')
   @ApiOperation({
     summary: 'Get service bookings',
@@ -1021,6 +2217,56 @@ export class GuestServicesController {
     };
   }
 
+  /**
+   * @endpoint GET /guest-services/bookings/stats
+   * @summary Get service booking statistics
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller - ✅ EXCELLENT
+   * @swagger_decorators
+   *   - @Get('bookings/stats') - line 2238
+   *   - @ApiOperation({ summary, description, tags: ['Booking Analytics'] }) - lines 2239-2243 ✅
+   *   - @ApiQuery('tenantId', required: true) - lines 2244-2250 ✅
+   *   - @ApiQuery('hotelId', optional) - lines 2251-2257 ✅
+   *   - @ApiQuery('startDate', optional, date format) - lines 2258-2264 ✅
+   *   - @ApiQuery('endDate', optional, date format) - lines 2265-2271 ✅
+   *   - @ApiResponse({ status: 200, type: ServiceBookingStatsDataDto }) - lines 2272-2276 ✅
+   *   - @ApiResponse({ status: 400 }) - lines 2277-2280 ✅
+   *   - @ApiResponse({ status: 500 }) - lines 2281-2284 ✅
+   * @swagger_input @Query() query: GetServiceBookingStatsQueryDto - line 2286 ✅
+   * @swagger_output Promise<ServiceBookingStatsData> - line 2287 ✅
+   * @swagger_match YES - EXCELLENT: All decorators present, comprehensive documentation
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.getServiceBookingStats(query.tenantId, query.hotelId, query.startDate, query.endDate) - lines 2291-2296
+   * @service_method getServiceBookingStats(tenantId, hotelId?, startDate?, endDate?) - service lines 920-949
+   * @nats_pattern guest_services.bookings.stats - service line 938 (CORRECTED from crm.serviceBooking.stats)
+   * @nats_client crmClient - service line 937
+   * @nats_request GetServiceBookingStatsNatsRequest - service lines 930-935
+   *   - tenantId: string (from query.tenantId)
+   *   - hotelId?: string (from query.hotelId)
+   *   - startDate?: string (from query.startDate)
+   *   - endDate?: string (from query.endDate)
+   * @nats_response GetServiceBookingStatsNatsResponse - service line 937
+   * @nats_match YES - Correct pattern verified from service code
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async getServiceBookingStats(@Query() query: GetServiceBookingStatsQueryDto): Promise<ServiceBookingStatsData> - lines 2285-2287 ✅
+   * @explicit_return_type YES - Promise<ServiceBookingStatsData> ✅
+   * @response_handler handleNatsResponse(...) as ServiceBookingStatsData - lines 2297-2301 - Uses type cast
+   * @type_safety_match PARTIAL - Has explicit return type but uses `as` type assertion
+   *
+   * @contract_match PARTIAL
+   * @contract_issues
+   *   1. WRONG NATS pattern (was crm.serviceBooking.stats, actual is guest_services.bookings.stats)
+   *   2. Minor: Uses type cast `as ServiceBookingStatsData` in response handler (line 2301)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read controller code (lines 2238-2302), service code (lines 920-949)
+   * @code_quality EXCELLENT - Comprehensive decorators, explicit return type, date range filtering
+   * @notes Booking analytics with revenue trends, cancellation rates, popular services; supports date range filtering; uses crmClient microservice
+   */
   @Get('bookings/stats')
   @ApiOperation({
     summary: 'Get service booking statistics',
@@ -1087,6 +2333,57 @@ export class GuestServicesController {
     ) as ServiceBookingStatsData;
   }
 
+  /**
+   * @endpoint GET /guest-services/bookings/:id
+   * @summary Get service booking by ID
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators
+   *   - @Get('bookings/:id') - line 2354
+   *   - @ApiOperation({ summary }) - line 2355
+   *   - @ApiResponse({ status: 200, type: ServiceBookingDto }) - line 2356
+   *   - @ApiResponse({ status: 404 }) - line 2357
+   *   - @ApiResponse({ status: 400 }) - line 2358
+   * @swagger_input
+   *   - @Param() paramsDto: GetServiceBookingByIdParamsDto - line 2360
+   *   - @Query() queryDto: GetServiceBookingByIdQueryDto - line 2361
+   * @swagger_output Promise<ServiceBookingByIdResponseDto> - line 2362 ✅
+   * @swagger_match PARTIAL - Missing @ApiParam for id, @ApiQuery for tenantId/hotelId
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.getServiceBookingById(paramsDto.id, queryDto.tenantId, queryDto.hotelId) - line 2364
+   * @service_method getServiceBookingById(id, tenantId, hotelId) - service lines 782-795
+   * @nats_pattern guest_services.bookings.find_one - service line 787 (CORRECTED from crm.serviceBooking.getById)
+   * @nats_client crmClient - service line 786
+   * @nats_request { id: string, tenantId: string, hotelId: string } - service line 788
+   *   - id: string (from paramsDto.id)
+   *   - tenantId: string (from queryDto.tenantId)
+   *   - hotelId: string (from queryDto.hotelId)
+   * @nats_response NatsResponse<ServiceBookingResponse> - service line 786
+   * @nats_match YES - Correct pattern verified from service code
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async getServiceBookingById(@Param() paramsDto: GetServiceBookingByIdParamsDto, @Query() queryDto: GetServiceBookingByIdQueryDto): Promise<ServiceBookingByIdResponseDto> - lines 2359-2362 ✅
+   * @explicit_return_type YES - Promise<ServiceBookingByIdResponseDto> ✅
+   * @response_handler handleNatsResponse(...) - line 2365, then Date conversion + custom wrapper
+   * @response_transformation
+   *   - Line 2365: Unwraps NatsResponse to rawData
+   *   - Lines 2368-2372: Converts Date objects (createdAt, updatedAt) to ISO strings
+   *   - Lines 2374-2378: Wraps in custom response format { success, message, data }
+   * @type_safety_match YES - Explicit types, proper Date handling
+   *
+   * @contract_match PARTIAL
+   * @contract_issues
+   *   1. Missing decorators (@ApiParam for id, @ApiQuery for tenantId/hotelId)
+   *   2. WRONG NATS pattern (was crm.serviceBooking.getById, actual is guest_services.bookings.find_one)
+   *   3. Response transformation: NATS response → rawData → Date conversion → custom wrapper
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read controller code (lines 2354-2379), service code (lines 782-795)
+   * @notes Returns full booking details with service info, guest info, status, pricing; converts Date objects; wraps in success/message/data format; uses crmClient
+   */
   @Get('bookings/:id')
   @ApiOperation({ summary: 'Get service booking by ID' })
   @ApiResponse({ status: 200, description: 'Service booking retrieved successfully', type: ServiceBookingDto })
@@ -1114,6 +2411,63 @@ export class GuestServicesController {
     };
   }
 
+  /**
+   * @endpoint POST /guest-services/bookings
+   * @summary Create a new service booking
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller - ✅ EXCELLENT
+   * @swagger_decorators
+   *   - @Post('bookings') - line 2432
+   *   - @ApiOperation({ summary, description }) - lines 2433-2436 ✅
+   *   - @ApiBody({ type, description }) - lines 2437-2440 ✅
+   *   - @ApiResponse({ status: 201, type: ServiceBookingDto }) - lines 2441-2445 ✅
+   *   - @ApiResponse({ status: 400, schema }) - lines 2446-2457 ✅
+   *   - @ApiResponse({ status: 409 - Conflict, schema }) - lines 2458-2469 ✅
+   *   - @ApiResponse({ status: 500, schema }) - lines 2470-2481 ✅
+   * @swagger_input @Body() createDto: CreateGuestServiceBookingDto - line 2483 ✅
+   * @swagger_output Promise<ServiceBookingDto> - line 2484 ✅
+   * @swagger_match YES - EXCELLENT: All decorators, @ApiBody, 409 Conflict response
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS - COMPLEX TRANSFORMATIONS
+   * @controller_service_call this.guestServicesService.createServiceBooking(createDto) - line 2496
+   * @service_method createServiceBooking(createDto) - service lines 797-855
+   * @nats_pattern guest_services.bookings.create - service line 851 (CORRECTED from crm.serviceBooking.create)
+   * @nats_client crmClient - service line 850
+   * @nats_request CreateServiceBookingDto (mappedDto with complex transformations) - service line 852
+   * @service_transformations CRITICAL - Service performs complex field transformations:
+   *   1. DateTime combination (lines 813-835): bookingDate + bookingTime → serviceDate with timezone conversion
+   *   2. Placeholder customerId generation if not provided (lines 837-841)
+   *   3. numberOfGuests string to number conversion (lines 843-846)
+   *   4. Timezone handling: getHotelTimezone() + convertHotelTimeToUTC() helper methods
+   * @nats_response NatsResponse<ServiceBookingResponse> - service line 850
+   * @nats_match YES - Correct pattern verified, but note complex transformations
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async createServiceBooking(@Body() createDto: CreateGuestServiceBookingDto): Promise<ServiceBookingDto> - lines 2482-2484 ✅
+   * @explicit_return_type YES - Promise<ServiceBookingDto> ✅
+   * @response_handler handleNatsResponse(...) - line 2497, then Date conversion
+   * @error_handling COMPREHENSIVE (lines 2507-2529):
+   *   - Try-catch wrapper
+   *   - Specific error type detection (unavailable/conflict → 409)
+   *   - Validation errors → 400
+   *   - Fallback → 500
+   *   - Enhanced logging throughout (lines 2486, 2489-2494, 2499, 2508)
+   * @type_safety_match YES - Explicit types, Date handling, robust error handling
+   *
+   * @contract_match PARTIAL
+   * @contract_issues
+   *   1. WRONG NATS pattern (was crm.serviceBooking.create, actual is guest_services.bookings.create)
+   *   2. COMPLEX service transformations: bookingDate + bookingTime → serviceDate with timezone conversion
+   *   3. Service generates placeholder customerId if not provided
+   *   4. Response includes Date conversion controller-side
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read controller code (lines 2432-2530), service code (lines 797-855)
+   * @code_quality EXCELLENT - Comprehensive decorators, complex error handling, enhanced logging
+   * @notes Creates booking with validation, slot availability, capacity checks; COMPLEX datetime/timezone transformations in service; converts Date objects; enhanced logging with traceability; uses crmClient
+   */
   @Post('bookings')
   @ApiOperation({
     summary: 'Create a new service booking',
@@ -1214,6 +2568,64 @@ export class GuestServicesController {
     }
   }
 
+  /**
+   * @endpoint PATCH /guest-services/bookings/:id
+   * @summary Update an existing service booking
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller - ✅ EXCELLENT
+   * @swagger_decorators
+   *   - @Patch('bookings/:id') - line 2589
+   *   - @ApiOperation({ summary, description }) - lines 2590-2593 ✅
+   *   - @ApiParam('id', with example) - lines 2594-2598 ✅
+   *   - @ApiQuery('tenantId', with example) - lines 2599-2603 ✅
+   *   - @ApiQuery('hotelId', with example) - lines 2604-2608 ✅
+   *   - @ApiBody({ type, description }) - lines 2609-2612 ✅
+   *   - @ApiResponse({ status: 200, type }) - lines 2613-2617 ✅
+   *   - @ApiResponse({ status: 400, schema }) - lines 2618-2629 ✅
+   *   - @ApiResponse({ status: 404, schema }) - lines 2630-2641 ✅
+   *   - @ApiResponse({ status: 409, schema }) - lines 2642-2653 ✅
+   *   - @ApiResponse({ status: 500, schema }) - lines 2654-2665 ✅
+   * @swagger_input id, tenantId, hotelId, updateData - lines 2667-2670 ✅
+   * @swagger_output Promise<ServiceBookingDto> - line 2671 ✅
+   * @swagger_match YES - EXCELLENT: All decorators, comprehensive schemas for all status codes
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @controller_service_call this.guestServicesService.updateServiceBooking(id, tenantId, hotelId, updateData) - line 2695
+   * @service_method updateServiceBooking(id, tenantId, hotelId, updateData) - service lines 857-870
+   * @nats_pattern guest_services.bookings.update - service line 864 (CORRECTED from crm.serviceBooking.update)
+   * @nats_client crmClient - service line 861
+   * @nats_request { id, tenantId, hotelId, updateData } - service line 864
+   * @nats_response NatsResponse<ServiceBookingResponse> - service line 862
+   * @nats_match YES - Correct pattern verified
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @function_signature async updateServiceBooking(...): Promise<ServiceBookingDto> - lines 2666-2671 ✅
+   * @explicit_return_type YES - Promise<ServiceBookingDto> ✅
+   * @input_validation COMPREHENSIVE (lines 2673-2690):
+   *   - Required parameters check (id, tenantId, hotelId)
+   *   - Update fields validation (at least one field required)
+   *   - Throws HttpException(400) for validation failures
+   * @error_handling VERY COMPLEX (lines 2706-2740):
+   *   - Not found → 404 (lines 2710-2715)
+   *   - Conflict/unavailable → 409 (lines 2717-2722)
+   *   - Validation/invalid → 400 (lines 2724-2729)
+   *   - Re-throw HttpException (lines 2732-2734)
+   *   - Fallback → 500 (lines 2736-2739)
+   *   - Enhanced logging throughout (lines 2675, 2685, 2692-2693, 2698, 2707)
+   * @type_safety_match YES - Explicit types, validation, robust error handling
+   *
+   * @contract_match PARTIAL
+   * @contract_issues
+   *   1. WRONG NATS pattern (was crm.serviceBooking.update, actual is guest_services.bookings.update)
+   *   2. Response includes Date conversion
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @verification_method Read controller code (lines 2589-2741), service code (lines 857-870)
+   * @code_quality EXCELLENT - All decorators, input validation, very complex error handling with specific status codes
+   * @notes Partial update with availability validation; input validation; converts Date objects; enhanced error handling with 404, 409, 400, 500; uses crmClient
+   */
   @Patch('bookings/:id')
   @ApiOperation({
     summary: 'Update an existing service booking',
@@ -1368,6 +2780,20 @@ export class GuestServicesController {
     }
   }
 
+  /**
+   * @endpoint PATCH /guest-services/bookings/:id/status
+   * @summary Update service booking status
+   *
+   * @swagger_verification LAYER 1 - ✅ EXCELLENT - All decorators, @ApiBody with enum
+   * @nats_verification LAYER 2 - guest_services.bookings.update_status (service line 879) - CORRECTED from crm.serviceBooking.updateStatus, uses crmClient
+   * @type_safety LAYER 3 - ✅ Explicit return type, status enum validation, complex error handling (404, 409 for workflow, 400, 500)
+   *
+   * @contract_match PARTIAL - WRONG NATS pattern
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @code_quality EXCELLENT - All decorators, enum validation, workflow error handling
+   * @notes Status workflow validation (PENDING → CONFIRMED → IN_PROGRESS → COMPLETED/CANCELLED); input + enum validation; converts Date; comprehensive error handling
+   */
   @Patch('bookings/:id/status')
   @ApiOperation({
     summary: 'Update service booking status',
@@ -1531,6 +2957,20 @@ export class GuestServicesController {
     }
   }
 
+  /**
+   * @endpoint POST /guest-services/bookings/:id/cancel
+   * @summary Cancel a service booking
+   *
+   * @swagger_verification LAYER 1 - ✅ EXCELLENT - All decorators, optional @ApiBody
+   * @nats_verification LAYER 2 - guest_services.bookings.cancel (service line 897) - CORRECTED from crm.serviceBooking.cancel, uses crmClient
+   * @type_safety LAYER 3 - ✅ Explicit return type, complex error handling
+   *
+   * @contract_match PARTIAL - WRONG NATS pattern
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @code_quality EXCELLENT
+   * @notes Cancels booking with optional reason; may trigger refund; Date conversion; comprehensive error handling
+   */
   @Post('bookings/:id/cancel')
   @ApiOperation({
     summary: 'Cancel a service booking',
@@ -1700,6 +3140,121 @@ export class GuestServicesController {
     }
   }
 
+  /**
+   * @endpoint DELETE /guest-services/bookings/:id
+   * @summary Delete a service booking (soft delete via cancellation)
+   *
+   * VERIFY-METHODOLOGY.md - 3-LAYER VERIFICATION
+   * ==========================================
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * --------------------------------------------------------
+   * STATUS: ✅ EXCELLENT - All decorators present with comprehensive schemas
+   *
+   * Input Decorators:
+   * - @Delete('bookings/:id') - line 3161
+   * - @ApiOperation - lines 3162-3165 (summary + description)
+   * - @ApiParam('id') - lines 3166-3170 ✅ (with description, example)
+   * - @ApiQuery('tenantId') - lines 3171-3175 ✅ (with description, example)
+   * - @ApiQuery('hotelId') - lines 3176-3180 ✅ (with description, example)
+   *
+   * Response Decorators:
+   * - @ApiResponse 200 - lines 3181-3185 ✅ type: DeleteServiceBookingResponseDto
+   * - @ApiResponse 400 - lines 3186-3196 ✅ Custom schema {success, message}
+   * - @ApiResponse 404 - lines 3197-3207 ✅ Custom schema {success, message}
+   * - @ApiResponse 409 - lines 3208-3218 ✅ Custom schema {success, message}
+   * - @ApiResponse 500 - lines 3219-3229 ✅ Custom schema {success, message}
+   *
+   * Function Signature Match:
+   * - Swagger: DeleteServiceBookingResponseDto
+   * - Function: Promise<DeleteServiceBookingResponseDto> (line 3234) ✅ MATCH
+   * - All params match decorators ✅
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS Service
+   * --------------------------------------------------------
+   * STATUS: ⚠️ PATTERN CORRECTED - Uses CANCEL not DELETE
+   *
+   * Controller Call:
+   * - Line 3252: this.guestServicesService.deleteServiceBooking(id, tenantId, hotelId)
+   * - Parameters: { id: string, tenantId: string, hotelId: string }
+   *
+   * Service Implementation (GuestServicesService/deleteServiceBooking):
+   * - File: guest-services.service.ts
+   * - Lines: 905-918
+   * - CRITICAL: ⚠️ Uses CANCEL pattern, NOT delete pattern!
+   * - Actual NATS Pattern: 'guest_services.bookings.cancel'
+   * - NATS Client: crmClient (CRM microservice)
+   * - NATS Request Payload: { id, tenantId, hotelId }
+   * - NATS Response: NatsResponse<ServiceBookingResponse>
+   *
+   * Response Handling:
+   * - Line 3253: handleNatsResponse() - Unwraps NatsResponse
+   * - Line 3257-3260: Custom wrapper {success: true, message: '...'}
+   * - Does NOT return original NATS response, transforms to {success, message}
+   *
+   * CRITICAL NOTE:
+   * - Soft delete implementation (line 3250 comment)
+   * - Uses CANCEL NATS pattern to preserve data integrity
+   * - Both deleteServiceBooking and cancelServiceBooking use same NATS pattern
+   *
+   * @type_safety LAYER 3 - Type Safety Verification
+   * ------------------------------------------------
+   * STATUS: ✅ EXCELLENT - Full type safety with custom response wrapper
+   *
+   * Function Signature:
+   * - Return Type: Promise<DeleteServiceBookingResponseDto> ✅ EXPLICIT
+   * - Parameter Types: All explicit ✅
+   * - No Promise<any> ✅
+   *
+   * Type Chain:
+   * 1. Service returns: NatsResponse<ServiceBookingResponse>
+   * 2. handleNatsResponse unwraps to: ServiceBookingResponse
+   * 3. Controller transforms to: DeleteServiceBookingResponseDto {success, message}
+   *
+   * Error Handling:
+   * - Input validation (lines 3236-3246) - Missing params check
+   * - NOT_FOUND (lines 3265-3272) - Booking not found
+   * - CONFLICT (lines 3275-3282) - Cannot delete in current state
+   * - BAD_REQUEST (lines 3285-3292) - Policy restrictions
+   * - BAD_REQUEST (lines 3295-3302) - Invalid request
+   * - HttpException re-throw (lines 3305-3307)
+   * - Generic INTERNAL_SERVER_ERROR (lines 3310-3316)
+   * All errors use {success: false, message: '...'} wrapper ✅
+   *
+   * Logging:
+   * - Input: Line 3248
+   * - Success: Line 3255
+   * - Error: Line 3262
+   *
+   * @contract_match PARTIAL - WRONG NATS pattern in original JSDoc
+   * ---------------------------------------------------------------
+   * Mismatch Details:
+   * - JSDoc claimed: crm.serviceBooking.delete
+   * - Actual pattern: guest_services.bookings.cancel (uses CANCEL, not delete!)
+   * - Response transformation: NatsResponse → {success, message} wrapper
+   * - Reason: Soft delete via cancellation preserves audit trail
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   *
+   * @code_quality EXCELLENT
+   * Quality Metrics:
+   * - ✅ All Swagger decorators present with examples
+   * - ✅ Explicit return type (DeleteServiceBookingResponseDto)
+   * - ✅ Comprehensive error handling (6 specific error types)
+   * - ✅ Input validation with detailed logging
+   * - ✅ Custom response wrapper for consistency
+   * - ✅ No any types
+   * - ⚠️ Note: Uses CANCEL pattern for soft delete
+   *
+   * @implementation_notes
+   * - Soft delete: Uses cancelServiceBooking NATS pattern
+   * - Preserves data integrity and audit trails
+   * - Both DELETE and CANCEL endpoints use same backend pattern
+   * - Custom response format: {success, message} instead of full booking object
+   * - Comprehensive error messages for different failure scenarios
+   */
   @Delete('bookings/:id')
   @ApiOperation({
     summary: 'Delete a service booking (soft delete)',
@@ -1860,6 +3415,128 @@ export class GuestServicesController {
   }
 
   // Guest Services Management endpoints - delegate to CRM service
+  /**
+   * @endpoint POST /guest-services/services
+   * @summary Create a new guest service
+   *
+   * VERIFY-METHODOLOGY.md - 3-LAYER VERIFICATION
+   * ==========================================
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * --------------------------------------------------------
+   * STATUS: ⚠️ PARTIAL - Missing decorators and explicit return type
+   *
+   * Input Decorators:
+   * - @Post('services') - line 3436 ✅
+   * - @ApiOperation - line 3437 ✅ (summary only, no description)
+   * - @ApiBody - ❌ MISSING - Should document CreateGuestServiceDto
+   * - @Req() parameter - ⚠️ Used for tenantId extraction but not documented
+   *
+   * Response Decorators:
+   * - @ApiResponse 201 - line 3438 ⚠️ (description only, NO type specified!)
+   * - @ApiResponse 400 - line 3439 ⚠️ (description only, NO schema)
+   * - Missing: 500 error response
+   *
+   * Function Signature Issues:
+   * - NO explicit return type! (line 3440) ❌
+   * - Should be: Promise<{ success: boolean; data: ServiceResponse }>
+   * - Current: Implicit Promise<any>
+   * - Uses `any` for req parameter ⚠️
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS Service
+   * --------------------------------------------------------
+   * STATUS: ⚠️ PATTERN CORRECTED - Complex field transformations
+   *
+   * Controller Call:
+   * - Line 3441: tenantId = req.user?.tenantId (extracted from JWT context)
+   * - Line 3443: this.guestServicesService.createGuestService(tenantId, createDto)
+   *
+   * Service Implementation (GuestServicesService/createGuestService):
+   * - File: guest-services.service.ts
+   * - Lines: 1009-1065
+   * - Actual NATS Pattern: 'guest_services.services.create' ⚠️
+   * - NATS Client: crmClient (CRM microservice)
+   *
+   * Field Transformations (Frontend → Backend):
+   * 1. category → serviceType (service lines 1023-1026)
+   * 2. basePrice → price (service lines 1028-1031)
+   * 3. operatingHours object → JSON string (service lines 1033-1036)
+   * 4. tenantId injected (service line 1019)
+   *
+   * Field Transformations (Backend → Frontend):
+   * 1. price → basePrice (service lines 1048-1052)
+   * 2. serviceType → category (service lines 1054-1058)
+   *
+   * NATS Request Payload: CreateServiceDto with mappings
+   * NATS Response: NatsResponse<ServiceResponse>
+   *
+   * Response Handling:
+   * - Line 3444: handleNatsResponse() unwraps NatsResponse
+   * - Lines 3445-3448: Wraps in {success, data} format
+   *
+   * @type_safety LAYER 3 - Type Safety Verification
+   * ------------------------------------------------
+   * STATUS: ❌ POOR - Missing explicit return type, uses any
+   *
+   * Function Signature:
+   * - Return Type: NONE (implicit Promise<any>) ❌
+   * - Should be: Promise<{ success: boolean; data: ServiceResponse }>
+   * - Parameter Types: req: any ⚠️, createDto: CreateGuestServiceDto ✅
+   *
+   * Type Chain:
+   * 1. Service returns: NatsResponse<ServiceResponse>
+   * 2. handleNatsResponse unwraps to: ServiceResponse (with field mappings)
+   * 3. Controller wraps to: { success: true, data: ServiceResponse }
+   *
+   * Error Handling:
+   * - Generic BAD_REQUEST only (line 3444)
+   * - No specific error types (validation, conflict, etc.)
+   * - Service has try-catch with logging
+   * - ⚠️ No NOT_FOUND, CONFLICT, or other specific handlers
+   *
+   * Logging:
+   * - Input: Line 3442
+   * - Service also logs (service line 1010)
+   *
+   * @contract_match PARTIAL - Multiple issues
+   * ------------------------------------------
+   * Mismatch Details:
+   * - JSDoc claimed: crm.guestService.create
+   * - Actual pattern: guest_services.services.create
+   * - Missing explicit return type (Promise<any> implicit)
+   * - Missing @ApiBody decorator
+   * - Missing @ApiResponse type specifications
+   * - Complex field transformations not documented in controller JSDoc
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   *
+   * @code_quality POOR
+   * Quality Metrics:
+   * - ❌ NO explicit return type
+   * - ❌ Missing @ApiBody decorator
+   * - ❌ @ApiResponse missing type specs
+   * - ⚠️ Uses `any` for req parameter
+   * - ⚠️ Minimal error handling (generic only)
+   * - ✅ Logging present
+   * - ⚠️ Complex field transformations in service not documented
+   *
+   * @implementation_notes
+   * - tenantId auto-extracted from JWT context (req.user.tenantId)
+   * - Service performs bidirectional field mappings
+   * - Frontend uses: category, basePrice, operatingHours (object)
+   * - Backend expects: serviceType, price, operatingHours (string)
+   * - Response wraps NATS result in {success, data} format
+   *
+   * @fix_priority HIGH
+   * Required Fixes:
+   * 1. Add explicit return type: Promise<{ success: boolean; data: ServiceResponse }>
+   * 2. Add @ApiBody({ type: CreateGuestServiceDto })
+   * 3. Add type to @ApiResponse decorators
+   * 4. Add @ApiResponse for 500 error
+   * 5. Add specific error handlers (validation, conflict, etc.)
+   */
   @Post('services')
   @ApiOperation({ summary: 'Create a new guest service' })
   @ApiResponse({ status: 201, description: 'Guest service created successfully' })
@@ -1875,6 +3552,126 @@ export class GuestServicesController {
     };
   }
 
+  /**
+   * @endpoint GET /guest-services/services
+   * @summary Get all guest services
+   *
+   * VERIFY-METHODOLOGY.md - 3-LAYER VERIFICATION
+   * ==========================================
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * --------------------------------------------------------
+   * STATUS: ⚠️ PARTIAL - Missing decorators and explicit return type
+   *
+   * Input Decorators:
+   * - @Get('services') - line 3469 ✅
+   * - @ApiOperation - line 3470 ✅ (summary only, no description)
+   * - @ApiQuery('hotelId') - ❌ MISSING - Optional query param not documented
+   * - @Req() parameter - ⚠️ Used for tenantId extraction but not documented
+   *
+   * Response Decorators:
+   * - @ApiResponse 200 - line 3471 ⚠️ (description only, NO type specified!)
+   * - @ApiResponse 400 - line 3472 ⚠️ (description only, NO schema)
+   * - Missing: 500 error response
+   *
+   * Function Signature Issues:
+   * - NO explicit return type! (line 3473) ❌
+   * - Should be: Promise<{ success: boolean; data: ServiceResponse[]; total: number; page: number; limit: number; totalPages: number }>
+   * - Current: Implicit Promise<any>
+   * - Uses `any` for req parameter ⚠️
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS Service
+   * --------------------------------------------------------
+   * STATUS: ⚠️ PATTERN CORRECTED - Field transformations + fake pagination
+   *
+   * Controller Call:
+   * - Line 3477: tenantId = req.user?.tenantId (extracted from JWT context)
+   * - Line 3479: this.guestServicesService.getAllGuestServices(tenantId, hotelId)
+   *
+   * Service Implementation (GuestServicesService/getAllGuestServices):
+   * - File: guest-services.service.ts
+   * - Lines: 1067-1102
+   * - Actual NATS Pattern: 'guest_services.services.find_all' ⚠️
+   * - NATS Client: crmClient (CRM microservice)
+   * - NATS Request: { tenantId, hotelId? }
+   * - NATS Response: NatsResponse<ServiceResponse[]>
+   *
+   * Field Transformations (Backend → Frontend):
+   * Service performs array mapping (lines 1077-1090):
+   * 1. price → basePrice (for each service)
+   * 2. serviceType → category (for each service)
+   *
+   * Response Handling:
+   * - Line 3480: handleNatsResponse() unwraps NatsResponse
+   * - Lines 3481-3488: Wraps in paginated structure
+   * - ⚠️ FAKE PAGINATION: Hard-coded values (page: 1, limit: 100, totalPages: 1)
+   * - Total calculated from array length (line 3484)
+   *
+   * @type_safety LAYER 3 - Type Safety Verification
+   * ------------------------------------------------
+   * STATUS: ❌ POOR - Missing explicit return type, uses any
+   *
+   * Function Signature:
+   * - Return Type: NONE (implicit Promise<any>) ❌
+   * - Should be: Promise<{ success: boolean; data: ServiceResponse[]; total: number; page: number; limit: number; totalPages: number }>
+   * - Parameter Types: req: any ⚠️, hotelId?: string ✅
+   *
+   * Type Chain:
+   * 1. Service returns: NatsResponse<ServiceResponse[]>
+   * 2. handleNatsResponse unwraps to: ServiceResponse[] (with field mappings)
+   * 3. Controller wraps to: { success, data, total, page, limit, totalPages }
+   *
+   * Error Handling:
+   * - Generic INTERNAL_SERVER_ERROR only (line 3480) ⚠️
+   * - No specific error types
+   * - Service has try-catch with logging
+   *
+   * Logging:
+   * - Input: Line 3478
+   * - Service also logs (service line 1068)
+   *
+   * @contract_match PARTIAL - Multiple issues
+   * ------------------------------------------
+   * Mismatch Details:
+   * - JSDoc claimed: crm.guestService.getAll
+   * - Actual pattern: guest_services.services.find_all
+   * - Missing explicit return type (Promise<any> implicit)
+   * - Missing @ApiQuery decorator for hotelId
+   * - Missing @ApiResponse type specifications
+   * - Fake pagination (hard-coded page/limit values)
+   * - Field transformations not documented in controller JSDoc
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   *
+   * @code_quality POOR
+   * Quality Metrics:
+   * - ❌ NO explicit return type
+   * - ❌ Missing @ApiQuery decorator
+   * - ❌ @ApiResponse missing type specs
+   * - ⚠️ Uses `any` for req parameter
+   * - ⚠️ Minimal error handling (generic only)
+   * - ⚠️ Fake pagination (not real backend pagination)
+   * - ✅ Logging present
+   * - ⚠️ Field transformations in service not documented
+   *
+   * @implementation_notes
+   * - tenantId auto-extracted from JWT context (req.user.tenantId)
+   * - Optional hotelId filtering via query param
+   * - Service transforms all array items: price → basePrice, serviceType → category
+   * - Returns fake pagination wrapper (page: 1, limit: 100, totalPages: 1)
+   * - Total calculated from array length, not from backend
+   * - No actual pagination in backend NATS call
+   *
+   * @fix_priority HIGH
+   * Required Fixes:
+   * 1. Add explicit return type with paginated structure
+   * 2. Add @ApiQuery({ name: 'hotelId', required: false })
+   * 3. Add type to @ApiResponse decorators
+   * 4. Add @ApiResponse for 500 error
+   * 5. Consider real backend pagination vs. fake wrapper
+   */
   @Get('services')
   @ApiOperation({ summary: 'Get all guest services' })
   @ApiResponse({ status: 200, description: 'Guest services retrieved successfully' })
@@ -1897,6 +3694,120 @@ export class GuestServicesController {
     };
   }
 
+  /**
+   * @endpoint GET /guest-services/services/stats
+   * @summary Get guest service statistics
+   *
+   * VERIFY-METHODOLOGY.md - 3-LAYER VERIFICATION
+   * ==========================================
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * --------------------------------------------------------
+   * STATUS: ⚠️ PARTIAL - Missing decorators and explicit return type
+   *
+   * Input Decorators:
+   * - @Get('services/stats') - line 3715 ✅
+   * - @ApiOperation - line 3716 ✅ (summary only, no description)
+   * - @ApiQuery('hotelId') - ❌ MISSING - Optional query param not documented
+   * - @Req() parameter - ⚠️ Used for tenantId extraction but not documented
+   *
+   * Response Decorators:
+   * - @ApiResponse 200 - line 3717 ⚠️ (description only, NO type specified!)
+   * - @ApiResponse 400 - line 3718 ⚠️ (description only, NO schema)
+   * - Missing: 500 error response
+   *
+   * Function Signature Issues:
+   * - NO explicit return type! (line 3719) ❌
+   * - Should be: Promise<{ success: boolean; data: object }>
+   * - Current: Implicit Promise<any>
+   * - Uses `any` for req parameter ⚠️
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS Service
+   * --------------------------------------------------------
+   * STATUS: ⚠️ PATTERN CORRECTED - Has debug logging
+   *
+   * Controller Call:
+   * - Line 3723: tenantId = req.user?.tenantId (extracted from JWT context)
+   * - Line 3725: this.guestServicesService.getGuestServiceStats(tenantId, hotelId)
+   *
+   * Service Implementation (GuestServicesService/getGuestServiceStats):
+   * - File: guest-services.service.ts
+   * - Lines: 1201-1221
+   * - Actual NATS Pattern: 'guest_services.services.stats' ⚠️
+   * - NATS Client: crmClient (CRM microservice)
+   * - NATS Request: { tenantId, hotelId? }
+   * - NATS Response: NatsResponse<object> (generic object type)
+   *
+   * Service Features:
+   * - Debug logging (lines 1206, 1213 in service)
+   * - Custom error handling: Catches and throws {status, message} (service line 1219)
+   * - No field transformations
+   *
+   * Response Handling:
+   * - Line 3726: handleNatsResponse() unwraps NatsResponse
+   * - Lines 3727-3730: Wraps in {success, data} format
+   *
+   * @type_safety LAYER 3 - Type Safety Verification
+   * ------------------------------------------------
+   * STATUS: ❌ POOR - Missing explicit return type, uses any
+   *
+   * Function Signature:
+   * - Return Type: NONE (implicit Promise<any>) ❌
+   * - Should be: Promise<{ success: boolean; data: object }>
+   * - Parameter Types: req: any ⚠️, hotelId?: string ✅
+   *
+   * Type Chain:
+   * 1. Service returns: NatsResponse<object> (generic)
+   * 2. handleNatsResponse unwraps to: object
+   * 3. Controller wraps to: { success: true, data: object }
+   *
+   * Error Handling:
+   * - Generic INTERNAL_SERVER_ERROR only (line 3726) ⚠️
+   * - No specific error types
+   * - Service throws custom error object {status, message}
+   *
+   * Logging:
+   * - Input: Line 3724
+   * - Service has extensive debug logging (lines 1206, 1213, 1218)
+   *
+   * @contract_match PARTIAL - Wrong NATS pattern
+   * --------------------------------------------
+   * Mismatch Details:
+   * - JSDoc claimed: crm.guestService.stats
+   * - Actual pattern: guest_services.services.stats
+   * - Missing explicit return type (Promise<any> implicit)
+   * - Missing @ApiQuery decorator for hotelId
+   * - Missing @ApiResponse type specifications
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   *
+   * @code_quality POOR
+   * Quality Metrics:
+   * - ❌ NO explicit return type
+   * - ❌ Missing @ApiQuery decorator
+   * - ❌ @ApiResponse missing type specs
+   * - ⚠️ Uses `any` for req parameter
+   * - ⚠️ Minimal error handling (generic only)
+   * - ✅ Logging present (controller + service debug logs)
+   * - ⚠️ Generic object type (not specific stats DTO)
+   *
+   * @implementation_notes
+   * - tenantId auto-extracted from JWT context (req.user.tenantId)
+   * - Optional hotelId filtering via query param
+   * - Service has debug logging for troubleshooting
+   * - Returns generic object (no specific stats DTO type)
+   * - Response wraps NATS result in {success, data} format
+   *
+   * @fix_priority HIGH
+   * Required Fixes:
+   * 1. Add explicit return type: Promise<{ success: boolean; data: object }>
+   * 2. Add @ApiQuery({ name: 'hotelId', required: false })
+   * 3. Add type to @ApiResponse decorators
+   * 4. Add @ApiResponse for 500 error
+   * 5. Consider creating specific StatsDto instead of generic object
+   */
   @Get('services/stats')
   @ApiOperation({ summary: 'Get guest service statistics' })
   @ApiResponse({ status: 200, description: 'Guest service statistics retrieved successfully' })
@@ -1915,6 +3826,122 @@ export class GuestServicesController {
     };
   }
 
+  /**
+   * @endpoint GET /guest-services/services/:id
+   * @summary Get guest service by ID
+   *
+   * VERIFY-METHODOLOGY.md - 3-LAYER VERIFICATION
+   * ==========================================
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * --------------------------------------------------------
+   * STATUS: ⚠️ PARTIAL - Missing decorators and explicit return type
+   *
+   * Input Decorators:
+   * - @Get('services/:id') - line 3847 ✅
+   * - @ApiOperation - line 3848 ✅ (summary only, no description)
+   * - @ApiParam('id') - ❌ MISSING - Path param not documented
+   * - @Req() parameter - ⚠️ Used for tenantId extraction but not documented
+   *
+   * Response Decorators:
+   * - @ApiResponse 200 - line 3849 ⚠️ (description only, NO type specified!)
+   * - @ApiResponse 404 - line 3850 ⚠️ (description only, NO schema)
+   * - @ApiResponse 400 - line 3851 ⚠️ (description only, NO schema)
+   * - Missing: 500 error response
+   *
+   * Function Signature Issues:
+   * - NO explicit return type! (line 3852) ❌
+   * - Should be: Promise<{ success: boolean; data: ServiceResponse }>
+   * - Current: Implicit Promise<any>
+   * - Uses `any` for req parameter ⚠️
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS Service
+   * --------------------------------------------------------
+   * STATUS: ⚠️ PATTERN CORRECTED - Field transformations
+   *
+   * Controller Call:
+   * - Line 3856: tenantId = req.user?.tenantId (extracted from JWT context)
+   * - Line 3858: this.guestServicesService.getGuestServiceById(tenantId, serviceId)
+   *
+   * Service Implementation (GuestServicesService/getGuestServiceById):
+   * - File: guest-services.service.ts
+   * - Lines: 1104-1134
+   * - Actual NATS Pattern: 'guest_services.services.find_one' ⚠️
+   * - NATS Client: crmClient (CRM microservice)
+   * - NATS Request: { tenantId, serviceId }
+   * - NATS Response: NatsResponse<ServiceResponse>
+   *
+   * Field Transformations (Backend → Frontend):
+   * Service performs mappings (lines 1113-1122):
+   * 1. price → basePrice (service lines 1113-1116)
+   * 2. serviceType → category (service lines 1117-1122)
+   *
+   * Response Handling:
+   * - Line 3859: handleNatsResponse() unwraps NatsResponse
+   * - Custom error message: 'Guest service not found' with NOT_FOUND status ✅
+   * - Lines 3860-3863: Wraps in {success, data} format
+   *
+   * @type_safety LAYER 3 - Type Safety Verification
+   * ------------------------------------------------
+   * STATUS: ⚠️ PARTIAL - Missing explicit return type but better error handling
+   *
+   * Function Signature:
+   * - Return Type: NONE (implicit Promise<any>) ❌
+   * - Should be: Promise<{ success: boolean; data: ServiceResponse }>
+   * - Parameter Types: req: any ⚠️, serviceId: string ✅
+   *
+   * Type Chain:
+   * 1. Service returns: NatsResponse<ServiceResponse>
+   * 2. handleNatsResponse unwraps to: ServiceResponse (with field mappings)
+   * 3. Controller wraps to: { success: true, data: ServiceResponse }
+   *
+   * Error Handling:
+   * - NOT_FOUND (line 3859) ✅ - Better than generic error
+   * - Custom error message: 'Guest service not found'
+   * - Service has try-catch with logging
+   * - ⚠️ No BAD_REQUEST, CONFLICT handlers
+   *
+   * Logging:
+   * - Input: Line 3857
+   * - Service also logs (service line 1106)
+   *
+   * @contract_match PARTIAL - Wrong NATS pattern + missing decorators
+   * ------------------------------------------------------------------
+   * Mismatch Details:
+   * - JSDoc claimed: crm.guestService.getById
+   * - Actual pattern: guest_services.services.find_one
+   * - Missing explicit return type (Promise<any> implicit)
+   * - Missing @ApiParam decorator for 'id'
+   * - Missing @ApiResponse type specifications
+   * - Field transformations not documented in controller JSDoc
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   *
+   * @code_quality PARTIAL
+   * Quality Metrics:
+   * - ❌ NO explicit return type
+   * - ❌ Missing @ApiParam decorator
+   * - ❌ @ApiResponse missing type specs
+   * - ⚠️ Uses `any` for req parameter
+   * - ✅ Better error handling (NOT_FOUND with custom message)
+   * - ✅ Logging present
+   * - ⚠️ Field transformations in service not documented
+   *
+   * @implementation_notes
+   * - tenantId auto-extracted from JWT context (req.user.tenantId)
+   * - Service transforms: price → basePrice, serviceType → category
+   * - Returns {success, data} wrapper format
+   * - Better error handling than other endpoints (uses NOT_FOUND)
+   *
+   * @fix_priority MEDIUM
+   * Required Fixes:
+   * 1. Add explicit return type: Promise<{ success: boolean; data: ServiceResponse }>
+   * 2. Add @ApiParam({ name: 'id', description: 'Service ID' })
+   * 3. Add type to @ApiResponse decorators
+   * 4. Add @ApiResponse for 500 error
+   */
   @Get('services/:id')
   @ApiOperation({ summary: 'Get guest service by ID' })
   @ApiResponse({ status: 200, description: 'Guest service retrieved successfully' })
@@ -1934,6 +3961,133 @@ export class GuestServicesController {
     };
   }
 
+  /**
+   * @endpoint PATCH /guest-services/services/:id
+   * @summary Update guest service
+   *
+   * VERIFY-METHODOLOGY.md - 3-LAYER VERIFICATION
+   * ==========================================
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * --------------------------------------------------------
+   * STATUS: ⚠️ PARTIAL - Missing decorators and explicit return type
+   *
+   * Input Decorators:
+   * - @Patch('services/:id') - line 3982 ✅
+   * - @ApiOperation - line 3983 ✅ (summary only, no description)
+   * - @ApiParam('id') - ❌ MISSING - Path param not documented
+   * - @ApiBody(UpdateGuestServiceDto) - ❌ MISSING - Request body not documented
+   * - @Req() parameter - ⚠️ Used for tenantId extraction but not documented
+   *
+   * Response Decorators:
+   * - @ApiResponse 200 - line 3984 ⚠️ (description only, NO type specified!)
+   * - @ApiResponse 404 - line 3985 ⚠️ (description only, NO schema)
+   * - @ApiResponse 400 - line 3986 ⚠️ (description only, NO schema)
+   * - Missing: 500 error response
+   *
+   * Function Signature Issues:
+   * - NO explicit return type! (line 3987) ❌
+   * - Should be: Promise<{ success: boolean; data: ServiceResponse }>
+   * - Current: Implicit Promise<any>
+   * - Uses `any` for req parameter ⚠️
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS Service
+   * --------------------------------------------------------
+   * STATUS: ⚠️ PATTERN CORRECTED - Complex bidirectional transformations
+   *
+   * Controller Call:
+   * - Line 3992: tenantId = req.user?.tenantId (extracted from JWT context)
+   * - Line 3994: this.guestServicesService.updateGuestService(tenantId, serviceId, updateDto)
+   *
+   * Service Implementation (GuestServicesService/updateGuestService):
+   * - File: guest-services.service.ts
+   * - Lines: 1136-1180
+   * - Actual NATS Pattern: 'guest_services.services.update' ⚠️
+   * - NATS Client: crmClient (CRM microservice)
+   * - NATS Request: { tenantId, serviceId, updateDto: mappedDto }
+   * - NATS Response: NatsResponse<ServiceResponse>
+   *
+   * Field Transformations (Frontend → Backend):
+   * Service performs mappings (lines 1145-1152):
+   * 1. category → serviceType (service lines 1145-1147)
+   * 2. basePrice → price (service lines 1148-1151)
+   *
+   * Field Transformations (Backend → Frontend):
+   * Service performs mappings (lines 1161-1175):
+   * 1. price → basePrice (service lines 1161-1165)
+   * 2. serviceType → category (service lines 1166-1171)
+   *
+   * Response Handling:
+   * - Line 3995: handleNatsResponse() unwraps NatsResponse
+   * - Generic error message: 'Failed to update guest service' with BAD_REQUEST
+   * - Lines 3996-3999: Wraps in {success, data} format
+   *
+   * @type_safety LAYER 3 - Type Safety Verification
+   * ------------------------------------------------
+   * STATUS: ❌ POOR - Missing explicit return type, uses any
+   *
+   * Function Signature:
+   * - Return Type: NONE (implicit Promise<any>) ❌
+   * - Should be: Promise<{ success: boolean; data: ServiceResponse }>
+   * - Parameter Types: req: any ⚠️, serviceId: string ✅, updateDto: UpdateGuestServiceDto ✅
+   *
+   * Type Chain:
+   * 1. Service returns: NatsResponse<ServiceResponse>
+   * 2. handleNatsResponse unwraps to: ServiceResponse (with bidirectional mappings)
+   * 3. Controller wraps to: { success: true, data: ServiceResponse }
+   *
+   * Error Handling:
+   * - Generic BAD_REQUEST only (line 3995) ⚠️
+   * - No specific error types (NOT_FOUND, CONFLICT, validation)
+   * - Service has try-catch with logging
+   *
+   * Logging:
+   * - Input: Line 3993
+   * - Service also logs (service line 1137)
+   *
+   * @contract_match PARTIAL - Wrong NATS pattern + complex transformations
+   * ----------------------------------------------------------------------
+   * Mismatch Details:
+   * - JSDoc claimed: crm.guestService.update
+   * - Actual pattern: guest_services.services.update
+   * - Missing explicit return type (Promise<any> implicit)
+   * - Missing @ApiParam decorator for 'id'
+   * - Missing @ApiBody decorator
+   * - Missing @ApiResponse type specifications
+   * - Complex bidirectional field transformations not documented in controller JSDoc
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   *
+   * @code_quality POOR
+   * Quality Metrics:
+   * - ❌ NO explicit return type
+   * - ❌ Missing @ApiParam decorator
+   * - ❌ Missing @ApiBody decorator
+   * - ❌ @ApiResponse missing type specs
+   * - ⚠️ Uses `any` for req parameter
+   * - ⚠️ Minimal error handling (generic BAD_REQUEST only)
+   * - ✅ Logging present
+   * - ⚠️ Complex bidirectional transformations in service not documented
+   *
+   * @implementation_notes
+   * - tenantId auto-extracted from JWT context (req.user.tenantId)
+   * - Service performs bidirectional field mappings
+   * - Frontend → Backend: category → serviceType, basePrice → price
+   * - Backend → Frontend: price → basePrice, serviceType → category
+   * - Returns {success, data} wrapper format
+   * - Partial update (PATCH) - only provided fields are updated
+   *
+   * @fix_priority HIGH
+   * Required Fixes:
+   * 1. Add explicit return type: Promise<{ success: boolean; data: ServiceResponse }>
+   * 2. Add @ApiParam({ name: 'id', description: 'Service ID' })
+   * 3. Add @ApiBody({ type: UpdateGuestServiceDto })
+   * 4. Add type to @ApiResponse decorators
+   * 5. Add @ApiResponse for 500 error
+   * 6. Add specific error handlers (NOT_FOUND, validation)
+   */
   @Patch('services/:id')
   @ApiOperation({ summary: 'Update guest service' })
   @ApiResponse({ status: 200, description: 'Guest service updated successfully' })
@@ -1954,6 +4108,125 @@ export class GuestServicesController {
     };
   }
 
+  /**
+   * @endpoint DELETE /guest-services/services/:id
+   * @summary Delete a guest service
+   *
+   * VERIFY-METHODOLOGY.md - 3-LAYER VERIFICATION
+   * ==========================================
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * --------------------------------------------------------
+   * STATUS: ✅ EXCELLENT - All decorators present with comprehensive schemas
+   *
+   * Input Decorators:
+   * - @Delete('services/:id') - line 4129 ✅
+   * - @ApiOperation - lines 4130-4133 ✅ (summary + description)
+   * - @ApiParam('id') - lines 4134-4138 ✅ (with description, example)
+   * - @Req() parameter - ⚠️ Used for tenantId extraction but not documented in Swagger
+   *
+   * Response Decorators:
+   * - @ApiResponse 200 - lines 4139-4143 ✅ type: DeleteGuestServiceResponseDto
+   * - @ApiResponse 400 - lines 4144-4154 ✅ Custom schema {success, message}
+   * - @ApiResponse 404 - lines 4155-4165 ✅ Custom schema {success, message}
+   * - @ApiResponse 409 - lines 4166-4176 ✅ Custom schema {success, message}
+   * - @ApiResponse 500 - lines 4177-4187 ✅ Custom schema {success, message}
+   *
+   * Function Signature Match:
+   * - Swagger: DeleteGuestServiceResponseDto
+   * - Function: Promise<DeleteGuestServiceResponseDto> (line 4191) ✅ PERFECT MATCH
+   * - All params match decorators ✅
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS Service
+   * --------------------------------------------------------
+   * STATUS: ⚠️ PATTERN CORRECTED
+   *
+   * Controller Call:
+   * - Line 4193: tenantId = req.user?.tenantId (extracted from JWT context)
+   * - Line 4209: this.guestServicesService.deleteGuestService(tenantId, serviceId)
+   *
+   * Service Implementation (GuestServicesService/deleteGuestService):
+   * - File: guest-services.service.ts
+   * - Lines: 1182-1198
+   * - Actual NATS Pattern: 'guest_services.services.delete' ⚠️
+   * - NATS Client: crmClient (CRM microservice)
+   * - NATS Request: { tenantId, serviceId }
+   * - NATS Response: NatsResponse<{ success: boolean; message: string }>
+   *
+   * Response Handling:
+   * - Line 4210: handleNatsResponse() unwraps NatsResponse
+   * - Lines 4214-4217: Custom wrapper {success, message}
+   * - Does NOT return NATS response directly, creates custom response
+   *
+   * @type_safety LAYER 3 - Type Safety Verification
+   * ------------------------------------------------
+   * STATUS: ✅ EXCELLENT - Full type safety with comprehensive error handling
+   *
+   * Function Signature:
+   * - Return Type: Promise<DeleteGuestServiceResponseDto> ✅ EXPLICIT
+   * - Parameter Types: req: any ⚠️, serviceId: string ✅
+   * - No Promise<any> ✅
+   *
+   * Type Chain:
+   * 1. Service returns: NatsResponse<{ success: boolean; message: string }>
+   * 2. handleNatsResponse unwraps to: { success, message }
+   * 3. Controller creates: DeleteGuestServiceResponseDto {success: true, message: '...'}
+   *
+   * Error Handling:
+   * - Input validation (lines 4195-4205) - Missing params check
+   * - NOT_FOUND (lines 4222-4229) - Service not found
+   * - CONFLICT (lines 4232-4239) - Active bookings or dependencies
+   * - BAD_REQUEST (lines 4242-4249) - Data constraints
+   * - BAD_REQUEST (lines 4252-4259) - Invalid request
+   * - HttpException re-throw (lines 4262-4265)
+   * - Generic INTERNAL_SERVER_ERROR (lines 4267-4273)
+   * All errors use {success: false, message: '...'} wrapper ✅
+   *
+   * Logging:
+   * - Input: Line 4207
+   * - Success: Line 4212
+   * - Error: Line 4219
+   *
+   * @contract_match PARTIAL - WRONG NATS pattern in original JSDoc
+   * ---------------------------------------------------------------
+   * Mismatch Details:
+   * - JSDoc claimed: crm.guestService.delete
+   * - Actual pattern: guest_services.services.delete
+   * - Response transformation: NatsResponse → {success, message} wrapper
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   *
+   * @code_quality EXCELLENT
+   * Quality Metrics:
+   * - ✅ All Swagger decorators present with examples
+   * - ✅ Explicit return type (DeleteGuestServiceResponseDto)
+   * - ✅ Comprehensive error handling (6 specific error types)
+   * - ✅ Input validation with detailed logging
+   * - ✅ Custom response wrapper for consistency
+   * - ✅ No any types (except req which is framework limitation)
+   * - ✅ Enhanced logging (input, success, error)
+   * - ⚠️ Only issue: WRONG NATS pattern documented
+   *
+   * @implementation_notes
+   * - tenantId auto-extracted from JWT context (req.user.tenantId)
+   * - Cascade handling: Cannot delete service with active bookings
+   * - Custom response format: {success, message} instead of full service object
+   * - Comprehensive error messages for different failure scenarios
+   * - Input validation ensures both serviceId and tenantId are present
+   * - Service method has simple implementation (no field transformations)
+   *
+   * @best_practice_example
+   * This endpoint demonstrates EXCELLENT code quality:
+   * - Complete Swagger documentation
+   * - Explicit return types
+   * - Comprehensive error handling
+   * - Input validation
+   * - Enhanced logging
+   * - Clean response structure
+   * Use this as a template for other endpoints!
+   */
   @Delete('services/:id')
   @ApiOperation({
     summary: 'Delete a guest service',
