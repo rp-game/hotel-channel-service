@@ -197,18 +197,26 @@ export class BookingController {
    * @summary Get all bookings with filters
    *
    * @swagger_request none
-   * @swagger_response BookingListResponseDto[] (200)
+   * @swagger_response BookingListResponseDto (200)
    *
    * @function_input query: FindBookingsQueryDto (from @Query), req: any
    * @function_output Promise<BookingListResponseDto>
    *
    * @nats_pattern booking.find_all
    * @nats_request FindBookingsNatsRequest (with transformations: customerId→guestId, status→uppercase)
-   * @nats_response NatsResponse<{ bookings, total, page, limit, totalPages }>
+   * @nats_response NatsResponse<BookingListResponseDto>
+   *
+   * @response_dto BookingListResponseDto (consolidated DTO from contracts)
+   *   - bookings: BookingSummary[] (array of booking summaries)
+   *   - total: number (total count matching filters)
+   *   - page: number (current page 1-indexed)
+   *   - limit: number (items per page)
+   *   - totalPages: number (total number of pages)
    *
    * @contract_match YES
    * @deep_verify yes
-   * @verified_date 2026-02-06
+   * @verified_date 2026-02-07
+   * @consolidation_status Consolidated with BookingSummary - single source of truth in contracts
    * @notes Field transformations: customerId → guestId, status → uppercase
    */
   @Get()
