@@ -213,6 +213,7 @@ import {
   FindGuestPreferencesNatsResponse,
   SaveGuestPreferencesNatsRequest,
   SaveGuestPreferencesNatsResponse,
+  GuestPreferenceNatsData,
   // Loyalty Analytics Request Types
   GetLoyaltyAnalyticsNatsRequest,
   GetLoyaltyAnalyticsNatsResponse,
@@ -5376,25 +5377,36 @@ export class CrmGuestController implements OnModuleInit {
    * @summary Get guest preferences by email
    *
    * @swagger_verification COMPLETE
-   * @swagger_match PARTIAL - @ApiResponse missing type
-   * @swagger_decorators @ApiOperation ✅, @ApiQuery ✅ (tenantId, hotelId, email)
+   * @swagger_match YES ✅ (fixed)
+   * @swagger_decorators @ApiOperation ✅, @ApiQuery ✅ (tenantId, hotelId, email), @ApiResponse ✅
    * @swagger_request Query params: tenantId (required), hotelId?, email (required)
-   * @swagger_response Guest preferences data (200) - no type specified
+   * @swagger_response Guest preferences data (200) - type: GuestPreferenceNatsData ✅
    *
    * @function_input tenantId: string, hotelId?: string, email?: string (from @Query)
-   * @function_output No explicit return type (implicit Promise<any>)
+   * @function_output Promise<GuestPreferenceNatsData> ✅ (explicit return type added)
    *
-   * @nats_pattern crm.guest.preferences.find (line 5373)
+   * @nats_pattern crm.guest.preferences.find
    * @nats_request FindGuestPreferencesNatsRequest { tenantId, hotelId?, email }
-   * @nats_response FindGuestPreferencesNatsResponse (not wrapped in NatsResponse)
+   * @nats_response FindGuestPreferencesNatsResponse -> GuestPreferenceNatsData
+   *
+   * @response_dto GuestPreferenceNatsData (consolidated DTO from contracts)
+   *   - email: string (guest email)
+   *   - tenantId: string (multi-tenant isolation)
+   *   - hotelId?: string (optional hotel reference)
+   *   - preferences?: Record<string, any> (general preferences)
+   *   - roomPreferences?: Record<string, any> (room-specific preferences)
+   *   - servicePreferences?: Record<string, any> (service preferences)
+   *   - dietaryRestrictions?: string[] (dietary restrictions)
+   *   - specialOccasions?: string[] (special occasions)
+   *   - communicationPreferences?: Record<string, any> (communication preferences)
+   *   - accessibilityRequirements?: string[] (accessibility requirements)
+   *   - updatedAt: string (ISO timestamp)
    *
    * @validation Manual parameter validation: throws BadRequestException if !tenantId or !email
-   * @contract_match PARTIAL
-   * @mismatch_reason No explicit return type, @ApiResponse missing type
-   * @deep_verify yes
-   * @verified_date 2026-02-06
-   * @code_issues Function has no explicit return type, @ApiResponse missing type specification
-   * @fix_priority MEDIUM
+   * @contract_match YES ✅
+   * @deep_verify yes ✅
+   * @verified_date 2026-02-07 (updated with proper typing)
+   * @fix_status RESOLVED - Added explicit return type and @ApiResponse type
    * @notes Retrieves guest preferences by email; requires tenantId and email parameters; validates parameters manually
    */
   @Get('guest-preferences')
@@ -5403,12 +5415,12 @@ export class CrmGuestController implements OnModuleInit {
   @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
   @ApiQuery({ name: 'email', required: true, description: 'Guest email address' })
-  @ApiResponse({ status: 200, description: 'Guest preferences data' })
+  @ApiResponse({ status: 200, description: 'Guest preferences data', type: GuestPreferenceNatsData })
   async getGuestPreferences(
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId?: string,
     @Query('email') email?: string,
-  ) {
+  ): Promise<GuestPreferenceNatsData> {
     if (!tenantId || !email) {
       throw new BadRequestException('tenantId and email are required parameters');
     }
