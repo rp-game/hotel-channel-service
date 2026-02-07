@@ -29,6 +29,8 @@ import {
   UpdateBookingResponse,
   MoveBookingRequest,
   MoveBookingResponse,
+  SmartSearchRequest,
+  SmartSearchResponseDto,
 } from '@hotel/contracts/booking';
 import { PricingService } from '../pricing/pricing.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -1128,32 +1130,38 @@ export class BookingController {
 
   /**
    * @endpoint POST /bookings/smart-search
-   * @summary Smart booking search with AI recommendations
+   * @summary Smart booking search with AI-powered recommendations
    *
-   * @swagger_request Body: Smart search criteria
-   * @swagger_response SmartSearchResponseDto (200)
+   * Returns ranked room recommendations with confidence scores and alternative suggestions
+   * Uses intelligent matching algorithm based on:
+   * - Availability: 30%
+   * - Budget constraints: 30%
+   * - Guest preferences: 25%
+   * - Payment status: 15%
    *
-   * @function_input searchData: SmartSearchDto (from @Body), req: any
-   * @function_output Promise<BookingResponseTypes.SmartSearchResponseDto>
+   * @swagger_request Body: SmartSearchRequest with checkIn, checkOut, budget, preferences
+   * @swagger_response SmartSearchResponseDto (200) - recommendations[], suggestions[], matchScore
    *
-   * @nats_pattern booking.find_all
-   * @nats_request SmartSearchRequest { ...searchData, tenantId, hotelId } (cast as any)
-   * @nats_response NatsResponse<{ bookings: Booking[], suggestions: any[], total: number }>
+   * @function_input searchData: SmartSearchRequest (from @Body), req: any
+   * @function_output Promise<SmartSearchResponseDto>
    *
-   * @contract_match PARTIAL
-   * @mismatch_details Service uses inline type definition and 'as any' cast at line 520. Currently delegates to booking.find_all pattern. Response structure includes suggestions field not in regular findBookings.
-   * @fix_required Create proper contract type for SmartSearchNatsRequest/Response; Remove 'as any' cast
-   * @deep_verify yes
-   * @verified_date 2026-02-06
-   * @notes Smart search currently delegates to regular find_all. AI optimization to be added in future.
+   * @nats_pattern booking.search_smart
+   * @nats_request SmartSearchRequest { tenantId, hotelId, checkInDate, checkOutDate, adultCount, budgetRange, preferences }
+   * @nats_response NatsResponse<SmartSearchResponseDto>
+   *
+   * @contract_match YES ✅
+   * @deep_verify yes ✅
+   * @verified_date 2026-02-07
+   * @notes Dedicated NATS pattern (booking.search_smart) returns ranked recommendations with confidence scores.
+   * Returns top 5 recommendations (confidence >= 60%) and 3-5 suggestions (confidence < 60% or alternative dates)
    */
   @Post('smart-search')
-  @ApiOperation({ summary: 'Smart booking search with AI recommendations' })
-  @ApiBody({ description: 'Smart search criteria' })
-  @ApiResponse({ status: 200, description: 'Smart booking recommendations', type: BookingResponseTypes.SmartSearchResponseDto })
+  @ApiOperation({ summary: 'Smart booking search with AI-powered recommendations' })
+  @ApiBody({ description: 'Smart search criteria with guest requirements and preferences' })
+  @ApiResponse({ status: 200, description: 'Smart booking recommendations ranked by confidence', type: SmartSearchResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
-  async smartBookingSearch(@Body() searchData: SmartSearchDto, @Req() req: any): Promise<BookingResponseTypes.SmartSearchResponseDto> {
+  async smartBookingSearch(@Body() searchData: SmartSearchRequest, @Req() req: any): Promise<SmartSearchResponseDto> {
     if (!searchData.tenantId && req.user?.tenantId) {
       searchData.tenantId = req.user.tenantId;
     }

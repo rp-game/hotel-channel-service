@@ -44,6 +44,9 @@ import {
   FindBookingsNatsRequest,
   FindBookingsNatsResponse,
   BookingListResponseDto,
+  SmartSearchRequest,
+  SmartSearchNatsResponse,
+  SmartSearchResponseDto,
 } from '@hotel/contracts/booking';
 
 export { NatsResponse } from '@hotel/contracts/common';
@@ -486,25 +489,22 @@ export class BookingService {
     );
   }
 
-  // Quick Booking
-  // Smart Search
-  smartBookingSearch(searchData: SmartSearchRequest): Observable<
-    NatsResponse<{
-      bookings: Booking[];
-      suggestions: any[];
-      total: number;
-    }>
-  > {
-    // Smart search delegates to regular find_all with same filters
-    // In future, can add AI optimization logic here
-    return this.natsClient.send<
-      NatsResponse<{
-        bookings: Booking[];
-        suggestions: any[];
-        total: number;
-      }>,
-      SmartSearchRequest
-    >('booking.find_all', searchData as any);
+  // Smart Booking Search
+  /**
+   * Smart booking search with AI-powered recommendations
+   *
+   * Returns ranked recommendations with confidence scores
+   * NATS Pattern: booking.search_smart
+   * Handler: booking-service (SmartBookingSearch handler)
+   *
+   * @param searchData SmartSearchRequest with date range, budget, and preferences
+   * @returns SmartSearchResponseDto with recommendations and suggestions
+   */
+  smartBookingSearch(searchData: SmartSearchRequest): Observable<SmartSearchNatsResponse> {
+    return this.natsClient.send<SmartSearchNatsResponse, SmartSearchRequest>(
+      'booking.search_smart',
+      searchData,
+    );
   }
 
   createSmartBooking(bookingData: CreateBookingRequest): Observable<NatsResponse<CreateBookingResponse>> {
