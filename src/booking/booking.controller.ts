@@ -1132,28 +1132,91 @@ export class BookingController {
    * @endpoint POST /bookings/smart-search
    * @summary Smart booking search with AI-powered recommendations
    *
-   * Returns ranked room recommendations with confidence scores and alternative suggestions
-   * Uses intelligent matching algorithm based on:
-   * - Availability: 30%
-   * - Budget constraints: 30%
-   * - Guest preferences: 25%
-   * - Payment status: 15%
+   * ============================================================
+   * INTELLIGENT ROOM MATCHING ALGORITHM
+   * ============================================================
+   * Returns ranked room recommendations with confidence scores based on:
+   * - Room Availability: 30% - Is room available for requested dates?
+   * - Budget Match: 30% - Does room price fit budget constraints?
+   * - Guest Preferences: 25% - Does room match room type/amenities preferences?
+   * - Payment Status: 15% - Booking payment status (completed bookings ranked higher)
    *
-   * @swagger_request Body: SmartSearchRequest with checkIn, checkOut, budget, preferences
-   * @swagger_response SmartSearchResponseDto (200) - recommendations[], suggestions[], matchScore
+   * Confidence Score Ranges:
+   * - 80-100%: Top Matches - Show in "Top Recommendations" section
+   * - 60-79%: Good Matches - Show in "Good Matches" section
+   * - <60%: Alternative Options - Show in collapsed "Other Options" section
    *
+   * Response Structure:
+   * - recommendations: SmartRecommendation[] (top 5 matches with confidence >= 60%)
+   * - suggestions?: SmartRecommendation[] (3-5 alternative suggestions with confidence < 60%)
+   * - matchScore: number (0-100) - Average confidence of top recommendations
+   * - total: number - Total available rooms considered
+   * - searchedAt: string - ISO timestamp of search
+   *
+   * ============================================================
+   * REQUEST CONTRACT
+   * ============================================================
+   * @contract_type SmartSearchRequest (@hotel/contracts/booking)
+   * @required_fields tenantId, hotelId, checkInDate, checkOutDate, adultCount
+   * @optional_fields childCount, budgetRange, preferences, guestEmail, specialRequests
+   *
+   * @swagger_request Body: SmartSearchRequest with:
+   *   - checkInDate: YYYY-MM-DD
+   *   - checkOutDate: YYYY-MM-DD
+   *   - adultCount: number
+   *   - childCount?: number
+   *   - budgetRange?: { min?: number, max?: number }
+   *   - preferences?: {
+   *       roomTypes?: string[],
+   *       amenities?: string[],
+   *       floorPreference?: 'LOW' | 'MIDDLE' | 'HIGH' | 'ANY',
+   *       accessibility?: string[]
+   *     }
+   *
+   * ============================================================
+   * RESPONSE CONTRACT
+   * ============================================================
+   * @contract_type SmartSearchResponseDto (@hotel/contracts/booking)
+   * @swagger_response SmartSearchResponseDto (200)
+   *
+   * Response includes:
+   * - recommendations: SmartRecommendation[]
+   *   - id, roomId, roomNumber, roomType
+   *   - confidence: 0-100 (matches filtering logic)
+   *   - reasons: string[] (why recommended)
+   *   - pricing: { basePrice, dynamicPrice, totalPrice, pricePerNight, discountAmount? }
+   *   - availability: { isAvailable, alternativeDates? }
+   *   - features: string[], amenities: string[]
+   *   - guestMatchScore: 0-10 (preference match)
+   *   - upgrade: { isUpgrade, upgradeType?, originalRoomType? }
+   *   - promotions: { id, name, description, discount, applicable }[]
+   *
+   * - suggestions?: SmartRecommendation[] (alternative options)
+   * - matchScore: number (average confidence)
+   * - total: number (total options)
+   * - searchedAt: string (ISO timestamp)
+   *
+   * ============================================================
+   * BACKEND VERIFICATION
+   * ============================================================
    * @function_input searchData: SmartSearchRequest (from @Body), req: any
    * @function_output Promise<SmartSearchResponseDto>
    *
    * @nats_pattern booking.search_smart
+   * @nats_handler booking-service:BookingController.handleSmartBookingSearch
    * @nats_request SmartSearchRequest { tenantId, hotelId, checkInDate, checkOutDate, adultCount, budgetRange, preferences }
-   * @nats_response NatsResponse<SmartSearchResponseDto>
+   * @nats_response NatsResponse<SmartSearchResponseDto> (wrapped in success/error response)
+   * @response_unwrapped handleNatsResponse extracts data from NatsResponse
    *
-   * @contract_match YES ✅
+   * @contract_match YES ✅ (100% - dedicated contract types)
    * @deep_verify yes ✅
    * @verified_date 2026-02-07
-   * @notes Dedicated NATS pattern (booking.search_smart) returns ranked recommendations with confidence scores.
-   * Returns top 5 recommendations (confidence >= 60%) and 3-5 suggestions (confidence < 60% or alternative dates)
+   * @verified_backend_handler services/booking-service/src/modules/booking/booking.controller.ts:handleSmartBookingSearch
+   * @verified_contract services/contracts/src/booking/nats/smart-search.nats.ts
+   *
+   * @notes Dedicated NATS pattern (booking.search_smart) with dedicated contract types.
+   * Returns top 5 recommendations (confidence >= 60%) and 3-5 suggestions (confidence < 60% or alternative dates).
+   * Alternative date checking enabled for lower-confidence matches.
    */
   @Post('smart-search')
   @ApiOperation({ summary: 'Smart booking search with AI-powered recommendations' })
