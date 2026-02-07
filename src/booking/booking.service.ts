@@ -148,16 +148,6 @@ export interface ConflictResolutionRequest {
   resolvedBy?: string;
 }
 
-export interface SmartSearchRequest {
-  query: string;
-  checkInDate?: string;
-  checkOutDate?: string;
-  guestCount?: number;
-  maxBudget?: number;
-  tenantId?: string;
-  hotelId?: string;
-}
-
 @Injectable()
 export class BookingService {
   private readonly logger = new Logger(BookingService.name);
