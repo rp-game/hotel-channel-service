@@ -111,6 +111,7 @@ import {
   ExportDownloadNatsRequest,
   // Customer Response Types
   CustomerNatsResponse,
+  CustomersListData,
   RecalculateBookingStatsData,
   RecalculateAllBookingStatsData,
   ExportJobData,
@@ -258,7 +259,6 @@ import {
 // Import new Response DTOs
 import {
   CustomerStatsDto,
-  CustomersListResponseDto,
   InteractionsListResponseDto,
   LoyaltyProgramStatsDto,
   LoyaltyProgramsListResponseDto,
@@ -332,17 +332,6 @@ import {
 // Import export DTOs
 import { ExportCustomersRequestDto, ExportCustomersResponseDto, ExportJobStatusDto } from './dto/export.dto';
 
-/**
- * Response wrapper types for API Gateway customer endpoints
- * Aligned with contract response structures
- */
-interface CustomersListResponse {
-  data: CustomerNatsResponse[];
-  total: number;
-  page: number;
-  limit: number;
-}
-
 @ApiTags('CRM')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
@@ -362,12 +351,40 @@ export class CrmController implements OnModuleInit {
   }
 
   // --- Customers --- (Example, expand for all entities)
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/customers
+   * @summary Create a new customer
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_request Path param: tenantId (UUID), Body: CreateCustomerNatsRequest
+   * @swagger_response CustomerNatsResponse (201)
+   * @swagger_match YES - @ApiParam ✅, @ApiBody ✅, @ApiResponse with type ✅
+   *
+   * @function_input req: any, tenantId: string (from @Param), createCustomerDto: CreateCustomerNatsRequest (from @Body)
+   * @function_output Promise<CustomerNatsResponse> ✅ NOT any
+   *
+   * @nats_pattern crm.customer.create (verified line 411)
+   * @nats_request createCustomerDto (ENTIRE DTO after tenantId mutation)
+   * @nats_response NatsResponse<CustomerNatsResponse>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_reason Code quality issue - INPUT DTO MUTATION at line 408
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   *
+   * @code_issue_1 INPUT_DTO_MUTATION (line 408) - createCustomerDto.tenantId = resolvedTenantId; - Should create new object instead
+   * @fix_priority MEDIUM
+   *
+   * @notes TenantId resolution priority: JWT > Body > URL param. Requires crm.customer.create permission.
+   */
   @Post('customers')
   @HttpCode(HttpStatus.CREATED)
   @UsePipes()
   @Permissions('crm.customer.create')
   @ApiOperation({ summary: 'Create a new customer' })
-  @ApiResponse({ status: 201, description: 'Customer created successfully.' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiBody({ type: CreateCustomerNatsRequest, description: 'Customer details' })
+  @ApiResponse({ status: 201, description: 'Customer created successfully.', type: CustomerNatsResponse })
   async createCustomer(
     @Req() req: any,
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
@@ -390,9 +407,37 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error creating customer', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customers/stats
+   * @summary Get customer statistics for the tenant
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_request Path param: tenantId, Query params: startDate?, endDate?, includeDetails?
+   * @swagger_response CustomerStatsDto (200)
+   * @swagger_match YES - @ApiParam ✅, @ApiQuery x3 ✅, @ApiResponse with type ✅
+   *
+   * @function_input tenantId: string (from @Param), query: CustomerStatsQueryDto (from @Query)
+   * @function_output Promise<CustomerStatsDto> ✅ NOT any
+   *
+   * @nats_pattern crm.customer.stats (verified line 456)
+   * @nats_request { tenantId, startDate: query.startDate, endDate: query.endDate, includeDetails: query.includeDetails }
+   * @nats_response NatsResponse<CustomerStatsDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   *
+   * @code_issues None
+   *
+   * @notes Aggregated customer statistics with optional date filtering. Requires crm.customer.read_stats permission.
+   */
   @Get('customers/stats')
   @Permissions('crm.customer.read_stats')
   @ApiOperation({ summary: 'Get customer statistics for the tenant' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiQuery({ name: 'startDate', required: false, type: String, description: 'Start date for filtering (ISO string)' })
+  @ApiQuery({ name: 'endDate', required: false, type: String, description: 'End date for filtering (ISO string)' })
+  @ApiQuery({ name: 'includeDetails', required: false, type: Boolean, description: 'Include detailed breakdown' })
   @ApiResponse({ status: 200, description: 'Customer statistics.', type: CustomerStatsDto })
   async getCustomerStats(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
@@ -412,6 +457,32 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting customer statistics', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-tiers
+   * @summary Get all loyalty tiers for the tenant
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_request Path param: tenantId
+   * @swagger_response LoyaltyTiersListResponseDto (200)
+   * @swagger_match PARTIAL - ❌ MISSING @ApiParam for tenantId, @ApiResponse with type ✅
+   *
+   * @function_input tenantId: string (from @Param)
+   * @function_output Promise<LoyaltyTiersListResponseDto> ✅ NOT any
+   *
+   * @nats_pattern crm.loyalty_tier.findAll (verified line 496)
+   * @nats_request { tenantId }
+   * @nats_response NatsResponse<LoyaltyTiersListResponseDto>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_reason Missing @ApiParam decorator for tenantId path parameter
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   *
+   * @code_issues None
+   * @swagger_fix_needed Add @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+   *
+   * @notes Returns all loyalty tiers configured for tenant. Requires crm.loyalty_tier.list permission.
+   */
   @Get('loyalty-tiers')
   @Permissions('crm.loyalty_tier.list')
   @ApiOperation({ summary: 'Get all loyalty tiers for the tenant' })
@@ -425,6 +496,33 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting loyalty tiers', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-tiers/:tierId
+   * @summary Get a specific loyalty tier by ID
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_request Path params: tenantId, tierId
+   * @swagger_response LoyaltyTierResponseDto (200, 404)
+   * @swagger_match NO - ❌ TYPE MISMATCH: @ApiResponse type is LoyaltyTierResponseDto but function returns LoyaltyTierNatsResponse
+   *
+   * @function_input tenantId: string, tierId: string (from @Param)
+   * @function_output Promise<LoyaltyTierNatsResponse> ✅ NOT any
+   *
+   * @nats_pattern crm.loyalty_tier.findOneById (verified line 542)
+   * @nats_request { tenantId, tierId }
+   * @nats_response NatsResponse<LoyaltyTierNatsResponse>
+   *
+   * @contract_match NO
+   * @mismatch_reason TYPE MISMATCH - Swagger declares LoyaltyTierResponseDto but function returns LoyaltyTierNatsResponse
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   *
+   * @code_issues None
+   * @swagger_fix_needed Change @ApiResponse type to LoyaltyTierNatsResponse OR change function return type to match Swagger
+   * @fix_priority HIGH
+   *
+   * @notes Returns specific tier details. Requires crm.loyalty_tier.read permission.
+   */
   @Get('loyalty-tiers/:tierId')
   @Permissions('crm.loyalty_tier.read')
   @ApiOperation({ summary: 'Get a specific loyalty tier by ID' })
@@ -448,6 +546,33 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting loyalty tier', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customers/search
+   * @summary Search customers by general term, phone, or email
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_request Path param: tenantId, Query params: q?, phone?, email?, limit?
+   * @swagger_response CustomersListData (200, 400, 404)
+   * @swagger_match PARTIAL - ❌ MISSING @ApiParam for tenantId, @ApiQuery x4 ✅, @ApiResponse with type ✅
+   *
+   * @function_input tenantId: string (from @Param), query: SearchCustomersQueryDto (from @Query)
+   * @function_output Promise<CustomersListData> ✅ NOT any
+   *
+   * @nats_pattern crm.customer.search (verified line 606)
+   * @nats_request { tenantId, q: query.q, phone: query.phone, email: query.email, limit: query.limit }
+   * @nats_response NatsResponse<CustomersListData>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_reason Missing @ApiParam decorator for tenantId
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   *
+   * @code_issues None
+   * @validation_logic Line 598-600: Validates at least one search param required
+   * @swagger_fix_needed Add @ApiParam for tenantId
+   *
+   * @notes Requires at least one search parameter. Min 3 chars for general search. Requires crm.customer.search permission.
+   */
   @Get('customers/search')
   @Permissions('crm.customer.search')
   @ApiOperation({ summary: 'Search customers by general term, phone, or email' })
@@ -460,20 +585,20 @@ export class CrmController implements OnModuleInit {
   @ApiQuery({ name: 'phone', required: false, type: String, description: 'Search by exact phone number' })
   @ApiQuery({ name: 'email', required: false, type: String, description: 'Search by exact email address' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Maximum number of results to return' })
-  @ApiResponse({ status: 200, description: 'Search results.' })
+  @ApiResponse({ status: 200, description: 'Search results.', type: CustomersListData })
   @ApiResponse({ status: 400, description: 'Bad request - missing or invalid search parameters.' })
   @ApiResponse({ status: 404, description: 'No customers found matching search criteria.' })
   async searchCustomers(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query() query: SearchCustomersQueryDto,
-  ): Promise<CustomersListResponse> {
+  ): Promise<CustomersListData> {
     if (!query.q && !query.phone && !query.email) {
       throw new BadRequestException('At least one search parameter (q, phone, or email) is required');
     }
 
     const result = await firstValueFrom(
       this.client.send<
-        NatsResponse<CustomersListResponse>,
+        NatsResponse<CustomersListData>,
         SearchCustomersNatsRequest
       >('crm.customer.search', {
         tenantId,
@@ -487,16 +612,38 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'No customers found matching search criteria.', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customers
+   * @summary List all customers for the tenant
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - @ApiParam ✅, @ApiQuery x4 ✅, @ApiResponse with type ✅
+   * @function_output Promise<CustomersListData> ✅ NOT any
+   *
+   * @nats_pattern crm.customer.findAll (verified line 660)
+   * @nats_request { tenantId, ...query } - spreads page, limit, sortBy, order
+   * @nats_response NatsResponse<CustomersListData>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @code_issues None
+   */
   @Get('customers')
   @Permissions('crm.customer.list')
   @ApiOperation({ summary: 'List all customers for the tenant' })
-  @ApiResponse({ status: 200, description: 'List of customers.' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
+  @ApiQuery({ name: 'sortBy', required: false, type: String, description: 'Field to sort by' })
+  @ApiQuery({ name: 'order', required: false, enum: ['ASC', 'DESC'], description: 'Sort order' })
+  @ApiResponse({ status: 200, description: 'List of customers.', type: CustomersListData })
   async findAllCustomers(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query() query: ListCustomersQueryDto,
-  ): Promise<CustomersListResponse> {
+  ): Promise<CustomersListData> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<CustomersListResponse>, FindAllCustomersNatsRequest>(
+      this.client.send<NatsResponse<CustomersListData>, FindAllCustomersNatsRequest>(
         'crm.customer.findAll',
         {
           tenantId,
@@ -507,10 +654,29 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting customers list', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customers/:customerId
+   * @summary Get a specific customer by ID
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - @ApiParam x2 ✅, @ApiResponse with type ✅
+   * @function_output Promise<CustomerNatsResponse> ✅ NOT any
+   *
+   * @nats_pattern crm.customer.findOne (verified line 700)
+   * @nats_request { tenantId, customerId }
+   * @nats_response NatsResponse<CustomerNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @code_issues None
+   */
   @Get('customers/:customerId')
   @Permissions('crm.customer.read')
   @ApiOperation({ summary: 'Get a specific customer by ID' })
-  @ApiResponse({ status: 200, description: 'Customer details.' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiParam({ name: 'customerId', description: 'Customer ID (UUID)', type: String })
+  @ApiResponse({ status: 200, description: 'Customer details.', type: CustomerNatsResponse })
   async findOneCustomer(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('customerId', ParseUUIDPipe) customerId: string,
@@ -524,10 +690,31 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Customer not found', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint PATCH /crm/tenants/:tenantId/customers/:customerId
+   * @summary Update a customer
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - @ApiParam x2 ✅, @ApiBody ✅, @ApiResponse with type ✅
+   * @function_output Promise<CustomerNatsResponse> ✅ NOT any
+   *
+   * @nats_pattern crm.customer.update (verified line 745)
+   * @nats_request { customerId, tenantId, updateDto: updateCustomerDto }
+   * @nats_response NatsResponse<CustomerNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @code_issues None
+   * @validation_logic Line 739-740: Validates tenantId match
+   */
   @Patch('customers/:customerId')
   @Permissions('crm.customer.update')
   @ApiOperation({ summary: 'Update a customer' })
-  @ApiResponse({ status: 200, description: 'Customer updated successfully.' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiParam({ name: 'customerId', description: 'Customer ID (UUID)', type: String })
+  @ApiBody({ type: UpdateCustomerNatsRequest, description: 'Customer update data' })
+  @ApiResponse({ status: 200, description: 'Customer updated successfully.', type: CustomerNatsResponse })
   async updateCustomer(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('customerId', ParseUUIDPipe) customerId: string,
@@ -548,10 +735,23 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error updating customer', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /crm/tenants/:tenantId/customers/:customerId
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators ✅
+   * @nats_pattern crm.customer.remove (line 780)
+   * @nats_request { tenantId, customerId }
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @code_issues None
+   */
   @Delete('customers/:customerId')
   @Permissions('crm.customer.delete')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a customer' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiParam({ name: 'customerId', description: 'Customer ID (UUID)', type: String })
   @ApiResponse({ status: 204, description: 'Customer deleted successfully.' })
   async removeCustomer(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
@@ -566,12 +766,41 @@ export class CrmController implements OnModuleInit {
     handleNatsResponse(result, 'Error deleting customer', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PATCH /crm/tenants/:tenantId/customers/:customerId/stats
+   * @summary Update customer statistics (Admin only)
+   *
+   * @swagger_request Path params: tenantId (UUID), customerId (UUID), Body: UpdateCustomerStatsRequestDto
+   * @swagger_response { success: boolean, auditId: string } (200, 400, 403, 404)
+   *
+   * @function_input tenantId: string, customerId: string (from @Param), updateStatsDto: UpdateCustomerStatsRequestDto (from @Body), request: any
+   * @function_output Promise<{ success: boolean; auditId: string }>
+   *
+   * @nats_pattern crm.customer.updateStats
+   * @nats_request UpdateCustomerStatsNatsRequest { tenantId, customerId, updateStatsDto, metadata: { userId, userAgent, ipAddress } }
+   * @nats_response NatsResponse<{ success: boolean; auditId: string }>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Manual override for admin users, includes audit logging with user context, requires crm.customer.update_stats permission
+   */
   @Patch('customers/:customerId/stats')
   @Permissions('crm.customer.update_stats')
   @ApiOperation({ summary: 'Update customer statistics (Admin only)' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiParam({ name: 'customerId', description: 'Customer ID (UUID)', type: String })
+  @ApiBody({ type: UpdateCustomerStatsRequestDto, description: 'Statistics update data with audit reason' })
   @ApiResponse({
     status: 200,
     description: 'Customer statistics updated successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        auditId: { type: 'string' },
+      },
+    },
   })
   @ApiResponse({ status: 400, description: 'Bad request - validation failed' })
   @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
@@ -610,6 +839,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error updating customer statistics', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/customers/:customerId/recalculate-booking-stats
+   * @summary Recalculate customer booking statistics from booking service
+   *
+   * @swagger_request Path params: tenantId (UUID), customerId (UUID)
+   * @swagger_response RecalculateBookingStatsData (200, 403, 404, 500)
+   *
+   * @function_input tenantId: string, customerId: string (from @Param), request: any
+   * @function_output Promise<RecalculateBookingStatsData>
+   *
+   * @nats_pattern crm.customer.recalculateBookingStats
+   * @nats_request RecalculateBookingStatsNatsRequest { tenantId, customerId, userId }
+   * @nats_response NatsResponse<RecalculateBookingStatsData>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Queries booking service for actual data to sync customer stats, used for data correction, requires crm.customer.update_stats permission
+   */
   @Post('customers/:customerId/recalculate-booking-stats')
   @Permissions('crm.customer.update_stats')
   @ApiOperation({
@@ -617,9 +865,12 @@ export class CrmController implements OnModuleInit {
     description:
       'Queries the booking service to get actual booking data and updates customer statistics. Used for data correction and periodic sync verification.',
   })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiParam({ name: 'customerId', description: 'Customer ID (UUID)', type: String })
   @ApiResponse({
     status: 200,
     description: 'Booking statistics recalculated successfully',
+    type: RecalculateBookingStatsData,
   })
   @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
   @ApiResponse({ status: 404, description: 'Customer not found' })
@@ -651,6 +902,25 @@ export class CrmController implements OnModuleInit {
     );
   }
 
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/customers/recalculate-all-booking-stats
+   * @summary Recalculate booking statistics for all customers in tenant
+   *
+   * @swagger_request Path param: tenantId (UUID)
+   * @swagger_response RecalculateAllBookingStatsData (200, 403, 500)
+   *
+   * @function_input tenantId: string (from @Param), request: any
+   * @function_output Promise<RecalculateAllBookingStatsData>
+   *
+   * @nats_pattern crm.customer.recalculateAllBookingStats
+   * @nats_request RecalculateAllBookingStatsNatsRequest { tenantId, userId }
+   * @nats_response NatsResponse<RecalculateAllBookingStatsData>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Bulk operation for all customers, useful for data migration or fixing sync issues, requires crm.customer.update_stats permission
+   */
   @Post('customers/recalculate-all-booking-stats')
   @Permissions('crm.customer.update_stats')
   @ApiOperation({
@@ -658,9 +928,11 @@ export class CrmController implements OnModuleInit {
     description:
       'Bulk recalculation of booking stats for all customers. Useful for data migration or fixing sync issues.',
   })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiResponse({
     status: 200,
     description: 'Bulk recalculation completed',
+    type: RecalculateAllBookingStatsData,
   })
   @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
   async recalculateAllBookingStats(
@@ -689,13 +961,35 @@ export class CrmController implements OnModuleInit {
   }
 
   // --- Customer Export ---
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/customers/export
+   * @summary Export customers data with streaming support
+   *
+   * @swagger_request Path param: tenantId (UUID), Body: ExportCustomersRequestDto
+   * @swagger_response ExportJobData (202)
+   *
+   * @function_input tenantId: string (from @Param), exportRequest: ExportCustomersRequestDto (from @Body)
+   * @function_output Promise<ExportJobData>
+   *
+   * @nats_pattern crm.customer.export
+   * @nats_request ExportCustomersNatsRequest { tenantId, ...exportRequest (format, filters, chunkSize, etc.) }
+   * @nats_response NatsResponse<ExportJobData>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Async export job, validates chunkSize (100-10000), returns jobId for tracking, requires crm.customer.export permission
+   */
   @Post('customers/export')
   @HttpCode(HttpStatus.ACCEPTED)
   @Permissions('crm.customer.export')
   @ApiOperation({ summary: 'Export customers data with streaming support' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiBody({ type: ExportCustomersRequestDto, description: 'Export configuration (format, filters, chunkSize)' })
   @ApiResponse({
     status: 202,
     description: 'Export job created successfully. Use jobId to track progress.',
+    type: ExportJobData,
   })
   async exportCustomers(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
@@ -718,12 +1012,34 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error initiating customer export', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customers/export/:jobId/status
+   * @summary Get export job status and progress
+   *
+   * @swagger_request Path params: tenantId (UUID), jobId (string)
+   * @swagger_response ExportStatusData (200, 404)
+   *
+   * @function_input tenantId: string, jobId: string (from @Param)
+   * @function_output Promise<ExportStatusData>
+   *
+   * @nats_pattern crm.customer.export.status
+   * @nats_request ExportStatusNatsRequest { tenantId, jobId }
+   * @nats_response NatsResponse<ExportStatusData>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Polls export job status and progress, requires crm.customer.export permission
+   */
   @Get('customers/export/:jobId/status')
   @Permissions('crm.customer.export')
   @ApiOperation({ summary: 'Get export job status and progress' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiParam({ name: 'jobId', description: 'Export job ID', type: String })
   @ApiResponse({
     status: 200,
     description: 'Export job status retrieved successfully.',
+    type: ExportStatusData,
   })
   async getExportJobStatus(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
@@ -738,12 +1054,34 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting export job status', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customers/export/:jobId/download
+   * @summary Download completed export file
+   *
+   * @swagger_request Path params: tenantId (UUID), jobId (string)
+   * @swagger_response ExportDownloadData (200, 404)
+   *
+   * @function_input tenantId: string, jobId: string (from @Param)
+   * @function_output Promise<ExportDownloadData>
+   *
+   * @nats_pattern crm.customer.export.download
+   * @nats_request ExportDownloadNatsRequest { tenantId, jobId }
+   * @nats_response NatsResponse<ExportDownloadData>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns file buffer with proper headers for download, requires crm.customer.export permission
+   */
   @Get('customers/export/:jobId/download')
   @Permissions('crm.customer.export')
   @ApiOperation({ summary: 'Download completed export file' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiParam({ name: 'jobId', description: 'Export job ID', type: String })
   @ApiResponse({
     status: 200,
     description: 'Export file download',
+    type: ExportDownloadData,
   })
   async downloadExportFile(@Param('tenantId', ParseUUIDPipe) tenantId: string, @Param('jobId') jobId: string): Promise<ExportDownloadData> {
     const result = await firstValueFrom(
@@ -763,14 +1101,35 @@ export class CrmController implements OnModuleInit {
   }
 
   // --- Interactions --- (Example, expand for all entities)
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/interactions
+   * @summary Create a new interaction
+   *
+   * @swagger_request Path param: tenantId (UUID), Body: CreateInteractionDto
+   * @swagger_response InteractionDto (201, 400)
+   *
+   * @function_input tenantId: string (from @Param), createInteractionDto: CreateInteractionDto (from @Body)
+   * @function_output Promise<InteractionDto>
+   *
+   * @nats_pattern crm.interaction.create
+   * @nats_request CreateInteractionDto
+   * @nats_response NatsResponse<InteractionDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Validates tenantId match, requires crm.interaction.create permission
+   */
   @Post('interactions')
   @Permissions('crm.interaction.create')
   @ApiOperation({ summary: 'Create a new interaction' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiBody({ type: CreateInteractionDto, description: 'Interaction details' })
   @ApiResponse({ status: 201, description: 'Interaction created successfully.', type: InteractionDto })
   async createInteraction(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createInteractionDto: CreateInteractionDto,
-  ) {
+  ): Promise<InteractionDto> {
     if (createInteractionDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
     const result = await firstValueFrom(
       this.client.send<NatsResponse<InteractionDto>, CreateInteractionDto>(
@@ -781,9 +1140,29 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error creating interaction', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/interactions
+   * @summary List interactions
+   *
+   * @swagger_request Path param: tenantId (UUID), Query params: ListInteractionsQueryDto
+   * @swagger_response InteractionsListResponseDto (200)
+   *
+   * @function_input tenantId: string (from @Param), query: ListInteractionsQueryDto (from @Query)
+   * @function_output Promise<InteractionsListResponseDto>
+   *
+   * @nats_pattern crm.interaction.findAll
+   * @nats_request { tenantId, ...query }
+   * @nats_response NatsResponse<InteractionsListResponseDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Paginated list with filters, requires crm.interaction.list permission
+   */
   @Get('interactions')
   @Permissions('crm.interaction.list')
   @ApiOperation({ summary: 'List interactions' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiResponse({ status: 200, description: 'List of interactions.', type: InteractionsListResponseDto })
   async findAllInteractions(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
@@ -798,14 +1177,35 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting interactions list', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/interactions/:interactionId
+   * @summary Get an interaction by ID
+   *
+   * @swagger_request Path params: tenantId (UUID), interactionId (UUID)
+   * @swagger_response InteractionDto (200, 404)
+   *
+   * @function_input tenantId: string, interactionId: string (from @Param)
+   * @function_output Promise<InteractionDto>
+   *
+   * @nats_pattern crm.interaction.findOne
+   * @nats_request { tenantId, interactionId }
+   * @nats_response NatsResponse<InteractionDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns interaction details, requires crm.interaction.read permission
+   */
   @Get('interactions/:interactionId')
   @Permissions('crm.interaction.read')
   @ApiOperation({ summary: 'Get an interaction by ID' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiParam({ name: 'interactionId', description: 'Interaction ID (UUID)', type: String })
   @ApiResponse({ status: 200, description: 'Interaction details.', type: InteractionDto })
   async findOneInteraction(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('interactionId', ParseUUIDPipe) interactionId: string,
-  ) {
+  ): Promise<InteractionDto> {
     const result = await firstValueFrom(
       this.client.send<NatsResponse<InteractionDto>, { tenantId: string; interactionId: string }>(
         'crm.interaction.findOne',
@@ -818,14 +1218,37 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Interaction not found', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint PATCH /crm/tenants/:tenantId/interactions/:interactionId
+   * @summary Update an interaction
+   *
+   * @swagger_request Path params: tenantId (UUID), interactionId (UUID), Body: UpdateInteractionDto
+   * @swagger_response InteractionDto (200, 400)
+   *
+   * @function_input tenantId: string, interactionId: string (from @Param), updateInteractionDto: UpdateInteractionDto (from @Body)
+   * @function_output Promise<InteractionDto>
+   *
+   * @nats_pattern crm.interaction.update
+   * @nats_request { interactionId, tenantId, updateDto }
+   * @nats_response NatsResponse<InteractionDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Validates tenantId match, requires crm.interaction.update permission
+   */
   @Patch('interactions/:interactionId')
   @Permissions('crm.interaction.update')
   @ApiOperation({ summary: 'Update an interaction' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiParam({ name: 'interactionId', description: 'Interaction ID (UUID)', type: String })
+  @ApiBody({ type: UpdateInteractionDto, description: 'Interaction update data' })
+  @ApiResponse({ status: 200, description: 'Interaction updated successfully.', type: InteractionDto })
   async updateInteraction(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('interactionId', ParseUUIDPipe) interactionId: string,
     @Body() updateInteractionDto: UpdateInteractionDto,
-  ) {
+  ): Promise<InteractionDto> {
     if (updateInteractionDto.tenantId && updateInteractionDto.tenantId !== tenantId)
       throw new BadRequestException('Tenant ID mismatch');
     const result = await firstValueFrom(
@@ -837,10 +1260,31 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error updating interaction', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /crm/tenants/:tenantId/interactions/:interactionId
+   * @summary Delete an interaction
+   *
+   * @swagger_request Path params: tenantId (UUID), interactionId (UUID)
+   * @swagger_response 204 No Content
+   *
+   * @function_input tenantId: string, interactionId: string (from @Param)
+   * @function_output Promise<void>
+   *
+   * @nats_pattern crm.interaction.remove
+   * @nats_request { tenantId, interactionId }
+   * @nats_response NatsResponse<void>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Soft delete, returns 204 No Content, requires crm.interaction.delete permission
+   */
   @Delete('interactions/:interactionId')
   @Permissions('crm.interaction.delete')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete an interaction' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiParam({ name: 'interactionId', description: 'Interaction ID (UUID)', type: String })
   @ApiResponse({ status: 204, description: 'Interaction deleted successfully' })
   async removeInteraction(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
@@ -856,6 +1300,41 @@ export class CrmController implements OnModuleInit {
   }
 
   // --- Loyalty Programs ---
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/loyalty-programs
+   * @summary Create a loyalty program
+   *
+   * @swagger_request Path param: tenantId (UUID), Body: CreateLoyaltyProgramDto
+   * @swagger_response LoyaltyProgramDto (201, 400, 401, 403)
+   *
+   * @function_input tenantId: string (from @Param), createDto: CreateLoyaltyProgramDto (from @Body), req: any
+   * @function_output Promise<LoyaltyProgramNatsResponse>
+   *
+   * @nats_pattern crm.loyalty_program.create
+   * @nats_request CreateLoyaltyProgramNatsRequest { tenantId, hotelId (from body or JWT), ...createDto }
+   * @nats_response NatsResponse<LoyaltyProgramNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Resolves hotelId from request body or JWT token, requires crm.loyalty_program.create permission
+   */
+  /**
+   * Create a new loyalty program for a tenant
+   * 
+   * @endpoint POST /crm/tenants/:tenantId/loyalty-programs
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present and correct
+   * @swagger_decorators @ApiParam ✅, @ApiBody ✅, @ApiCreatedResponse with type ✅
+   * @function_output Promise<LoyaltyProgramNatsResponse> ✅
+   * @nats_pattern crm.loyalty_program.create (line 1358)
+   * @nats_request { ...createDto, tenantId, hotelId } - full DTO spread with context additions
+   * @context_resolution hotelId from request body (preferred) or JWT token (fallback)
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
+
   @Post('loyalty-programs')
   @Permissions('crm.loyalty_program.create')
   @ApiOperation({ summary: 'Create a loyalty program' })
@@ -889,6 +1368,40 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error creating loyalty program', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-programs/stats
+   * @summary Get loyalty programs statistics for the tenant
+   *
+   * @swagger_request Path param: tenantId (UUID)
+   * @swagger_response LoyaltyProgramStatsDto (200, 400, 401, 403)
+   *
+   * @function_input tenantId: string (from @Param)
+   * @function_output Promise<LoyaltyProgramStatsDto>
+   *
+   * @nats_pattern crm.loyalty_program.stats
+   * @nats_request ProgramStatsNatsRequest { tenantId }
+   * @nats_response NatsResponse<LoyaltyProgramStatsDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Aggregated statistics for all loyalty programs, requires crm.loyalty_program.read_stats permission
+   */
+  /**
+   * Get comprehensive statistics for loyalty programs
+   * 
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-programs/stats
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - Complete documentation with typed response
+   * @swagger_decorators @ApiParam ✅, @ApiResponse with type ✅, multiple error responses ✅
+   * @function_output Promise<LoyaltyProgramStatsDto> ✅
+   * @nats_pattern crm.loyalty_program.stats (line 1399)
+   * @nats_request { tenantId }
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
+
   @Get('loyalty-programs/stats')
   @Permissions('crm.loyalty_program.read_stats')
   @ApiOperation({ summary: 'Get loyalty programs statistics for the tenant' })
@@ -911,6 +1424,40 @@ export class CrmController implements OnModuleInit {
     );
     return handleNatsResponse(result, 'Error getting loyalty program statistics', HttpStatus.BAD_REQUEST);
   }
+
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-programs
+   * @summary List loyalty programs for a tenant
+   *
+   * @swagger_request Path param: tenantId (UUID), Query params: page?, limit?
+   * @swagger_response LoyaltyProgramsListResponseDto (200, 400, 401, 403)
+   *
+   * @function_input tenantId: string (from @Param), page?: number, limit?: number (from @Query)
+   * @function_output Promise<LoyaltyProgramsListResponseDto>
+   *
+   * @nats_pattern crm.loyalty_program.findAll
+   * @nats_request FindAllProgramsNatsRequest { tenantId, page, limit }
+   * @nats_response NatsResponse<LoyaltyProgramsListResponseDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Paginated list, defaults: page=1, limit=10, requires crm.loyalty_program.list permission
+   */
+  /**
+   * List all loyalty programs for a tenant with pagination
+   * 
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-programs
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - Excellent documentation with query parameters
+   * @swagger_decorators @ApiParam ✅, @ApiQuery (page, limit) ✅, @ApiOkResponse with type ✅
+   * @function_output Promise<{ data: LoyaltyProgramNatsResponse[]; total: number; page: number; limit: number }> ✅
+   * @nats_pattern crm.loyalty_program.findAll (line 1448)
+   * @nats_request { tenantId, page, limit }
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
 
   @Get('loyalty-programs')
   @Permissions('crm.loyalty_program.list')
@@ -939,6 +1486,40 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting loyalty programs list', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-programs/:programId
+   * @summary Get a loyalty program by ID
+   *
+   * @swagger_request Path params: tenantId (UUID), programId (UUID)
+   * @swagger_response LoyaltyProgramDto (200, 401, 403, 404)
+   *
+   * @function_input tenantId: string, programId: string (from @Param)
+   * @function_output Promise<LoyaltyProgramNatsResponse>
+   *
+   * @nats_pattern crm.loyalty_program.findOne
+   * @nats_request FindOneProgramNatsRequest { tenantId, programId }
+   * @nats_response NatsResponse<LoyaltyProgramNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns detailed loyalty program information, requires crm.loyalty_program.read permission
+   */
+  /**
+   * Get details of a specific loyalty program
+   * 
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-programs/:programId
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - Complete documentation with multiple response codes
+   * @swagger_decorators @ApiParam (tenantId, programId) ✅, @ApiOkResponse with type ✅, error responses ✅
+   * @function_output Promise<LoyaltyProgramNatsResponse> ✅
+   * @nats_pattern crm.loyalty_program.findOne (line 1536)
+   * @nats_request { tenantId, programId }
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
+
   @Get('loyalty-programs/:programId')
   @Permissions('crm.loyalty_program.read')
   @ApiOperation({ summary: 'Get a loyalty program by ID' })
@@ -963,6 +1544,41 @@ export class CrmController implements OnModuleInit {
     );
     return handleNatsResponse(result, 'Loyalty program not found', HttpStatus.NOT_FOUND);
   }
+
+  /**
+   * @endpoint PATCH /crm/tenants/:tenantId/loyalty-programs/:programId
+   * @summary Update a loyalty program
+   *
+   * @swagger_request Path params: tenantId (UUID), programId (UUID), Body: UpdateLoyaltyProgramDto
+   * @swagger_response LoyaltyProgramDto (200, 400, 401, 403, 404)
+   *
+   * @function_input tenantId: string, programId: string (from @Param), updateDto: UpdateLoyaltyProgramDto (from @Body)
+   * @function_output Promise<LoyaltyProgramNatsResponse>
+   *
+   * @nats_pattern crm.loyalty_program.update
+   * @nats_request UpdateProgramNatsRequest { programId, tenantId, updateDto }
+   * @nats_response NatsResponse<LoyaltyProgramNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Updates program details, earning rules, and redemption rules, requires crm.loyalty_program.update permission
+   */
+  /**
+   * Update an existing loyalty program
+   * 
+   * @endpoint PATCH /crm/tenants/:tenantId/loyalty-programs/:programId
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - Complete Swagger documentation
+   * @swagger_decorators @ApiParam (both) ✅, @ApiBody ✅, @ApiOkResponse with type ✅
+   * @function_output Promise<LoyaltyProgramNatsResponse> ✅
+   * @nats_pattern crm.loyalty_program.update (line 1597)
+   * @nats_request { programId, tenantId, updateDto: { name, description, isActive, startDate, endDate, hotelId, earningRules, redemptionRules } }
+   * @field_selection Explicit field selection from updateDto (lines 1582-1592) - not full spread
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
 
   @Patch('loyalty-programs/:programId')
   @Permissions('crm.loyalty_program.update')
@@ -1006,6 +1622,40 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error updating loyalty program', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /crm/tenants/:tenantId/loyalty-programs/:programId
+   * @summary Delete a loyalty program
+   *
+   * @swagger_request Path params: tenantId (UUID), programId (UUID)
+   * @swagger_response 204 No Content (400, 401, 403, 404)
+   *
+   * @function_input tenantId: string, programId: string (from @Param)
+   * @function_output Promise<void>
+   *
+   * @nats_pattern crm.loyalty_program.remove
+   * @nats_request { tenantId, programId }
+   * @nats_response NatsResponse<void>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Soft delete loyalty program, returns 204 No Content, requires crm.loyalty_program.delete permission
+   */
+  /**
+   * Delete a loyalty program
+   * 
+   * @endpoint DELETE /crm/tenants/:tenantId/loyalty-programs/:programId
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - Complete documentation with 204 No Content response
+   * @swagger_decorators @ApiParam (both) ✅, @ApiResponse ✅, @HttpCode(204) ✅
+   * @function_output Promise<void> ✅ - Correct for DELETE with 204
+   * @nats_pattern crm.loyalty_program.remove (line 1641)
+   * @nats_request { tenantId, programId }
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
+
   @Delete('loyalty-programs/:programId')
   @Permissions('crm.loyalty_program.delete')
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -1032,6 +1682,25 @@ export class CrmController implements OnModuleInit {
     handleNatsResponse(result, 'Error deleting loyalty program', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-programs/:programId/tiers
+   * @summary Get loyalty tiers for a specific program
+   *
+   * @swagger_request Path params: tenantId (UUID), programId (UUID)
+   * @swagger_response { tiers: LoyaltyTierNatsResponse[], total: number } (200, 400, 401, 403)
+   *
+   * @function_input tenantId: string, programId: string (from @Param)
+   * @function_output Promise<{ tiers: LoyaltyTierNatsResponse[]; total: number }>
+   *
+   * @nats_pattern crm.loyalty_tier.findAll
+   * @nats_request FindAllTiersNatsRequest { tenantId }
+   * @nats_response NatsResponse<{ tiers: LoyaltyTierNatsResponse[]; total: number }>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns all tiers for specified program, requires crm.loyalty_program.read permission
+   */
   @Get('loyalty-programs/:programId/tiers')
   @Permissions('crm.loyalty_program.read')
   @ApiOperation({ summary: 'Get loyalty tiers for a specific program' })
@@ -1056,6 +1725,43 @@ export class CrmController implements OnModuleInit {
     );
     return handleNatsResponse(result, 'Error getting loyalty program tiers', HttpStatus.BAD_REQUEST);
   }
+
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/loyalty-programs/calculate-points
+   * @summary Calculate loyalty points for a booking amount
+   *
+   * @swagger_request Path param: tenantId (UUID), Body: { programId, bookingAmount, tierCode?, nightsStayed? }
+   * @swagger_response PointsCalculationResult (200, 400, 401, 403)
+   *
+   * @function_input tenantId: string (from @Param), calculateDto: { programId, bookingAmount, tierCode?, nightsStayed? } (from @Body)
+   * @function_output Promise<any>
+   *
+   * @nats_pattern crm.loyalty_program.calculatePoints
+   * @nats_request { tenantId, programId, bookingAmount, tierCode?, nightsStayed? }
+   * @nats_response NatsResponse<PointsCalculationResult>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Calculates points with tier multipliers and caps, returns detailed calculation breakdown, requires crm.loyalty_program.calculate_points permission
+   */
+  /**
+   * Calculate loyalty points based on booking amount and program rules
+   * 
+   * @endpoint POST /crm/tenants/:tenantId/loyalty-programs/calculate-points
+   * @swagger_verification COMPLETE
+   * @swagger_match PARTIAL - Excellent inline schema documentation but Promise<any>
+   * @swagger_decorators @ApiParam ✅, @ApiBody with detailed schema ✅, @ApiResponse with inline schema ✅
+   * @function_output Promise<any> ❌ - Should be typed response DTO
+   * @nats_pattern crm.loyalty_program.calculatePoints (line 1807)
+   * @nats_request { tenantId, programId, bookingAmount, tierCode?, nightsStayed? }
+   * @contract_match PARTIAL
+   * @mismatch_reason Return type is Promise<any> instead of specific DTO - loses type safety
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @code_issue TYPE_SAFETY - Promise<any> should be Promise<CalculatePointsResponse>
+   * @fix_priority MEDIUM
+   */
 
   @Post('loyalty-programs/calculate-points')
   @Permissions('crm.loyalty_program.calculate_points')
@@ -1114,10 +1820,48 @@ export class CrmController implements OnModuleInit {
   }
 
   // --- Loyalty Tiers (nested under programs) ---
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/loyalty-programs/:programId/tiers
+   * @summary Add a tier to a loyalty program
+   *
+   * @swagger_request Path params: tenantId (UUID), programId (UUID), Body: CreateLoyaltyTierDto
+   * @swagger_response LoyaltyTierNatsResponse (201, 400)
+   *
+   * @function_input tenantId: string, programId: string (from @Param), createDto: CreateLoyaltyTierDto (from @Body)
+   * @function_output Promise<LoyaltyTierNatsResponse>
+   *
+   * @nats_pattern crm.loyalty_program.tier.add
+   * @nats_request AddTierNatsRequest { programId, tenantId, createTierDto }
+   * @nats_response NatsResponse<LoyaltyTierNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Creates new tier with points threshold and multiplier, requires crm.loyalty_tier.create permission
+   */
+  /**
+   * Add a new tier to an existing loyalty program
+   * 
+   * @endpoint POST /crm/tenants/:tenantId/loyalty-programs/:programId/tiers
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - Complete decorators after fixes
+   * @swagger_decorators @ApiParam (tenantId, programId) ✅, @ApiBody ✅, @ApiResponse with type ✅
+   * @function_output Promise<LoyaltyTierNatsResponse> ✅
+   * @nats_pattern crm.loyalty_program.tier.add (line 1855)
+   * @nats_request { programId, tenantId, createTierDto: { tenantId, programId, name, minimumPoints, pointsMultiplier, benefits } }
+   * @field_transformation minPoints → minimumPoints, multiplier → pointsMultiplier (lines 1846-1851)
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
+
   @Post('loyalty-programs/:programId/tiers')
   @Permissions('crm.loyalty_tier.create')
   @ApiOperation({ summary: 'Add a tier to a loyalty program' })
-  @ApiResponse({ status: 201, description: 'Loyalty tier added successfully' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiParam({ name: 'programId', description: 'Loyalty Program ID (UUID)', type: String })
+  @ApiBody({ type: CreateLoyaltyTierDto, description: 'Tier details (name, minPoints, multiplier, benefits)' })
+  @ApiResponse({ status: 201, description: 'Loyalty tier added successfully', type: LoyaltyTierNatsResponse })
   async addLoyaltyTier(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('programId', ParseUUIDPipe) programId: string,
@@ -1140,10 +1884,49 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error adding loyalty tier', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PATCH /crm/tenants/:tenantId/loyalty-programs/:programId/tiers/:tierId
+   * @summary Update a tier in a loyalty program
+   *
+   * @swagger_request Path params: tenantId (UUID), programId (UUID), tierId (UUID), Body: UpdateLoyaltyTierDto
+   * @swagger_response LoyaltyTierNatsResponse (200, 400)
+   *
+   * @function_input tenantId: string, programId: string, tierId: string (from @Param), updateDto: UpdateLoyaltyTierDto (from @Body)
+   * @function_output Promise<LoyaltyTierNatsResponse>
+   *
+   * @nats_pattern crm.loyalty_program.tier.update
+   * @nats_request UpdateTierNatsRequest { programId, tierId, tenantId, updateTierDto }
+   * @nats_response NatsResponse<LoyaltyTierNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Partial update of tier properties (name, minPoints, multiplier, benefits), requires crm.loyalty_tier.update permission
+   */
+  /**
+   * Update an existing tier in a loyalty program
+   * 
+   * @endpoint PATCH /crm/tenants/:tenantId/loyalty-programs/:programId/tiers/:tierId
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present with detailed descriptions
+   * @swagger_decorators @ApiParam (all 3 params) ✅, @ApiBody ✅, @ApiResponse with type ✅
+   * @function_output Promise<LoyaltyTierNatsResponse> ✅
+   * @nats_pattern crm.loyalty_program.tier.update (line 1904)
+   * @nats_request { programId, tierId, tenantId, updateTierDto: { name?, minimumPoints?, pointsMultiplier?, benefits? } }
+   * @field_transformation minPoints → minimumPoints, multiplier → pointsMultiplier (lines 1897-1901)
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
+
   @Patch('loyalty-programs/:programId/tiers/:tierId')
   @Permissions('crm.loyalty_tier.update')
   @ApiOperation({ summary: 'Update a tier in a loyalty program' })
-  @ApiResponse({ status: 200, description: 'Loyalty tier updated successfully' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiParam({ name: 'programId', description: 'Loyalty Program ID (UUID)', type: String })
+  @ApiParam({ name: 'tierId', description: 'Tier ID (UUID)', type: String })
+  @ApiBody({ type: UpdateLoyaltyTierDto, description: 'Tier update data (partial fields allowed)' })
+  @ApiResponse({ status: 200, description: 'Loyalty tier updated successfully', type: LoyaltyTierNatsResponse })
   async updateLoyaltyTier(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('programId', ParseUUIDPipe) programId: string,
@@ -1170,10 +1953,47 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error updating loyalty tier', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /crm/tenants/:tenantId/loyalty-programs/:programId/tiers/:tierId
+   * @summary Remove a tier from a loyalty program
+   *
+   * @swagger_request Path params: tenantId (UUID), programId (UUID), tierId (UUID)
+   * @swagger_response No content (204, 400)
+   *
+   * @function_input tenantId: string, programId: string, tierId: string (from @Param)
+   * @function_output Promise<void>
+   *
+   * @nats_pattern crm.loyalty_program.tier.remove
+   * @nats_request RemoveTierNatsRequest { programId, tierId, tenantId }
+   * @nats_response NatsResponse<void>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Deletes tier from loyalty program, returns 204 No Content on success, requires crm.loyalty_tier.delete permission
+   */
+  /**
+   * Remove a tier from a loyalty program
+   * 
+   * @endpoint DELETE /crm/tenants/:tenantId/loyalty-programs/:programId/tiers/:tierId
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - Complete documentation with 204 response
+   * @swagger_decorators @ApiParam (all 3 params) ✅, @ApiResponse ✅, @HttpCode(204) ✅
+   * @function_output Promise<void> ✅ - Correct for DELETE with 204
+   * @nats_pattern crm.loyalty_program.tier.remove (line 1950)
+   * @nats_request { tenantId, programId, tierId }
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
+
   @Delete('loyalty-programs/:programId/tiers/:tierId')
   @Permissions('crm.loyalty_tier.delete')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Remove a tier from a loyalty program' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiParam({ name: 'programId', description: 'Loyalty Program ID (UUID)', type: String })
+  @ApiParam({ name: 'tierId', description: 'Tier ID (UUID)', type: String })
   @ApiResponse({ status: 204, description: 'Loyalty tier removed successfully' })
   async removeLoyaltyTier(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
@@ -1190,6 +2010,45 @@ export class CrmController implements OnModuleInit {
   }
 
   // --- Loyalty Members ---
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/loyalty-members
+   * @summary Enroll a customer into a loyalty program
+   *
+   * @swagger_request Path param: tenantId (UUID), Body: EnrollLoyaltyMemberDto
+   * @swagger_response LoyaltyMemberDto (201, 400, 401, 403)
+   *
+   * @function_input tenantId: string (from @Param), enrollDto: EnrollLoyaltyMemberDto (from @Body), req: { user?: { email?: string } } (from @Req)
+   * @function_output Promise<LoyaltyMemberNatsResponse>
+   *
+   * @nats_pattern crm.loyalty_member.enroll (via enrollMemberInProgram), crm.loyalty_transaction.award_points (if initialPoints)
+   * @nats_request EnrollLoyaltyMemberNatsRequest { tenantId, customerId, programId, initialPoints? }
+   * @nats_response NatsResponse<LoyaltyMemberNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Multi-step operation: resolves customerId (creates customer if needed), enrolls in program, awards initial points if specified. Requires crm.loyalty_member.create permission
+   */
+  /**
+   * Enroll a customer into a loyalty program (complex multi-step operation)
+   * 
+   * @endpoint POST /crm/tenants/:tenantId/loyalty-members
+   * @swagger_verification COMPLETE
+   * @swagger_match PARTIAL - Excellent documentation but missing @ApiBody decorator
+   * @swagger_decorators @ApiParam ✅, @ApiResponse with type ✅, multiple error responses ✅, @ApiBody ❌
+   * @function_output Promise<LoyaltyMemberNatsResponse> ✅
+   * @operation_flow 3-step process using private helpers (lines 2065-2069)
+   * @step_1 resolveCustomerId - find or create customer (lines 2073-2121)
+   * @step_2 enrollMemberInProgram - create loyalty membership (lines 2123-2175)
+   * @step_3 awardInitialPointsIfSpecified - award welcome points (lines 2177-2220)
+   * @nats_patterns Multiple: crm.customer.findByEmail, crm.customer.create, crm.loyalty_member.enroll, crm.loyalty_transaction.create
+   * @contract_match PARTIAL
+   * @mismatch_reason Missing @ApiBody decorator for request documentation
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @fix_priority LOW - documentation only, functionality correct
+   */
+
   @Post('loyalty-members')
   @HttpCode(HttpStatus.CREATED)
   @Permissions('crm.loyalty_member.create')
@@ -1372,6 +2231,41 @@ export class CrmController implements OnModuleInit {
     }
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-members/stats
+   * @summary Get loyalty members statistics
+   *
+   * @swagger_request Path param: tenantId (UUID)
+   * @swagger_response LoyaltyMemberStatsDto (200, 400, 401, 403)
+   *
+   * @function_input tenantId: string (from @Param)
+   * @function_output Promise<LoyaltyMemberStatsData>
+   *
+   * @nats_pattern crm.loyalty_member.stats
+   * @nats_request StatsNatsRequest { tenantId }
+   * @nats_response NatsResponse<LoyaltyMemberStatsData>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns comprehensive statistics including member counts, total points, distribution by tier and program, requires crm.loyalty_member.read_stats permission
+   */
+  /**
+   * Get comprehensive loyalty members statistics
+   * 
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-members/stats
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - Perfect example of excellent documentation
+   * @swagger_decorators @ApiParam with example ✅, @ApiResponse with type ✅, all error responses ✅
+   * @function_output Promise<LoyaltyMemberStatsData> ✅
+   * @nats_pattern crm.loyalty_member.stats (line 2266)
+   * @nats_request { tenantId }
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @best_practice This endpoint demonstrates ideal Swagger documentation style
+   */
+
   @Get('loyalty-members/stats')
   @Permissions('crm.loyalty_member.read_stats')
   @ApiOperation({
@@ -1401,6 +2295,41 @@ export class CrmController implements OnModuleInit {
     );
     return handleNatsResponse(result, 'Error getting loyalty member statistics', HttpStatus.BAD_REQUEST);
   }
+
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-members
+   * @summary List all loyalty members for the tenant
+   *
+   * @swagger_request Path param: tenantId (UUID), Query params: search?, programId?, isActive?, tierId?, page?, limit?
+   * @swagger_response LoyaltyMembersListResponseDto (200, 400, 401, 403)
+   *
+   * @function_input tenantId: string (from @Param), query: ListLoyaltyMembersQueryDto (from @Query)
+   * @function_output Promise<ListLoyaltyMembersData>
+   *
+   * @nats_pattern crm.loyalty_member.findAllByTenant
+   * @nats_request FindAllByTenantNatsRequest { tenantId, search?, programId?, isActive?, tierId?, page?, limit? }
+   * @nats_response NatsResponse<ListLoyaltyMembersData>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns paginated list with filters for search, program, active status, and tier. Includes points balance and tier status, requires crm.loyalty_member.list_all_for_tenant permission
+   */
+  /**
+   * List all loyalty members for tenant with comprehensive filtering
+   * 
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-members
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - Excellent with 6 query parameters fully documented
+   * @swagger_decorators @ApiParam ✅, @ApiQuery (6 params) ✅, @ApiResponse with type ✅, all error responses ✅
+   * @function_output Promise<ListLoyaltyMembersData> ✅
+   * @nats_pattern crm.loyalty_member.findAllByTenant (line 2325)
+   * @nats_request { tenantId, ...query } - spread query params (search, programId, isActive, tierId, page, limit)
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @best_practice Excellent example of comprehensive query parameter documentation
+   */
 
   @Get('loyalty-members')
   @Permissions('crm.loyalty_member.list_all_for_tenant')
@@ -1443,6 +2372,40 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting loyalty members list', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-members/:memberId
+   * @summary Get loyalty member by ID
+   *
+   * @swagger_request Path params: tenantId (UUID), memberId (UUID)
+   * @swagger_response LoyaltyMemberDto (200, 400, 401, 403, 404)
+   *
+   * @function_input tenantId: string, memberId: string (from @Param)
+   * @function_output Promise<LoyaltyMemberNatsResponse>
+   *
+   * @nats_pattern crm.loyalty_member.findOneById
+   * @nats_request FindOneByIdNatsRequest { tenantId, memberId }
+   * @nats_response NatsResponse<LoyaltyMemberNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns detailed member information including points balance, tier status, activity dates, and all tracking data, requires crm.loyalty_member.read permission
+   */
+  /**
+   * Get detailed information for a specific loyalty member
+   * 
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-members/:memberId
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - Complete documentation with all response codes
+   * @swagger_decorators @ApiParam (both) ✅, @ApiResponse with type ✅, all error responses including 404 ✅
+   * @function_output Promise<LoyaltyMemberNatsResponse> ✅
+   * @nats_pattern crm.loyalty_member.findOneById (line 2382)
+   * @nats_request { tenantId, memberId }
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
+
   @Get('loyalty-members/:memberId')
   @Permissions('crm.loyalty_member.read')
   @ApiOperation({
@@ -1481,6 +2444,40 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Loyalty member not found', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-members/membership/:membershipId
+   * @summary Get loyalty member by membership ID
+   *
+   * @swagger_request Path params: tenantId (UUID), membershipId (string)
+   * @swagger_response LoyaltyMemberDto (200, 400, 401, 403, 404)
+   *
+   * @function_input tenantId: string, membershipId: string (from @Param)
+   * @function_output Promise<LoyaltyMemberNatsResponse>
+   *
+   * @nats_pattern crm.loyalty_member.findByMembershipId
+   * @nats_request FindByMembershipIdNatsRequest { tenantId, membershipId }
+   * @nats_response NatsResponse<LoyaltyMemberNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Retrieve member using unique membership identifier (e.g., MEM-GOLD-2024-001), returns full member info, requires crm.loyalty_member.read_by_membership_id permission
+   */
+  /**
+   * Get loyalty member by unique membership ID (alternative lookup method)
+   * 
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-members/membership/:membershipId
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - Complete documentation with detailed descriptions
+   * @swagger_decorators @ApiParam (both with examples) ✅, @ApiResponse with type ✅, all error responses ✅
+   * @function_output Promise<LoyaltyMemberNatsResponse> ✅
+   * @nats_pattern crm.loyalty_member.findByMembershipId (line 2506)
+   * @nats_request { tenantId, membershipId }
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
+
   @Get('loyalty-members/membership/:membershipId')
   @Permissions('crm.loyalty_member.read_by_membership_id')
   @ApiOperation({
@@ -1518,6 +2515,40 @@ export class CrmController implements OnModuleInit {
     );
     return handleNatsResponse(result, 'Loyalty member not found', HttpStatus.NOT_FOUND);
   }
+
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customers/:customerId/loyalty-members
+   * @summary Get customer loyalty memberships
+   *
+   * @swagger_request Path params: tenantId (UUID), customerId (UUID), Query params: programId?, page?, limit?
+   * @swagger_response LoyaltyMembersListResponseDto (200, 400, 401, 403)
+   *
+   * @function_input tenantId: string, customerId: string (from @Param), programId?: string, page?: number, limit?: number (from @Query)
+   * @function_output Promise<ListLoyaltyMembersData>
+   *
+   * @nats_pattern crm.loyalty_member.findAllByCustomer
+   * @nats_request FindAllByCustomerNatsRequest { tenantId, customerId, programId?, page?, limit? }
+   * @nats_response NatsResponse<ListLoyaltyMembersData>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Lists all loyalty program memberships for a customer with optional program filter, includes points balance and tier status, requires crm.loyalty_member.list_for_customer permission
+   */
+  /**
+   * List all loyalty memberships for a specific customer
+   * 
+   * @endpoint GET /crm/tenants/:tenantId/customers/:customerId/loyalty-members
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - Excellent with query parameter documentation
+   * @swagger_decorators @ApiParam (both) ✅, @ApiQuery (3 params) ✅, @ApiResponse with type ✅
+   * @function_output Promise<ListLoyaltyMembersData> ✅
+   * @nats_pattern crm.loyalty_member.findAllByCustomer (line 2568)
+   * @nats_request { tenantId, customerId, programId?, page?, limit? }
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
 
   @Get('customers/:customerId/loyalty-members')
   @Permissions('crm.loyalty_member.list_for_customer')
@@ -1561,6 +2592,41 @@ export class CrmController implements OnModuleInit {
     );
     return handleNatsResponse(result, 'Error getting customer loyalty memberships', HttpStatus.BAD_REQUEST);
   }
+
+  /**
+   * @endpoint PATCH /crm/tenants/:tenantId/loyalty-members/:memberId
+   * @summary Update loyalty member details
+   *
+   * @swagger_request Path params: tenantId (UUID), memberId (UUID), Body: UpdateLoyaltyMemberDto
+   * @swagger_response LoyaltyMemberDto (200, 400, 401, 403, 404)
+   *
+   * @function_input tenantId: string, memberId: string (from @Param), updateLoyaltyMemberDto: UpdateLoyaltyMemberDto (from @Body)
+   * @function_output Promise<LoyaltyMemberNatsResponse>
+   *
+   * @nats_pattern crm.loyalty_member.updateDetails
+   * @nats_request UpdateDetailsNatsRequest { tenantId, memberId, ...updateLoyaltyMemberDto }
+   * @nats_response NatsResponse<LoyaltyMemberNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Partial update of member info (tier, points, dates, active status), returns updated details, requires crm.loyalty_member.update permission
+   */
+  /**
+   * Update loyalty member details (tier, points, activity dates, status)
+   * 
+   * @endpoint PATCH /crm/tenants/:tenantId/loyalty-members/:memberId
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - Excellent with detailed @ApiBody description of optional fields
+   * @swagger_decorators @ApiParam (both) ✅, @ApiBody with field description ✅, @ApiResponse with type ✅
+   * @function_output Promise<LoyaltyMemberNatsResponse> ✅
+   * @nats_pattern crm.loyalty_member.updateDetails (line 2630)
+   * @nats_request { memberId, tenantId, updateDto: UpdateLoyaltyMemberDto }
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @best_practice Excellent @ApiBody description listing all optional fields
+   */
 
   @Patch('loyalty-members/:memberId')
   @Permissions('crm.loyalty_member.update')
@@ -1609,6 +2675,40 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error updating loyalty member', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /crm/tenants/:tenantId/loyalty-members/:memberId
+   * @summary Delete loyalty member
+   *
+   * @swagger_request Path params: tenantId (UUID), memberId (UUID)
+   * @swagger_response No content (204, 400, 401, 403, 404)
+   *
+   * @function_input tenantId: string, memberId: string (from @Param)
+   * @function_output Promise<void>
+   *
+   * @nats_pattern crm.loyalty_member.removeMember
+   * @nats_request RemoveMemberNatsRequest { tenantId, memberId }
+   * @nats_response NatsResponse<{ message: string }>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Permanent deletion, returns 204 No Content on success, requires crm.loyalty_member.delete permission
+   */
+  /**
+   * Delete a loyalty member (permanent action)
+   * 
+   * @endpoint DELETE /crm/tenants/:tenantId/loyalty-members/:memberId
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - Complete documentation with warning in description
+   * @swagger_decorators @ApiParam (both) ✅, @ApiResponse ✅, @HttpCode(204) ✅, all error responses ✅
+   * @function_output Promise<void> ✅ - Correct for DELETE with 204
+   * @nats_pattern crm.loyalty_member.removeMember (line 2691)
+   * @nats_request { tenantId, memberId }
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
+
   @Delete('loyalty-members/:memberId')
   @Permissions('crm.loyalty_member.delete')
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -1651,9 +2751,52 @@ export class CrmController implements OnModuleInit {
   }
 
   // --- Loyalty Transactions ---
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/loyalty-transactions
+   * @summary Create a loyalty transaction
+   *
+   * @swagger_request Path param: tenantId (UUID), Body: CreateLoyaltyTransactionDto
+   * @swagger_response LoyaltyTransactionDto (201, 400)
+   *
+   * @function_input tenantId: string (from @Param), createDto: CreateLoyaltyTransactionDto (from @Body)
+   * @function_output Promise<LoyaltyTransactionNatsResponse>
+   *
+   * @nats_pattern crm.loyalty_transaction.create
+   * @nats_request CreateLoyaltyTransactionNatsRequest { tenantId, memberId, transactionType, pointsChanged, transactionDate, description? }
+   * @nats_response NatsResponse<LoyaltyTransactionNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Calculates pointsChanged based on type (EARN_POINTS positive, REDEEM_POINTS negative), validates tenantId match, requires crm.loyalty_transaction.create permission
+   */
+  /**
+   * Create a new loyalty transaction (earn, redeem, adjustment, etc.)
+   * 
+   * @endpoint POST /crm/tenants/:tenantId/loyalty-transactions
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - Complete documentation after fixes
+   * @swagger_decorators @ApiParam ✅, @ApiBody ✅, @ApiResponse with type ✅
+   * @function_output Promise<LoyaltyTransactionNatsResponse> ✅
+   * @nats_pattern crm.loyalty_transaction.create (line 2825)
+   * @nats_request { tenantId, memberId, transactionType, pointsChanged, transactionDate, description, relatedInteractionId, pointsExpirationDate }
+   * @field_transformation Complex transformations (lines 2797-2818):
+   *   - pointsEarned/pointsRedeemed → pointsChanged (calculated based on type)
+   *   - EARN_POINTS: pointsChanged = pointsEarned (positive)
+   *   - REDEEM_POINTS: pointsChanged = -pointsRedeemed (negative)
+   *   - Date fields converted to ISO strings
+   *   - relatedEntityId → relatedInteractionId
+   * @validation tenantId mismatch check (lines 2793-2795)
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Complex business logic for points calculation based on transaction type
+   */
+
   @Post('loyalty-transactions')
   @Permissions('crm.loyalty_transaction.create')
   @ApiOperation({ summary: 'Create a loyalty transaction' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiBody({ type: CreateLoyaltyTransactionDto })
   @ApiResponse({ status: 201, description: 'Loyalty transaction created successfully.', type: LoyaltyTransactionDto })
   @ApiResponse({ status: 400, description: 'Bad Request.' })
@@ -1700,9 +2843,33 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error creating loyalty transaction', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-transactions
+   * @summary List all loyalty transactions for the tenant
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present and correct
+   * @swagger_decorators @ApiOperation ✅, @ApiParam(tenantId) ✅, @ApiQuery (type, page, limit) ✅, @ApiResponse with type ✅
+   * @swagger_request Path param: tenantId (UUID), Query params: type?, page?, limit?
+   * @swagger_response FindAllTransactionsByTenantNatsResponse (200)
+   *
+   * @function_input tenantId: string (from @Param), type?: string, page?: number, limit?: number (from @Query)
+   * @function_output Promise<FindAllTransactionsByTenantNatsResponse> ✅
+   *
+   * @nats_pattern crm.loyalty_transaction.findAllByTenant (line 2904)
+   * @nats_request FindAllTransactionsByTenantNatsRequest { tenantId, type?, page?, limit? }
+   * @nats_response FindAllTransactionsByTenantNatsResponse
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Filter by transaction type (EARN_POINTS, REDEEM_POINTS, etc.), paginated results, requires crm.loyalty_transaction.list_all_for_tenant permission
+   * @best_practice Excellent Swagger documentation with enum for transaction types
+   */
   @Get('loyalty-transactions')
   @Permissions('crm.loyalty_transaction.list_all_for_tenant')
   @ApiOperation({ summary: 'List all loyalty transactions for the tenant' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiQuery({
     name: 'type',
     required: false,
@@ -1711,13 +2878,13 @@ export class CrmController implements OnModuleInit {
   })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
-  @ApiResponse({ status: 200, description: 'List of loyalty transactions for the tenant.' })
+  @ApiResponse({ status: 200, description: 'List of loyalty transactions for the tenant.', type: FindAllTransactionsByTenantNatsResponse })
   async findAllLoyaltyTransactionsForTenant(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('type') type?: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
-  ) {
+  ): Promise<FindAllTransactionsByTenantNatsResponse> {
     const request: FindAllTransactionsByTenantNatsRequest = {
       tenantId,
       type: type ? (type as any) : undefined,
@@ -1734,9 +2901,32 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting loyalty transactions list', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-transactions/:transactionId
+   * @summary Get a specific loyalty transaction by ID
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present and correct
+   * @swagger_decorators @ApiOperation ✅, @ApiParam (tenantId, transactionId) ✅, @ApiResponse with type ✅
+   * @swagger_request Path params: tenantId (UUID), transactionId (UUID)
+   * @swagger_response LoyaltyTransactionDto (200, 404)
+   *
+   * @function_input tenantId: string, transactionId: string (from @Param)
+   * @function_output Promise<LoyaltyTransactionNatsResponse> ✅
+   *
+   * @nats_pattern crm.loyalty_transaction.findOneById (line 2949)
+   * @nats_request FindOneTransactionByIdNatsRequest { tenantId, transactionId }
+   * @nats_response NatsResponse<LoyaltyTransactionNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns detailed transaction information, requires crm.loyalty_transaction.read permission
+   */
   @Get('loyalty-transactions/:transactionId')
   @Permissions('crm.loyalty_transaction.read')
   @ApiOperation({ summary: 'Get a specific loyalty transaction by ID' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiParam({ name: 'transactionId', description: 'Loyalty Transaction ID', type: String })
   @ApiResponse({ status: 200, description: 'Loyalty transaction details.', type: LoyaltyTransactionDto })
   @ApiResponse({ status: 404, description: 'Loyalty transaction not found.' })
@@ -1755,22 +2945,43 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Loyalty transaction not found', HttpStatus.NOT_FOUND);
   }
 
-  // Route to get transactions for a specific loyalty member (customer)
-  // Path: /crm/tenants/:tenantId/customers/:customerId/loyalty-transactions
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customers/:customerId/loyalty-transactions
+   * @summary List all loyalty transactions for a specific customer (loyalty member)
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present and correct
+   * @swagger_decorators @ApiOperation ✅, @ApiParam (tenantId, customerId) ✅, @ApiQuery (page, limit) ✅, @ApiResponse with type ✅
+   * @swagger_request Path params: tenantId (UUID), customerId (UUID), Query params: page?, limit?
+   * @swagger_response FindAllTransactionsByCustomerNatsResponse (200, 404)
+   *
+   * @function_input tenantId: string, customerId: string (from @Param), page?: number, limit?: number (from @Query)
+   * @function_output Promise<FindAllTransactionsByCustomerNatsResponse> ✅
+   *
+   * @nats_pattern crm.loyalty_transaction.findAllByCustomer (line 3002)
+   * @nats_request FindAllTransactionsByCustomerNatsRequest { tenantId, customerId, page?, limit? }
+   * @nats_response FindAllTransactionsByCustomerNatsResponse
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns paginated list of all transactions for a customer's loyalty memberships, requires crm.loyalty_transaction.list_for_member permission
+   */
   @Get('customers/:customerId/loyalty-transactions')
   @Permissions('crm.loyalty_transaction.list_for_member')
   @ApiOperation({ summary: 'List all loyalty transactions for a specific customer (loyalty member)' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiParam({ name: 'customerId', description: 'Customer ID (who is the loyalty member)', type: String })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
-  @ApiResponse({ status: 200, description: 'List of loyalty transactions for the customer.' })
+  @ApiResponse({ status: 200, description: 'List of loyalty transactions for the customer.', type: FindAllTransactionsByCustomerNatsResponse })
   @ApiResponse({ status: 404, description: 'Customer or loyalty member not found.' })
   async findAllLoyaltyTransactionsForCustomer(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('customerId', ParseUUIDPipe) customerId: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
-  ) {
+  ): Promise<FindAllTransactionsByCustomerNatsResponse> {
     const request: FindAllTransactionsByCustomerNatsRequest = {
       tenantId,
       customerId,
@@ -1791,16 +3002,34 @@ export class CrmController implements OnModuleInit {
     );
   }
 
-  // Route to get transactions for a specific loyalty program
-  // Path: /crm/tenants/:tenantId/loyalty-programs/:programId/transactions
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-programs/:programId/transactions
+   * @summary List all loyalty transactions for a specific loyalty program
+   *
+   * @swagger_request Path params: tenantId (UUID), programId (UUID), Query params: type?, page?, limit?
+   * @swagger_response Paginated list (200, 404)
+   *
+   * @function_input tenantId: string, programId: string (from @Param), type?: string, page?: number, limit?: number (from @Query)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern crm.loyalty_transaction.findAllByProgram
+   * @nats_request FindAllByProgramNatsRequest { tenantId, programId, type?, page?, limit? }
+   * @nats_response FindAllByProgramNatsResponse
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns transactions for a loyalty program with optional type filter, paginated results, requires crm.loyalty_transaction.list_for_program permission
+   */
   @Get('loyalty-programs/:programId/transactions')
   @Permissions('crm.loyalty_transaction.list_for_program')
   @ApiOperation({ summary: 'List all loyalty transactions for a specific loyalty program' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiParam({ name: 'programId', description: 'Loyalty Program ID', type: String })
   @ApiQuery({ name: 'type', required: false, type: String, description: 'Filter by transaction type (e.g., EARN_POINTS, REDEEM_POINTS)' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
-  @ApiResponse({ status: 200, description: 'List of loyalty transactions for the program.' })
+  @ApiResponse({ status: 200, description: 'List of loyalty transactions for the program.', type: FindAllByProgramNatsResponse })
   @ApiResponse({ status: 404, description: 'Loyalty program not found.' })
   async findAllLoyaltyTransactionsForProgram(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
@@ -1808,7 +3037,7 @@ export class CrmController implements OnModuleInit {
     @Query('type') type?: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
-  ) {
+  ): Promise<FindAllByProgramNatsResponse> {
     const request: FindAllByProgramNatsRequest = {
       tenantId,
       programId,
@@ -1831,10 +3060,29 @@ export class CrmController implements OnModuleInit {
 
   // === MARKETING ENDPOINTS ===
 
-  // Email Marketing
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/marketing/stats
+   * @summary Get marketing statistics with optional date filtering
+   *
+   * @swagger_request Path param: tenantId (UUID), Query params: startDate?, endDate?, campaignType?, includeHistorical?
+   * @swagger_response MarketingStatsDto (200)
+   *
+   * @function_input tenantId: string (from @Param), startDate?: string, endDate?: string, campaignType?: 'email' | 'sms' | 'all', includeHistorical?: boolean (from @Query)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern crm.marketing.stats
+   * @nats_request { tenantId, startDate?, endDate?, campaignType?, includeHistorical? }
+   * @nats_response NatsResponse<MarketingStatsDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns marketing statistics with optional date range and campaign type filters, includes historical data if requested, requires crm.marketing.read_stats permission
+   */
   @Get('marketing/stats')
   @Permissions('crm.marketing.read_stats')
   @ApiOperation({ summary: 'Get marketing statistics with optional date filtering' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiResponse({ status: 200, description: 'Marketing statistics.', type: MarketingStatsDto })
   @ApiQuery({ name: 'startDate', required: false, type: String, description: 'Start date for filtering (ISO string)' })
   @ApiQuery({ name: 'endDate', required: false, type: String, description: 'End date for filtering (ISO string)' })
@@ -1856,7 +3104,7 @@ export class CrmController implements OnModuleInit {
     @Query('endDate') endDate?: string,
     @Query('campaignType') campaignType?: 'email' | 'sms' | 'all',
     @Query('includeHistorical') includeHistorical?: boolean,
-  ) {
+  ): Promise<MarketingStatsDto> {
     const queryParams = {
       tenantId,
       ...(startDate && { startDate }),
@@ -1871,9 +3119,32 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting marketing statistics', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/marketing/email-campaigns
+   * @summary List email campaigns
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present and correct
+   * @swagger_decorators @ApiOperation ✅, @ApiParam(tenantId) ✅, @ApiQuery (status, createdFrom, createdTo) ✅, @ApiResponse with type ✅
+   * @swagger_request Path param: tenantId (UUID), Query params: status?, createdFrom?, createdTo?
+   * @swagger_response EmailCampaignsListResponseDto (200)
+   *
+   * @function_input tenantId: string (from @Param), status?: string, createdFrom?: string, createdTo?: string (from @Query)
+   * @function_output Promise<EmailCampaignsListResponseDto> ✅
+   *
+   * @nats_pattern crm.email_marketing.campaigns.findAll (line 3174)
+   * @nats_request { tenantId, status?, createdFrom?, createdTo? }
+   * @nats_response NatsResponse<EmailCampaignsListResponseDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Lists email campaigns with optional status and date range filters, requires crm.marketing.list_email_campaigns permission
+   */
   @Get('marketing/email-campaigns')
   @Permissions('crm.marketing.list_email_campaigns')
   @ApiOperation({ summary: 'List email campaigns' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiQuery({ name: 'status', required: false })
   @ApiQuery({ name: 'createdFrom', required: false })
   @ApiQuery({ name: 'createdTo', required: false })
@@ -1887,7 +3158,7 @@ export class CrmController implements OnModuleInit {
     @Query('status') status?: string,
     @Query('createdFrom') createdFrom?: string,
     @Query('createdTo') createdTo?: string,
-  ) {
+  ): Promise<EmailCampaignsListResponseDto> {
     const result = await firstValueFrom(
       this.client.send<
         NatsResponse<EmailCampaignsListResponseDto>,
@@ -1902,6 +3173,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting email campaigns', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/marketing/email-campaigns
+   * @summary Create email campaign
+   *
+   * @swagger_request Path param: tenantId (UUID), Body: CreateEmailCampaignDto
+   * @swagger_response EmailCampaignDto (201)
+   *
+   * @function_input tenantId: string (from @Param), createDto: CreateEmailCampaignDto (from @Body)
+   * @function_output Promise<EmailCampaignDto>
+   *
+   * @nats_pattern crm.email_marketing.campaigns.create
+   * @nats_request { tenantId, ...CreateEmailCampaignDto }
+   * @nats_response NatsResponse<EmailCampaignDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Creates new email marketing campaign, requires crm.marketing.create_email_campaign permission
+   */
   @Post('marketing/email-campaigns')
   @Permissions('crm.marketing.create_email_campaign')
   @ApiOperation({ summary: 'Create email campaign' })
@@ -1926,10 +3216,32 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error creating email campaign', HttpStatus.BAD_REQUEST);
   }
 
-  // SMS Marketing
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/marketing/sms-campaigns
+   * @summary List SMS campaigns
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present and correct
+   * @swagger_decorators @ApiOperation ✅, @ApiParam(tenantId) ✅, @ApiQuery (status, createdFrom, createdTo) ✅, @ApiResponse with type ✅
+   * @swagger_request Path param: tenantId (UUID), Query params: status?, createdFrom?, createdTo?
+   * @swagger_response SMSCampaignsListResponseDto (200)
+   *
+   * @function_input tenantId: string (from @Param), status?: string, createdFrom?: string, createdTo?: string (from @Query)
+   * @function_output Promise<SMSCampaignsListResponseDto> ✅
+   *
+   * @nats_pattern crm.sms_marketing.campaigns.findAll (line 3271)
+   * @nats_request { tenantId, status?, createdFrom?, createdTo? }
+   * @nats_response NatsResponse<SMSCampaignsListResponseDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Lists SMS campaigns with optional status and date range filters, requires crm.marketing.list_sms_campaigns permission
+   */
   @Get('marketing/sms-campaigns')
   @Permissions('crm.marketing.list_sms_campaigns')
   @ApiOperation({ summary: 'List SMS campaigns' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiQuery({ name: 'status', required: false })
   @ApiQuery({ name: 'createdFrom', required: false })
   @ApiQuery({ name: 'createdTo', required: false })
@@ -1943,7 +3255,7 @@ export class CrmController implements OnModuleInit {
     @Query('status') status?: string,
     @Query('createdFrom') createdFrom?: string,
     @Query('createdTo') createdTo?: string,
-  ) {
+  ): Promise<SMSCampaignsListResponseDto> {
     const result = await firstValueFrom(
       this.client.send<
         NatsResponse<SMSCampaignsListResponseDto>,
@@ -1958,6 +3270,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting SMS campaigns', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/marketing/sms-campaigns
+   * @summary Create SMS campaign
+   *
+   * @swagger_request Path param: tenantId (UUID), Body: CreateSMSCampaignDto
+   * @swagger_response SMSCampaignDto (201)
+   *
+   * @function_input tenantId: string (from @Param), createDto: CreateSMSCampaignDto (from @Body)
+   * @function_output Promise<SMSCampaignDto>
+   *
+   * @nats_pattern crm.sms_marketing.campaigns.create
+   * @nats_request { tenantId, ...CreateSMSCampaignDto }
+   * @nats_response NatsResponse<SMSCampaignDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Creates new SMS marketing campaign, requires crm.marketing.create_sms_campaign permission
+   */
   @Post('marketing/sms-campaigns')
   @Permissions('crm.marketing.create_sms_campaign')
   @ApiOperation({ summary: 'Create SMS campaign' })
@@ -1982,16 +3313,38 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error creating SMS campaign', HttpStatus.BAD_REQUEST);
   }
 
-  // Marketing Automation
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/marketing/automation-rules
+   * @summary List automation rules
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present and correct
+   * @swagger_decorators @ApiOperation ✅, @ApiParam(tenantId) ✅, @ApiResponse with type ✅
+   * @swagger_request Path param: tenantId (UUID)
+   * @swagger_response AutomationRulesListResponseDto (200)
+   *
+   * @function_input tenantId: string (from @Param)
+   * @function_output Promise<AutomationRulesListResponseDto> ✅
+   *
+   * @nats_pattern crm.marketing.automation.findAll (line 3358)
+   * @nats_request { tenantId }
+   * @nats_response NatsResponse<AutomationRulesListResponseDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns list of marketing automation rules, requires crm.marketing.list_automation_rules permission
+   */
   @Get('marketing/automation-rules')
   @Permissions('crm.marketing.list_automation_rules')
   @ApiOperation({ summary: 'List automation rules' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiResponse({
     status: 200,
     description: 'Automation rules list retrieved successfully',
     type: AutomationRulesListResponseDto
   })
-  async getAutomationRules(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
+  async getAutomationRules(@Param('tenantId', ParseUUIDPipe) tenantId: string): Promise<AutomationRulesListResponseDto> {
     const result = await firstValueFrom(
       this.client.send<NatsResponse<AutomationRulesListResponseDto>, { tenantId: string }>(
         'crm.marketing.automation.findAll',
@@ -2003,6 +3356,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting automation rules', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/marketing/automation-rules
+   * @summary Create automation rule
+   *
+   * @swagger_request Path param: tenantId (UUID), Body: CreateAutomationRuleDto
+   * @swagger_response AutomationRuleDto (201)
+   *
+   * @function_input tenantId: string (from @Param), createDto: CreateAutomationRuleDto (from @Body)
+   * @function_output Promise<AutomationRuleDto>
+   *
+   * @nats_pattern crm.marketing.automation.create
+   * @nats_request { tenantId, ...CreateAutomationRuleDto }
+   * @nats_response NatsResponse<AutomationRuleDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Creates new marketing automation rule, requires crm.marketing.create_automation_rule permission
+   */
   @Post('marketing/automation-rules')
   @Permissions('crm.marketing.create_automation_rule')
   @ApiOperation({ summary: 'Create automation rule' })
@@ -2029,9 +3401,29 @@ export class CrmController implements OnModuleInit {
 
   // === FEEDBACK ENDPOINTS ===
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/feedback/stats
+   * @summary Get feedback statistics
+   *
+   * @swagger_request Path param: tenantId (UUID)
+   * @swagger_response FeedbackStatsDto (200)
+   *
+   * @function_input tenantId: string (from @Param)
+   * @function_output Promise<FeedbackStatsDto>
+   *
+   * @nats_pattern crm.feedback.stats
+   * @nats_request GetFeedbackStatsNatsRequest { tenantId }
+   * @nats_response GetFeedbackStatsNatsResponse (NatsResponse with FeedbackStatsDto)
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns feedback statistics, transforms NATS response to REST response, requires crm.feedback.read_stats permission
+   */
   @Get('feedback/stats')
   @Permissions('crm.feedback.read_stats')
   @ApiOperation({ summary: 'Get feedback statistics' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiResponse({
     status: 200,
     description: 'Feedback statistics retrieved successfully',
@@ -2054,9 +3446,29 @@ export class CrmController implements OnModuleInit {
     return result.data!;
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/feedback
+   * @summary List customer feedback
+   *
+   * @swagger_request Path param: tenantId (UUID), Query params: status?, category?, priority?, createdFrom?, createdTo?
+   * @swagger_response FeedbackListResponseDto (200)
+   *
+   * @function_input tenantId: string (from @Param), status?: string, category?: string, priority?: string, createdFrom?: string, createdTo?: string (from @Query)
+   * @function_output Promise<FeedbackListResponseDto>
+   *
+   * @nats_pattern crm.feedback.findAll
+   * @nats_request FindAllFeedbackNatsRequest { tenantId, status?, category?, priority?, createdFrom?, createdTo? }
+   * @nats_response FindAllFeedbackNatsResponse (NatsResponse with FeedbackListResponseDto)
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Lists customer feedback with filters for status, category, priority, and date range, requires crm.feedback.list permission
+   */
   @Get('feedback')
   @Permissions('crm.feedback.list')
   @ApiOperation({ summary: 'List customer feedback' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiQuery({ name: 'status', required: false })
   @ApiQuery({ name: 'category', required: false })
   @ApiQuery({ name: 'priority', required: false })
@@ -2123,9 +3535,31 @@ export class CrmController implements OnModuleInit {
     return transformed;
   }
 
+  /**
+   * @endpoint PATCH /crm/tenants/:tenantId/feedback/:feedbackId/respond
+   * @summary Respond to feedback
+   *
+   * @swagger_request Path params: tenantId (UUID), feedbackId (UUID), Body: RespondToFeedbackDto
+   * @swagger_response RespondToFeedbackDto (200)
+   *
+   * @function_input tenantId: string, feedbackId: string (from @Param), responseDto: RespondToFeedbackDto (from @Body)
+   * @function_output Promise<RespondToFeedbackDto>
+   *
+   * @nats_pattern crm.feedback.respond
+   * @nats_request RespondToFeedbackNatsRequest { tenantId, feedbackId, ...responseDto }
+   * @nats_response RespondToFeedbackNatsResponse (NatsResponse with RespondToFeedbackDto)
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Records response to customer feedback, requires crm.feedback.respond permission
+   */
   @Patch('feedback/:feedbackId/respond')
   @Permissions('crm.feedback.respond')
   @ApiOperation({ summary: 'Respond to feedback' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiParam({ name: 'feedbackId', description: 'Feedback ID (UUID)', type: String })
+  @ApiBody({ type: RespondToFeedbackDto, description: 'Feedback response details' })
   @ApiResponse({
     status: 200,
     description: 'Feedback response recorded successfully',
@@ -2159,9 +3593,29 @@ export class CrmController implements OnModuleInit {
     return responseDto;
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/nps-responses
+   * @summary List NPS responses
+   *
+   * @swagger_request Path param: tenantId (UUID), Query params: createdFrom?, createdTo?
+   * @swagger_response NPSResponsesListResponseDto (200)
+   *
+   * @function_input tenantId: string (from @Param), createdFrom?: string, createdTo?: string (from @Query)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern crm.feedback.nps.findAll
+   * @nats_request { tenantId, createdFrom?, createdTo? }
+   * @nats_response NatsResponse<NPSResponsesListResponseDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Lists Net Promoter Score responses with optional date range filter, requires crm.feedback.list_nps permission
+   */
   @Get('nps-responses')
   @Permissions('crm.feedback.list_nps')
   @ApiOperation({ summary: 'List NPS responses' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiQuery({ name: 'createdFrom', required: false })
   @ApiQuery({ name: 'createdTo', required: false })
   @ApiResponse({
@@ -2173,7 +3627,7 @@ export class CrmController implements OnModuleInit {
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('createdFrom') createdFrom?: string,
     @Query('createdTo') createdTo?: string,
-  ) {
+  ): Promise<NPSResponsesListResponseDto> {
     const result = await firstValueFrom(
       this.client.send<
         NatsResponse<NPSResponsesListResponseDto>,
@@ -2189,15 +3643,35 @@ export class CrmController implements OnModuleInit {
 
   // === SEGMENTATION ENDPOINTS ===
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customer-segments/stats
+   * @summary Get segmentation statistics
+   *
+   * @swagger_request Path param: tenantId (UUID)
+   * @swagger_response CustomerSegmentationStatsDto (200)
+   *
+   * @function_input tenantId: string (from @Param)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern crm.segmentation.stats
+   * @nats_request { tenantId }
+   * @nats_response NatsResponse<CustomerSegmentationStatsDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns customer segmentation statistics, requires crm.segmentation.read_stats permission
+   */
   @Get('customer-segments/stats')
   @Permissions('crm.segmentation.read_stats')
   @ApiOperation({ summary: 'Get segmentation statistics' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiResponse({
     status: 200,
     description: 'Segmentation statistics',
     type: CustomerSegmentationStatsDto
   })
-  async getSegmentationStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
+  async getSegmentationStats(@Param('tenantId', ParseUUIDPipe) tenantId: string): Promise<CustomerSegmentationStatsDto> {
     const result = await firstValueFrom(
       this.client.send<NatsResponse<CustomerSegmentationStatsDto>, { tenantId: string }>('crm.segmentation.stats', {
         tenantId,
@@ -2206,9 +3680,29 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting segmentation statistics', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customer-segments
+   * @summary List customer segments
+   *
+   * @swagger_request Path param: tenantId (UUID), Query params: type?, status?
+   * @swagger_response CustomerSegmentsListResponseDto (200)
+   *
+   * @function_input tenantId: string (from @Param), type?: string, status?: string (from @Query)
+   * @function_output Promise<CustomerSegmentsListResponseDto>
+   *
+   * @nats_pattern crm.segmentation.segments.findAll
+   * @nats_request { tenantId, type?, status? }
+   * @nats_response NatsResponse<CustomerSegmentsListResponseDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Lists customer segments with optional type and status filters, requires crm.segmentation.list_segments permission
+   */
   @Get('customer-segments')
   @Permissions('crm.segmentation.list_segments')
   @ApiOperation({ summary: 'List customer segments' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiQuery({ name: 'type', required: false })
   @ApiQuery({ name: 'status', required: false })
   @ApiResponse({
@@ -2234,9 +3728,30 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting customer segments', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/customer-segments
+   * @summary Create customer segment
+   *
+   * @swagger_request Path param: tenantId (UUID), Body: CreateCustomerSegmentDto
+   * @swagger_response CustomerSegmentDto (201)
+   *
+   * @function_input tenantId: string (from @Param), createDto: CreateCustomerSegmentDto (from @Body)
+   * @function_output Promise<CustomerSegmentDto>
+   *
+   * @nats_pattern crm.segmentation.segments.create
+   * @nats_request { tenantId, ...CreateCustomerSegmentDto }
+   * @nats_response NatsResponse<CustomerSegmentDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Creates new customer segment, requires crm.segmentation.create_segment permission
+   */
   @Post('customer-segments')
   @Permissions('crm.segmentation.create_segment')
   @ApiOperation({ summary: 'Create customer segment' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiBody({ type: CreateCustomerSegmentDto, description: 'Segment definition' })
   @ApiResponse({
     status: 201,
     description: 'Segment created',
@@ -2258,9 +3773,31 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error creating customer segment', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PATCH /crm/tenants/:tenantId/customer-segments/:segmentId
+   * @summary Update customer segment
+   *
+   * @swagger_request Path params: tenantId (UUID), segmentId (UUID), Body: UpdateCustomerSegmentDto
+   * @swagger_response CustomerSegmentDto (200)
+   *
+   * @function_input tenantId: string, segmentId: string (from @Param), updateDto: UpdateCustomerSegmentDto (from @Body)
+   * @function_output Promise<CustomerSegmentDto>
+   *
+   * @nats_pattern crm.segmentation.segments.update
+   * @nats_request { tenantId, segmentId, ...UpdateCustomerSegmentDto }
+   * @nats_response NatsResponse<CustomerSegmentDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Partial update of customer segment, requires crm.segmentation.update_segment permission
+   */
   @Patch('customer-segments/:segmentId')
   @Permissions('crm.segmentation.update_segment')
   @ApiOperation({ summary: 'Update customer segment' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiParam({ name: 'segmentId', description: 'Segment ID (UUID)', type: String })
+  @ApiBody({ type: UpdateCustomerSegmentDto, description: 'Segment update data' })
   @ApiResponse({
     status: 200,
     description: 'Segment updated',
@@ -2284,6 +3821,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error updating customer segment', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/customer-segments/:segmentId/recalculate
+   * @summary Recalculate customer segment
+   *
+   * @swagger_request Path params: tenantId (UUID), segmentId (UUID)
+   * @swagger_response MessageResponseDto (200)
+   *
+   * @function_input tenantId: string, segmentId: string (from @Param)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern crm.segmentation.segments.recalculate
+   * @nats_request { tenantId, segmentId }
+   * @nats_response NatsResponse<{ message: string }>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Triggers recalculation of segment membership, requires crm.segmentation.recalculate_segment permission
+   */
   @Post('customer-segments/:segmentId/recalculate')
   @Permissions('crm.segmentation.recalculate_segment')
   @ApiOperation({ summary: 'Recalculate customer segment' })
@@ -2310,6 +3866,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error recalculating customer segment', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customer-segments/:segmentId/members
+   * @summary List segment members
+   *
+   * @swagger_request Path params: tenantId (UUID), segmentId (UUID), Query params: page?, limit?
+   * @swagger_response SegmentMembersListResponseDto (200)
+   *
+   * @function_input tenantId: string, segmentId: string (from @Param), page?: number, limit?: number (from @Query)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern crm.segmentation.segments.members
+   * @nats_request { tenantId, segmentId, page?, limit? }
+   * @nats_response NatsResponse<SegmentMembersListResponseDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns paginated list of customers in a segment, requires crm.segmentation.list_segment_members permission
+   */
   @Get('customer-segments/:segmentId/members')
   @Permissions('crm.segmentation.list_segment_members')
   @ApiOperation({ summary: 'List segment members' })
@@ -2340,6 +3915,25 @@ export class CrmController implements OnModuleInit {
 
   // === ADDITIONAL CUSTOMER ENDPOINTS ===
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customers/:customerId/bookings
+   * @summary Get customer bookings
+   *
+   * @swagger_request Path params: tenantId (UUID), customerId (UUID), Query params: page?, limit?
+   * @swagger_response CustomerBookingsResponseDto (200)
+   *
+   * @function_input tenantId: string, customerId: string (from @Param), page?: number, limit?: number (from @Query)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern booking.customer.bookings
+   * @nats_request { tenantId, customerId, page?, limit? }
+   * @nats_response NatsResponse<CustomerBookingsResponseDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns paginated list of customer bookings, requires crm.customer.read_bookings permission. Note: NATS pattern uses booking service
+   */
   @Get('customers/:customerId/bookings')
   @Permissions('crm.customer.read_bookings')
   @ApiOperation({ summary: 'Get customer bookings' })
@@ -2363,6 +3957,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting customer bookings', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customers/:customerId/interactions
+   * @summary Get customer interactions with filtering and pagination
+   *
+   * @swagger_request Path params: tenantId (UUID), customerId (UUID), Query params: type?, status?, priority?, createdFrom?, createdTo?, page?, limit?
+   * @swagger_response CustomerInteractionsResponseDto (200)
+   *
+   * @function_input tenantId: string, customerId: string (from @Param), filters (from @Query)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern crm.customer.interactions
+   * @nats_request { tenantId, customerId, type?, status?, priority?, createdFrom?, createdTo?, page?, limit? }
+   * @nats_response NatsResponse<CustomerInteractionsResponseDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns customer interactions with filtering by type, status, priority, date range, and pagination, requires crm.customer.read_interactions permission
+   */
   @Get('customers/:customerId/interactions')
   @Permissions('crm.customer.read_interactions')
   @ApiOperation({
@@ -2397,6 +4010,25 @@ export class CrmController implements OnModuleInit {
 
   // === CUSTOMER PREFERENCES ENDPOINTS ===
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customers/:customerId/preferences
+   * @summary Get all customer preferences
+   *
+   * @swagger_request Path params: tenantId (UUID), customerId (UUID), Query param: hotelId?
+   * @swagger_response PreferencesListResponseDto (200, 400, 404)
+   *
+   * @function_input tenantId: string, customerId: string (from @Param), hotelId?: string (from @Query)
+   * @function_output Promise<PreferencesListResponseDto>
+   *
+   * @nats_pattern customer_preferences.find_by_customer
+   * @nats_request { tenantId, customerId, hotelId? }
+   * @nats_response NatsResponse<PreferencesListResponseDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Retrieves all preferences for a customer with optional hotel filter, requires crm.customer_preference.list permission
+   */
   @Get('customers/:customerId/preferences')
   @Permissions('crm.customer_preference.list')
   @ApiOperation({
@@ -2429,6 +4061,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting customer preferences', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customers/:customerId/preferences/:type
+   * @summary Get customer preferences by type
+   *
+   * @swagger_request Path params: tenantId (UUID), customerId (UUID), type (string), Query param: hotelId?
+   * @swagger_response CustomerPreferenceDto[] (200, 400, 404)
+   *
+   * @function_input tenantId: string, customerId: string, preferenceType: string (from @Param), hotelId?: string (from @Query)
+   * @function_output Promise<CustomerPreferenceDto[]>
+   *
+   * @nats_pattern customer_preferences.find_by_type
+   * @nats_request GetCustomerPreferencesByTypeNatsRequest { customerId, tenantId, preferenceType, hotelId? }
+   * @nats_response NatsResponse<CustomerPreferenceDto[]>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Retrieves preferences of specific type (e.g., ROOM_TYPE, BED_TYPE) with optional hotel filter, requires crm.customer_preference.read permission
+   */
   @Get('customers/:customerId/preferences/:type')
   @Permissions('crm.customer_preference.read')
   @ApiOperation({
@@ -2464,6 +4115,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting customer preferences by type', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/customers/:customerId/preferences
+   * @summary Save a customer preference
+   *
+   * @swagger_request Path params: tenantId (UUID), customerId (UUID), Body: SaveCustomerPreferenceDto
+   * @swagger_response CustomerPreferenceDto (201, 400)
+   *
+   * @function_input tenantId: string, customerId: string (from @Param), savePreferenceDto: SaveCustomerPreferenceDto (from @Body)
+   * @function_output Promise<CustomerPreferenceDto>
+   *
+   * @nats_pattern crm.guest.preferences.save
+   * @nats_request SaveCustomerPreferenceNatsRequest { tenantId, hotelId, customerId, preferenceType, preferenceValue, preferenceDescription?, priority?, isActive?, source?, createdBy? }
+   * @nats_response NatsResponse<CustomerPreferenceDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Creates or updates customer preference, requires crm.customer_preference.create permission
+   */
   @Post('customers/:customerId/preferences')
   @HttpCode(HttpStatus.CREATED)
   @Permissions('crm.customer_preference.create')
@@ -2505,6 +4175,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error saving customer preference', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/customers/:customerId/preferences/apply
+   * @summary Apply customer preferences to a request
+   *
+   * @swagger_request Path params: tenantId (UUID), customerId (UUID), Body: ApplyPreferencesRequestDto
+   * @swagger_response ApplyPreferencesResponseDto (200, 400, 404)
+   *
+   * @function_input tenantId: string, customerId: string (from @Param), applyDto: ApplyPreferencesRequestDto (from @Body)
+   * @function_output Promise<ApplyPreferencesResponseDto>
+   *
+   * @nats_pattern customer_preferences.apply_to_request
+   * @nats_request ApplyPreferencesNatsRequest { tenantId, customerId, ...applyDto }
+   * @nats_response NatsResponse<ApplyPreferencesResponseDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Gets applicable preferences and suggestions for a request category (e.g., ROOM_PREFERENCE, DIETARY_REQUIREMENTS), requires crm.customer_preference.apply permission
+   */
   @Post('customers/:customerId/preferences/apply')
   @Permissions('crm.customer_preference.apply')
   @ApiOperation({
@@ -2543,6 +4232,25 @@ export class CrmController implements OnModuleInit {
 
   // === ANALYTICS ENDPOINTS ===
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customer-analytics/export
+   * @summary Export customer analytics data
+   *
+   * @swagger_request Path param: tenantId (UUID), Query params: format (required), hotelId?, startDate?, endDate?, segment?, preserveDecimals?, dateFormat?, includeCharts?, maxRows?
+   * @swagger_response Binary file (200) - CSV/XLSX/PDF/JSON based on format
+   *
+   * @function_input tenantId: string (from @Param), format: ExportFormatEnum, multiple query params (from @Query), res?: Response (from @Res)
+   * @function_output Promise<any> (sends binary file via Response)
+   *
+   * @nats_pattern crm.analytics.export_customer_analytics
+   * @nats_request ExportCustomerAnalyticsNatsRequest { tenantId, hotelId?, format, startDate?, endDate?, segment?, preserveDecimals, dateFormat, includeCharts, maxRows? }
+   * @nats_response ExportCustomerAnalyticsNatsResponse (with file buffer and metadata)
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Exports customer analytics with extensive filtering and formatting options, returns binary file, requires crm.analytics.export_customer_analytics permission
+   */
   @Get('customer-analytics/export')
   @HttpCode(HttpStatus.OK)
   @Permissions('crm.analytics.export_customer_analytics')
@@ -2668,6 +4376,25 @@ export class CrmController implements OnModuleInit {
     }
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customer-analytics/:customerId
+   * @summary Get analytics for a specific customer
+   *
+   * @swagger_request Path params: tenantId (UUID), customerId (string)
+   * @swagger_response SingleCustomerAnalyticsDto (200)
+   *
+   * @function_input tenantId: string, customerId: string (from @Param)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern crm.analytics.customer_analytics
+   * @nats_request GetCustomerAnalyticsNatsRequest { tenantId, customerId }
+   * @nats_response GetCustomerAnalyticsNatsResponse (NatsResponse with SingleCustomerAnalyticsDto)
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns analytics for a single customer, requires crm.analytics.read_customer_analytics permission
+   */
   @Get('customer-analytics/:customerId')
   @HttpCode(HttpStatus.OK)
   @Permissions('crm.analytics.read_customer_analytics')
@@ -2698,6 +4425,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting customer analytics', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customer-analytics
+   * @summary Get comprehensive customer analytics for tenant
+   *
+   * @swagger_request Path param: tenantId (UUID), Query params: hotelId?, startDate?, endDate?, segment?
+   * @swagger_response CustomerAnalyticsResponseDto (200)
+   *
+   * @function_input tenantId: string (from @Param), hotelId?: string, startDate?: string, endDate?: string, segment?: string (from @Query)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern crm.analytics.tenant_customer_analytics
+   * @nats_request GetTenantCustomerAnalyticsNatsRequest { tenantId, hotelId?, startDate?, endDate?, segment? }
+   * @nats_response GetTenantCustomerAnalyticsNatsResponse (NatsResponse with CustomerAnalyticsResponseDto)
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns comprehensive customer analytics with filters for hotel, date range, and segment (vip, frequent, corporate, leisure, all), requires crm.analytics.read_customer_analytics permission
+   */
   @Get('customer-analytics')
   @HttpCode(HttpStatus.OK)
   @Permissions('crm.analytics.read_customer_analytics')
@@ -2752,6 +4498,25 @@ export class CrmController implements OnModuleInit {
 
   // === LOYALTY CAMPAIGN ENDPOINTS ===
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-campaigns
+   * @summary List loyalty campaigns
+   *
+   * @swagger_request Path param: tenantId (UUID), Query params: status?, page?, limit?
+   * @swagger_response LoyaltyCampaignsListResponseDto (200, 400, 401)
+   *
+   * @function_input tenantId: string (from @Param), status?: string, page?: number, limit?: number (from @Query)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern crm.loyalty.campaigns.findAll
+   * @nats_request FindAllCampaignsNatsRequest { tenantId, status?, page?, limit? }
+   * @nats_response FindAllCampaignsNatsResponse
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Lists loyalty campaigns with status filter (DRAFT, SCHEDULED, ACTIVE, PAUSED, COMPLETED, ENDED, CANCELLED), paginated, requires crm.loyalty.list_campaigns permission
+   */
   @Get('loyalty-campaigns')
   @Permissions('crm.loyalty.list_campaigns')
   @ApiOperation({ summary: 'List loyalty campaigns' })
@@ -2781,6 +4546,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting loyalty campaigns', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-campaigns/stats
+   * @summary Get loyalty campaign statistics
+   *
+   * @swagger_request Path param: tenantId (UUID)
+   * @swagger_response LoyaltyCampaignStatsDto (200, 400, 401)
+   *
+   * @function_input tenantId: string (from @Param)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern crm.loyalty.campaigns.stats
+   * @nats_request GetCampaignStatsNatsRequest { tenantId }
+   * @nats_response GetCampaignStatsNatsResponse (NatsResponse with LoyaltyCampaignStatsDto)
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns loyalty campaign statistics, requires crm.loyalty.read_campaign_stats permission
+   */
   @Get('loyalty-campaigns/stats')
   @Permissions('crm.loyalty.read_campaign_stats')
   @ApiOperation({ summary: 'Get loyalty campaign statistics' })
@@ -2796,6 +4580,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting loyalty campaign statistics', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-campaigns/active
+   * @summary Get active loyalty campaigns
+   *
+   * @swagger_request Path param: tenantId (UUID), Query param: programId?
+   * @swagger_response CampaignActiveDashboardDto (200, 400, 401)
+   *
+   * @function_input tenantId: string (from @Param), programId?: string (from @Query)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern crm.loyalty.campaigns.findActive
+   * @nats_request FindActiveCampaignsNatsRequest { tenantId, programId? }
+   * @nats_response FindActiveCampaignsNatsResponse
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns currently active loyalty campaigns with optional program filter, requires crm.loyalty.list_campaigns permission
+   */
   @Get('loyalty-campaigns/active')
   @Permissions('crm.loyalty.list_campaigns')
   @ApiOperation({ summary: 'Get active loyalty campaigns' })
@@ -2819,6 +4622,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting active loyalty campaigns', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-campaigns/dashboard
+   * @summary Get loyalty campaign dashboard
+   *
+   * @swagger_request Path param: tenantId (UUID)
+   * @swagger_response CampaignDashboardDto (200, 400, 401)
+   *
+   * @function_input tenantId: string (from @Param)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern crm.loyalty.campaigns.dashboard
+   * @nats_request GetCampaignDashboardNatsRequest { tenantId }
+   * @nats_response GetCampaignDashboardNatsResponse (NatsResponse with CampaignDashboardDto)
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns loyalty campaign dashboard data, requires crm.loyalty.read_analytics permission
+   */
   @Get('loyalty-campaigns/dashboard')
   @Permissions('crm.loyalty.read_analytics')
   @ApiOperation({ summary: 'Get loyalty campaign dashboard' })
@@ -2834,6 +4656,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting loyalty campaign dashboard', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-campaigns/templates
+   * @summary Get loyalty campaign templates
+   *
+   * @swagger_request Path param: tenantId (UUID)
+   * @swagger_response CampaignTemplateDto[] (200, 400, 401)
+   *
+   * @function_input tenantId: string (from @Param)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern crm.loyalty.campaigns.templates
+   * @nats_request GetCampaignTemplatesNatsRequest { tenantId }
+   * @nats_response GetCampaignTemplatesNatsResponse (NatsResponse with CampaignTemplateDto[])
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns available campaign templates, requires crm.loyalty.read_campaign_templates permission
+   */
   @Get('loyalty-campaigns/templates')
   @Permissions('crm.loyalty.read_campaign_templates')
   @ApiOperation({ summary: 'Get loyalty campaign templates' })
@@ -2849,6 +4690,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting loyalty campaign templates', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/loyalty-campaigns
+   * @summary Create loyalty campaign
+   *
+   * @swagger_request Path param: tenantId (UUID), Body: CreateLoyaltyCampaignDto
+   * @swagger_response LoyaltyCampaignDto (201, 400, 401)
+   *
+   * @function_input tenantId: string (from @Param), createDto: CreateLoyaltyCampaignDto (from @Body), req: any (from @Req for userId)
+   * @function_output Promise<LoyaltyCampaignDto>
+   *
+   * @nats_pattern crm.loyalty.campaigns.create
+   * @nats_request CreateCampaignNatsRequest { tenantId, userId, programId, name, description, campaignType, startDate, endDate, rules, conditions, isAutoApply }
+   * @nats_response CreateCampaignNatsResponse (NatsResponse with LoyaltyCampaignDto)
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Creates new loyalty campaign, extracts userId from JWT token, requires crm.loyalty.create_campaign permission
+   */
   @Post('loyalty-campaigns')
   @Permissions('crm.loyalty.create_campaign')
   @ApiOperation({ summary: 'Create loyalty campaign' })
@@ -2886,6 +4746,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error creating loyalty campaign', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-campaigns/:campaignId/analytics
+   * @summary Get loyalty campaign analytics
+   *
+   * @swagger_request Path params: tenantId (UUID), campaignId (UUID)
+   * @swagger_response CampaignAnalyticsDto (200, 400, 401, 404)
+   *
+   * @function_input tenantId: string, campaignId: string (from @Param)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern crm.loyalty.campaigns.analytics
+   * @nats_request GetCampaignAnalyticsNatsRequest { tenantId, campaignId }
+   * @nats_response GetCampaignAnalyticsNatsResponse (NatsResponse with CampaignAnalyticsDto)
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns analytics for a specific loyalty campaign, requires crm.loyalty.read_analytics permission
+   */
   @Get('loyalty-campaigns/:campaignId/analytics')
   @Permissions('crm.loyalty.read_analytics')
   @ApiOperation({ summary: 'Get loyalty campaign analytics' })
@@ -2910,6 +4789,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting loyalty campaign analytics', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/loyalty-campaigns/:campaignId/apply
+   * @summary Apply loyalty campaign to member
+   *
+   * @swagger_request Path params: tenantId (UUID), campaignId (UUID), Body: ApplyCampaignDto
+   * @swagger_response { success: boolean, pointsAwarded: number, message: string } (200, 400, 401, 404)
+   *
+   * @function_input tenantId: string, campaignId: string (from @Param), body: ApplyCampaignDto (from @Body)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern crm.loyalty.campaigns.apply
+   * @nats_request ApplyCampaignNatsRequest { tenantId, campaignId, memberId, transactionAmount }
+   * @nats_response ApplyCampaignNatsResponse (NatsResponse with { success, pointsAwarded, message })
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Applies campaign to a loyalty member, calculates and awards points based on transaction amount, requires crm.loyalty.apply_campaign permission
+   */
   @Post('loyalty-campaigns/:campaignId/apply')
   @Permissions('crm.loyalty.apply_campaign')
   @ApiOperation({ summary: 'Apply loyalty campaign to member' })
@@ -2938,6 +4836,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error applying loyalty campaign', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-campaigns/:campaignId
+   * @summary Get loyalty campaign by ID
+   *
+   * @swagger_request Path params: tenantId (UUID), campaignId (UUID)
+   * @swagger_response LoyaltyCampaignDto (200, 400, 401, 404)
+   *
+   * @function_input tenantId: string, campaignId: string (from @Param)
+   * @function_output Promise<LoyaltyCampaignDto>
+   *
+   * @nats_pattern crm.loyalty.campaigns.findById
+   * @nats_request { tenantId, campaignId }
+   * @nats_response NatsResponse<LoyaltyCampaignDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns detailed information for a specific loyalty campaign, requires crm.loyalty.read_campaign permission
+   */
   @Get('loyalty-campaigns/:campaignId')
   @Permissions('crm.loyalty.read_campaign')
   @ApiOperation({ summary: 'Get loyalty campaign by ID' })
@@ -2962,6 +4879,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting loyalty campaign', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PATCH /crm/tenants/:tenantId/loyalty-campaigns/:campaignId
+   * @summary Update loyalty campaign
+   *
+   * @swagger_request Path params: tenantId (UUID), campaignId (UUID), Body: UpdateLoyaltyCampaignDto
+   * @swagger_response LoyaltyCampaignDto (200, 400, 401, 404)
+   *
+   * @function_input tenantId: string, campaignId: string (from @Param), updateDto: UpdateLoyaltyCampaignDto (from @Body), req: any (from @Req for userId)
+   * @function_output Promise<LoyaltyCampaignDto>
+   *
+   * @nats_pattern crm.loyalty.campaigns.update
+   * @nats_request UpdateCampaignNatsRequest { tenantId, campaignId, userId, ...updateDto fields }
+   * @nats_response UpdateCampaignNatsResponse (NatsResponse with LoyaltyCampaignDto)
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Partial update of loyalty campaign, extracts userId from JWT token, requires crm.loyalty.update_campaign permission
+   */
   @Patch('loyalty-campaigns/:campaignId')
   @Permissions('crm.loyalty.update_campaign')
   @ApiOperation({ summary: 'Update loyalty campaign' })
@@ -3004,6 +4940,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error updating loyalty campaign', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PATCH /crm/tenants/:tenantId/loyalty-campaigns/:campaignId/:action
+   * @summary Manage loyalty campaign status
+   *
+   * @swagger_request Path params: tenantId (UUID), campaignId (UUID), action ('start' | 'pause' | 'stop')
+   * @swagger_response LoyaltyCampaignDto (200, 400, 401, 404)
+   *
+   * @function_input tenantId: string, campaignId: string, action: 'start' | 'pause' | 'stop' (from @Param), request: any (from @Req for userId)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern crm.loyalty.campaigns.manage_status
+   * @nats_request UpdateCampaignStatusNatsRequest { tenantId, campaignId, status (mapped from action), userId }
+   * @nats_response UpdateCampaignStatusNatsResponse (NatsResponse with LoyaltyCampaignDto)
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Changes campaign status (start→ACTIVE, pause→PAUSED, stop→CANCELLED), extracts userId from JWT, requires crm.loyalty.manage_campaign_status permission
+   */
   @Patch('loyalty-campaigns/:campaignId/:action')
   @Permissions('crm.loyalty.manage_campaign_status')
   @ApiOperation({ summary: 'Manage loyalty campaign status' })
@@ -3048,6 +5003,25 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error managing loyalty campaign status', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-analytics
+   * @summary Get loyalty program analytics
+   *
+   * @swagger_request Path param: tenantId (UUID), Query params: startDate?, endDate?, programId?
+   * @swagger_response LoyaltyAnalyticsDto (200, 400, 401)
+   *
+   * @function_input tenantId: string (from @Param), startDate?: string, endDate?: string, programId?: string (from @Query)
+   * @function_output Promise<any> (returns handleNatsResponse result)
+   *
+   * @nats_pattern crm.loyalty.analytics
+   * @nats_request GetLoyaltyAnalyticsNatsRequest { tenantId, startDate?, endDate?, programId? }
+   * @nats_response GetLoyaltyAnalyticsNatsResponse (NatsResponse with LoyaltyAnalyticsDto)
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns loyalty program analytics with optional date range and program filters, requires crm.loyalty.read_analytics permission
+   */
   @Get('loyalty-analytics')
   @Permissions('crm.loyalty.read_analytics')
   @ApiOperation({ summary: 'Get loyalty program analytics' })
@@ -3081,6 +5055,31 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting loyalty analytics', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-programs/:programId/analytics/tier-distribution
+   * @summary Get tier distribution for a specific loyalty program
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match PARTIAL - Missing @ApiParam for tenantId
+   * @swagger_decorators @ApiOperation ✅, @ApiResponse with type ✅
+   * @swagger_request Path params: tenantId (UUID), programId (string)
+   * @swagger_response TierDistributionDto[] (200, 400, 401)
+   *
+   * @function_input tenantId: string, programId: string (from @Param)
+   * @function_output No explicit return type (implicit Promise<any>)
+   *
+   * @nats_pattern crm.loyalty.tier_distribution (line 5087)
+   * @nats_request { tenantId, programId }
+   * @nats_response NatsResponse<TierDistributionDto[]>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_reason No explicit return type, Missing @ApiParam(tenantId)
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @code_issues Missing @ApiParam decorator for tenantId, Function has no explicit return type
+   * @fix_priority MEDIUM
+   * @notes Returns distribution of members across tiers, requires crm.loyalty.read_analytics permission
+   */
   @Get('loyalty-programs/:programId/analytics/tier-distribution')
   @Permissions('crm.loyalty.read_analytics')
   @ApiOperation({ summary: 'Get tier distribution for a specific loyalty program' })
@@ -3107,6 +5106,31 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting tier distribution', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-programs/:programId/analytics/recent-tier-changes
+   * @summary Get recent tier changes for a loyalty program
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match PARTIAL - Missing @ApiParam for tenantId
+   * @swagger_decorators @ApiOperation ✅, @ApiQuery(limit) ✅, @ApiResponse with type ✅
+   * @swagger_request Path params: tenantId (UUID), programId (string), Query param: limit?
+   * @swagger_response RecentTierChangeDto[] (200, 400, 401)
+   *
+   * @function_input tenantId: string, programId: string (from @Param), limit?: number (from @Query)
+   * @function_output No explicit return type (implicit Promise<any>)
+   *
+   * @nats_pattern crm.loyalty.tier_changes (line 5134)
+   * @nats_request { tenantId, programId, limit: limit || 10 }
+   * @nats_response NatsResponse<RecentTierChangeDto[]>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_reason No explicit return type, Missing @ApiParam(tenantId)
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @code_issues Missing @ApiParam decorator for tenantId, Function has no explicit return type
+   * @fix_priority MEDIUM
+   * @notes Returns recent tier changes with optional limit (default: 10), requires crm.loyalty.read_analytics permission
+   */
   @Get('loyalty-programs/:programId/analytics/recent-tier-changes')
   @Permissions('crm.loyalty.read_analytics')
   @ApiOperation({ summary: 'Get recent tier changes for a loyalty program' })
@@ -3136,6 +5160,31 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting recent tier changes', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/loyalty-programs/:programId/analytics/near-advancement
+   * @summary Get members near tier advancement
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match PARTIAL - Missing @ApiParam for tenantId
+   * @swagger_decorators @ApiOperation ✅, @ApiQuery(threshold) ✅, @ApiResponse with type ✅
+   * @swagger_request Path params: tenantId (UUID), programId (string), Query param: threshold?
+   * @swagger_response MemberNearAdvancementDto[] (200, 400, 401)
+   *
+   * @function_input tenantId: string, programId: string (from @Param), threshold?: number (from @Query)
+   * @function_output No explicit return type (implicit Promise<any>)
+   *
+   * @nats_pattern crm.loyalty.near_advancement (line 5182)
+   * @nats_request { tenantId, programId, threshold: threshold || 90 }
+   * @nats_response NatsResponse<MemberNearAdvancementDto[]>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_reason No explicit return type, Missing @ApiParam(tenantId)
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @code_issues Missing @ApiParam decorator for tenantId, Function has no explicit return type
+   * @fix_priority MEDIUM
+   * @notes Returns members near tier advancement based on progress threshold percentage (default: 90), requires crm.loyalty.read_analytics permission
+   */
   @Get('loyalty-programs/:programId/analytics/near-advancement')
   @Permissions('crm.loyalty.read_analytics')
   @ApiOperation({ summary: 'Get members near tier advancement' })
@@ -3165,6 +5214,31 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting members near advancement', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/points-expiration
+   * @summary Get points expiration overview (legacy endpoint - redirects to stats)
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - Has all decorators
+   * @swagger_decorators @ApiOperation ✅, @ApiParam(tenantId) ✅, @ApiQuery(programId, daysFilter) ✅, @ApiResponse with type ✅
+   * @swagger_request Path param: tenantId (UUID), Query params: programId?, daysFilter?
+   * @swagger_response PointsExpirationStatsDto (200, 400, 401, 403)
+   *
+   * @function_input tenantId: string (from @Param), programId?: string, daysFilter?: string (from @Query, ignored)
+   * @function_output No explicit return type (implicit Promise<any>)
+   *
+   * @nats_pattern crm.loyalty.points_expiration.stats (line 5228)
+   * @nats_request { tenantId }
+   * @nats_response NatsResponse<PointsExpirationStatsDto>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_reason No explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @code_issues Function has no explicit return type (implicit Promise<any>)
+   * @fix_priority LOW
+   * @notes Legacy endpoint that redirects to stats, ignores programId and daysFilter parameters, requires crm.loyalty.read_points_expiration permission
+   */
   @Get('points-expiration')
   @Permissions('crm.loyalty.read_points_expiration')
   @ApiOperation({ summary: 'Get points expiration overview (legacy endpoint - redirects to stats)' })
@@ -3192,6 +5266,31 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting points expiration overview', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/points-expiration/stats
+   * @summary Get points expiration statistics
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match PARTIAL - Missing @ApiParam, @ApiResponse decorators
+   * @swagger_decorators @ApiOperation ✅ only
+   * @swagger_request Path param: tenantId (UUID)
+   * @swagger_response PointsExpirationStatsDto (200)
+   *
+   * @function_input tenantId: string (from @Param)
+   * @function_output No explicit return type (implicit Promise<any>)
+   *
+   * @nats_pattern crm.loyalty.points_expiration.stats (line 5261)
+   * @nats_request { tenantId }
+   * @nats_response NatsResponse<PointsExpirationStatsDto>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_reason No explicit return type, Missing @ApiParam(tenantId), Missing @ApiResponse decorator
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @code_issues Missing @ApiParam decorator for tenantId, Missing @ApiResponse decorator, Function has no explicit return type
+   * @fix_priority MEDIUM
+   * @notes Returns comprehensive points expiration statistics, requires crm.loyalty.read_points_expiration_stats permission
+   */
   @Get('points-expiration/stats')
   @Permissions('crm.loyalty.read_points_expiration_stats')
   @ApiOperation({ summary: 'Get points expiration statistics' })
@@ -3207,6 +5306,28 @@ export class CrmController implements OnModuleInit {
     return handleNatsResponse(result, 'Error getting points expiration statistics', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /crm/tenants/:tenantId/points-expiration/notify
+   * @summary Send points expiration notifications
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match YES - All decorators present
+   * @swagger_decorators @ApiOperation ✅, @ApiParam(tenantId) ✅, @ApiBody ✅, @ApiResponse with type ✅
+   * @swagger_request Path param: tenantId (UUID), Body: SendPointsExpirationNotificationDto
+   * @swagger_response PointsExpirationBatchDto (200, 400, 401, 403)
+   *
+   * @function_input tenantId: string (from @Param), notificationDto: SendPointsExpirationNotificationDto (from @Body)
+   * @function_output Promise<PointsExpirationBatchDto> ✅
+   *
+   * @nats_pattern crm.loyalty.points_expiration.notifications.send_batch (line 5307)
+   * @nats_request { tenantId, ...notificationDto }
+   * @nats_response NatsResponse<PointsExpirationBatchDto>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Sends notifications to members about expiring points, requires crm.loyalty.send_expiration_notifications permission
+   */
   @Post('points-expiration/notify')
   @Permissions('crm.loyalty.send_expiration_notifications')
   @ApiOperation({ summary: 'Send points expiration notifications' })
@@ -3250,6 +5371,32 @@ export class CrmGuestController implements OnModuleInit {
     }
   }
 
+  /**
+   * @endpoint GET /crm/guest-preferences
+   * @summary Get guest preferences by email
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match PARTIAL - @ApiResponse missing type
+   * @swagger_decorators @ApiOperation ✅, @ApiQuery ✅ (tenantId, hotelId, email)
+   * @swagger_request Query params: tenantId (required), hotelId?, email (required)
+   * @swagger_response Guest preferences data (200) - no type specified
+   *
+   * @function_input tenantId: string, hotelId?: string, email?: string (from @Query)
+   * @function_output No explicit return type (implicit Promise<any>)
+   *
+   * @nats_pattern crm.guest.preferences.find (line 5373)
+   * @nats_request FindGuestPreferencesNatsRequest { tenantId, hotelId?, email }
+   * @nats_response FindGuestPreferencesNatsResponse (not wrapped in NatsResponse)
+   *
+   * @validation Manual parameter validation: throws BadRequestException if !tenantId or !email
+   * @contract_match PARTIAL
+   * @mismatch_reason No explicit return type, @ApiResponse missing type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @code_issues Function has no explicit return type, @ApiResponse missing type specification
+   * @fix_priority MEDIUM
+   * @notes Retrieves guest preferences by email; requires tenantId and email parameters; validates parameters manually
+   */
   @Get('guest-preferences')
   @Permissions('crm.guest.read_preferences')
   @ApiOperation({ summary: 'Get guest preferences by email' })
@@ -3282,6 +5429,32 @@ export class CrmGuestController implements OnModuleInit {
     return handleNatsResponse(result, 'Guest preferences not found', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint POST /crm/guest-preferences
+   * @summary Create or update guest preferences
+   *
+   * @swagger_verification COMPLETE
+   * @swagger_match PARTIAL - Missing @ApiBody, @ApiResponse missing type
+   * @swagger_decorators @ApiOperation ✅ only
+   * @swagger_request SaveGuestPreferencesNatsRequest
+   * @swagger_response Success response (201) - no type specified
+   *
+   * @function_input preferencesData: SaveGuestPreferencesNatsRequest (from @Body)
+   * @function_output No explicit return type (implicit Promise<any>)
+   *
+   * @nats_pattern crm.guest.preferences.save (line 5417)
+   * @nats_request SaveGuestPreferencesNatsRequest { tenantId, email, ...preferences }
+   * @nats_response SaveGuestPreferencesNatsResponse (not wrapped in NatsResponse)
+   *
+   * @validation Manual parameter validation: throws BadRequestException if !tenantId or !email
+   * @contract_match PARTIAL
+   * @mismatch_reason No explicit return type, Missing @ApiBody decorator, @ApiResponse missing type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @code_issues Missing @ApiBody decorator, Function has no explicit return type, @ApiResponse missing type specification
+   * @fix_priority MEDIUM
+   * @notes Creates or updates guest preferences; requires tenantId and email in request body; validates parameters manually
+   */
   @Post('guest-preferences')
   @Permissions('crm.guest.create_preferences')
   @ApiOperation({ summary: 'Create or update guest preferences' })
