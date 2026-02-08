@@ -33,6 +33,10 @@ import {
   SmartSearchResponseDto,
   PendingCheckinsListData,
   PendingCheckinBooking,
+  BookingResponseDto,
+  BookingListResponseDto,
+  CheckOutBookingNatsResponse,
+  CheckOutBookingNatsRequest,
 } from '@hotel/contracts/booking';
 import { PricingService } from '../pricing/pricing.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -68,8 +72,6 @@ import {
   SmartSearchDto,
 } from './dto/booking-request.dto';
 import {
-  BookingListResponseDto,
-  BookingResponseDto,
   BookingConflictsResponseDto,
   CalendarDataResponseDto,
   BookingOperationResponseDto,
@@ -227,7 +229,7 @@ export class BookingController {
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
   @ApiQuery({ name: 'status', required: false, description: 'Booking status filter' })
-  @ApiResponse({ status: 200, description: 'Returns list of bookings', type: BookingResponseTypes.BookingListResponseDto })
+  @ApiResponse({ status: 200, description: 'Returns list of bookings', type: BookingListResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
 
@@ -754,20 +756,20 @@ export class BookingController {
    * @summary Check out a booking
    *
    * @swagger_request Path param: id (required); Body: CheckOutBookingDto
-   * @swagger_response BookingSimpleDto (200)
+   * @swagger_response BookingResponseDto (200) - consolidated from contracts
    *
    * @function_input id: string (from @Param), checkOutData: CheckOutBookingDto (from @Body), req: any
-   * @function_output Promise<Booking> (generic Booking interface)
+   * @function_output Promise<BookingResponseDto> - single source of truth from contracts
    *
    * @nats_pattern booking.check_out
    * @nats_request CheckOutBookingNatsRequest { bookingId: id, ...checkOutData, tenantId, hotelId, checkedOutBy }
-   * @nats_response CheckOutBookingNatsResponse
+   * @nats_response CheckOutBookingNatsResponse (NatsResponse<BookingResponseDto>)
    *
-   * @contract_match PARTIAL
-   * @mismatch_details Function return type Promise<Booking> doesn't match Swagger BookingSimpleDto. Controller uses 'as any' casts at lines 802-803. Field transformation: roomInspectionNotes → notes.
-   * @fix_required Change return type from Promise<Booking> to Promise<BookingSimpleDto>; Remove 'as any' casts
+   * @contract_match YES
+   * @consolidation_status Consolidated - using BookingResponseDto from contracts as single source of truth
    * @deep_verify yes
-   * @verified_date 2026-02-06
+   * @verified_date 2026-02-08
+   * @field_transformation roomInspectionNotes → notes (mapped in controller lines 807-809)
    */
   @Post(':id/check-out')
   @ApiOperation({ summary: 'Check out a booking' })
@@ -776,7 +778,7 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Booking checked out successfully',
-    type: BookingResponseTypes.BookingSimpleDto,
+    type: BookingResponseDto,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CHECK_OUT)
@@ -785,7 +787,7 @@ export class BookingController {
     @Param('id') id: string,
     @Body() checkOutData: CheckOutBookingDto,
     @Req() req: any
-  ): Promise<Booking> {
+  ): Promise<BookingResponseDto> {
     // Auto-inject metadata from token and URL param
     if (!checkOutData.tenantId && req.user?.tenantId) {
       checkOutData.tenantId = req.user.tenantId;
@@ -813,8 +815,10 @@ export class BookingController {
       throw new BadRequestException('tenantId, hotelId, and checkedOutBy are required');
     }
 
-    const response = await firstValueFrom(this.bookingService.checkOutBooking(id, checkOutData as any));
-    return handleNatsResponse(response, 'Failed to check out booking', HttpStatus.BAD_REQUEST) as any;
+    // After validation, tenantId and hotelId are guaranteed to be present
+    const validatedData = checkOutData as Omit<CheckOutBookingNatsRequest, 'bookingId'>;
+    const response = await firstValueFrom(this.bookingService.checkOutBooking(id, validatedData));
+    return handleNatsResponse(response, 'Failed to check out booking', HttpStatus.BAD_REQUEST);
   }
 
   /**

@@ -1,18 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BookingStatus } from './booking-query.dto';
-import { BookingSummary } from '@hotel/contracts/booking/nats';
 import type { Booking } from '../booking.service';
-
-// Re-export contract DTOs for internal use
-export {
-  BookingListResponseDto,
-  BookingSummary,
-  BookingResponseDto,
-  BookingRoomResponseDto,
-  BookingGuestResponseDto,
-  BookingPaymentResponseDto,
-  BookingServiceResponseDto,
-} from '@hotel/contracts/booking';
 
 export class BookingDto {
   @ApiProperty({ description: 'Booking ID' })
