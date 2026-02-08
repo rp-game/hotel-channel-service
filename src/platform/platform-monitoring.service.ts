@@ -89,12 +89,6 @@ export class PlatformMonitoringService {
         endpoint: process.env.USER_SERVICE_URL || 'http://localhost:3001',
       },
       {
-        name: 'booking-service',
-        displayName: 'Booking Service',
-        type: ServiceType.MICROSERVICE,
-        endpoint: process.env.BOOKING_SERVICE_URL || 'http://localhost:3002',
-      },
-      {
         name: 'payment-service',
         displayName: 'Payment Service',
         type: ServiceType.MICROSERVICE,

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query, UseGuards, HttpStatus, HttpException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, UseGuards, HttpStatus, HttpException, HttpCode } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import { PricingService } from './pricing.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -193,6 +193,7 @@ export class PricingController {
    * @notes Returns calculated rate with breakdown; Manual unwrap of NATS response; DTO allows string for baseRate/baseAmount but contract only has number
    */
   @Post('rates/calculate')
+  @HttpCode(200)
   @ApiOperation({ summary: 'Calculate real-time rates based on input parameters' })
   @ApiBody({ type: CalculateRateRequestDto, description: 'Rate calculation parameters' })
   @ApiResponse({

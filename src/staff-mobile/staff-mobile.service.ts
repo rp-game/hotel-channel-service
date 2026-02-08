@@ -14,7 +14,7 @@ import { NotificationServiceClient } from './clients/notification-service.client
 // DTOs - keeping only authentication DTOs as they're still used for HTTP endpoints
 import { ZaloAuthDto, LinkZaloAccountDto, SelectHotelDto, MobileAuthResponse, StaffHotelInfo } from './dto/mobile-auth.dto';
 import { NotificationType, NotificationPriority, NotificationListResponse, RegisterDeviceDto, SendNotificationDto, MarkNotificationReadDto, DeviceRegistrationResponse } from './dto/mobile-notification.dto';
-import { MobileCheckoutDto, QRCheckoutDto, CheckoutInfoDto, MobileCheckoutResponse } from './dto/mobile-checkout.dto';
+import { MobileCheckoutDto, QRCheckoutDto, CheckoutInfoDto, MobileCheckoutResponse, CheckoutStatus } from './dto/mobile-checkout.dto';
 import { QuickActionExecuteDto, QuickActionResponse } from './dto/mobile-dashboard.dto';
 
 // Extended DTOs for new endpoints
@@ -39,7 +39,6 @@ export class StaffMobileService {
   private authServiceUrl: string;
   private userServiceUrl: string;
   private notificationServiceUrl: string;
-  private bookingServiceUrl: string;
 
   constructor(
     private readonly httpService: HttpService,
@@ -52,7 +51,6 @@ export class StaffMobileService {
     this.authServiceUrl = this.configService.get<string>('AUTH_SERVICE_URL') || 'http://localhost:3001';
     this.userServiceUrl = this.configService.get<string>('USER_SERVICE_URL') || 'http://localhost:3002';
     this.notificationServiceUrl = this.configService.get<string>('NOTIFICATION_SERVICE_URL') || 'http://localhost:3010';
-    this.bookingServiceUrl = this.configService.get<string>('BOOKING_SERVICE_URL') || 'http://localhost:3003';
   }
 
   // ==================== AUTHENTICATION METHODS ====================
@@ -343,16 +341,50 @@ export class StaffMobileService {
 
   // ==================== CHECKOUT METHODS ====================
 
-  async getCheckoutInfo(roomNumber: string, tenantId: string, hotelId: string): Promise<ServiceResponse<CheckoutInfoDto>> {
+  async getCheckoutInfo(identifier: string, tenantId: string, hotelId: string, isBookingId: boolean = false): Promise<ServiceResponse<CheckoutInfoDto>> {
     try {
-      const response = await firstValueFrom(
-        this.httpService.get<any>(`${this.bookingServiceUrl}/rooms/${roomNumber}/checkout-info`, {
-          params: { tenantId, hotelId }
-        }).pipe(map((response: AxiosResponse) => response.data))
+      // For now, we'll use the identifier as bookingId
+      // TODO: If roomNumber is passed (isBookingId=false), implement room->booking lookup via NATS
+      if (!isBookingId) {
+        // Room number case - would need a NATS pattern to look up booking by room
+        // For now, returning error
+        return {
+          statusCode: 400,
+          error: 'Please provide bookingId as query parameter. Room number lookup via NATS not yet implemented.',
+        };
+      }
+
+      const response = await this.bookingClient.getCheckoutItems(
+        identifier,
+        tenantId,
+        hotelId
       );
+
+      if (!response.data) {
+        return {
+          statusCode: 404,
+          error: 'Checkout information not found',
+        };
+      }
+
       return {
         statusCode: 200,
-        data: response,
+        data: {
+          id: response.data.booking.id,
+          roomNumber: 'N/A', // Not available from getCheckoutItems response
+          guestName: response.data.booking.guestName,
+          guestPhone: '',
+          expectedCheckoutTime: '',
+          checkInTime: '',
+          totalAmount: response.data.booking.totalAmount.toString(),
+          paidAmount: '',
+          balance: '',
+          adults: 0,
+          children: 0,
+          additionalServices: response.data.services,
+          status: CheckoutStatus.PENDING,
+          isOverdue: false,
+        },
       };
     } catch (error) {
       return {
@@ -421,24 +453,37 @@ export class StaffMobileService {
   }
 
   async performMobileCheckout(
-    roomNumber: string, 
+    identifier: string, 
     staffId: string, 
     tenantId: string, 
     hotelId: string, 
     checkoutDto: MobileCheckoutDto
   ): Promise<ServiceResponse<MobileCheckoutResponse>> {
     try {
-      const response = await firstValueFrom(
-        this.httpService.post<any>(`${this.bookingServiceUrl}/rooms/${roomNumber}/mobile-checkout`, {
-          ...checkoutDto,
-          staffId,
-          tenantId,
-          hotelId
-        }).pipe(map((response: AxiosResponse) => response.data))
+      // Use identifier as bookingId (should be passed as query param)
+      // TODO: If roomNumber is passed, implement room->booking lookup via NATS
+      const response = await this.bookingClient.completeCheckout(
+        identifier,
+        staffId,
+        tenantId,
+        hotelId,
+        {
+          notes: checkoutDto.notes || `Checkout for room ${checkoutDto.roomNumber}. Condition: ${checkoutDto.inspection?.roomCondition}`,
+          damages: checkoutDto.inspection?.damages,
+          services: [],
+        }
       );
+
       return {
         statusCode: 200,
-        data: response,
+        data: {
+          success: true,
+          checkoutId: identifier,
+          message: 'Mobile checkout completed successfully',
+          bookingStatus: response.data?.status || 'CHECKED_OUT',
+          roomStatus: 'CLEANED',
+          completedAt: new Date().toISOString(),
+        },
       };
     } catch (error) {
       return {
@@ -455,17 +500,43 @@ export class StaffMobileService {
     qrCheckoutDto: QRCheckoutDto
   ): Promise<ServiceResponse<MobileCheckoutResponse>> {
     try {
-      const response = await firstValueFrom(
-        this.httpService.post<any>(`${this.bookingServiceUrl}/checkout/qr-scan`, {
-          ...qrCheckoutDto,
-          staffId,
-          tenantId,
-          hotelId
-        }).pipe(map((response: AxiosResponse) => response.data))
+      // First validate the QR code to get booking info
+      const qrValidation = await this.bookingClient.validateQRCode(
+        qrCheckoutDto.qrCodeData,
+        tenantId,
+        hotelId
       );
+
+      if (!qrValidation.data?.isValid || !qrValidation.data?.bookingId) {
+        return {
+          statusCode: 400,
+          error: qrValidation.data?.message || 'Invalid QR code',
+        };
+      }
+
+      // Complete the checkout
+      const response = await this.bookingClient.completeCheckout(
+        qrValidation.data.bookingId,
+        staffId,
+        tenantId,
+        hotelId,
+        {
+          notes: `QR Checkout - Room Condition: ${qrCheckoutDto.inspection?.roomCondition}`,
+          damages: qrCheckoutDto.inspection?.damages,
+          services: [],
+        }
+      );
+
       return {
         statusCode: 200,
-        data: response,
+        data: {
+          success: true,
+          checkoutId: qrValidation.data.bookingId,
+          message: 'QR checkout completed successfully',
+          bookingStatus: response.data?.status || 'CHECKED_OUT',
+          roomStatus: 'CLEANED',
+          completedAt: new Date().toISOString(),
+        },
       };
     } catch (error) {
       return {

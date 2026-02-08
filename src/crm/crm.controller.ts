@@ -46,6 +46,7 @@ import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.
 import { Permissions } from '../casbin/decorators/permissions.decorator';
 
 // Import proper DTOs
+import { FindAllLoyaltyTiersDto } from '@hotel/contracts/crm/nats';
 import {
   CreateCustomerDto,
   UpdateCustomerDto,
@@ -463,34 +464,42 @@ export class CrmController implements OnModuleInit {
    * @summary Get all loyalty tiers for the tenant
    *
    * @swagger_verification COMPLETE
-   * @swagger_request Path param: tenantId
-   * @swagger_response LoyaltyTiersListResponseDto (200)
-   * @swagger_match PARTIAL - ❌ MISSING @ApiParam for tenantId, @ApiResponse with type ✅
+   * @swagger_request Path param: tenantId (UUID)
+   * @swagger_response FindAllLoyaltyTiersDto (200)
+   * @swagger_match YES ✅
    *
-   * @function_input tenantId: string (from @Param)
-   * @function_output Promise<LoyaltyTiersListResponseDto> ✅ NOT any
+   * @function_input tenantId: string (from @Param with ParseUUIDPipe)
+   * @function_output Promise<FindAllLoyaltyTiersDto> ✅
    *
-   * @nats_pattern crm.loyalty_tier.findAll (verified line 496)
-   * @nats_request { tenantId }
-   * @nats_response NatsResponse<LoyaltyTiersListResponseDto>
+   * @nats_pattern crm.loyalty_tier.findAll
+   * @nats_request { tenantId: string }
+   * @nats_response NatsResponse<FindAllLoyaltyTiersDto>
    *
-   * @contract_match PARTIAL
-   * @mismatch_reason Missing @ApiParam decorator for tenantId path parameter
+   * @contract_match YES ✅
    * @deep_verify yes
-   * @verified_date 2026-02-06
+   * @verified_date 2026-02-08
    *
-   * @code_issues None
-   * @swagger_fix_needed Add @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+   * @code_issues FIXED
+   * - ❌ Was: Type mismatch - LoyaltyTiersListResponseDto (with LoyaltyTierDto[]) vs actual NATS response (SerializedLoyaltyTier[])
+   * - ✅ Now: Using FindAllLoyaltyTiersDto from contracts with LoyaltyTierNatsResponse[]
+   * - ✅ Single source of truth: contracts class used for both REST and NATS
    *
-   * @notes Returns all loyalty tiers configured for tenant. Requires crm.loyalty_tier.list permission.
+   * @contract_design
+   * - Created FindAllLoyaltyTiersDto class in contracts with @ApiProperty decorators
+   * - Used by: CRM NATS handler (return type) + API Gateway (return type)
+   * - Type: { tiers: LoyaltyTierNatsResponse[], total: number }
+   *
+   * @notes Returns all loyalty tiers configured for tenant with full details.
+   *        Requires crm.loyalty_tier.list permission.
    */
   @Get('loyalty-tiers')
   @Permissions('crm.loyalty_tier.list')
   @ApiOperation({ summary: 'Get all loyalty tiers for the tenant' })
-  @ApiResponse({ status: 200, description: 'List of loyalty tiers.', type: LoyaltyTiersListResponseDto })
-  async getLoyaltyTiers(@Param('tenantId', ParseUUIDPipe) tenantId: string): Promise<LoyaltyTiersListResponseDto> {
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiResponse({ status: 200, description: 'List of loyalty tiers', type: FindAllLoyaltyTiersDto })
+  async getLoyaltyTiers(@Param('tenantId', ParseUUIDPipe) tenantId: string): Promise<FindAllLoyaltyTiersDto> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyTiersListResponseDto>, { tenantId: string }>('crm.loyalty_tier.findAll', {
+      this.client.send<NatsResponse<FindAllLoyaltyTiersDto>, { tenantId: string }>('crm.loyalty_tier.findAll', {
         tenantId,
       }),
     );

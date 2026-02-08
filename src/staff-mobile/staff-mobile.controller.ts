@@ -507,15 +507,17 @@ export class StaffMobileController {
   @Get('rooms/:roomNumber/checkout-info')
   @ApiOperation({ summary: 'Get checkout information for a room' })
   @ApiParam({ name: 'roomNumber', description: 'Room number to get checkout info for' })
+  @ApiQuery({ name: 'bookingId', description: 'Booking ID (optional, if provided will be used instead of room lookup)', required: false })
   @ApiResponse({ status: 200, description: 'Checkout info retrieved successfully', type: CheckoutInfoDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getCheckoutInfo(
     @Param('roomNumber') roomNumber: string,
+    @Query('bookingId') bookingId: string,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string
   ) {
-    const response = await this.staffMobileService.getCheckoutInfo(roomNumber, tenantId, hotelId);
+    const response = await this.staffMobileService.getCheckoutInfo(bookingId || roomNumber, tenantId, hotelId, !!bookingId);
     return handleNatsResponse(response, 'Failed to get checkout info', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -538,18 +540,20 @@ export class StaffMobileController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Perform mobile checkout for a room' })
   @ApiParam({ name: 'roomNumber', description: 'Room number to checkout' })
+  @ApiQuery({ name: 'bookingId', description: 'Booking ID (required for NATS operation)', required: false })
   @ApiResponse({ status: 200, description: 'Mobile checkout successful', type: MobileCheckoutResponse })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
   async performMobileCheckout(
     @Param('roomNumber') roomNumber: string,
+    @Query('bookingId') bookingId: string,
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
     @Body() checkoutDto: MobileCheckoutDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    const response = await this.staffMobileService.performMobileCheckout(roomNumber, staffId, tenantId, hotelId, checkoutDto);
+    const response = await this.staffMobileService.performMobileCheckout(bookingId || roomNumber, staffId, tenantId, hotelId, checkoutDto);
     return handleNatsResponse(response, 'Failed to perform mobile checkout', HttpStatus.BAD_REQUEST);
   }
 

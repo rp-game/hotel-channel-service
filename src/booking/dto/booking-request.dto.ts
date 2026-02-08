@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsUUID, IsString, IsNumber, IsDateString, IsOptional, IsEnum, IsArray, ValidateNested, Min, IsNumberString, IsNotEmpty, ValidateIf, Matches, IsEmail } from 'class-validator';
 import { Type } from 'class-transformer';
 import { BookingStatus } from './booking-query.dto';
-import { BookingType } from '@hotel/contracts/booking';
+import { BookingType, BillItem } from '@hotel/contracts/booking';
 
 // Nested DTOs for consistent structure with frontend and NATS handlers
 export class GuestInfoDto {
@@ -380,7 +380,7 @@ export class CheckOutBookingDto {
   @IsNumber()
   finalAmount?: number;
 
-  @ApiPropertyOptional({ description: 'Final bill amount from frontend calculation' })
+  @ApiPropertyOptional({ description: 'Final bill amount from frontend calculation', type: String })
   @IsOptional()
   @IsNumberString()
   finalBillAmount?: string | number;
@@ -395,9 +395,12 @@ export class CheckOutBookingDto {
   @IsNumber()
   depositRefund?: number;
 
-  @ApiPropertyOptional({ description: 'Bill items breakdown' })
+  @ApiPropertyOptional({ description: 'Bill items breakdown', type: [BillItem] })
   @IsOptional()
-  billItems?: any[];
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => BillItem)
+  billItems?: BillItem[];
 
   @ApiPropertyOptional({ description: 'Room inspection notes from frontend' })
   @IsOptional()

@@ -339,8 +339,7 @@ export class PricingService {
         this.pricingClient.send<CalculateRateNatsResponse, CalculateRateRequest>('pricing.rates.calculate', payload).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))),
       );
       this.logger.log(`NATS Response received: ${JSON.stringify(response)}`);
-      this.logger.log(`Returning response.data: ${JSON.stringify(response.data)}`);
-      return response.data;
+      return response;
     } catch (error) {
       this.logger.error(`Error calculating rates: ${error.message}`, error.stack);
       throw error;

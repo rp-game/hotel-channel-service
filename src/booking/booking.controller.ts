@@ -769,7 +769,17 @@ export class BookingController {
    * @consolidation_status Consolidated - using BookingResponseDto from contracts as single source of truth
    * @deep_verify yes
    * @verified_date 2026-02-08
-   * @field_transformation roomInspectionNotes → notes (mapped in controller lines 807-809)
+   * @updated_date 2026-02-08
+   * @recent_improvements Exported BillItemDto and FinalPaymentDto; Added @ApiProperty decorators for proper OpenAPI generation
+   * @field_transformation roomInspectionNotes → notes (mapped in controller lines 809-811)
+   * @field_types
+   *   - finalBillAmount: string | number (from frontend calculation)
+   *   - billItems: BillItemDto[] (exported from check-out-booking.dto.ts)
+   *   - Each BillItem has: description, quantity, unitPrice, totalPrice, category
+   * @frontend_mapping
+   *   - Frontend CheckOutInterface uses 'roomInspectionNotes' field
+   *   - Maps to backend 'notes' field in CheckOutBookingDto
+   *   - Frontend CheckOutInterface generates BillItemDto[] from booking data
    */
   @Post(':id/check-out')
   @ApiOperation({ summary: 'Check out a booking' })
@@ -788,36 +798,29 @@ export class BookingController {
     @Body() checkOutData: CheckOutBookingDto,
     @Req() req: any
   ): Promise<BookingResponseDto> {
-    // Auto-inject metadata from token and URL param
-    if (!checkOutData.tenantId && req.user?.tenantId) {
-      checkOutData.tenantId = req.user.tenantId;
-    }
-
-    if (!checkOutData.hotelId && req.user?.hotelId) {
-      checkOutData.hotelId = req.user.hotelId;
-    }
-
-    if (!checkOutData.bookingId) {
-      checkOutData.bookingId = id;
-    }
-
-    if (!checkOutData.checkedOutBy && req.user?.id) {
-      checkOutData.checkedOutBy = req.user.id;
-    }
-
-    // Map frontend field names to backend expected names
-    if (checkOutData.roomInspectionNotes && !checkOutData.notes) {
-      checkOutData.notes = checkOutData.roomInspectionNotes;
-    }
+    // Transform REST DTO to NATS request format
+    const natsRequest: CheckOutBookingNatsRequest = {
+      bookingId: checkOutData.bookingId || id,
+      tenantId: checkOutData.tenantId || req.user?.tenantId,
+      hotelId: checkOutData.hotelId || req.user?.hotelId,
+      checkedOutBy: checkOutData.checkedOutBy || req.user?.id,
+      actualCheckOutTime: checkOutData.actualCheckOutTime,
+      additionalCharges: checkOutData.additionalCharges,
+      notes: checkOutData.notes || checkOutData.roomInspectionNotes,
+      finalAmount: checkOutData.finalAmount,
+      finalBillAmount: checkOutData.finalBillAmount,
+      paymentMethod: checkOutData.paymentMethod,
+      depositRefund: checkOutData.depositRefund,
+      billItems: checkOutData.billItems,
+    };
 
     // Validate required fields
-    if (!checkOutData.tenantId || !checkOutData.hotelId || !checkOutData.checkedOutBy) {
+    if (!natsRequest.tenantId || !natsRequest.hotelId || !natsRequest.checkedOutBy) {
       throw new BadRequestException('tenantId, hotelId, and checkedOutBy are required');
     }
 
-    // After validation, tenantId and hotelId are guaranteed to be present
-    const validatedData = checkOutData as Omit<CheckOutBookingNatsRequest, 'bookingId'>;
-    const response = await firstValueFrom(this.bookingService.checkOutBooking(id, validatedData));
+    // Send to NATS handler with CheckOutBookingNatsRequest
+    const response = await firstValueFrom(this.bookingService.checkOutBooking(id, natsRequest));
     return handleNatsResponse(response, 'Failed to check out booking', HttpStatus.BAD_REQUEST);
   }
 

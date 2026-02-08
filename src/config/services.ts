@@ -4,6 +4,10 @@ export const CRM_SERVICE = 'CRM_SERVICE';
 
 // Service Configuration
 export const SERVICES = {
+  BOOKING: {
+    NAME: 'BOOKING_SERVICE',
+    // NATS-only service, no BASE_URL needed
+  },
   INVENTORY: {
     NAME: 'INVENTORY_SERVICE',
     BASE_URL: process.env.INVENTORY_SERVICE_URL || 'http://sazi-inventory-service:3000',
@@ -11,15 +15,6 @@ export const SERVICES = {
       ROOMS: '/rooms',
       ROOM_AVAILABILITY: '/room-availability',
       ROOM_TYPES: '/room-types',
-    },
-  },
-  BOOKING: {
-    NAME: 'BOOKING_SERVICE',
-    BASE_URL: process.env.BOOKING_SERVICE_URL || 'http://sazi-booking-service:3000',
-    ENDPOINTS: {
-      BOOKINGS: '/bookings',
-      CHECK_IN: '/check-in',
-      CHECK_OUT: '/check-out',
     },
   },
   PAYMENT: {
@@ -97,7 +92,6 @@ export const HTTP_CONFIG = {
 // Service URLs for HttpModule configuration
 export const getServiceUrls = () => ({
   inventoryServiceUrl: SERVICES.INVENTORY.BASE_URL,
-  bookingServiceUrl: SERVICES.BOOKING.BASE_URL,
   paymentServiceUrl: SERVICES.PAYMENT.BASE_URL,
   userServiceUrl: SERVICES.USER.BASE_URL,
   authServiceUrl: SERVICES.AUTH.BASE_URL,
