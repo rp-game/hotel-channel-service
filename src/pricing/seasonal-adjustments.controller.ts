@@ -48,6 +48,24 @@ export class SeasonalAdjustmentsController {
     @Inject('PRICING_SERVICE') private readonly pricingClient: ClientProxy,
   ) {}
 
+  /**
+   * @endpoint GET /pricing/seasonal-adjustments
+   * @summary Get all seasonal adjustments for a hotel
+   *
+   * @swagger_request Query params: tenantId (required), hotelId (required), roomTypeId?
+   * @swagger_response GetSeasonalAdjustmentsResponseDto (200, 400)
+   *
+   * @function_input tenantId: string, hotelId: string, roomTypeId?: string (from @Query)
+   * @function_output Promise<GetSeasonalAdjustmentsResponseDto>
+   *
+   * @nats_pattern pricing.seasonal-adjustments.findAll
+   * @nats_request { tenantId, hotelId, roomTypeId? }
+   * @nats_response NatsResponse<SeasonalAdjustment[]>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns seasonal pricing adjustments; optional room type filtering; includes season dates, adjustment type/value
+   */
   @Get()
   @ApiOperation({ summary: 'Get all seasonal adjustments for a hotel' })
   @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
@@ -113,6 +131,24 @@ export class SeasonalAdjustmentsController {
     return handleNatsResponse(response, 'Failed to get seasonal adjustments', HttpStatus.INTERNAL_SERVER_ERROR) as any;
   }
 
+  /**
+   * @endpoint POST /pricing/seasonal-adjustments
+   * @summary Create seasonal adjustment configuration
+   *
+   * @swagger_request CreateSeasonalAdjustmentDto
+   * @swagger_response GetSeasonalAdjustmentResponseDto (201, 400)
+   *
+   * @function_input dto: CreateSeasonalAdjustmentDto (from @Body)
+   * @function_output Promise<GetSeasonalAdjustmentResponseDto>
+   *
+   * @nats_pattern pricing.seasonal-adjustments.create
+   * @nats_request CreateSeasonalAdjustmentDto
+   * @nats_response NatsResponse<SeasonalAdjustment>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Creates seasonal adjustment config; includes season name, dates, adjustment type (PERCENTAGE/FIXED), value
+   */
   @Post()
   @ApiOperation({ summary: 'Create a new seasonal adjustment' })
   @ApiResponse({
@@ -150,6 +186,24 @@ export class SeasonalAdjustmentsController {
     return handleNatsResponse(response, 'Failed to create seasonal adjustment', HttpStatus.BAD_REQUEST) as any;
   }
 
+  /**
+   * @endpoint GET /pricing/seasonal-adjustments/:id
+   * @summary Get seasonal adjustment by ID
+   *
+   * @swagger_request Path param: id; Query param: tenantId (required)
+   * @swagger_response GetSeasonalAdjustmentResponseDto (200, 404)
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query)
+   * @function_output Promise<GetSeasonalAdjustmentResponseDto>
+   *
+   * @nats_pattern pricing.seasonal-adjustments.findById
+   * @nats_request { id, tenantId }
+   * @nats_response NatsResponse<SeasonalAdjustment>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Retrieves single seasonal adjustment configuration by ID
+   */
   @Get(':id')
   @ApiOperation({ summary: 'Get seasonal adjustment by ID' })
   @ApiParam({ name: 'id', description: 'Seasonal adjustment ID' })
@@ -196,6 +250,24 @@ export class SeasonalAdjustmentsController {
     return handleNatsResponse(response, 'Failed to get seasonal adjustment', HttpStatus.NOT_FOUND) as any;
   }
 
+  /**
+   * @endpoint PUT /pricing/seasonal-adjustments/:id
+   * @summary Update seasonal adjustment configuration
+   *
+   * @swagger_request Path param: id; Query param: tenantId (required); Body: UpdateSeasonalAdjustmentDto
+   * @swagger_response GetSeasonalAdjustmentResponseDto (200, 400, 404)
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query), dto: UpdateSeasonalAdjustmentDto (from @Body)
+   * @function_output Promise<GetSeasonalAdjustmentResponseDto>
+   *
+   * @nats_pattern pricing.seasonal-adjustments.update
+   * @nats_request { id, tenantId, dto }
+   * @nats_response NatsResponse<SeasonalAdjustment>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Updates seasonal adjustment configuration; partial update supported
+   */
   @Put(':id')
   @ApiOperation({ summary: 'Update a seasonal adjustment' })
   @ApiParam({ name: 'id', description: 'Seasonal adjustment ID' })
@@ -244,6 +316,24 @@ export class SeasonalAdjustmentsController {
     return handleNatsResponse(response, 'Failed to update seasonal adjustment', HttpStatus.BAD_REQUEST) as any;
   }
 
+  /**
+   * @endpoint DELETE /pricing/seasonal-adjustments/:id
+   * @summary Delete seasonal adjustment configuration
+   *
+   * @swagger_request Path param: id; Query param: tenantId (required)
+   * @swagger_response { message: string } (200, 404)
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query)
+   * @function_output Promise<{ message: string }>
+   *
+   * @nats_pattern pricing.seasonal-adjustments.delete
+   * @nats_request { id, tenantId }
+   * @nats_response NatsResponse<void>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Deletes seasonal adjustment configuration; returns success message
+   */
   @Delete(':id')
   @ApiOperation({ summary: 'Delete seasonal adjustment' })
   @ApiParam({ name: 'id', description: 'Seasonal adjustment ID' })

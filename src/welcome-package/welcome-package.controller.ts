@@ -38,6 +38,24 @@ export class WelcomePackageController {
     @Inject('USER_SERVICE') private readonly userClient: ClientProxy,
   ) {}
 
+  /**
+   * @endpoint GET /welcome-package/data
+   * @summary Get welcome package data for guest
+   *
+   * @swagger_request WelcomePackageQueryDto (Query params)
+   * @swagger_response WelcomePackageResponseDto (200, 404)
+   *
+   * @function_input query: WelcomePackageQueryDto (from @Query), req: any
+   * @function_output Promise<WelcomePackageResponseDto>
+   *
+   * @nats_pattern booking.get_by_room_and_guest, hotel.get_details
+   * @nats_request Multiple: { tenantId, hotelId, roomNumber, guestName, checkInDate?, checkOutDate? } and { tenantId, hotelId }
+   * @nats_response NatsResponse<BookingData>, NatsResponse<HotelData>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Aggregates booking and hotel data for guest welcome package; includes special offers, weather info; multiple NATS calls
+   */
   @Get('data')
   @ApiOperation({ summary: 'Get welcome package data for guest' })
   @ApiResponse({

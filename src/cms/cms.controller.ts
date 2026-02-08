@@ -86,6 +86,24 @@ export class CmsController {
 
   // ============ ARTICLE ENDPOINTS ============
 
+  /**
+   * @endpoint GET /hotels/:hotel/cms/articles
+   * @summary List articles
+   *
+   * @swagger_request Path param: hotel (slug), Query params: status?, limit?, offset?
+   * @swagger_response ListArticlesResponseDto (200)
+   *
+   * @function_input hotelSlug: string (from @Param), status?: string, limit?: string, offset?: string (from @Query)
+   * @function_output Promise<ListArticlesResponseDto>
+   *
+   * @nats_pattern cms.article.list (via CmsService)
+   * @nats_request ListArticlesRequest { organizerId, status?, limit, offset }
+   * @nats_response ListArticlesResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Uses CmsService with protobuf, converts hotel slug to organizerId, transforms camelCase to snake_case
+   */
   @Get('articles')
   @ApiOperation({ summary: 'List articles' })
   @ApiResponse({ status: 200, description: 'Articles listed successfully', type: ListArticlesResponseDto })
@@ -139,6 +157,24 @@ export class CmsController {
     return httpResponse;
   }
 
+  /**
+   * @endpoint GET /hotels/:hotel/cms/articles/:id
+   * @summary Get article by ID
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID)
+   * @swagger_response ArticleResponseDto (200)
+   *
+   * @function_input hotelSlug: string, id: string (from @Param)
+   * @function_output Promise<ArticleResponseDto>
+   *
+   * @nats_pattern cms.article.get (via CmsService)
+   * @nats_request GetArticleRequest { id }
+   * @nats_response GetArticleResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Validates hotel exists, transforms protobuf camelCase to HTTP snake_case
+   */
   @Get('articles/:id')
   @ApiOperation({ summary: 'Get article by ID' })
   @ApiResponse({ status: 200, description: 'Article retrieved successfully', type: ArticleResponseDto })
@@ -178,6 +214,24 @@ export class CmsController {
     return article;
   }
 
+  /**
+   * @endpoint POST /hotels/:hotel/cms/articles
+   * @summary Create article
+   *
+   * @swagger_request Path param: hotel (slug), Body: CreateArticleDto
+   * @swagger_response ArticleResponseDto (201)
+   *
+   * @function_input hotelSlug: string (from @Param), dto: CreateArticleDto (from @Body)
+   * @function_output Promise<ArticleResponseDto>
+   *
+   * @nats_pattern cms.article.create (via CmsService)
+   * @nats_request CreateArticleRequest { organizerId, slug, title, content, excerpt?, type, status, isFeatured, metadata?, featuredImageId?, eventId?, publishDate? }
+   * @nats_response CreateArticleResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Transforms snake_case DTO to camelCase protobuf, returns direct article object (Riptik pattern)
+   */
   @Post('articles')
   @ApiOperation({ summary: 'Create article' })
   @ApiResponse({ status: 201, description: 'Article created successfully', type: ArticleResponseDto })
@@ -240,6 +294,24 @@ export class CmsController {
     return article;
   }
 
+  /**
+   * @endpoint PUT /hotels/:hotel/cms/articles/:id
+   * @summary Update article
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID), Body: UpdateArticleDto
+   * @swagger_response ArticleResponseDto (200)
+   *
+   * @function_input hotelSlug: string, id: string (from @Param), dto: UpdateArticleDto (from @Body)
+   * @function_output Promise<ArticleResponseDto>
+   *
+   * @nats_pattern cms.article.update (via CmsService)
+   * @nats_request UpdateArticleRequest { id, title?, content?, excerpt?, type?, isFeatured?, status?, metadata?, featuredImageId?, eventId?, position?, publishDate? }
+   * @nats_response UpdateArticleResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Emits cache:invalidate event, transforms snake_case to camelCase, returns direct article object (Riptik pattern)
+   */
   @Put('articles/:id')
   @ApiOperation({ summary: 'Update article' })
   @ApiResponse({ status: 200, description: 'Article updated successfully', type: ArticleResponseDto })
@@ -306,6 +378,24 @@ export class CmsController {
     return article;
   }
 
+  /**
+   * @endpoint DELETE /hotels/:hotel/cms/articles/:id
+   * @summary Delete article
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID)
+   * @swagger_response 204 No Content
+   *
+   * @function_input hotelSlug: string, id: string (from @Param)
+   * @function_output Promise<void>
+   *
+   * @nats_pattern cms.article.delete (via CmsService)
+   * @nats_request DeleteArticleRequest { id }
+   * @nats_response DeleteArticleResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Emits cache:invalidate event, returns 204 No Content (Riptik pattern)
+   */
   @Delete('articles/:id')
   @ApiOperation({ summary: 'Delete article' })
   @ApiResponse({ status: 204, description: 'Article deleted successfully' })
@@ -330,6 +420,24 @@ export class CmsController {
     // Return 204 No Content (Riptik pattern)
   }
 
+  /**
+   * @endpoint POST /hotels/:hotel/cms/articles/:id/publish
+   * @summary Publish article
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID), Body: PublishArticleDto (optional)
+   * @swagger_response ArticleResponseDto (200)
+   *
+   * @function_input hotelSlug: string, id: string (from @Param), dto?: PublishArticleDto (from @Body)
+   * @function_output Promise<ArticleResponseDto>
+   *
+   * @nats_pattern cms.article.publish (via CmsService)
+   * @nats_request PublishArticleRequest { id, publishDate? }
+   * @nats_response PublishArticleResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Changes article status to published, returns direct article object (Riptik pattern)
+   */
   @Post('articles/:id/publish')
   @ApiOperation({ summary: 'Publish article' })
   @ApiResponse({ status: 200, description: 'Article published successfully', type: ArticleResponseDto })
@@ -374,6 +482,24 @@ export class CmsController {
     return article;
   }
 
+  /**
+   * @endpoint POST /hotels/:hotel/cms/articles/:id/unpublish
+   * @summary Unpublish article
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID)
+   * @swagger_response ArticleResponseDto (200)
+   *
+   * @function_input hotelSlug: string, id: string (from @Param)
+   * @function_output Promise<ArticleResponseDto>
+   *
+   * @nats_pattern cms.article.unpublish (via CmsService)
+   * @nats_request UnpublishArticleRequest { id }
+   * @nats_response UnpublishArticleResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Changes article status to draft, returns direct article object (Riptik pattern)
+   */
   @Post('articles/:id/unpublish')
   @ApiOperation({ summary: 'Unpublish article' })
   @ApiResponse({ status: 200, description: 'Article unpublished successfully', type: ArticleResponseDto })
@@ -412,6 +538,25 @@ export class CmsController {
     return article;
   }
 
+  /**
+   * @endpoint GET /hotels/:hotel/cms/articles/featured/list
+   * @summary List featured articles
+   *
+   * @swagger_request Path param: hotel (slug), Query params: limit?, offset?
+   * @swagger_response 200 (no explicit DTO)
+   *
+   * @function_input hotelSlug: string (from @Param), limit?: string, offset?: string (from @Query)
+   * @function_output Promise<any>
+   *
+   * @nats_pattern cms.article.listFeatured (via CmsService)
+   * @nats_request ListFeaturedArticlesRequest { organizerId, limit, offset }
+   * @nats_response ListFeaturedArticlesResponse (protobuf)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details No explicit response DTO defined in Swagger, returns raw CMS service response
+   * @verified_date 2026-02-05
+   * @notes Filters for is_featured=true, max limit 100, default 20
+   */
   @Get('articles/featured/list')
   @ApiOperation({ summary: 'List featured articles' })
   @ApiResponse({ status: 200, description: 'Featured articles listed successfully' })
@@ -436,6 +581,25 @@ export class CmsController {
     return response;
   }
 
+  /**
+   * @endpoint GET /hotels/:hotel/cms/articles/type/:type
+   * @summary List articles by type
+   *
+   * @swagger_request Path params: hotel (slug), type (string), Query params: limit?, offset?
+   * @swagger_response 200 (no explicit DTO)
+   *
+   * @function_input hotelSlug: string, type: string (from @Param), limit?: string, offset?: string (from @Query)
+   * @function_output Promise<any>
+   *
+   * @nats_pattern cms.article.listByType (via CmsService)
+   * @nats_request ListArticlesByTypeRequest { organizerId, type, limit, offset }
+   * @nats_response ListArticlesByTypeResponse (protobuf)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details No explicit response DTO defined in Swagger, returns raw CMS service response
+   * @verified_date 2026-02-05
+   * @notes Filters articles by type field, max limit 100, default 20
+   */
   @Get('articles/type/:type')
   @ApiOperation({ summary: 'List articles by type' })
   @ApiResponse({ status: 200, description: 'Articles filtered by type' })
@@ -462,6 +626,25 @@ export class CmsController {
     return response;
   }
 
+  /**
+   * @endpoint GET /hotels/:hotel/cms/articles/related/:articleId
+   * @summary Get related articles
+   *
+   * @swagger_request Path params: hotel (slug), articleId (UUID), Query params: limit?, offset?
+   * @swagger_response 200 (no explicit DTO)
+   *
+   * @function_input hotelSlug: string, articleId: string (from @Param), limit?: string, offset?: string (from @Query)
+   * @function_output Promise<any>
+   *
+   * @nats_pattern cms.article.listRelated (via CmsService)
+   * @nats_request ListRelatedArticlesRequest { articleId, limit, offset }
+   * @nats_response ListRelatedArticlesResponse (protobuf)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details No explicit response DTO defined in Swagger, returns raw CMS service response
+   * @verified_date 2026-02-05
+   * @notes Finds related articles based on tags/type, max limit 50, default 10
+   */
   @Get('articles/related/:articleId')
   @ApiOperation({ summary: 'Get related articles' })
   @ApiResponse({ status: 200, description: 'Related articles retrieved' })
@@ -489,6 +672,24 @@ export class CmsController {
 
   // ============ PAGE ENDPOINTS ============
 
+  /**
+   * @endpoint GET /hotels/:hotel/cms/pages
+   * @summary List pages
+   *
+   * @swagger_request Path param: hotel (slug), Query params: status?, limit?, offset?
+   * @swagger_response ListPagesResponseDto (200)
+   *
+   * @function_input hotelSlug: string (from @Param), status?: string, limit?: string, offset?: string (from @Query)
+   * @function_output Promise<ListPagesResponseDto>
+   *
+   * @nats_pattern cms.page.list (via CmsService)
+   * @nats_request ListPagesRequest { organizerId, status?, limit, offset }
+   * @nats_response ListPagesResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Transforms protobuf camelCase to HTTP snake_case, max limit 100, default 20
+   */
   @Get('pages')
   @ApiOperation({ summary: 'List pages' })
   @ApiResponse({ status: 200, description: 'Pages listed successfully', type: ListPagesResponseDto })
@@ -533,6 +734,24 @@ export class CmsController {
     return httpResponse;
   }
 
+  /**
+   * @endpoint GET /hotels/:hotel/cms/pages/:id
+   * @summary Get page by ID
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID)
+   * @swagger_response PageResponseDto (200)
+   *
+   * @function_input hotelSlug: string, id: string (from @Param)
+   * @function_output Promise<PageResponseDto>
+   *
+   * @nats_pattern cms.page.get (via CmsService)
+   * @nats_request GetPageRequest { id }
+   * @nats_response GetPageResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Validates hotel exists, transforms protobuf camelCase to HTTP snake_case, returns direct page object (Riptik pattern)
+   */
   @Get('pages/:id')
   @ApiOperation({ summary: 'Get page by ID' })
   @ApiResponse({ status: 200, description: 'Page retrieved successfully', type: PageResponseDto })
@@ -564,6 +783,24 @@ export class CmsController {
     return page;
   }
 
+  /**
+   * @endpoint POST /hotels/:hotel/cms/pages
+   * @summary Create page
+   *
+   * @swagger_request Path param: hotel (slug), Body: CreatePageDto
+   * @swagger_response PageResponseDto (201)
+   *
+   * @function_input hotelSlug: string (from @Param), dto: CreatePageDto (from @Body)
+   * @function_output Promise<PageResponseDto>
+   *
+   * @nats_pattern cms.page.create (via CmsService)
+   * @nats_request CreatePageRequest { organizerId, slug, title, content, status, metadata?, publishDate? }
+   * @nats_response CreatePageResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Transforms snake_case DTO to camelCase protobuf, returns direct page object (Riptik pattern)
+   */
   @Post('pages')
   @ApiOperation({ summary: 'Create page' })
   @ApiResponse({ status: 201, description: 'Page created successfully', type: PageResponseDto })
@@ -608,6 +845,24 @@ export class CmsController {
     return page;
   }
 
+  /**
+   * @endpoint PUT /hotels/:hotel/cms/pages/:id
+   * @summary Update page
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID), Body: UpdatePageDto
+   * @swagger_response PageResponseDto (200)
+   *
+   * @function_input hotelSlug: string, id: string (from @Param), dto: UpdatePageDto (from @Body)
+   * @function_output Promise<PageResponseDto>
+   *
+   * @nats_pattern cms.page.update (via CmsService)
+   * @nats_request UpdatePageRequest { id, title?, content?, status?, metadata?, position?, publishDate? }
+   * @nats_response UpdatePageResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Emits cache:invalidate event, transforms snake_case to camelCase, returns direct page object (Riptik pattern)
+   */
   @Put('pages/:id')
   @ApiOperation({ summary: 'Update page' })
   @ApiResponse({ status: 200, description: 'Page updated successfully', type: PageResponseDto })
@@ -661,6 +916,24 @@ export class CmsController {
     return page;
   }
 
+  /**
+   * @endpoint DELETE /hotels/:hotel/cms/pages/:id
+   * @summary Delete page
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID)
+   * @swagger_response 204 No Content
+   *
+   * @function_input hotelSlug: string, id: string (from @Param)
+   * @function_output Promise<void>
+   *
+   * @nats_pattern cms.page.delete (via CmsService)
+   * @nats_request DeletePageRequest { id }
+   * @nats_response DeletePageResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Emits cache:invalidate event, returns 204 No Content (Riptik pattern)
+   */
   @Delete('pages/:id')
   @ApiOperation({ summary: 'Delete page' })
   @ApiResponse({ status: 204, description: 'Page deleted successfully' })
@@ -685,6 +958,24 @@ export class CmsController {
     // Return 204 No Content (Riptik pattern)
   }
 
+  /**
+   * @endpoint POST /hotels/:hotel/cms/pages/:id/publish
+   * @summary Publish page
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID), Body: PublishPageDto (optional)
+   * @swagger_response PageResponseDto (200)
+   *
+   * @function_input hotelSlug: string, id: string (from @Param), dto?: PublishPageDto (from @Body)
+   * @function_output Promise<PageResponseDto>
+   *
+   * @nats_pattern cms.page.publish (via CmsService)
+   * @nats_request PublishPageRequest { id, publishDate? }
+   * @nats_response PublishPageResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Changes page status to published, returns direct page object (Riptik pattern)
+   */
   @Post('pages/:id/publish')
   @ApiOperation({ summary: 'Publish page' })
   @ApiResponse({ status: 200, description: 'Page published successfully', type: PageResponseDto })
@@ -722,6 +1013,24 @@ export class CmsController {
     return page;
   }
 
+  /**
+   * @endpoint POST /hotels/:hotel/cms/pages/:id/unpublish
+   * @summary Unpublish page
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID)
+   * @swagger_response PageResponseDto (200)
+   *
+   * @function_input hotelSlug: string, id: string (from @Param)
+   * @function_output Promise<PageResponseDto>
+   *
+   * @nats_pattern cms.page.unpublish (via CmsService)
+   * @nats_request UnpublishPageRequest { id }
+   * @nats_response UnpublishPageResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Changes page status to draft, returns direct page object (Riptik pattern)
+   */
   @Post('pages/:id/unpublish')
   @ApiOperation({ summary: 'Unpublish page' })
   @ApiResponse({ status: 200, description: 'Page unpublished successfully', type: PageResponseDto })
@@ -755,6 +1064,24 @@ export class CmsController {
 
   // ============ TAG ENDPOINTS ============
 
+  /**
+   * @endpoint GET /hotels/:hotel/cms/tags
+   * @summary List tags
+   *
+   * @swagger_request Path param: hotel (slug), Query params: limit?, offset?
+   * @swagger_response ListTagsResponseDto (200)
+   *
+   * @function_input hotelSlug: string (from @Param), limit?: string, offset?: string (from @Query)
+   * @function_output Promise<ListTagsResponseDto>
+   *
+   * @nats_pattern cms.tag.list (via CmsService)
+   * @nats_request ListTagsRequest { organizerId, limit, offset }
+   * @nats_response ListTagsResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Transforms protobuf camelCase to HTTP snake_case, max limit 100, default 20
+   */
   @Get('tags')
   @ApiOperation({ summary: 'List tags' })
   @ApiResponse({ status: 200, description: 'Tags listed successfully', type: ListTagsResponseDto })
@@ -802,6 +1129,24 @@ export class CmsController {
     return httpResponse;
   }
 
+  /**
+   * @endpoint GET /hotels/:hotel/cms/tags/:id
+   * @summary Get tag by ID
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID)
+   * @swagger_response TagResponseDto (200)
+   *
+   * @function_input hotelSlug: string, id: string (from @Param)
+   * @function_output Promise<TagResponseDto>
+   *
+   * @nats_pattern cms.tag.get (via CmsService)
+   * @nats_request GetTagRequest { id }
+   * @nats_response GetTagResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Validates hotel exists, transforms protobuf camelCase to HTTP snake_case, returns direct tag object (Riptik pattern)
+   */
   @Get('tags/:id')
   @ApiOperation({ summary: 'Get tag by ID' })
   @ApiResponse({ status: 200, description: 'Tag retrieved successfully', type: TagResponseDto })
@@ -837,6 +1182,24 @@ export class CmsController {
     return tag;
   }
 
+  /**
+   * @endpoint GET /hotels/:hotel/cms/tags/slug/:slug
+   * @summary Get tag by slug
+   *
+   * @swagger_request Path params: hotel (slug), slug (string)
+   * @swagger_response TagResponseDto (200)
+   *
+   * @function_input hotelSlug: string, slug: string (from @Param)
+   * @function_output Promise<TagResponseDto>
+   *
+   * @nats_pattern cms.tag.getBySlug (via CmsService)
+   * @nats_request GetTagBySlugRequest { slug, organizerId }
+   * @nats_response GetTagBySlugResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Uses organizerId for tag lookup, transforms protobuf camelCase to HTTP snake_case, uses 'any' to handle proto-types mismatch
+   */
   @Get('tags/slug/:slug')
   @ApiOperation({ summary: 'Get tag by slug' })
   @ApiResponse({ status: 200, description: 'Tag retrieved successfully', type: TagResponseDto })
@@ -873,6 +1236,24 @@ export class CmsController {
     return tag;
   }
 
+  /**
+   * @endpoint GET /hotels/:hotel/cms/tags/hierarchy
+   * @summary Get tag hierarchy
+   *
+   * @swagger_request Path param: hotel (slug)
+   * @swagger_response ListTagsResponseDto (200)
+   *
+   * @function_input hotelSlug: string (from @Param)
+   * @function_output Promise<ListTagsResponseDto>
+   *
+   * @nats_pattern cms.tag.getHierarchy (via CmsService)
+   * @nats_request GetTagHierarchyRequest { organizerId }
+   * @nats_response GetTagHierarchyResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns nested tag structure with parent-child relationships, transforms protobuf camelCase to HTTP snake_case
+   */
   @Get('tags/hierarchy')
   @ApiOperation({ summary: 'Get tag hierarchy' })
   @ApiResponse({ status: 200, description: 'Tag hierarchy retrieved', type: ListTagsResponseDto })
@@ -909,6 +1290,24 @@ export class CmsController {
     return httpResponse;
   }
 
+  /**
+   * @endpoint GET /hotels/:hotel/cms/tags/:parentId/children
+   * @summary Get tag children
+   *
+   * @swagger_request Path params: hotel (slug), parentId (UUID)
+   * @swagger_response ListTagsResponseDto (200)
+   *
+   * @function_input hotelSlug: string, parentId: string (from @Param)
+   * @function_output Promise<ListTagsResponseDto>
+   *
+   * @nats_pattern cms.tag.getChildren (via CmsService)
+   * @nats_request GetTagChildrenRequest { parentId }
+   * @nats_response GetTagChildrenResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns all immediate children of specified parent tag, transforms protobuf camelCase to HTTP snake_case
+   */
   @Get('tags/:parentId/children')
   @ApiOperation({ summary: 'Get tag children' })
   @ApiResponse({ status: 200, description: 'Tag children retrieved', type: ListTagsResponseDto })
@@ -948,6 +1347,24 @@ export class CmsController {
     return httpResponse;
   }
 
+  /**
+   * @endpoint POST /hotels/:hotel/cms/tags
+   * @summary Create tag
+   *
+   * @swagger_request Path param: hotel (slug), Body: CreateTagDto
+   * @swagger_response TagResponseDto (201)
+   *
+   * @function_input hotelSlug: string (from @Param), dto: CreateTagDto (from @Body)
+   * @function_output Promise<TagResponseDto>
+   *
+   * @nats_pattern cms.tag.create (via CmsService)
+   * @nats_request CreateTagRequest { organizerId, slug, name, description, status, parentId? }
+   * @nats_response CreateTagResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Converts string name/description to i18n map (Riptik compatibility), uses 'type' if 'status' not provided, transforms snake_case to camelCase
+   */
   @Post('tags')
   @ApiOperation({ summary: 'Create tag' })
   @ApiResponse({ status: 201, description: 'Tag created successfully', type: TagResponseDto })
@@ -1008,6 +1425,24 @@ export class CmsController {
     return tag;
   }
 
+  /**
+   * @endpoint PUT /hotels/:hotel/cms/tags/:id
+   * @summary Update tag
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID), Body: UpdateTagDto
+   * @swagger_response TagResponseDto (200)
+   *
+   * @function_input hotelSlug: string, id: string (from @Param), dto: UpdateTagDto (from @Body)
+   * @function_output Promise<TagResponseDto>
+   *
+   * @nats_pattern cms.tag.update (via CmsService)
+   * @nats_request UpdateTagRequest { id, name?, description?, status?, parentId?, position? }
+   * @nats_response UpdateTagResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Converts string name/description to i18n map (Riptik compatibility), uses 'type' if 'status' not provided, transforms snake_case to camelCase
+   */
   @Put('tags/:id')
   @ApiOperation({ summary: 'Update tag' })
   @ApiResponse({ status: 200, description: 'Tag updated successfully', type: TagResponseDto })
@@ -1069,6 +1504,24 @@ export class CmsController {
     return tag;
   }
 
+  /**
+   * @endpoint DELETE /hotels/:hotel/cms/tags/:id
+   * @summary Delete tag
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID)
+   * @swagger_response 204 No Content
+   *
+   * @function_input hotelSlug: string, id: string (from @Param)
+   * @function_output Promise<void>
+   *
+   * @nats_pattern cms.tag.delete (via CmsService)
+   * @nats_request DeleteTagRequest { id }
+   * @nats_response DeleteTagResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns 204 No Content (Riptik pattern)
+   */
   @Delete('tags/:id')
   @ApiOperation({ summary: 'Delete tag' })
   @ApiResponse({ status: 204, description: 'Tag deleted successfully' })
@@ -1087,6 +1540,24 @@ export class CmsController {
 
   // ============ IMAGE ENDPOINTS ============
 
+  /**
+   * @endpoint GET /hotels/:hotel/cms/images
+   * @summary List images
+   *
+   * @swagger_request Path param: hotel (slug), Query params: limit?, offset?
+   * @swagger_response ListImagesResponseDto (200)
+   *
+   * @function_input hotelSlug: string (from @Param), limit?: string, offset?: string (from @Query)
+   * @function_output Promise<ListImagesResponseDto>
+   *
+   * @nats_pattern cms.image.list (via CmsService)
+   * @nats_request ListImagesRequest { organizerId, limit, offset }
+   * @nats_response ListImagesResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Transforms protobuf camelCase to HTTP snake_case, handles alt/altText field mapping, max limit 100, default 20
+   */
   @Get('images')
   @ApiOperation({ summary: 'List images' })
   @ApiResponse({ status: 200, description: 'Images listed successfully', type: ListImagesResponseDto })
@@ -1136,6 +1607,24 @@ export class CmsController {
     return httpResponse;
   }
 
+  /**
+   * @endpoint GET /hotels/:hotel/cms/images/:id
+   * @summary Get image by ID
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID)
+   * @swagger_response ImageResponseDto (200)
+   *
+   * @function_input hotelSlug: string, id: string (from @Param)
+   * @function_output Promise<ImageResponseDto>
+   *
+   * @nats_pattern cms.image.get (via CmsService)
+   * @nats_request GetImageRequest { id }
+   * @nats_response GetImageResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Validates hotel exists, transforms protobuf camelCase to HTTP snake_case, returns direct image object (Riptik pattern)
+   */
   @Get('images/:id')
   @ApiOperation({ summary: 'Get image by ID' })
   @ApiResponse({ status: 200, description: 'Image retrieved successfully', type: ImageResponseDto })
@@ -1174,6 +1663,24 @@ export class CmsController {
     return image;
   }
 
+  /**
+   * @endpoint POST /hotels/:hotel/cms/images/upload
+   * @summary Upload image file
+   *
+   * @swagger_request Path param: hotel (slug), Body: multipart/form-data (file, alt_text?)
+   * @swagger_response ImageResponseDto (201)
+   *
+   * @function_input hotelSlug: string (from @Param), file: Express.Multer.File (from @UploadedFile), altText?: string (from @Body)
+   * @function_output Promise<ImageResponseDto>
+   *
+   * @nats_pattern cms.image.upload (via CmsService)
+   * @nats_request UploadImageRequest { file_name, file_data, content_type, alt_text?, organizer_id }
+   * @nats_response UploadImageResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Uses FileInterceptor for multipart upload, validates file size (50MB limit), transforms snake_case to camelCase, uploads to S3
+   */
   @Post('images/upload')
   @UseInterceptors(FileInterceptor('file'))
   @ApiOperation({ summary: 'Upload image file' })
@@ -1232,6 +1739,25 @@ export class CmsController {
     return image;
   }
 
+  /**
+   * @endpoint POST /hotels/:hotel/cms/images
+   * @summary Create image metadata
+   *
+   * @swagger_request Path param: hotel (slug), Body: CreateImageDto
+   * @swagger_response 201 (no explicit DTO)
+   *
+   * @function_input hotelSlug: string (from @Param), dto: CreateImageDto (from @Body)
+   * @function_output Promise<any>
+   *
+   * @nats_pattern cms.image.create (via CmsService)
+   * @nats_request CreateImageRequest (currently empty object - TODO)
+   * @nats_response CreateImageResponse (protobuf)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details TODO comment indicates incomplete implementation, uses empty object as request, no explicit response DTO
+   * @verified_date 2026-02-05
+   * @notes INCOMPLETE: Needs proper DTO implementation
+   */
   @Post('images')
   @ApiOperation({ summary: 'Create image metadata' })
   @ApiResponse({ status: 201, description: 'Image created successfully' })
@@ -1249,6 +1775,24 @@ export class CmsController {
     return response;
   }
 
+  /**
+   * @endpoint PUT /hotels/:hotel/cms/images/:id
+   * @summary Update image
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID), Body: UpdateImageDto
+   * @swagger_response ImageResponseDto (200)
+   *
+   * @function_input hotelSlug: string, id: string (from @Param), dto: UpdateImageDto (from @Body)
+   * @function_output Promise<ImageResponseDto>
+   *
+   * @nats_pattern cms.image.update (via CmsService)
+   * @nats_request UpdateImageRequest { id, altText? }
+   * @nats_response UpdateImageResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Updates image metadata (alt text), transforms snake_case to camelCase, returns direct image object (Riptik pattern)
+   */
   @Put('images/:id')
   @ApiOperation({ summary: 'Update image' })
   @ApiResponse({ status: 200, description: 'Image updated successfully', type: ImageResponseDto })
@@ -1294,6 +1838,24 @@ export class CmsController {
     return image;
   }
 
+  /**
+   * @endpoint DELETE /hotels/:hotel/cms/images/:id
+   * @summary Delete image
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID)
+   * @swagger_response 204 No Content
+   *
+   * @function_input hotelSlug: string, id: string (from @Param)
+   * @function_output Promise<void>
+   *
+   * @nats_pattern cms.image.delete (via CmsService)
+   * @nats_request DeleteImageRequest { id }
+   * @nats_response DeleteImageResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Deletes from S3 and database, returns 204 No Content (Riptik pattern)
+   */
   @Delete('images/:id')
   @ApiOperation({ summary: 'Delete image' })
   @ApiResponse({ status: 204, description: 'Image deleted successfully' })
@@ -1312,6 +1874,24 @@ export class CmsController {
 
   // ============ COLLECTION ENDPOINTS ============
 
+  /**
+   * @endpoint GET /hotels/:hotel/cms/collections
+   * @summary List collections
+   *
+   * @swagger_request Path param: hotel (slug), Query params: limit?, offset?
+   * @swagger_response ListCollectionsResponseDto (200)
+   *
+   * @function_input hotelSlug: string (from @Param), limit?: string, offset?: string (from @Query)
+   * @function_output Promise<ListCollectionsResponseDto>
+   *
+   * @nats_pattern cms.collection.list (via CmsService)
+   * @nats_request ListCollectionsRequest { organizerId, limit, offset }
+   * @nats_response ListCollectionsResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Transforms protobuf camelCase to HTTP snake_case, name/description are plain strings, max limit 100, default 20
+   */
   @Get('collections')
   @ApiOperation({ summary: 'List collections' })
   @ApiResponse({ status: 200, description: 'Collections listed successfully', type: ListCollectionsResponseDto })
@@ -1334,26 +1914,41 @@ export class CmsController {
       throw new BadRequestException(response?.errorMessage || 'Failed to list collections');
     }
 
-    // Transform protobuf (camelCase) to HTTP (snake_case) - Riptik pattern
+    // Transform protobuf to HTTP - Riptik pattern EXACTLY
+    // Collection.name and Collection.description are plain strings in proto
     const httpResponse: ListCollectionsResponseDto = {
       collections: (response.collections || []).map((col: any) => ({
         id: col.id,
         organizer_id: col.organizerId,
-        name: col.name || {},
-        description: col.description || {},
-        position: col.position,
+        name: col.name || '',
+        description: col.description || '',
         created_at: col.createdAt,
-        updated_at: col.updatedAt,
         parent_id: col.parentId || undefined,
-        slug: col.slug || undefined,
+        created_by: col.createdBy || undefined,
       })),
-      total: response.total || 0,
-      count: response.collections?.length || 0,
     };
 
     return httpResponse;
   }
 
+  /**
+   * @endpoint GET /hotels/:hotel/cms/collections/:id
+   * @summary Get collection by ID
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID)
+   * @swagger_response CollectionResponseDto (200)
+   *
+   * @function_input hotelSlug: string, id: string (from @Param)
+   * @function_output Promise<CollectionResponseDto>
+   *
+   * @nats_pattern cms.collection.get (via CmsService)
+   * @nats_request GetCollectionRequest { id }
+   * @nats_response GetCollectionResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Validates hotel exists, transforms protobuf camelCase to HTTP snake_case, returns direct collection object (Riptik pattern)
+   */
   @Get('collections/:id')
   @ApiOperation({ summary: 'Get collection by ID' })
   @ApiResponse({ status: 200, description: 'Collection retrieved successfully', type: CollectionResponseDto })
@@ -1368,23 +1963,40 @@ export class CmsController {
       throw new BadRequestException(response?.errorMessage || 'Failed to get collection');
     }
 
-    // Transform protobuf (camelCase) to HTTP (snake_case) - Riptik pattern
+    // Transform protobuf to HTTP - Riptik pattern EXACTLY
+    // Collection.name and Collection.description are plain strings in proto
     const col = response.collection as any;
     const collection: CollectionResponseDto = {
       id: col.id,
       organizer_id: col.organizerId,
-      name: col.name || {},
-      description: col.description || {},
-      position: col.position,
+      name: col.name || '',
+      description: col.description || '',
       created_at: col.createdAt,
-      updated_at: col.updatedAt,
       parent_id: col.parentId || undefined,
-      slug: col.slug || undefined,
+      created_by: col.createdBy || undefined,
     };
 
     return collection;
   }
 
+  /**
+   * @endpoint GET /hotels/:hotel/cms/collections/:parentId/children
+   * @summary Get collection children
+   *
+   * @swagger_request Path params: hotel (slug), parentId (UUID)
+   * @swagger_response ListCollectionsResponseDto (200)
+   *
+   * @function_input hotelSlug: string, parentId: string (from @Param)
+   * @function_output Promise<ListCollectionsResponseDto>
+   *
+   * @nats_pattern cms.collection.getChildren (via CmsService)
+   * @nats_request GetCollectionChildrenRequest { parentId }
+   * @nats_response GetCollectionChildrenResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns all immediate children of specified parent collection, handles response.children or response.collections field
+   */
   @Get('collections/:parentId/children')
   @ApiOperation({ summary: 'Get collection children' })
   @ApiResponse({ status: 200, description: 'Collection children retrieved', type: ListCollectionsResponseDto })
@@ -1399,26 +2011,41 @@ export class CmsController {
       throw new BadRequestException(response?.errorMessage || 'Failed to get collection children');
     }
 
-    // Transform protobuf (camelCase) to HTTP (snake_case) - Riptik pattern
+    // Transform protobuf to HTTP - Riptik pattern EXACTLY
+    // Collection.name and Collection.description are plain strings in proto
     const httpResponse: ListCollectionsResponseDto = {
-      collections: (response.collections || []).map((col: any) => ({
+      collections: ((response as any).children || response.collections || []).map((col: any) => ({
         id: col.id,
         organizer_id: col.organizerId,
-        name: col.name || {},
-        description: col.description || {},
-        position: col.position,
+        name: col.name || '',
+        description: col.description || '',
         created_at: col.createdAt,
-        updated_at: col.updatedAt,
         parent_id: col.parentId || undefined,
-        slug: col.slug || undefined,
+        created_by: col.createdBy || undefined,
       })),
-      total: response.collections?.length || 0,
-      count: response.collections?.length || 0,
     };
 
     return httpResponse;
   }
 
+  /**
+   * @endpoint POST /hotels/:hotel/cms/collections
+   * @summary Create collection
+   *
+   * @swagger_request Path param: hotel (slug), Body: CreateCollectionDto
+   * @swagger_response CollectionResponseDto (201)
+   *
+   * @function_input hotelSlug: string (from @Param), dto: CreateCollectionDto (from @Body)
+   * @function_output Promise<CollectionResponseDto>
+   *
+   * @nats_pattern cms.collection.create (via CmsService)
+   * @nats_request CreateCollectionRequest { organizerId, slug, name (map), description (map), status, parentId?, coverImageId? }
+   * @nats_response CreateCollectionResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Converts string name/description to i18n map for request, protobuf response returns plain strings, transforms snake_case to camelCase
+   */
   @Post('collections')
   @ApiOperation({ summary: 'Create collection' })
   @ApiResponse({ status: 201, description: 'Collection created successfully', type: CollectionResponseDto })
@@ -1428,12 +2055,21 @@ export class CmsController {
   ): Promise<CollectionResponseDto> {
     const organizerId = await this.resolveHotelCode(hotelSlug);
 
-    // Transform DTO (snake_case) to protobuf request (camelCase)
+    // Convert string to i18n map for protobuf request (CreateCollectionRequest uses map)
+    const nameMap: Record<string, string> = typeof dto.name === 'string'
+      ? { en: dto.name }
+      : dto.name || {};
+
+    const descriptionMap: Record<string, string> = typeof dto.description === 'string'
+      ? { en: dto.description }
+      : dto.description || {};
+
+    // Transform DTO to protobuf request
     const request: CollectionProto.CreateCollectionRequest = {
       organizerId,
       slug: dto.slug,
-      name: dto.name,
-      description: dto.description,
+      name: nameMap,
+      description: descriptionMap,
       status: dto.status,
     };
 
@@ -1446,23 +2082,40 @@ export class CmsController {
       throw new BadRequestException(response?.errorMessage || 'Failed to create collection');
     }
 
-    // Transform protobuf (camelCase) to HTTP (snake_case) - Riptik pattern
+    // Transform protobuf to HTTP - Riptik pattern EXACTLY
+    // Collection.name and Collection.description are plain strings in proto response
     const col = response.collection as any;
     const collection: CollectionResponseDto = {
       id: col.id,
       organizer_id: col.organizerId,
-      name: col.name || {},
-      description: col.description || {},
-      position: col.position,
+      name: col.name || '',
+      description: col.description || '',
       created_at: col.createdAt,
-      updated_at: col.updatedAt,
       parent_id: col.parentId || undefined,
-      slug: col.slug || undefined,
+      created_by: col.createdBy || undefined,
     };
 
     return collection;
   }
 
+  /**
+   * @endpoint PUT /hotels/:hotel/cms/collections/:id
+   * @summary Update collection
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID), Body: UpdateCollectionDto
+   * @swagger_response CollectionResponseDto (200)
+   *
+   * @function_input hotelSlug: string, id: string (from @Param), dto: UpdateCollectionDto (from @Body)
+   * @function_output Promise<CollectionResponseDto>
+   *
+   * @nats_pattern cms.collection.update (via CmsService)
+   * @nats_request UpdateCollectionRequest { id, name? (map), description? (map), status?, parentId?, position?, coverImageId? }
+   * @nats_response UpdateCollectionResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Converts string name/description to i18n map for request, protobuf response returns plain strings, transforms snake_case to camelCase
+   */
   @Put('collections/:id')
   @ApiOperation({ summary: 'Update collection' })
   @ApiResponse({ status: 200, description: 'Collection updated successfully', type: CollectionResponseDto })
@@ -1473,12 +2126,21 @@ export class CmsController {
   ): Promise<CollectionResponseDto> {
     await this.resolveHotelCode(hotelSlug);
 
-    // Transform DTO (snake_case) to protobuf request (camelCase)
+    // Convert string to i18n map for protobuf request (UpdateCollectionRequest uses map)
+    const nameMap: Record<string, string> = dto.name
+      ? (typeof dto.name === 'string' ? { en: dto.name } : dto.name)
+      : {};
+
+    const descriptionMap: Record<string, string> = dto.description
+      ? (typeof dto.description === 'string' ? { en: dto.description } : dto.description)
+      : {};
+
+    // Transform DTO to protobuf request
     const request: CollectionProto.UpdateCollectionRequest = {
       id,
-      name: dto.name,
-      description: dto.description,
-      status: dto.status,
+      name: nameMap,
+      description: descriptionMap,
+      status: dto.status || 'active',
     };
 
     // Optional fields
@@ -1491,23 +2153,40 @@ export class CmsController {
       throw new BadRequestException(response?.errorMessage || 'Failed to update collection');
     }
 
-    // Transform protobuf (camelCase) to HTTP (snake_case) - Riptik pattern
+    // Transform protobuf to HTTP - Riptik pattern EXACTLY
+    // Collection.name and Collection.description are plain strings in proto response
     const col = response.collection as any;
     const collection: CollectionResponseDto = {
       id: col.id,
       organizer_id: col.organizerId,
-      name: col.name || {},
-      description: col.description || {},
-      position: col.position,
+      name: col.name || '',
+      description: col.description || '',
       created_at: col.createdAt,
-      updated_at: col.updatedAt,
       parent_id: col.parentId || undefined,
-      slug: col.slug || undefined,
+      created_by: col.createdBy || undefined,
     };
 
     return collection;
   }
 
+  /**
+   * @endpoint DELETE /hotels/:hotel/cms/collections/:id
+   * @summary Delete collection
+   *
+   * @swagger_request Path params: hotel (slug), id (UUID)
+   * @swagger_response 204 No Content
+   *
+   * @function_input hotelSlug: string, id: string (from @Param)
+   * @function_output Promise<void>
+   *
+   * @nats_pattern cms.collection.delete (via CmsService)
+   * @nats_request DeleteCollectionRequest { id }
+   * @nats_response DeleteCollectionResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns 204 No Content (Riptik pattern)
+   */
   @Delete('collections/:id')
   @ApiOperation({ summary: 'Delete collection' })
   @ApiResponse({ status: 204, description: 'Collection deleted successfully' })
@@ -1524,6 +2203,25 @@ export class CmsController {
     // Return 204 No Content (Riptik pattern)
   }
 
+  /**
+   * @endpoint GET /hotels/:hotel/cms/collections/:collectionId/media
+   * @summary List collection media
+   *
+   * @swagger_request Path params: hotel (slug), collectionId (UUID), Query params: limit?, offset?
+   * @swagger_response 200 (inline object with images array)
+   *
+   * @function_input hotelSlug: string, collectionId: string (from @Param), limit?: string, offset?: string (from @Query)
+   * @function_output Promise<any>
+   *
+   * @nats_pattern cms.collection.listMedia (via CmsService)
+   * @nats_request ListCollectionMediaRequest { collectionId, limit, offset }
+   * @nats_response ListCollectionMediaResponse (protobuf)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details No explicit response DTO, returns inline object with images array, transforms protobuf camelCase to HTTP snake_case
+   * @verified_date 2026-02-05
+   * @notes Returns images in collection with metadata, max limit 100, default 20
+   */
   @Get('collections/:collectionId/media')
   @ApiOperation({ summary: 'List collection media' })
   @ApiResponse({ status: 200, description: 'Collection media listed' })
@@ -1568,6 +2266,25 @@ export class CmsController {
     };
   }
 
+  /**
+   * @endpoint POST /hotels/:hotel/cms/collections/:collectionId/media
+   * @summary Add media to collection
+   *
+   * @swagger_request Path params: hotel (slug), collectionId (UUID), Body: { image_id: string }
+   * @swagger_response { added: boolean } (200)
+   *
+   * @function_input hotelSlug: string, collectionId: string (from @Param), imageId: string (from @Body)
+   * @function_output Promise<{ added: boolean }>
+   *
+   * @nats_pattern cms.collection.addMedia (via CmsService)
+   * @nats_request AddMediaToCollectionRequest { collectionId, imageId }
+   * @nats_response AddMediaToCollectionResponse (protobuf)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Returns inline { added: boolean } object, not defined in Swagger
+   * @verified_date 2026-02-05
+   * @notes Creates association between image and collection (Riptik pattern)
+   */
   @Post('collections/:collectionId/media')
   @ApiOperation({ summary: 'Add media to collection' })
   @ApiResponse({ status: 200, description: 'Media added to collection' })
@@ -1595,6 +2312,24 @@ export class CmsController {
     return { added: true };
   }
 
+  /**
+   * @endpoint DELETE /hotels/:hotel/cms/collections/:collectionId/media
+   * @summary Remove media from collection
+   *
+   * @swagger_request Path params: hotel (slug), collectionId (UUID), Body: { image_id: string }
+   * @swagger_response 204 No Content
+   *
+   * @function_input hotelSlug: string, collectionId: string (from @Param), imageId: string (from @Body)
+   * @function_output Promise<void>
+   *
+   * @nats_pattern cms.collection.removeMedia (via CmsService)
+   * @nats_request RemoveMediaFromCollectionRequest { collectionId, imageId }
+   * @nats_response RemoveMediaFromCollectionResponse (protobuf)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Removes association between image and collection, returns 204 No Content (Riptik pattern)
+   */
   @Delete('collections/:collectionId/media')
   @ApiOperation({ summary: 'Remove media from collection' })
   @ApiResponse({ status: 204, description: 'Media removed from collection' })

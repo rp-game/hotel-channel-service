@@ -28,6 +28,24 @@ export class DateSpecificRatesController {
 
   constructor(private readonly pricingService: PricingService) {}
 
+  /**
+   * @endpoint GET /pricing/date-rates
+   * @summary Get all date-specific rates
+   *
+   * @swagger_request Query params: tenantId (required), hotelId (required), roomTypeId?
+   * @swagger_response { data: DateRateResponseDto[] } (200)
+   *
+   * @function_input tenantId: string, hotelId: string, roomTypeId?: string (from @Query)
+   * @function_output Promise<{ data: DateRateResponseDto[] }>
+   *
+   * @nats_pattern pricing.dateRate.findAll
+   * @nats_request { tenantId, hotelId, roomTypeId? }
+   * @nats_response NatsResponse<DateRate[]>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns date-specific rate overrides; optional room type filtering; includes special dates like holidays
+   */
   @Get()
   @ApiOperation({
     summary: 'Get all date-specific rates',
@@ -73,6 +91,24 @@ export class DateSpecificRatesController {
     return response.data;
   }
 
+  /**
+   * @endpoint GET /pricing/date-rates/calendar
+   * @summary Get calendar view of date-specific rates
+   *
+   * @swagger_request Query params: tenantId (required), hotelId (required), roomTypeId (required), startDate (required), endDate (required)
+   * @swagger_response Record<string, DateRateResponseDto> (200)
+   *
+   * @function_input tenantId: string, hotelId: string, roomTypeId: string, startDate: string, endDate: string (from @Query)
+   * @function_output Promise<Record<string, DateRateResponseDto>>
+   *
+   * @nats_pattern pricing.dateRate.calendar
+   * @nats_request { tenantId, hotelId, roomTypeId, startDate, endDate }
+   * @nats_response NatsResponse<Record<string, DateRate>>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns calendar view with date-keyed rates (e.g., "2025-12-25": {...}); for date range rendering
+   */
   @Get('calendar')
   @ApiOperation({
     summary: 'Get calendar view of date-specific rates',
@@ -134,6 +170,24 @@ export class DateSpecificRatesController {
     return response.data;
   }
 
+  /**
+   * @endpoint GET /pricing/date-rates/:id
+   * @summary Get date-specific rate by ID
+   *
+   * @swagger_request Path param: id; Query param: tenantId (required)
+   * @swagger_response DateRateResponseDto (200, 404)
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query)
+   * @function_output Promise<DateRateResponseDto>
+   *
+   * @nats_pattern pricing.dateRate.getById
+   * @nats_request { tenantId, id }
+   * @nats_response NatsResponse<DateRate>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Retrieves single date-specific rate by ID
+   */
   @Get(':id')
   @ApiOperation({
     summary: 'Get date-specific rate by ID',
@@ -173,6 +227,24 @@ export class DateSpecificRatesController {
     return response.data;
   }
 
+  /**
+   * @endpoint POST /pricing/date-rates
+   * @summary Create date-specific rate
+   *
+   * @swagger_request CreateDateRateDto
+   * @swagger_response DateRateResponseDto (201, 409)
+   *
+   * @function_input createDto: CreateDateRateDto (from @Body)
+   * @function_output Promise<DateRateResponseDto>
+   *
+   * @nats_pattern pricing.dateRate.create
+   * @nats_request CreateDateRateDto
+   * @nats_response NatsResponse<DateRate>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Creates date-specific rate override; returns 409 if rate already exists for date; includes rate, currency, notes
+   */
   @Post()
   @ApiOperation({
     summary: 'Create date-specific rate',
@@ -208,6 +280,24 @@ export class DateSpecificRatesController {
     return response.data;
   }
 
+  /**
+   * @endpoint POST /pricing/date-rates/bulk
+   * @summary Bulk create date-specific rates
+   *
+   * @swagger_request BulkCreateDateRatesDto
+   * @swagger_response BulkCreateResponseDto (201)
+   *
+   * @function_input bulkCreateDto: BulkCreateDateRatesDto (from @Body)
+   * @function_output Promise<BulkCreateResponseDto>
+   *
+   * @nats_pattern pricing.dateRate.bulkCreate
+   * @nats_request BulkCreateDateRatesDto
+   * @nats_response NatsResponse<BulkCreateResponse>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Bulk creates multiple date rates; skips duplicates; returns count and created dates
+   */
   @Post('bulk')
   @ApiOperation({
     summary: 'Bulk create date-specific rates',
@@ -233,6 +323,24 @@ export class DateSpecificRatesController {
     return response.data;
   }
 
+  /**
+   * @endpoint PUT /pricing/date-rates/:id
+   * @summary Update date-specific rate
+   *
+   * @swagger_request Path param: id; Query param: tenantId (required); Body: UpdateDateRateDto
+   * @swagger_response DateRateResponseDto (200, 404)
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query), updateDto: UpdateDateRateDto (from @Body)
+   * @function_output Promise<DateRateResponseDto>
+   *
+   * @nats_pattern pricing.dateRate.update
+   * @nats_request { tenantId, id, ...updateDto }
+   * @nats_response NatsResponse<DateRate>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Updates date-specific rate; partial update supported
+   */
   @Put(':id')
   @ApiOperation({
     summary: 'Update date-specific rate',
@@ -273,6 +381,24 @@ export class DateSpecificRatesController {
     return response.data;
   }
 
+  /**
+   * @endpoint DELETE /pricing/date-rates/:id
+   * @summary Delete date-specific rate
+   *
+   * @swagger_request Path param: id; Query param: tenantId (required)
+   * @swagger_response { message: string } (200, 404)
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query)
+   * @function_output Promise<{ message: string }>
+   *
+   * @nats_pattern pricing.dateRate.delete
+   * @nats_request { tenantId, id }
+   * @nats_response NatsResponse<void>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Deletes date-specific rate; returns success message
+   */
   @Delete(':id')
   @ApiOperation({
     summary: 'Delete date-specific rate',

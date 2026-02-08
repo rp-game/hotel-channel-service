@@ -2,48 +2,40 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /**
  * Collection response DTO
- * Matches Riptik API response format (snake_case properties)
+ * Matches Riptik proto EXACTLY:
+ * - Collection.name = string (NOT map)
+ * - Collection.description = string (NOT map)
+ *
+ * Note: This differs from Tag/Article which use map<string,string> for i18n
  */
 export class CollectionResponseDto {
-  @ApiProperty()
+  @ApiProperty({ description: 'Collection UUID' })
   id: string;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'Organizer ID' })
   organizer_id: number;
 
-  @ApiProperty()
-  name: Record<string, string>;
+  @ApiProperty({ description: 'Collection name (plain string per Riptik proto)' })
+  name: string;
 
-  @ApiPropertyOptional()
-  description?: Record<string, string>;
+  @ApiPropertyOptional({ description: 'Collection description (plain string per Riptik proto)' })
+  description?: string;
 
-  @ApiPropertyOptional()
-  position?: number;
-
-  @ApiProperty()
+  @ApiProperty({ description: 'Creation timestamp' })
   created_at: string;
 
-  @ApiProperty()
-  updated_at: string;
-
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'Parent collection ID' })
   parent_id?: string;
 
-  @ApiPropertyOptional()
-  slug?: string;
+  @ApiPropertyOptional({ description: 'Created by user ID' })
+  created_by?: string;
 }
 
 /**
  * List collections response
- * Returns collections array with pagination info (no wrapper)
+ * Matches Riptik: returns { collections: [...] } only - NO total/count
  */
 export class ListCollectionsResponseDto {
-  @ApiProperty({ type: [CollectionResponseDto] })
+  @ApiProperty({ type: [CollectionResponseDto], description: 'List of collections' })
   collections: CollectionResponseDto[];
-
-  @ApiProperty()
-  total: number;
-
-  @ApiProperty()
-  count: number;
 }

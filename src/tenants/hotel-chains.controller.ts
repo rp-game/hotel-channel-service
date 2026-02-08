@@ -23,6 +23,24 @@ import { CreateHotelDto, HotelDto, HotelListResponseDto } from './dto/hotels.dto
 export class HotelChainsController {
   constructor(private readonly hotelChainsService: HotelChainsService) {}
 
+  /**
+   * @endpoint GET /hotel-chains
+   * @summary Get all hotel chains
+   *
+   * @swagger_request Query params: country?, region?, status?
+   * @swagger_response HotelChainListResponseDto (200)
+   *
+   * @function_input req: any (user context), country?: string, region?: string, status?: string (from @Query)
+   * @function_output Promise<hotel chains list>
+   *
+   * @nats_pattern hotel-chains.findAll
+   * @nats_request { country?, region?, status?, tenantId? }
+   * @nats_response NatsResponse<hotel chains array>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns hotel chains with optional filters; PLATFORM_ADMIN sees all, CHAIN_OWNER sees only their chain (auto-filtered by tenantId)
+   */
   @Get()
   @Resource(CasbinResource.HOTEL_CHAIN)
   @Action(CasbinAction.READ)
@@ -58,6 +76,24 @@ export class HotelChainsController {
     return response;
   }
 
+  /**
+   * @endpoint GET /hotel-chains/:id
+   * @summary Get a hotel chain by ID
+   *
+   * @swagger_request Path param: id
+   * @swagger_response Hotel chain details (200, 404)
+   *
+   * @function_input id: string (from @Param)
+   * @function_output Promise<hotel chain>
+   *
+   * @nats_pattern hotel-chains.findById
+   * @nats_request { id }
+   * @nats_response NatsResponse<hotel chain>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns hotel chain details: name, headquarters, total hotels, brand standards, contact info
+   */
   @Get(':id')
   @Resource(CasbinResource.HOTEL_CHAIN)
   @Action(CasbinAction.READ)
@@ -70,6 +106,24 @@ export class HotelChainsController {
     return response;
   }
 
+  /**
+   * @endpoint POST /hotel-chains
+   * @summary Create a new hotel chain
+   *
+   * @swagger_request CreateHotelChainDto
+   * @swagger_response Created hotel chain (201)
+   *
+   * @function_input createHotelChainDto: CreateHotelChainDto (from @Body)
+   * @function_output Promise<created hotel chain>
+   *
+   * @nats_pattern hotel-chains.create
+   * @nats_request CreateHotelChainDto
+   * @nats_response NatsResponse<created hotel chain>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Creates new hotel chain with tenant; includes name, headquarters location, contact, brand standards
+   */
   @Post()
   @Resource(CasbinResource.HOTEL_CHAIN)
   @Action(CasbinAction.CREATE)
@@ -80,6 +134,24 @@ export class HotelChainsController {
     return response;
   }
 
+  /**
+   * @endpoint POST /hotel-chains/admin/fix-orphaned-hotels
+   * @summary Admin: Fix orphaned hotels by creating missing tenant records
+   *
+   * @swagger_request none
+   * @swagger_response { fixed, failed, total } (200)
+   *
+   * @function_input none
+   * @function_output Promise<{ fixed: number, failed: number, total: number }>
+   *
+   * @nats_pattern hotel-chains.fixOrphanedHotels
+   * @nats_request none
+   * @nats_response NatsResponse<fix results>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Admin utility to fix hotels missing tenant records; creates missing tenant entries; returns fix summary
+   */
   @Post('admin/fix-orphaned-hotels')
   @Resource(CasbinResource.HOTEL_CHAIN)
   @Action(CasbinAction.UPDATE)
@@ -90,6 +162,24 @@ export class HotelChainsController {
     return response;
   }
 
+  /**
+   * @endpoint PATCH /hotel-chains/:id
+   * @summary Update a hotel chain (partial)
+   *
+   * @swagger_request Path param: id; Body: UpdateHotelChainDto
+   * @swagger_response Updated hotel chain (200, 404)
+   *
+   * @function_input id: string (from @Param), updateHotelChainDto: UpdateHotelChainDto (from @Body)
+   * @function_output Promise<updated hotel chain>
+   *
+   * @nats_pattern hotel-chains.update
+   * @nats_request { id, ...UpdateHotelChainDto }
+   * @nats_response NatsResponse<updated hotel chain>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Partial update of hotel chain; updates only provided fields; allows updating name, contact, brand standards
+   */
   @Patch(':id')
   @Resource(CasbinResource.HOTEL_CHAIN)
   @Action(CasbinAction.UPDATE)
@@ -102,6 +192,24 @@ export class HotelChainsController {
     return response;
   }
 
+  /**
+   * @endpoint PUT /hotel-chains/:id
+   * @summary Update a hotel chain (full)
+   *
+   * @swagger_request Path param: id; Body: UpdateHotelChainDto
+   * @swagger_response Updated hotel chain (200, 404)
+   *
+   * @function_input id: string (from @Param), updateHotelChainDto: UpdateHotelChainDto (from @Body)
+   * @function_output Promise<updated hotel chain>
+   *
+   * @nats_pattern hotel-chains.update
+   * @nats_request { id, ...UpdateHotelChainDto }
+   * @nats_response NatsResponse<updated hotel chain>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Full update of hotel chain; replaces all editable fields; uses same service method as PATCH
+   */
   @Put(':id')
   @Resource(CasbinResource.HOTEL_CHAIN)
   @Action(CasbinAction.UPDATE)
@@ -114,6 +222,24 @@ export class HotelChainsController {
     return response;
   }
 
+  /**
+   * @endpoint DELETE /hotel-chains/:id
+   * @summary Delete a hotel chain
+   *
+   * @swagger_request Path param: id
+   * @swagger_response Success message (200, 404)
+   *
+   * @function_input id: string (from @Param)
+   * @function_output Promise<delete result>
+   *
+   * @nats_pattern hotel-chains.delete
+   * @nats_request { id }
+   * @nats_response NatsResponse<delete result>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Deletes hotel chain; may cascade delete or orphan hotels based on business logic; requires DELETE permission
+   */
   @Delete(':id')
   @Resource(CasbinResource.HOTEL_CHAIN)
   @Action(CasbinAction.DELETE)
@@ -126,6 +252,24 @@ export class HotelChainsController {
     return response;
   }
 
+  /**
+   * @endpoint GET /hotel-chains/:id/hotels
+   * @summary Get all hotels in a chain
+   *
+   * @swagger_request Path param: id; Query params: city?, country?, status?
+   * @swagger_response HotelListResponseDto (200)
+   *
+   * @function_input chainId: string (from @Param 'id'), city?: string, country?: string, status?: string (from @Query)
+   * @function_output Promise<HotelListResponseDto>
+   *
+   * @nats_pattern hotel-chains.getChainHotels
+   * @nats_request { chainId, city?, country?, status? }
+   * @nats_response NatsResponse<Hotel[]>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns all hotels in chain with optional filters; wraps Hotel[] array in pagination format for frontend compatibility
+   */
   @Get(':id/hotels')
   @Resource(CasbinResource.HOTEL)
   @Action(CasbinAction.READ)
@@ -153,6 +297,24 @@ export class HotelChainsController {
     };
   }
 
+  /**
+   * @endpoint POST /hotel-chains/:id/hotels
+   * @summary Add a hotel to the chain
+   *
+   * @swagger_request Path param: id; Body: CreateHotelDto
+   * @swagger_response HotelDto (201, 400, 404, 500)
+   *
+   * @function_input chainId: string (from @Param 'id'), createHotelDto: CreateHotelDto (from @Body)
+   * @function_output Promise<HotelDto>
+   *
+   * @nats_pattern hotel-chains.addHotelToChain
+   * @nats_request { chainId, ...CreateHotelDto }
+   * @nats_response NatsResponse<HotelDto>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Adds new hotel to chain; creates hotel with chain association; inherits chain brand standards
+   */
   @Post(':id/hotels')
   @Resource(CasbinResource.HOTEL)
   @Action(CasbinAction.CREATE)
@@ -168,6 +330,24 @@ export class HotelChainsController {
     return response;
   }
 
+  /**
+   * @endpoint DELETE /hotel-chains/:chainId/hotels/:hotelId
+   * @summary Remove a hotel from the chain
+   *
+   * @swagger_request Path params: chainId, hotelId
+   * @swagger_response Success message (200)
+   *
+   * @function_input chainId: string (from @Param), hotelId: string (from @Param)
+   * @function_output Promise<remove result>
+   *
+   * @nats_pattern hotel-chains.removeHotelFromChain
+   * @nats_request { chainId, hotelId }
+   * @nats_response NatsResponse<remove result>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Removes hotel from chain; may convert to independent hotel or delete based on business logic
+   */
   @Delete(':chainId/hotels/:hotelId')
   @Resource(CasbinResource.HOTEL)
   @Action(CasbinAction.UPDATE)
@@ -183,6 +363,24 @@ export class HotelChainsController {
     return response;
   }
 
+  /**
+   * @endpoint GET /hotel-chains/:id/analytics
+   * @summary Get hotel chain analytics and metrics
+   *
+   * @swagger_request Path param: id; Query param: period? (daily/weekly/monthly)
+   * @swagger_response Chain analytics data (200)
+   *
+   * @function_input chainId: string (from @Param 'id'), period?: 'daily' | 'weekly' | 'monthly' (from @Query)
+   * @function_output Promise<chain analytics>
+   *
+   * @nats_pattern hotel-chains.getChainAnalytics
+   * @nats_request { chainId, period? }
+   * @nats_response NatsResponse<chain analytics>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns chain-wide analytics: total revenue, occupancy rates, performance metrics, aggregated across all hotels in chain
+   */
   @Get(':id/analytics')
   @Resource(CasbinResource.HOTEL_CHAIN)
   @Action(CasbinAction.READ)
@@ -198,6 +396,24 @@ export class HotelChainsController {
     return response;
   }
 
+  /**
+   * @endpoint GET /hotel-chains/:id/performance
+   * @summary Get hotel chain performance comparison
+   *
+   * @swagger_request Path param: id; Query param: metric? (occupancy/revenue/adr/revpar)
+   * @swagger_response Chain performance data (200)
+   *
+   * @function_input chainId: string (from @Param 'id'), metric?: 'occupancy' | 'revenue' | 'adr' | 'revpar' (from @Query)
+   * @function_output Promise<chain performance>
+   *
+   * @nats_pattern hotel-chains.getChainPerformance
+   * @nats_request { chainId, metric? }
+   * @nats_response NatsResponse<chain performance>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns performance comparison across chain hotels; supports metrics: occupancy, revenue, ADR (average daily rate), RevPAR (revenue per available room)
+   */
   @Get(':id/performance')
   @Resource(CasbinResource.HOTEL_CHAIN)
   @Action(CasbinAction.READ)
@@ -213,6 +429,24 @@ export class HotelChainsController {
     return response;
   }
 
+  /**
+   * @endpoint POST /hotel-chains/:id/standards
+   * @summary Set brand standards for the hotel chain
+   *
+   * @swagger_request Path param: id; Body: BrandStandardsDto
+   * @swagger_response Success message (200)
+   *
+   * @function_input chainId: string (from @Param 'id'), standardsDto: BrandStandardsDto (from @Body)
+   * @function_output Promise<updated standards>
+   *
+   * @nats_pattern hotel-chains.setBrandStandards
+   * @nats_request { chainId, ...BrandStandardsDto }
+   * @nats_response NatsResponse<updated standards>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Sets brand standards for chain; includes service quality, amenity requirements, design guidelines; propagates to member hotels
+   */
   @Post(':id/standards')
   @Resource(CasbinResource.HOTEL_CHAIN)
   @Action(CasbinAction.UPDATE)
@@ -224,6 +458,24 @@ export class HotelChainsController {
     return response;
   }
 
+  /**
+   * @endpoint GET /hotel-chains/:id/standards
+   * @summary Get brand standards for the hotel chain
+   *
+   * @swagger_request Path param: id
+   * @swagger_response Brand standards data (200)
+   *
+   * @function_input chainId: string (from @Param 'id')
+   * @function_output Promise<brand standards>
+   *
+   * @nats_pattern hotel-chains.getBrandStandards
+   * @nats_request { chainId }
+   * @nats_response NatsResponse<brand standards>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns chain brand standards: service requirements, amenity specifications, quality benchmarks, design guidelines
+   */
   @Get(':id/standards')
   @Resource(CasbinResource.HOTEL_CHAIN)
   @Action(CasbinAction.READ)
@@ -235,6 +487,24 @@ export class HotelChainsController {
     return response;
   }
 
+  /**
+   * @endpoint POST /hotel-chains/:id/loyalty-sync
+   * @summary Sync loyalty programs across chain hotels
+   *
+   * @swagger_request Path param: id
+   * @swagger_response Sync result (200)
+   *
+   * @function_input chainId: string (from @Param 'id')
+   * @function_output Promise<sync result>
+   *
+   * @nats_pattern hotel-chains.syncLoyaltyPrograms
+   * @nats_request { chainId }
+   * @nats_response NatsResponse<sync result>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Synchronizes loyalty programs across all hotels in chain; ensures consistent point earning/redemption; updates member benefits
+   */
   @Post(':id/loyalty-sync')
   @Resource(CasbinResource.HOTEL_CHAIN)
   @Action(CasbinAction.UPDATE)

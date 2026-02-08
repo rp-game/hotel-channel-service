@@ -75,6 +75,26 @@ export class PaymentController {
     return { tenantId, hotelId };
   }
 
+  /**
+   * @endpoint POST /payment/invoices
+   * @summary Create a new invoice
+   *
+   * @swagger_request CreatePaymentInvoiceDto
+   * @swagger_response CreatePaymentInvoiceResponseDto (201)
+   *
+   * @function_input invoiceData: CreatePaymentInvoiceDto, req: any
+   * @function_output Promise<any> (not explicitly typed)
+   *
+   * @nats_pattern invoice.create
+   * @nats_request PaymentCreateInvoiceNatsRequest { ...invoiceData, tenantId, hotelId }
+   * @nats_response PaymentCreateInvoiceNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared (missing Promise<CreatePaymentInvoiceResponseDto>).
+   * @fix_required Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   // Invoice endpoints
   @Post('invoices')
   @ApiOperation({ summary: 'Create a new invoice' })
@@ -87,6 +107,26 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to create invoice', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /payment/invoices/manual
+   * @summary Create a manual invoice for additional services
+   *
+   * @swagger_request CreateManualInvoiceDto
+   * @swagger_response CreateManualInvoiceResponseDto (201)
+   *
+   * @function_input invoiceData: CreateManualInvoiceDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern invoice.createManual
+   * @nats_request PaymentCreateManualInvoiceNatsRequest { ...invoiceData, tenantId, hotelId }
+   * @nats_response PaymentCreateManualInvoiceNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared.
+   * @fix_required Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('invoices/manual')
   @ApiOperation({ summary: 'Create a manual invoice for additional services' })
   @ApiResponse({
@@ -102,6 +142,25 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to create manual invoice', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /payment/invoices
+   * @summary Get all invoices for a hotel
+   *
+   * @swagger_request Query: tenantId?, hotelId?, status?, guestName?, dateFrom?, dateTo?, page?, limit?
+   * @swagger_response PaymentInvoiceListResponseDto (200)
+   *
+   * @function_input query: GetInvoicesQueryDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern invoice.findAll
+   * @nats_request GetInvoicesNatsRequest { ...query, tenantId, hotelId }
+   * @nats_response GetInvoicesNatsResponse
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Complete @ApiQuery decorators for all 8 query params
+   */
   @Get('invoices')
   @ApiOperation({ summary: 'Get all invoices for a hotel' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
@@ -121,6 +180,26 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to get invoices', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /payment/invoices/:id
+   * @summary Get an invoice by ID
+   *
+   * @swagger_request Path: id; Query: tenantId?, hotelId?
+   * @swagger_response PaymentInvoiceDetailsResponseDto (200)
+   *
+   * @function_input id: string, query: GetInvoiceQueryDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern invoice.findOne
+   * @nats_request GetInvoiceNatsRequest { id, tenantId, hotelId }
+   * @nats_response GetInvoiceNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared.
+   * @fix_required Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('invoices/:id')
   @ApiOperation({ summary: 'Get an invoice by ID' })
   @ApiParam({ name: 'id', description: 'Invoice ID' })
@@ -133,6 +212,26 @@ export class PaymentController {
     return handleNatsResponse(response, 'Invoice not found', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint POST /payment/invoices/:id/send
+   * @summary Send invoice via email
+   *
+   * @swagger_request Path: id; Query: tenantId?, hotelId?, sendToEmail?
+   * @swagger_response SendInvoiceResponseDto (200)
+   *
+   * @function_input id: string, query: SendInvoiceQueryDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern invoice.send
+   * @nats_request SendInvoiceNatsRequest { id, tenantId, hotelId, sendToEmail? }
+   * @nats_response SendInvoiceNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared.
+   * @fix_required Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('invoices/:id/send')
   @ApiOperation({ summary: 'Send invoice via email' })
   @ApiParam({ name: 'id', description: 'Invoice ID' })
@@ -145,6 +244,26 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to send invoice', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /payment/invoices/:id/pdf
+   * @summary Download invoice as PDF
+   *
+   * @swagger_request Path: id; Query: tenantId?, hotelId?
+   * @swagger_response PDF file (200)
+   *
+   * @function_input id: string, query: DownloadInvoicePdfQueryDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern invoice.pdf
+   * @nats_request DownloadInvoicePdfNatsRequest { id, tenantId, hotelId }
+   * @nats_response DownloadInvoicePdfNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared. No typed response DTO for PDF download.
+   * @fix_required Add explicit return type; Consider adding response DTO
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('invoices/:id/pdf')
   @ApiOperation({ summary: 'Download invoice as PDF' })
   @ApiParam({ name: 'id', description: 'Invoice ID' })
@@ -161,6 +280,27 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to download invoice PDF', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint PUT /payment/invoices/:id/status
+   * @summary Update invoice status
+   *
+   * @swagger_request Path: id; Body: status (string); Query: tenantId?, hotelId?
+   * @swagger_response UpdateInvoiceStatusResponseDto (200)
+   *
+   * @function_input id: string, status: string, query: GetInvoiceQueryDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern invoice.updateStatus
+   * @nats_request UpdateInvoiceStatusNatsRequest { id, status, tenantId, hotelId }
+   * @nats_response UpdateInvoiceStatusNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared. Status cast to specific enum type.
+   * @fix_required Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Status values: 'draft', 'sent', 'paid', 'overdue', 'cancelled'
+   */
   @Put('invoices/:id/status')
   @ApiOperation({ summary: 'Update invoice status' })
   @ApiParam({ name: 'id', description: 'Invoice ID' })
@@ -182,6 +322,25 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to update invoice status', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /payment/transactions
+   * @summary Get payment transactions
+   *
+   * @swagger_request Query: tenantId?, hotelId?, status?, gateway?, dateFrom?, dateTo?, page?, limit?
+   * @swagger_response PaymentTransactionListResponseDto (200)
+   *
+   * @function_input query: GetTransactionsQueryDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern transaction.findAll
+   * @nats_request GetTransactionsNatsRequest { ...query, tenantId, hotelId }
+   * @nats_response GetTransactionsNatsResponse
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Complete @ApiQuery decorators for all 8 query params
+   */
   // Transaction endpoints
   @Get('transactions')
   @ApiOperation({ summary: 'Get payment transactions' })
@@ -202,6 +361,26 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to get transactions', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint POST /payment/transactions/:id/retry
+   * @summary Retry failed payment transaction
+   *
+   * @swagger_request Path: id; Query: tenantId?, hotelId?
+   * @swagger_response RetryTransactionResponseDto (200)
+   *
+   * @function_input id: string, query: GetTransactionQueryDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern transaction.retry
+   * @nats_request RetryTransactionNatsRequest { id, tenantId, hotelId }
+   * @nats_response RetryTransactionNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared.
+   * @fix_required Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('transactions/:id/retry')
   @ApiOperation({ summary: 'Retry failed payment transaction' })
   @ApiParam({ name: 'id', description: 'Transaction ID' })
@@ -218,6 +397,26 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to retry transaction', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /payment/transactions/:id/refund
+   * @summary Process payment refund
+   *
+   * @swagger_request Path: id; Body: RefundTransactionDto { amount, reason? }; Query: tenantId?, hotelId?
+   * @swagger_response ProcessRefundResponseDto (200)
+   *
+   * @function_input id: string, refundData: RefundTransactionDto, query: GetTransactionQueryDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern transaction.refund
+   * @nats_request RefundTransactionNatsRequest { id, amount: parseFloat(refundData.amount), reason, tenantId, hotelId }
+   * @nats_response RefundTransactionNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared. Amount parsing (string → float).
+   * @fix_required Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('transactions/:id/refund')
   @ApiOperation({ summary: 'Process payment refund' })
   @ApiParam({ name: 'id', description: 'Transaction ID' })
@@ -240,6 +439,25 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to refund transaction', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /payment/stats
+   * @summary Get payment statistics
+   *
+   * @swagger_request Query: tenantId?, hotelId?, dateFrom?, dateTo?
+   * @swagger_response PaymentStatsResponseDto (200)
+   *
+   * @function_input query: GetPaymentStatsQueryDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.stats
+   * @nats_request GetPaymentStatsNatsRequest { ...query, tenantId, hotelId }
+   * @nats_response GetPaymentStatsNatsResponse
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Complete @ApiQuery decorators for all 4 query params
+   */
   // Payment statistics
   @Get('stats')
   @ApiOperation({ summary: 'Get payment statistics' })
@@ -256,6 +474,27 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to get payment stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /payment/gateways
+   * @summary Get payment gateways with inheritance resolution
+   *
+   * @swagger_request Query: tenantId?, hotelId?, type?, isActive?
+   * @swagger_response PaymentGatewayListResponseDto (200)
+   *
+   * @function_input query: GetPaymentGatewaysQueryDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern gateway.findHotel
+   * @nats_request GetPaymentGatewaysNatsRequest { tenantId, hotelId, resolveInheritance: true }
+   * @nats_response GetPaymentGatewaysNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared. Service only sends tenantId, hotelId, resolveInheritance (ignores query.type, query.isActive).
+   * @fix_required Add explicit return type; Pass type/isActive filters to service
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Uses 3-level inheritance resolution: PLATFORM → CHAIN → HOTEL
+   */
   // Payment Gateway Management
   @Get('gateways')
   @ApiOperation({ summary: 'Get payment gateways' })
@@ -272,6 +511,27 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to get payment gateways', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /payment/gateways/hotel
+   * @summary Get hotel-specific payment gateways
+   *
+   * @swagger_request Query: tenantId?, hotelId?
+   * @swagger_response PaymentGatewayListResponseDto (200)
+   *
+   * @function_input query: GetHotelPaymentGatewaysQueryDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern gateway.findHotel
+   * @nats_request GetHotelPaymentGatewaysNatsRequest { tenantId, hotelId }
+   * @nats_response GetHotelPaymentGatewaysNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared.
+   * @fix_required Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Same NATS pattern as getPaymentGateways (gateway.findHotel)
+   */
   @Get('gateways/hotel')
   @ApiOperation({ summary: 'Get hotel-level payment gateways' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
@@ -289,6 +549,26 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to get hotel payment gateways', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /payment/gateways/chain
+   * @summary Get chain-level payment gateways
+   *
+   * @swagger_request Query: tenantId?, hotelId?, chainId?, type?, isActive?
+   * @swagger_response PaymentGatewayListResponseDto (200)
+   *
+   * @function_input query: GetChainPaymentGatewaysQueryDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern gateway.findChain
+   * @nats_request GetChainPaymentGatewaysNatsRequest { tenantId, chainId }
+   * @nats_response GetChainPaymentGatewaysNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared. Service only sends tenantId, chainId (ignores query.type, query.isActive, query.hotelId).
+   * @fix_required Add explicit return type; Pass type/isActive filters to service
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('gateways/chain')
   @ApiOperation({ summary: 'Get chain-level payment gateways' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
@@ -310,6 +590,27 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to get chain payment gateways', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint PUT /payment/gateways/hotel/:hotelId/:gatewayId
+   * @summary Update hotel-level payment gateway configuration
+   *
+   * @swagger_request Path: hotelId, gatewayId; Body: UpdateGatewayDto
+   * @swagger_response UpdateGatewayResponseDto (200)
+   *
+   * @function_input hotelId: string, gatewayId: string, gatewayData: UpdateGatewayDto, req: any
+   * @function_output Promise<UpdateHotelPaymentGatewayNatsResponse>
+   *
+   * @nats_pattern gateway.update
+   * @nats_request UpdateHotelPaymentGatewayNatsRequest { id: gatewayId, tenantId, hotelId, isActive, merchantId, apiKey, secretKey, configuration }
+   * @nats_response UpdateHotelPaymentGatewayNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service does complex field transformation: extracts merchantId/apiKey/secretKey from configuration.* to root level. Returns Promise directly (no handleNatsResponse).
+   * @fix_required Simplify field transformations; Align DTO structure with backend expectations
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Root-level credentials (merchantId, apiKey, secretKey) extracted from nested configuration object
+   */
   @Put('gateways/hotel/:hotelId/:gatewayId')
   @ApiOperation({ summary: 'Update hotel-level payment gateway configuration' })
   @ApiParam({ name: 'hotelId', description: 'Hotel ID' })
@@ -331,6 +632,27 @@ export class PaymentController {
     });
   }
 
+  /**
+   * @endpoint PUT /payment/gateways/chain/:chainId/:gatewayId
+   * @summary Update chain-level payment gateway configuration
+   *
+   * @swagger_request Path: chainId, gatewayId; Body: UpdateGatewayDto
+   * @swagger_response UpdateGatewayResponseDto (200)
+   *
+   * @function_input chainId: string, gatewayId: string, gatewayData: UpdateGatewayDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern gateway.update
+   * @nats_request UpdateChainPaymentGatewayNatsRequest { id: gatewayId, tenantId, chainId, isActive, merchantId, apiKey, secretKey, configuration }
+   * @nats_response UpdateChainPaymentGatewayNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared. Service does complex field transformation (same as updateHotelPaymentGateway).
+   * @fix_required Add explicit return type; Simplify field transformations
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Same NATS pattern as updateHotelPaymentGateway (gateway.update)
+   */
   @Put('gateways/chain/:chainId/:gatewayId')
   @ApiOperation({ summary: 'Update chain-level payment gateway configuration' })
   @ApiParam({ name: 'chainId', description: 'Chain ID' })
@@ -353,6 +675,26 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to update chain payment gateway', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /payment/gateways/:id/test
+   * @summary Test payment gateway connection and credentials
+   *
+   * @swagger_request Path: id; Body: { amount: string, currency: string }
+   * @swagger_response TestGatewayResponseDto (200)
+   *
+   * @function_input id: string, testData: { amount: string, currency: string }, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern gateway.test
+   * @nats_request TestPaymentGatewayNatsRequest { id, amount: parseFloat(testData.amount), currency, tenantId }
+   * @nats_response TestPaymentGatewayNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared. Amount parsing (string → float). Body type not a proper DTO.
+   * @fix_required Add explicit return type; Create TestGatewayRequestDto
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('gateways/:id/test')
   @ApiOperation({ summary: 'Test payment gateway' })
   @ApiParam({ name: 'id', description: 'Gateway ID' })
@@ -374,6 +716,27 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to test payment gateway', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PUT /payment/gateways/:id
+   * @summary Update payment gateway configuration (general - delegates to hotel-level update)
+   *
+   * @swagger_request Path: id; Body: UpdateGatewayDto
+   * @swagger_response UpdateGatewayResponseDto (200)
+   *
+   * @function_input id: string, gatewayData: UpdateGatewayDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern gateway.update
+   * @nats_request UpdateHotelPaymentGatewayNatsRequest (via updateHotelPaymentGateway)
+   * @nats_response UpdateHotelPaymentGatewayNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared. Delegates to updateHotelPaymentGateway (default behavior).
+   * @fix_required Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Wrapper around updateHotelPaymentGateway - uses hotel-level update as default
+   */
   @Put('gateways/:id')
   @ApiOperation({ summary: 'Update payment gateway configuration (general)' })
   @ApiParam({ name: 'id', description: 'Gateway ID' })
@@ -395,6 +758,26 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to update payment gateway', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PUT /payment/gateways/bulk-update
+   * @summary Bulk update multiple payment gateways
+   *
+   * @swagger_request Body: { gatewayIds: string[], ...updates }
+   * @swagger_response Inline schema (200) - { success, message, data: { updatedCount, skippedCount, errors } }
+   *
+   * @function_input bulkUpdateData: any, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern gateway.bulk-update
+   * @nats_request BulkUpdatePaymentGatewayNatsRequest { tenantId, hotelId, gatewayIds, updates }
+   * @nats_response BulkUpdatePaymentGatewayNatsResponse
+   *
+   * @contract_match NO
+   * @mismatch_details Body parameter uses 'any' type instead of proper DTO. Function return type not explicitly declared. Manual validation of gatewayIds array.
+   * @fix_required Create BulkUpdateGatewaysDto; Add explicit return type; Add proper validation decorators
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Put('gateways/bulk-update')
   @ApiOperation({ summary: 'Bulk update payment gateways' })
   @ApiResponse({
@@ -456,6 +839,27 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to bulk update payment gateways', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /payment/settings - getPaymentSettings
+   * @summary Get payment settings for tenant/hotel/chain level
+   *
+   * @swagger_request Query: GetPaymentSettingsQueryDto { tenantId?, chainId? }
+   * @swagger_response PaymentSettingsResponseDto (200)
+   *
+   * @function_input query: GetPaymentSettingsQueryDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern settings.find
+   * @nats_request GetPaymentSettingsNatsRequest { tenantId, hotelId, chainId }
+   * @nats_response GetPaymentSettingsNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared (missing Promise<PaymentSettingsResponseDto>)
+   * @fix_required Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Supports 3-level hierarchy: PLATFORM → CHAIN → HOTEL. Settings inherit and override.
+   */
   // Payment Settings
   @Get('settings')
   @ApiOperation({ summary: 'Get payment settings' })
@@ -469,6 +873,27 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to get payment settings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint PUT /payment/settings - updatePaymentSettings
+   * @summary Update payment settings at specified level (hotel, chain, or platform)
+   *
+   * @swagger_request Body: PaymentSettingsRequestDto
+   * @swagger_response UpdateSettingsResponseDto (200)
+   *
+   * @function_input settingsData: PaymentSettingsRequestDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern settings.update
+   * @nats_request UpdatePaymentSettingsNatsRequest { ...settingsData, tenantId }
+   * @nats_response UpdatePaymentSettingsNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared (missing Promise<UpdateSettingsResponseDto>)
+   * @fix_required Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Updates can be applied at different levels (hotel, chain, platform) based on request fields
+   */
   @Put('settings')
   @ApiOperation({ summary: 'Update payment settings' })
   @ApiResponse({ status: 200, description: 'Settings updated successfully', type: UpdateSettingsResponseDto })
@@ -484,6 +909,27 @@ export class PaymentController {
   // OnePay Payment Endpoints
   // ============================================================================
 
+  /**
+   * @endpoint POST /payment/onepay/create - createOnePayPayment
+   * @summary Create OnePay payment link and redirect URL for guest payment
+   *
+   * @swagger_request Body: { bookingId?, amount, currency?, customerInfo, orderInfo, returnUrl }
+   * @swagger_response Inline schema (201) - { success, data: { paymentId, paymentUrl, expiresAt } }
+   *
+   * @function_input paymentData: any, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.onepay.create
+   * @nats_request CreateOnePayPaymentRequest { ...paymentData, tenantId, hotelId, chainId }
+   * @nats_response CreateOnePayPaymentNatsResponse
+   *
+   * @contract_match NO
+   * @mismatch_details Body parameter uses 'any' type instead of proper DTO. Function return type not explicitly declared.
+   * @fix_required Create CreateOnePayPaymentDto; Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Generates OnePay payment URL for guest checkout. ChainId from user context. Supports optional bookingId linking.
+   */
   @Post('onepay/create')
   @ApiOperation({ summary: 'Create OnePay payment link and get redirect URL' })
   @ApiBody({
@@ -545,6 +991,27 @@ export class PaymentController {
     );
   }
 
+  /**
+   * @endpoint POST /payment/onepay/verify - verifyOnePayPayment
+   * @summary Verify OnePay payment callback from gateway (validate signature and update status)
+   *
+   * @swagger_request Body: { paymentId, gatewayParams }
+   * @swagger_response Inline schema (200) - { paymentId, status, transactionId, amount, gatewayTransactionId, card, authCode, verifiedAt }
+   *
+   * @function_input verifyData: any, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.onepay.verify
+   * @nats_request VerifyOnePayPaymentRequest { ...verifyData, tenantId, hotelId }
+   * @nats_response VerifyOnePayPaymentNatsResponse
+   *
+   * @contract_match NO
+   * @mismatch_details Body parameter uses 'any' type instead of proper DTO. Function return type not explicitly declared.
+   * @fix_required Create VerifyOnePayPaymentDto; Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Validates OnePay VPC callback parameters, verifies signature, updates payment and transaction status
+   */
   @Post('onepay/verify')
   @ApiOperation({ summary: 'Verify OnePay payment callback' })
   @ApiBody({
@@ -596,6 +1063,27 @@ export class PaymentController {
     );
   }
 
+  /**
+   * @endpoint GET /payment/onepay/status/:transactionId - queryOnePayPayment
+   * @summary Query OnePay payment status from gateway using OnePay transaction ID
+   *
+   * @swagger_request Path: transactionId; Query: tenantId?, hotelId?
+   * @swagger_response Inline schema (200) - { success, data: { transactionId, status, amount } }
+   *
+   * @function_input transactionId: string, query: any, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.onepay.query
+   * @nats_request QueryOnePayPaymentRequest { transactionId, tenantId, hotelId }
+   * @nats_response QueryOnePayPaymentNatsResponse
+   *
+   * @contract_match NO
+   * @mismatch_details Query parameter uses 'any' type instead of proper DTO. Function return type not explicitly declared.
+   * @fix_required Create QueryOnePayPaymentQueryDto; Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Queries OnePay gateway directly using OnePay transaction ID (not internal payment ID)
+   */
   @Get('onepay/status/:transactionId')
   @ApiOperation({ summary: 'Query OnePay payment status' })
   @ApiParam({ name: 'transactionId', description: 'OnePay transaction ID' })
@@ -641,6 +1129,27 @@ export class PaymentController {
     );
   }
 
+  /**
+   * @endpoint POST /payment/onepay/refund/:paymentId - refundOnePayPayment
+   * @summary Process refund for OnePay payment (full or partial)
+   *
+   * @swagger_request Path: paymentId; Body: { transactionId, amount?, reason }
+   * @swagger_response Inline schema (200) - { success, data: { refundId, status, amount } }
+   *
+   * @function_input paymentId: string, refundData: any, query: any, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.onepay.refund
+   * @nats_request RefundOnePayPaymentRequest { paymentId, ...refundData, tenantId, hotelId }
+   * @nats_response RefundOnePayPaymentNatsResponse
+   *
+   * @contract_match NO
+   * @mismatch_details Body parameter uses 'any' type, Query parameter uses 'any' type. Function return type not explicitly declared.
+   * @fix_required Create RefundOnePayPaymentDto; Add explicit return type; Remove unused query parameter or create proper DTO
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Supports partial refunds (amount field). Amount defaults to full refund if not provided.
+   */
   @Post('onepay/refund/:paymentId')
   @ApiOperation({ summary: 'Refund OnePay payment' })
   @ApiParam({ name: 'paymentId', description: 'Payment ID to refund' })
@@ -700,6 +1209,27 @@ export class PaymentController {
     );
   }
 
+  /**
+   * @endpoint GET /payment/onepay/payment/:paymentId/status - getOnePayPaymentStatus
+   * @summary Get internal payment status by payment ID (for frontend polling after payment creation)
+   *
+   * @swagger_request Path: paymentId; Query: any (tenantId?, hotelId?)
+   * @swagger_response Inline schema (200) - { success, data: { paymentId, status, amount, currency, bookingId, paidAt, transactionId } }
+   *
+   * @function_input paymentId: string, query: any, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.onepay.paymentStatus
+   * @nats_request GetOnePayPaymentStatusNatsRequest { paymentId, tenantId, hotelId }
+   * @nats_response GetOnePayPaymentStatusNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Query parameter uses 'any' type instead of proper DTO. Function return type not explicitly declared.
+   * @fix_required Create GetOnePayPaymentStatusQueryDto; Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns internal payment record status. Different from queryOnePayPayment which queries OnePay gateway directly.
+   */
   @Get('onepay/payment/:paymentId/status')
   @ApiOperation({ summary: 'Get OnePay payment status by ID (for polling)' })
   @ApiParam({ name: 'paymentId', description: 'Payment ID' })
@@ -747,6 +1277,27 @@ export class PaymentController {
     );
   }
 
+  /**
+   * @endpoint GET /payment/onepay/config - getOnePayConfig
+   * @summary Get OnePay configuration for hotel (webhook mode, credentials check)
+   *
+   * @swagger_request Query: any (tenantId?, hotelId?)
+   * @swagger_response Inline schema (200) - { success, data: { webhookMode, returnUrl, merchantId, accessKey } }
+   *
+   * @function_input query: any, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern onepay.config
+   * @nats_request GetOnePayConfigNatsRequest { tenantId, hotelId }
+   * @nats_response GetOnePayConfigNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Query parameter uses 'any' type instead of proper DTO. Function return type not explicitly declared.
+   * @fix_required Create GetOnePayConfigQueryDto; Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns OnePay configuration for frontend to detect payment flow (webhook vs redirect). Includes credential validation status.
+   */
   @Get('onepay/config')
   @ApiOperation({ summary: 'Get OnePay payment configuration (webhook mode detection)' })
   @ApiResponse({
@@ -780,10 +1331,31 @@ export class PaymentController {
   // End OnePay Payment Endpoints
   // ============================================================================
 
+  /**
+   * @endpoint POST /payment/offline-payments - createOfflinePayment
+   * @summary Record offline payment (cash, bank transfer, etc.) for booking
+   *
+   * @swagger_request Body: CreateOfflinePaymentDto { bookingId, method, amount, currency, receiptNumber?, referenceNumber?, notes? }
+   * @swagger_response OfflinePaymentResponseDto (201)
+   *
+   * @function_input paymentData: CreateOfflinePaymentDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern offline-payment.create
+   * @nats_request CreateOfflinePaymentNatsRequest { ...paymentData, tenantId, hotelId }
+   * @nats_response CreateOfflinePaymentNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared (missing Promise<OfflinePaymentResponseDto>)
+   * @fix_required Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Supports CASH, BANK_TRANSFER, CHECK methods. Creates payment record and updates booking balance.
+   */
   // Offline Payments (Manual Payment Recording)
   @Post('offline-payments')
   @ApiOperation({ summary: 'Create offline payment (cash/bank transfer)' })
-  @ApiBody({ 
+  @ApiBody({
     type: CreateOfflinePaymentDto,
     description: 'Offline payment details (cash or bank transfer)',
     examples: {
@@ -812,12 +1384,12 @@ export class PaymentController {
       }
     }
   })
-  @ApiResponse({ 
-    status: 201, 
+  @ApiResponse({
+    status: 201,
     description: 'Offline payment recorded successfully',
-    type: OfflinePaymentResponseDto 
+    type: OfflinePaymentResponseDto
   })
-  @ApiResponse({ 
+  @ApiResponse({
     status: 400,
     description: 'Invalid request - validation error or booking not found'
   })
@@ -833,6 +1405,27 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to create offline payment', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /payment/offline-payments - getOfflinePayments
+   * @summary Get list of offline payments with optional filters (bookingId, status)
+   *
+   * @swagger_request Query: GetOfflinePaymentsQueryDto { bookingId?, tenantId?, hotelId?, status? }
+   * @swagger_response OfflinePaymentListResponseDto (200)
+   *
+   * @function_input query: GetOfflinePaymentsQueryDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern offline-payment.find
+   * @nats_request FindOfflinePaymentsNatsRequest { ...query, tenantId, hotelId }
+   * @nats_response FindOfflinePaymentsNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared (missing Promise<OfflinePaymentListResponseDto>)
+   * @fix_required Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Filters by bookingId or status. Returns paginated list of offline payment records.
+   */
   @Get('offline-payments')
   @ApiOperation({ summary: 'Get offline payments' })
   @ApiQuery({ name: 'bookingId', required: false })
@@ -848,6 +1441,27 @@ export class PaymentController {
     return handleNatsResponse(response, 'Failed to get offline payments', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /payment/offline-payments/:id - getOfflinePaymentById
+   * @summary Get specific offline payment details by payment ID
+   *
+   * @swagger_request Path: id; Query: GetOfflinePaymentQueryDto { tenantId?, hotelId? }
+   * @swagger_response OfflinePaymentResponseDto (200)
+   *
+   * @function_input id: string (UUID), query: GetOfflinePaymentQueryDto, req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern offline-payment.findById
+   * @nats_request GetOfflinePaymentByIdNatsRequest { id, tenantId, hotelId }
+   * @nats_response GetOfflinePaymentByIdNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Function return type not explicitly declared (missing Promise<OfflinePaymentResponseDto>)
+   * @fix_required Add explicit return type
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes ID validated as UUID via ParseUUIDPipe. Returns 404 if payment not found.
+   */
   @Get('offline-payments/:id')
   @ApiOperation({ summary: 'Get offline payment by ID' })
   @ApiParam({ name: 'id', description: 'Offline payment ID' })

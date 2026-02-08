@@ -17,6 +17,24 @@ import { firstValueFrom } from 'rxjs';
 export class PlatformDashboardController {
   constructor(private readonly dashboardService: PlatformDashboardService) {}
 
+  /**
+   * @endpoint GET /platform/dashboard/overview
+   * @summary Get comprehensive platform dashboard overview
+   *
+   * @swagger_request none
+   * @swagger_response PlatformDashboardOverviewDto (200)
+   *
+   * @function_input none
+   * @function_output Promise<PlatformDashboardOverviewDto>
+   *
+   * @nats_pattern multiple (aggregated from various services)
+   * @nats_request various service calls
+   * @nats_response NatsResponse<aggregated data>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Aggregates platform overview: system health, KPIs, alerts, tenant/financial summaries, operational metrics, activity feed
+   */
   @Get('overview')
   @ApiOperation({ summary: 'Get comprehensive platform dashboard overview' })
   @ApiResponse({ 
@@ -66,6 +84,24 @@ export class PlatformDashboardController {
     return this.dashboardService.getPlatformDashboard();
   }
 
+  /**
+   * @endpoint GET /platform/dashboard/tenant/:tenantId
+   * @summary Get tenant-specific dashboard
+   *
+   * @swagger_request Path param: tenantId
+   * @swagger_response TenantDashboardDto (200)
+   *
+   * @function_input tenantId: string (from @Param)
+   * @function_output Promise<TenantDashboardDto>
+   *
+   * @nats_pattern multiple (aggregated from various services)
+   * @nats_request various service calls with tenantId
+   * @nats_response NatsResponse<aggregated tenant data>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Aggregates tenant-specific dashboard: tenant info, metrics (revenue/bookings/occupancy), billing, performance, activity
+   */
   @Get('tenant/:tenantId')
   @ApiOperation({ summary: 'Get tenant-specific dashboard' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
@@ -121,6 +157,24 @@ export class PlatformDashboardController {
     return this.dashboardService.getTenantDashboard(tenantId);
   }
 
+  /**
+   * @endpoint GET /platform/dashboard/metrics
+   * @summary Get dashboard metrics with time series data
+   *
+   * @swagger_request Query param: timeRange? (enum: TimeRange)
+   * @swagger_response Metrics with time series data (200)
+   *
+   * @function_input timeRange?: TimeRange (from @Query)
+   * @function_output Promise<DashboardMetrics>
+   *
+   * @nats_pattern multiple (aggregated from monitoring/logging services)
+   * @nats_request various service calls with timeRange
+   * @nats_response NatsResponse<aggregated metrics>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns time series data, monitoring, and logging metrics; defaults to MONTH range if not specified
+   */
   @Get('metrics')
   @ApiOperation({ summary: 'Get dashboard metrics with time series data' })
   @ApiQuery({ 
@@ -148,6 +202,24 @@ export class PlatformDashboardController {
     return this.dashboardService.getDashboardMetrics(timeRange || TimeRange.MONTH);
   }
 
+  /**
+   * @endpoint GET /platform/dashboard/realtime
+   * @summary Get realtime platform statistics
+   *
+   * @swagger_request none
+   * @swagger_response Realtime platform stats (200)
+   *
+   * @function_input none
+   * @function_output Promise<RealtimeStats>
+   *
+   * @nats_pattern multiple (aggregated from monitoring services)
+   * @nats_request various real-time monitoring calls
+   * @nats_response NatsResponse<realtime data>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns real-time health (status/uptime/responseTime/errorRate), alerts, and recent errors with timestamp
+   */
   @Get('realtime')
   @ApiOperation({ summary: 'Get realtime platform statistics' })
   @ApiResponse({ 

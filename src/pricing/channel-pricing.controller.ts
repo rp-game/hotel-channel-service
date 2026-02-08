@@ -28,6 +28,24 @@ export class ChannelPricingController {
 
   constructor(private readonly pricingService: PricingService) {}
 
+  /**
+   * @endpoint GET /pricing/channel-pricing/mappings/:id
+   * @summary Get channel rate mapping by ID
+   *
+   * @swagger_request Path param: id; Query param: tenantId (required)
+   * @swagger_response ChannelRateMappingWithConfigResponseDto (200, 404)
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query)
+   * @function_output Promise<ChannelRateMappingWithConfigResponseDto>
+   *
+   * @nats_pattern pricing.channelRateMapping.getById
+   * @nats_request { tenantId, id }
+   * @nats_response NatsResponse<ChannelRateMapping>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Retrieves channel rate mapping with pricing config; includes markup type/value, rate limits, commission settings
+   */
   @Get('mappings/:id')
   @ApiOperation({ summary: 'Get channel rate mapping by ID' })
   @ApiParam({ name: 'id', description: 'Channel rate mapping ID' })
@@ -71,6 +89,24 @@ export class ChannelPricingController {
     return handleNatsResponse(response, 'Failed to get channel rate mapping', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint GET /pricing/channel-pricing/rate-plans/:ratePlanId/mappings
+   * @summary Get all channel mappings for a rate plan
+   *
+   * @swagger_request Path param: ratePlanId; Query param: tenantId (required)
+   * @swagger_response Array of ChannelRateMappingWithConfigResponseDto (200, 400)
+   *
+   * @function_input ratePlanId: string (from @Param), tenantId: string (from @Query)
+   * @function_output Promise<ChannelRateMappingWithConfigResponseDto[]>
+   *
+   * @nats_pattern pricing.channelMappings.getByRatePlan
+   * @nats_request { tenantId, ratePlanId }
+   * @nats_response NatsResponse<ChannelRateMapping[]>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns all OTA channel mappings for rate plan; includes Booking.com, Agoda, etc.; pricing config may be null
+   */
   @Get('rate-plans/:ratePlanId/mappings')
   @ApiOperation({ summary: 'Get all channel mappings for a rate plan' })
   @ApiParam({ name: 'ratePlanId', description: 'Rate Plan ID' })
@@ -124,6 +160,24 @@ export class ChannelPricingController {
     return handleNatsResponse(response, 'Failed to get channel mappings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint PUT /pricing/channel-pricing/mappings/:id/config
+   * @summary Update channel pricing configuration
+   *
+   * @swagger_request Path param: id; Query param: tenantId (required); Body: UpdateChannelPricingConfigDto
+   * @swagger_response ChannelRateMappingWithConfigResponseDto (200, 400, 404)
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query), dto: UpdateChannelPricingConfigDto (from @Body)
+   * @function_output Promise<ChannelRateMappingWithConfigResponseDto>
+   *
+   * @nats_pattern pricing.channelPricingConfig.update
+   * @nats_request { tenantId, id, ...dto }
+   * @nats_response NatsResponse<ChannelRateMapping>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Updates channel-specific pricing config; includes markup type (PERCENTAGE/FIXED), value, min/max rates, commission
+   */
   @Put('mappings/:id/config')
   @ApiOperation({ summary: 'Update channel pricing configuration' })
   @ApiParam({ name: 'id', description: 'Channel rate mapping ID' })
@@ -169,6 +223,24 @@ export class ChannelPricingController {
     return handleNatsResponse(response, 'Failed to update channel pricing config', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /pricing/channel-pricing/mappings/:id/config
+   * @summary Clear channel pricing configuration
+   *
+   * @swagger_request Path param: id; Query param: tenantId (required)
+   * @swagger_response { data, message } (200, 404)
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query)
+   * @function_output Promise<{ data: ChannelRateMappingWithConfigResponseDto; message: string }>
+   *
+   * @nats_pattern pricing.channelPricingConfig.clear
+   * @nats_request { tenantId, id }
+   * @nats_response NatsResponse<ChannelRateMapping>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Clears channel pricing config, setting pricingConfig to null; returns updated mapping with success message
+   */
   @Delete('mappings/:id/config')
   @ApiOperation({ summary: 'Clear channel pricing configuration' })
   @ApiParam({ name: 'id', description: 'Channel rate mapping ID' })

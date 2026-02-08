@@ -136,6 +136,26 @@ export class FinancialController {
   }
 
   // Invoice endpoints
+
+  /**
+   * @endpoint POST /financial/invoices
+   * @summary Create a new invoice
+   *
+   * @swagger_request CreateFinancialInvoiceDto
+   * @swagger_response InvoiceResponseDto (201)
+   *
+   * @function_input invoiceData: CreateFinancialInvoiceDto (from @Body), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.invoice.create
+   * @nats_request CreateInvoiceNatsRequest { tenantId, hotelId, bookingId, invoiceNumber, amount, currency, dueDate, items[] }
+   * @nats_response NatsResponse<CreateInvoiceNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Maps DTO to NATS contract, derives tenantId/hotelId from user context, requires invoice.create permission
+   */
   @Post('invoices')
   @ApiOperation({ summary: 'Create a new invoice' })
   @ApiResponse({ status: 201, description: 'Invoice created successfully', type: InvoiceResponseDto })
@@ -166,6 +186,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to create invoice', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /financial/invoices
+   * @summary Get all invoices for a hotel
+   *
+   * @swagger_request Query params: tenantId?, hotelId?, status?, bookingId?, startDate?, endDate?, page?, limit?
+   * @swagger_response InvoiceListResponseDto (200)
+   *
+   * @function_input query: GetInvoicesQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.invoice.findAll
+   * @nats_request GetInvoicesNatsRequest { tenantId, hotelId, status?, customerId?, page?, limit? }
+   * @nats_response NatsResponse<GetInvoicesNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Supports filtering by status, booking, date range, pagination; requires invoice.read permission
+   */
   @Get('invoices')
   @ApiOperation({ summary: 'Get all invoices for a hotel' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
@@ -193,6 +232,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to get invoices', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /financial/invoices/stats
+   * @summary Get financial statistics
+   *
+   * @swagger_request Query params: tenantId?, hotelId?, startDate?, endDate?, groupBy?, includeForecast?
+   * @swagger_response FinancialStatsResponseDto (200)
+   *
+   * @function_input query: GetFinancialStatsQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.invoice.stats
+   * @nats_request GetFinancialStatsNatsRequest { tenantId, hotelId, startDate?, endDate? }
+   * @nats_response NatsResponse<GetFinancialStatsNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Provides revenue, payment, and invoice statistics for given period; requires invoice.read permission
+   */
   @Get('invoices/stats')
   @ApiOperation({ summary: 'Get financial statistics' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
@@ -216,6 +274,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to get financial stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /financial/invoices/:id
+   * @summary Get an invoice by ID
+   *
+   * @swagger_request Path param: id (UUID, required); Query params: tenantId?, hotelId?
+   * @swagger_response InvoiceResponseDto (200, 404)
+   *
+   * @function_input id: string (from @Param), query: BaseFinancialQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.invoice.findOne
+   * @nats_request GetInvoiceNatsRequest { id, tenantId?, hotelId? }
+   * @nats_response NatsResponse<GetInvoiceNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Retrieves single invoice with full details including items; requires invoice.read permission
+   */
   @Get('invoices/:id')
   @ApiOperation({ summary: 'Get an invoice by ID' })
   @ApiParam({ name: 'id', description: 'Invoice ID' })
@@ -230,6 +307,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to get invoice', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint PATCH /financial/invoices/:id
+   * @summary Update an invoice
+   *
+   * @swagger_request Path param: id (UUID, required); Query params: tenantId?, hotelId?; Body: UpdateInvoiceDto
+   * @swagger_response InvoiceResponseDto (200, 400)
+   *
+   * @function_input id: string (from @Param), invoiceData: UpdateInvoiceDto (from @Body), query: BaseFinancialQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.invoice.update
+   * @nats_request UpdateInvoiceStatusNatsRequest (partial update) with mapped fields
+   * @nats_response NatsResponse<UpdateInvoiceStatusNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Partial update of invoice fields (status, amounts, items, notes); maps DTO fields to NATS contract; requires invoice.update permission
+   */
   @Patch('invoices/:id')
   @ApiOperation({ summary: 'Update an invoice' })
   @ApiParam({ name: 'id', description: 'Invoice ID' })
@@ -274,6 +370,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to update invoice', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /financial/invoices/:id
+   * @summary Delete an invoice
+   *
+   * @swagger_request Path param: id (UUID, required); Query params: tenantId?, hotelId?
+   * @swagger_response DeleteInvoiceSuccessDto (200, 400)
+   *
+   * @function_input id: string (from @Param), query: BaseFinancialQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.invoice.remove
+   * @nats_request DeleteInvoiceNatsRequest { id, tenantId, hotelId }
+   * @nats_response NatsResponse<DeleteInvoiceNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Soft delete of invoice; requires invoice.delete permission
+   */
   @Delete('invoices/:id')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete an invoice' })
@@ -289,6 +404,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to delete invoice', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PUT /financial/invoices/:id/status
+   * @summary Update invoice status
+   *
+   * @swagger_request Path param: id (UUID, required); Query params: tenantId?, hotelId?; Body: { status: string }
+   * @swagger_response InvoiceResponseDto (200, 400)
+   *
+   * @function_input id: string (from @Param), status: string (from @Body), query: BaseFinancialQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.invoice.updateStatus
+   * @nats_request UpdateInvoiceStatusNatsRequest { id, tenantId, hotelId, status }
+   * @nats_response NatsResponse<UpdateInvoiceStatusNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Updates invoice status (draft, pending, paid, cancelled, overdue); requires invoice.update permission
+   */
   @Put('invoices/:id/status')
   @ApiOperation({ summary: 'Update invoice status' })
   @ApiParam({ name: 'id', description: 'Invoice ID' })
@@ -314,6 +448,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to update invoice status', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /financial/invoices/:id/mark-paid
+   * @summary Mark invoice as paid
+   *
+   * @swagger_request Path param: id (UUID, required); Query params: tenantId?, hotelId?; Body: { paidAmount: number }
+   * @swagger_response InvoiceResponseDto (200, 400)
+   *
+   * @function_input id: string (from @Param), paidAmount: number (from @Body), query: BaseFinancialQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.invoice.markPaid
+   * @nats_request MarkInvoiceAsPaidNatsRequest { id, paidAmount, tenantId, hotelId }
+   * @nats_response NatsResponse<InvoiceResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Records payment and updates invoice status to paid; requires invoice.update permission
+   */
   @Post('invoices/:id/mark-paid')
   @ApiOperation({ summary: 'Mark invoice as paid' })
   @ApiParam({ name: 'id', description: 'Invoice ID' })
@@ -333,6 +486,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to mark invoice as paid', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /financial/invoices/:id/send
+   * @summary Send invoice via email
+   *
+   * @swagger_request Path param: id (UUID, required); Query params: tenantId?, hotelId?, email?
+   * @swagger_response SendInvoiceResponseDto (200, 400)
+   *
+   * @function_input id: string (from @Param), query: BaseFinancialQueryDto & { email?: string } (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.invoice.send
+   * @nats_request SendInvoiceNatsRequest { id, tenantId, hotelId, sendToEmail? }
+   * @nats_response NatsResponse<SendInvoiceNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Sends invoice PDF via email to specified address or guest email; requires invoice.update permission
+   */
   @Post('invoices/:id/send')
   @ApiOperation({ summary: 'Send invoice via email' })
   @ApiParam({ name: 'id', description: 'Invoice ID' })
@@ -358,6 +530,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to send invoice', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /financial/invoices/:id/pdf
+   * @summary Download invoice as PDF
+   *
+   * @swagger_request Path param: id (UUID, required); Query params: tenantId?, hotelId?
+   * @swagger_response application/pdf binary (200, 404)
+   *
+   * @function_input id: string (from @Param), query: BaseFinancialQueryDto (from @Query), req: any
+   * @function_output Promise<{ type, data, filename }>
+   *
+   * @nats_pattern payment.invoice.pdf
+   * @nats_request GetInvoicePdfNatsRequest { id, tenantId, hotelId }
+   * @nats_response NatsResponse<GetInvoicePdfNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Generates and returns invoice PDF file; requires invoice.read permission
+   */
   @Get('invoices/:id/pdf')
   @ApiOperation({ summary: 'Download invoice as PDF' })
   @ApiParam({ name: 'id', description: 'Invoice ID' })
@@ -400,6 +591,25 @@ export class FinancialController {
     };
   }
 
+  /**
+   * @endpoint POST /financial/invoices/manual
+   * @summary Create a manual invoice
+   *
+   * @swagger_request CreateFinancialInvoiceDto
+   * @swagger_response InvoiceResponseDto (201, 400)
+   *
+   * @function_input invoiceData: CreateFinancialInvoiceDto (from @Body), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.invoice.create
+   * @nats_request CreateInvoiceNatsRequest { tenantId, hotelId, customerId?, bookingId?, invoiceNumber, amount, currency, dueDate, items[] }
+   * @nats_response NatsResponse<CreateInvoiceNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Creates manual invoice not tied to booking; supports customerId for standalone invoices; requires invoice.create permission
+   */
   @Post('invoices/manual')
   @ApiOperation({ summary: 'Create a manual invoice' })
   @ApiResponse({ status: 201, description: 'Manual invoice created successfully', type: InvoiceResponseDto })
@@ -432,6 +642,26 @@ export class FinancialController {
   }
 
   // Additional services endpoints
+
+  /**
+   * @endpoint POST /financial/additional-services
+   * @summary Create a new additional service
+   *
+   * @swagger_request CreateServiceDto
+   * @swagger_response CreateServiceResponseDto (201, 400)
+   *
+   * @function_input serviceData: CreateServiceDto (from @Body), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern additional-services.service.create
+   * @nats_request CreateAdditionalServiceNatsRequest { tenantId, hotelId, name, description?, category, price, currency, duration?, isActive }
+   * @nats_response NatsResponse<CreateAdditionalServiceNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Creates new service (spa, restaurant, transport, laundry, tour, other); maps category enum; requires additional_service.create permission
+   */
   @Post('additional-services')
   @ApiOperation({ summary: 'Create a new additional service' })
   @ApiResponse({ status: 201, description: 'Service created successfully', type: CreateServiceResponseDto })
@@ -467,6 +697,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to create additional service', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /financial/additional-services
+   * @summary Get all additional services for a hotel
+   *
+   * @swagger_request Query params: tenantId?, hotelId?, category?, isActive?, page?, limit?
+   * @swagger_response ServiceListResponseDto (200)
+   *
+   * @function_input query: GetAdditionalServicesQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern additional-services.service.findAll
+   * @nats_request GetAdditionalServicesNatsRequest { tenantId, hotelId, category?, isActive?, page?, limit? }
+   * @nats_response NatsResponse<GetAdditionalServicesNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Lists all services with optional filtering by category and active status; supports pagination; requires additional_service.read permission
+   */
   @Get('additional-services')
   @ApiOperation({ summary: 'Get all additional services for a hotel' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
@@ -492,6 +741,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to get additional services', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /financial/additional-services/categories
+   * @summary Get all service categories
+   *
+   * @swagger_request Query params: tenantId?, hotelId?
+   * @swagger_response ServiceCategoriesResponseDto (200)
+   *
+   * @function_input query: BaseFinancialQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern additional-services.service.categories
+   * @nats_request GetAdditionalServiceCategoriesNatsRequest { tenantId }
+   * @nats_response NatsResponse<GetAdditionalServiceCategoriesNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns available service categories (SPA_WELLNESS, FOOD_BEVERAGE, TRANSPORTATION, LAUNDRY_CLEANING, ENTERTAINMENT, OTHER); requires additional_service.read permission
+   */
   @Get('additional-services/categories')
   @ApiOperation({ summary: 'Get all service categories' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
@@ -508,6 +776,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to get service categories', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /financial/additional-services/stats
+   * @summary Get additional services statistics
+   *
+   * @swagger_request Query params: tenantId?, hotelId?
+   * @swagger_response FinancialServiceStatsResponseDto (200)
+   *
+   * @function_input query: GetAdditionalServicesStatsQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern additional-services.service.stats
+   * @nats_request GetAdditionalServiceStatsNatsRequest { tenantId, hotelId }
+   * @nats_response NatsResponse<GetAdditionalServiceStatsNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns service statistics (total services, bookings count, revenue metrics); requires additional_service.read permission
+   */
   @Get('additional-services/stats')
   @ApiOperation({ summary: 'Get additional services statistics' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
@@ -525,6 +812,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to get additional services stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /financial/additional-services/dashboard
+   * @summary Get additional services dashboard data
+   *
+   * @swagger_request Query params: tenantId?, hotelId?
+   * @swagger_response ServiceDashboardResponseDto (200)
+   *
+   * @function_input query: GetAdditionalServicesDashboardQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern additional-services.service.dashboard
+   * @nats_request GetAdditionalServiceDashboardNatsRequest { tenantId, hotelId }
+   * @nats_response NatsResponse<GetAdditionalServiceDashboardNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Returns comprehensive dashboard with stats, trends, top services; requires additional_service.read permission
+   */
   @Get('additional-services/dashboard')
   @ApiOperation({ summary: 'Get additional services dashboard data' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
@@ -546,6 +852,25 @@ export class FinancialController {
     );
   }
 
+  /**
+   * @endpoint GET /financial/additional-services/:id
+   * @summary Get an additional service by ID
+   *
+   * @swagger_request Path param: id (UUID, required); Query params: tenantId?, hotelId?
+   * @swagger_response AdditionalServiceResponseDto (200, 404)
+   *
+   * @function_input id: string (from @Param), query: BaseFinancialQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern additional-services.service.findOne
+   * @nats_request GetAdditionalServiceNatsRequest { id, tenantId, hotelId }
+   * @nats_response NatsResponse<GetAdditionalServiceNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Retrieves single service with full details; requires additional_service.read permission
+   */
   @Get('additional-services/:id')
   @ApiOperation({ summary: 'Get an additional service by ID' })
   @ApiParam({ name: 'id', description: 'Service ID' })
@@ -569,6 +894,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to get additional service', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint PATCH /financial/additional-services/:id
+   * @summary Update an additional service
+   *
+   * @swagger_request Path param: id (UUID, required); Query params: tenantId?, hotelId?; Body: UpdateServiceDto
+   * @swagger_response AdditionalServiceResponseDto (200, 400)
+   *
+   * @function_input id: string (from @Param), serviceData: UpdateServiceDto (from @Body), query: BaseFinancialQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern additional-services.service.update
+   * @nats_request UpdateAdditionalServiceNatsRequest { id, tenantId, hotelId, name?, description?, category?, price?, duration?, isActive? }
+   * @nats_response NatsResponse<UpdateAdditionalServiceNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Partial update of service properties; maps category enum; requires additional_service.update permission
+   */
   @Patch('additional-services/:id')
   @ApiOperation({ summary: 'Update an additional service' })
   @ApiParam({ name: 'id', description: 'Service ID' })
@@ -612,6 +956,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to update additional service', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /financial/additional-services/:id
+   * @summary Delete an additional service
+   *
+   * @swagger_request Path param: id (UUID, required); Query params: tenantId?, hotelId?
+   * @swagger_response DeleteServiceSuccessDto (204, 400)
+   *
+   * @function_input id: string (from @Param), query: BaseFinancialQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern additional-services.service.remove
+   * @nats_request DeleteAdditionalServiceNatsRequest { id, tenantId, hotelId }
+   * @nats_response NatsResponse<DeleteAdditionalServiceNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Soft delete of service; requires additional_service.delete permission
+   */
   @Delete('additional-services/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete an additional service' })
@@ -637,6 +1000,26 @@ export class FinancialController {
   }
 
   // Service booking endpoints
+
+  /**
+   * @endpoint POST /financial/service-bookings
+   * @summary Create a new service booking
+   *
+   * @swagger_request CreateFinancialServiceBookingDto
+   * @swagger_response CreateFinancialServiceBookingResponseDto (201, 400)
+   *
+   * @function_input bookingData: CreateFinancialServiceBookingDto (from @Body), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern additional-services.booking.create
+   * @nats_request CreateAdditionalServiceBookingNatsRequest { tenantId, hotelId, serviceId, customerId?, bookingId?, quantity, unitPrice, totalPrice, requestedDate, serviceTime?, specialRequests?, status }
+   * @nats_response NatsResponse<CreateAdditionalServiceBookingNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Creates booking for additional service; status: pending, confirmed, cancelled, completed; requires additional_service.create permission
+   */
   @Post('service-bookings')
   @ApiOperation({ summary: 'Create a new service booking' })
   @ApiResponse({
@@ -669,6 +1052,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to create service booking', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /financial/service-bookings
+   * @summary Get all service bookings for a hotel
+   *
+   * @swagger_request Query params: tenantId?, hotelId?, serviceId?, status?, startDate?, endDate?, page?, limit?
+   * @swagger_response FinancialServiceBookingListResponseDto (200)
+   *
+   * @function_input query: GetServiceBookingsQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern additional-services.booking.findAll
+   * @nats_request GetAdditionalServiceBookingsNatsRequest { tenantId, hotelId, serviceId?, status?, serviceDateFrom?, serviceDateTo?, page?, limit? }
+   * @nats_response NatsResponse<GetAdditionalServiceBookingsNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Lists all service bookings with filtering by service, status, date range; supports pagination; requires additional_service.read permission
+   */
   @Get('service-bookings')
   @ApiOperation({ summary: 'Get all service bookings for a hotel' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
@@ -698,6 +1100,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to get service bookings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /financial/service-bookings/:id
+   * @summary Get a service booking by ID
+   *
+   * @swagger_request Path param: id (UUID, required); Query params: tenantId?, hotelId?
+   * @swagger_response ServiceBookingResponseDto (200, 404)
+   *
+   * @function_input id: string (from @Param), query: BaseFinancialQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern additional-services.booking.findOne
+   * @nats_request GetAdditionalServiceBookingNatsRequest { id, tenantId, hotelId }
+   * @nats_response NatsResponse<GetAdditionalServiceBookingNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Retrieves single service booking with full details; requires additional_service.read permission
+   */
   @Get('service-bookings/:id')
   @ApiOperation({ summary: 'Get a service booking by ID' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
@@ -721,6 +1142,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to get service booking', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint PATCH /financial/service-bookings/:id
+   * @summary Update a service booking
+   *
+   * @swagger_request Path param: id (UUID, required); Query params: tenantId?, hotelId?; Body: UpdateServiceBookingDto
+   * @swagger_response ServiceBookingResponseDto (200, 400)
+   *
+   * @function_input id: string (from @Param), bookingData: UpdateServiceBookingDto (from @Body), query: BaseFinancialQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern additional-services.booking.update
+   * @nats_request UpdateAdditionalServiceBookingNatsRequest { id, tenantId, hotelId, quantity?, unitPrice?, totalPrice?, requestedDate?, serviceTime?, specialRequests?, status? }
+   * @nats_response NatsResponse<UpdateAdditionalServiceBookingNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Partial update of booking properties (quantity, price, date, time, status); requires additional_service.update permission
+   */
   @Patch('service-bookings/:id')
   @ApiOperation({ summary: 'Update a service booking' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
@@ -754,6 +1194,25 @@ export class FinancialController {
     return handleNatsResponse(response, 'Failed to update service booking', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /financial/service-bookings/:id
+   * @summary Delete a service booking
+   *
+   * @swagger_request Path param: id (UUID, required); Query params: tenantId?, hotelId?
+   * @swagger_response DeleteServiceBookingSuccessDto (204, 400)
+   *
+   * @function_input id: string (from @Param), query: BaseFinancialQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern additional-services.booking.remove
+   * @nats_request DeleteAdditionalServiceBookingNatsRequest { id, tenantId, hotelId }
+   * @nats_response NatsResponse<DeleteAdditionalServiceBookingNatsResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Soft delete of service booking; requires additional_service.delete permission
+   */
   @Delete('service-bookings/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Delete a service booking' })

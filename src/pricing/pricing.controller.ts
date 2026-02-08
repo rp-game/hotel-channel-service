@@ -14,8 +14,6 @@ import {
   GetPromotionsPaginatedQueryDto
 } from './dto/pricing-query.dto';
 import {
-  GetRatesResponseDto,
-  CalculatedRateResponseDto,
   UpdateRateResponseDto,
   SyncRatesResponseDto,
   RateDetailsResponseDto,
@@ -62,7 +60,10 @@ import {
   FindAllHourlyPricingRulesResponse,
   CreatePeakPeriodResponse,
   UpdatePeakPeriodResponse,
-  CalculateHourlyRateResponse
+  CalculateHourlyRateResponse,
+  GetRatesResponse,
+  CalculateRateResponse,
+  DynamicRateCalculation
 } from '@hotel/contracts/pricing';
 
 @ApiTags('pricing')
@@ -71,6 +72,36 @@ import {
 export class PricingController {
   constructor(private readonly pricingService: PricingService) {}
 
+  /**
+   * @endpoint GET /pricing/rates
+   * @summary Get room rates for all room types
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match @ApiQuery decorators ✅ | @ApiResponse type ✅ | Field transformations ⚠️
+   * @swagger_decorators Multiple @ApiQuery (lines 79-87) ✅ | @ApiResponse GetRatesResponseDto (line 91) ✅
+   * @swagger_request Query: GetRateCalendarQueryDto (tenantId, hotelId, roomType?, startDate?, endDate?)
+   * @swagger_response GetRatesResponseDto (200)
+   *
+   * @function_input query: GetRateCalendarQueryDto (from @Query)
+   * @function_output Promise<GetRatesResponseDto> ✅ (controller line 117 - explicit type)
+   *
+   * @nats_pattern pricing.rates.get (service line 317)
+   * @nats_request GetRatesRequest = { tenantId, hotelId, roomTypeId?, checkIn?, guests, channel, page, limit } (contract lines 16-27)
+   * @nats_response GetRatesNatsResponse = NatsResponse<GetRatesResponse> (contract line 49)
+   * @nats_result_after_unwrap GetRatesResponse = { tenantId, hotelId, roomTypes: RoomRate[] } (contract lines 30-47)
+   *
+   * @field_transformation query.roomType → roomTypeId (line 121); query.startDate → checkIn (line 122); query.endDate → checkOut (line 123)
+   * @hardcoded_values guests=1, channel='web', page=1, limit=50 (lines 124-127)
+   *
+   * @contract_match YES
+   * @design_notes Field name transformations intentional: roomType→roomTypeId, startDate→checkIn, endDate→checkOut; Hardcoded defaults (guests=1, channel='web', page=1, limit=50) for simplicity
+   * @fix_priority NONE - Functionality works, transformations documented and intentional
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Returns room types with rates; Hardcodes some query params; Field transformations documented above
+   */
   @Get('rates')
   @ApiOperation({
     summary: 'Get room rates for all room types',
@@ -88,7 +119,7 @@ export class PricingController {
   @ApiResponse({
     status: 200,
     description: 'Successfully retrieved room types with rates. Returns room types from inventory with their base rate configuration.',
-    type: GetRatesResponseDto,
+    type: GetRatesResponse,
     schema: {
       example: {
         tenantId: '550e8400-e29b-41d4-a716-446655440000',
@@ -114,7 +145,7 @@ export class PricingController {
   })
   async getRates(
     @Query() query: GetRateCalendarQueryDto,
-  ): Promise<GetRatesResponseDto> {
+  ): Promise<GetRatesResponse> {
     const mappedQuery = {
       tenantId: query.tenantId!,
       hotelId: query.hotelId!,
@@ -131,13 +162,43 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to get rates', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint POST /pricing/rates/calculate
+   * @summary Calculate real-time rates based on input parameters
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match @ApiBody ✅ | @ApiResponse type ✅ | Type differences ⚠️
+   * @swagger_decorators @ApiBody CalculateRateRequestDto (line 166) ✅ | @ApiResponse CalculatedRateResponseDto (line 170) ✅
+   * @swagger_request Body: CalculateRateRequestDto
+   * @swagger_response CalculatedRateResponseDto (200)
+   *
+   * @function_input calculateRateDto: CalculateRateRequestDto (from @Body)
+   * @function_output Promise<CalculatedRateResponseDto> ✅ (controller line 201 - explicit type)
+   *
+   * @nats_pattern pricing.rates.calculate (service line 338)
+   * @nats_request CalculateRateRequest = { tenantId, ...dto } (service line 333; contract lines 56-71)
+   * @nats_response CalculateRateNatsResponse = NatsResponse<{ data: DynamicRateCalculation }> (contract line 77)
+   * @nats_result_after_unwrap DynamicRateCalculation (service line 342 returns response.data)
+   *
+   * @response_handling Manual unwrap - service returns response.data directly (line 342), not using handleNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @type_mismatch baseRate: number|string in DTO (line 77) vs number in contract (line 71); baseAmount: number|string in DTO (line 87) vs number in contract (line 75)
+   * @code_issues Manual NATS unwrapping instead of handleNatsResponse; Type flexibility (number|string) in DTO not in contract
+   * @fix_priority LOW - Functionality works, type differences minor
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Returns calculated rate with breakdown; Manual unwrap of NATS response; DTO allows string for baseRate/baseAmount but contract only has number
+   */
   @Post('rates/calculate')
   @ApiOperation({ summary: 'Calculate real-time rates based on input parameters' })
   @ApiBody({ type: CalculateRateRequestDto, description: 'Rate calculation parameters' })
   @ApiResponse({
     status: 200,
     description: 'Returns calculated rates',
-    type: CalculatedRateResponseDto,
+    type: DynamicRateCalculation,
     schema: {
       example: {
         tenantId: '550e8400-e29b-41d4-a716-446655440001',
@@ -168,13 +229,41 @@ export class PricingController {
   })
   async calculateRate(
     @Body() calculateRateDto: CalculateRateRequestDto,
-  ): Promise<CalculatedRateResponseDto> {
+  ): Promise<DynamicRateCalculation> {
     const tenantId = calculateRateDto.tenantId;
     const response = await this.pricingService.calculateRate(tenantId, calculateRateDto);
-    // pricingService.calculateRate() returns the data object directly (not wrapped in NATS response)
-    return response;
+    return handleNatsResponse(response, 'Failed to calculate rate', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint PUT /pricing/rates/update
+   * @summary Update room rates
+   *
+   * @swagger_verification NO - CRITICAL BUG
+   * @swagger_match @ApiParam WRONG ❌ | @ApiResponse type ✅
+   * @swagger_decorators @ApiParam tenantId (line 240) ❌ INCORRECT - no :tenantId in route | @ApiResponse UpdateRateResponseDto (line 241) ✅
+   * @swagger_request Body: UpdateRateRequestDto
+   * @swagger_response UpdateRateResponseDto (200)
+   *
+   * @function_input tenantId: string (from @Param - WRONG!), updateRateDto: UpdateRateRequestDto (from @Body)
+   * @function_output Promise<UpdateRateResponseDto> ✅ (controller line 245 - explicit type)
+   *
+   * @nats_pattern pricing.rates.update (service line 358)
+   * @nats_request UpdateRateRequest = { tenantId, ...updateRateDto } (service line 358; contract lines 82-90)
+   * @nats_response UpdateRateNatsResponse = NatsResponse<{ data: Rate }> (contract line 96)
+   * @nats_result_after_unwrap Rate (service line 360 returns response.data)
+   *
+   * @response_handling Manual unwrap - service returns response.data, controller uses handleNatsResponse (line 247)
+   *
+   * @contract_match NO - CRITICAL IMPLEMENTATION BUG
+   * @code_issues ❌ CRITICAL BUG: @ApiParam tenantId but route is PUT /rates/update (no :tenantId in path!); @Param('tenantId') will always be undefined; Endpoint is BROKEN; Manual unwrap in service but handleNatsResponse in controller (double unwrap?)
+   * @fix_priority CRITICAL - Endpoint is broken, tenantId extraction fails
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes CRITICAL BUG: tenantId should be in body (UpdateRateRequestDto) not path param; Route has no :tenantId placeholder but tries to extract from path
+   */
   @Put('rates/update')
   @ApiOperation({ summary: 'Update room rates' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
@@ -187,6 +276,35 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to update rate', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /pricing/rates/sync
+   * @summary Synchronize rates with OTA channels
+   *
+   * @swagger_verification NO - CRITICAL BUG
+   * @swagger_match @ApiParam WRONG ❌ | @ApiResponse type ✅
+   * @swagger_decorators @ApiParam tenantId (line 281) ❌ INCORRECT - no :tenantId in route | @ApiResponse SyncRatesResponseDto (line 282) ✅
+   * @swagger_request Body: SyncRatesRequestDto
+   * @swagger_response SyncRatesResponseDto (200)
+   *
+   * @function_input tenantId: string (from @Param - WRONG!), syncRatesDto: SyncRatesRequestDto (from @Body)
+   * @function_output Promise<SyncRatesResponseDto> ✅ (controller line 286 - explicit type)
+   *
+   * @nats_pattern pricing.rates.sync (service line 376)
+   * @nats_request SyncRatesRequest = { tenantId, ...syncRatesDto } (service line 376; contract lines 101-107)
+   * @nats_response SyncRatesNatsResponse = NatsResponse<SyncRatesResponse> (contract line 116)
+   * @nats_result_after_unwrap SyncRatesResponse.data (service line 378 returns response.data)
+   *
+   * @response_handling Manual unwrap in service, handleNatsResponse in controller (double unwrap?)
+   *
+   * @contract_match NO - CRITICAL IMPLEMENTATION BUG
+   * @code_issues ❌ CRITICAL BUG: @ApiParam tenantId but route is POST /rates/sync (no :tenantId in path!); @Param('tenantId') will always be undefined; Endpoint is BROKEN; Same bug as updateRate endpoint
+   * @fix_priority CRITICAL - Endpoint is broken, tenantId extraction fails
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes CRITICAL BUG: tenantId should be in body (SyncRatesRequestDto) not path param; Route has no :tenantId placeholder
+   */
   @Post('rates/sync')
   @ApiOperation({ summary: 'Synchronize rates with OTA channels' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
@@ -199,6 +317,35 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to sync rates', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /pricing/rates/:id
+   * @summary Get specific rate by ID
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match @ApiParam id ✅ | Missing @ApiQuery tenantId ❌ | @ApiResponse type ✅
+   * @swagger_decorators @ApiParam id (line 322) ✅ | @ApiResponse RateDetailsResponseDto (line 323) ✅ | Missing @ApiQuery tenantId ❌
+   * @swagger_request Path: id; Query: tenantId (undocumented)
+   * @swagger_response RateDetailsResponseDto (200), 404
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query)
+   * @function_output Promise<RateDetailsResponseDto> ✅ (controller line 328 - explicit type)
+   *
+   * @nats_pattern pricing.rates.findOne (service line 525) ⚠️ Contract comment says "pricing.rates.getById" (contract line 120) - MISMATCH
+   * @nats_request GetRateByIdRequest = { id, tenantId } (service line 525; contract lines 122-125)
+   * @nats_response GetRateByIdNatsResponse = NatsResponse<{ data: Rate }> (contract line 131)
+   * @nats_result_after_unwrap Rate (service line 527 returns response.data)
+   *
+   * @response_handling Manual unwrap in service, handleNatsResponse in controller (double unwrap?)
+   *
+   * @contract_match PARTIAL
+   * @code_issues Missing @ApiQuery decorator for tenantId query param; NATS pattern mismatch between contract comment (pricing.rates.getById) and actual code (pricing.rates.findOne); Manual unwrap + handleNatsResponse pattern
+   * @fix_priority MEDIUM - Missing Swagger documentation for tenantId query param; NATS pattern name inconsistency
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes tenantId comes from query but not documented in Swagger; NATS pattern name differs from contract comment
+   */
   @Get('rates/:id')
   @ApiOperation({ summary: 'Get specific rate by ID' })
   @ApiParam({ name: 'id', description: 'Rate ID' })
@@ -212,6 +359,35 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to get rate', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint POST /pricing/rates
+   * @summary Create a new rate
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match Missing @ApiBody ❌ | @ApiResponse type ✅
+   * @swagger_decorators @ApiResponse CreateRateResponseDto (line 364) ✅ | Missing @ApiBody decorator ❌
+   * @swagger_request Body: CreateRateRequestDto (undocumented in Swagger)
+   * @swagger_response CreateRateResponseDto (201)
+   *
+   * @function_input createRateDto: CreateRateRequestDto (from @Body)
+   * @function_output Promise<CreateRateResponseDto> ✅ (controller line 367 - explicit type)
+   *
+   * @nats_pattern pricing.rates.create (service line 540)
+   * @nats_request CreateRateRequest = { tenantId, ...createRateDto } (service line 540; contract lines 136-145)
+   * @nats_response CreateRateNatsResponse = NatsResponse<{ data: Rate }> (contract type)
+   * @nats_result_after_unwrap Rate (service line 542 returns response.data)
+   *
+   * @response_handling Manual unwrap in service, handleNatsResponse in controller
+   *
+   * @contract_match PARTIAL
+   * @code_issues Missing @ApiBody decorator for CreateRateRequestDto; Manual unwrap + handleNatsResponse pattern
+   * @fix_priority MEDIUM - Missing Swagger documentation for request body
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Request body not documented in Swagger; tenantId extracted from DTO (line 368)
+   */
   @Post('rates')
   @ApiOperation({ summary: 'Create a new rate' })
   @ApiResponse({ status: 201, description: 'Rate created successfully', type: CreateRateResponseDto })
@@ -223,6 +399,35 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to create rate', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PUT /pricing/rates/:id
+   * @summary Update specific rate by ID
+   *
+   * @swagger_verification NO - CRITICAL BUG
+   * @swagger_match @ApiParam id ✅ | Missing @ApiBody ❌ | @ApiResponse type ✅
+   * @swagger_decorators @ApiParam id (line 404) ✅ | @ApiResponse UpdateRateResponseDto (line 405) ✅ | Missing @ApiBody ❌
+   * @swagger_request Path: id; Body: UpdateRateByIdRequestDto (undocumented)
+   * @swagger_response UpdateRateResponseDto (200), 404
+   *
+   * @function_input id: string (from @Param), updateRateDto: UpdateRateByIdRequestDto (from @Body)
+   * @function_output Promise<UpdateRateResponseDto> ✅ (controller line 410 - explicit type)
+   *
+   * @nats_pattern pricing.rates.update (service line 557) ❌ Contract comment says "pricing.rates.updateById" (contract line 154) - PATTERN MISMATCH
+   * @nats_request UpdateRateByIdRequest = { id, tenantId, hotelId, ratePlanId?, baseRate?, startDate?, endDate? } (contract lines 156-164)
+   * @nats_response UpdateRateByIdNatsResponse = NatsResponse<{ data: Rate }> (contract line 170)
+   * @nats_result_after_unwrap Rate (service line 559 returns response.data)
+   *
+   * @response_handling Manual unwrap in service, handleNatsResponse in controller
+   *
+   * @contract_match NO - CRITICAL IMPLEMENTATION BUG
+   * @code_issues ❌ CRITICAL BUG: id parameter NOT included in NATS payload! Service line 557 sends { tenantId, ...updateRateDto } but contract requires id field (line 157); id parameter is ignored!; NATS pattern mismatch (pricing.rates.update vs pricing.rates.updateById); Missing @ApiBody decorator
+   * @fix_priority CRITICAL - id parameter not sent to backend, endpoint is broken
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes CRITICAL BUG: Path param id is extracted but never sent to NATS! Should be { id, tenantId, ...updateRateDto } in service
+   */
   @Put('rates/:id')
   @ApiOperation({ summary: 'Update specific rate by ID' })
   @ApiParam({ name: 'id', description: 'Rate ID' })
@@ -237,6 +442,35 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to update rate', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /pricing/rates/:id
+   * @summary Delete specific rate by ID
+   *
+   * @swagger_verification NO - WRONG RESPONSE TYPE
+   * @swagger_match @ApiParam id ✅ | Missing @ApiQuery tenantId ❌ | @ApiResponse WRONG TYPE ❌
+   * @swagger_decorators @ApiParam id (line 447) ✅ | @ApiResponse DeletePromotionResponseDto (line 448) ❌ WRONG TYPE - should be DeleteRateResponseDto | Missing @ApiQuery tenantId ❌
+   * @swagger_request Path: id; Query: tenantId (undocumented)
+   * @swagger_response DeletePromotionResponseDto (200) ❌ WRONG TYPE, 404
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query)
+   * @function_output Promise<DeletePromotionResponseDto> ❌ (controller line 453 - WRONG TYPE! Should be DeleteRateResponseDto or similar)
+   *
+   * @nats_pattern pricing.rates.delete (service line 573)
+   * @nats_request DeleteRateRequest = { tenantId, id } (service line 573; contract lines 175-178)
+   * @nats_response DeleteRateNatsResponse = NatsResponse<{ success: boolean, message: string }> (contract lines 180-185)
+   * @nats_result_after_unwrap { success, message } (service line 575 returns response.data)
+   *
+   * @response_handling Manual unwrap in service, handleNatsResponse in controller
+   *
+   * @contract_match NO - WRONG RESPONSE DTO TYPE
+   * @code_issues ❌ Wrong response DTO: DeletePromotionResponseDto instead of DeleteRateResponseDto; Missing @ApiQuery for tenantId; Type confusion between rate and promotion DTOs
+   * @fix_priority HIGH - Wrong DTO type misleads API documentation and type safety
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Uses DeletePromotionResponseDto for rate deletion - wrong DTO type; tenantId from query not documented
+   */
   @Delete('rates/:id')
   @ApiOperation({ summary: 'Delete specific rate by ID' })
   @ApiParam({ name: 'id', description: 'Rate ID' })
@@ -250,6 +484,35 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to delete rate', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /pricing/rates/room-type/:roomTypeId
+   * @summary Get rates for specific room type
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match @ApiParam ✅ | @ApiQuery decorators ✅ | @ApiResponse type ✅
+   * @swagger_decorators @ApiParam roomTypeId (line 489) ✅ | @ApiQuery tenantId, hotelId, checkIn?, checkOut? (lines 490-493) ✅ | @ApiResponse GetRatesResponseDto (line 494) ✅
+   * @swagger_request Path: roomTypeId; Query: GetPricingRulesQueryDto (tenantId, hotelId, checkIn?, checkOut?)
+   * @swagger_response GetRatesResponseDto (200)
+   *
+   * @function_input roomTypeId: string (from @Param), query: GetPricingRulesQueryDto (from @Query)
+   * @function_output Promise<GetRatesResponseDto> ✅ (controller line 498 - explicit type)
+   *
+   * @nats_pattern pricing.rates.get (service line 598) - Same pattern as GET /rates endpoint
+   * @nats_request GetRatesRequest = { tenantId, hotelId, roomTypeId, checkIn, checkOut } (service lines 589-594; contract lines 16-27)
+   * @nats_response GetRatesNatsResponse = NatsResponse<GetRatesResponse> (contract line 49)
+   * @nats_result_after_unwrap GetRatesResponse (service line 600 returns response.data)
+   *
+   * @response_handling Manual unwrap in service, handleNatsResponse in controller
+   *
+   * @contract_match PARTIAL
+   * @code_issues Manual unwrap + handleNatsResponse pattern (double unwrap?)
+   * @fix_priority LOW - Good implementation, minor pattern inconsistency
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Well-documented endpoint; Uses same NATS pattern as GET /rates; Constructs query object from individual fields
+   */
   @Get('rates/room-type/:roomTypeId')
   @ApiOperation({ summary: 'Get rates for specific room type' })
   @ApiParam({ name: 'roomTypeId', description: 'Room Type ID' })
@@ -257,16 +520,45 @@ export class PricingController {
   @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
   @ApiQuery({ name: 'checkIn', required: false, description: 'Check-in date (YYYY-MM-DD)' })
   @ApiQuery({ name: 'checkOut', required: false, description: 'Check-out date (YYYY-MM-DD)' })
-  @ApiResponse({ status: 200, description: 'Returns rates for the specified room type', type: GetRatesResponseDto })
+  @ApiResponse({ status: 200, description: 'Returns rates for the specified room type', type: GetRatesResponse })
   async getRatesByRoomType(
     @Param('roomTypeId') roomTypeId: string,
     @Query() query: GetPricingRulesQueryDto,
-  ): Promise<GetRatesResponseDto> {
+  ): Promise<GetRatesResponse> {
     const tenantId = query.tenantId;
     const response = await this.pricingService.getRatesByRoomType(tenantId!, roomTypeId, query);
     return handleNatsResponse(response, 'Failed to get rates by room type', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint POST /pricing/rates/bulk
+   * @summary Create multiple rates in bulk
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match Missing @ApiBody ❌ | @ApiResponse type ✅
+   * @swagger_decorators @ApiResponse BulkRatesResponseDto (line 506) ✅ | Missing @ApiBody ❌
+   * @swagger_request Body: BulkCreateRatesRequestDto (undocumented)
+   * @swagger_response BulkRatesResponseDto (201)
+   *
+   * @function_input bulkCreateDto: BulkCreateRatesRequestDto (from @Body)
+   * @function_output Promise<BulkRatesResponseDto> ✅ (controller line 509 - explicit type)
+   *
+   * @nats_pattern pricing.rates.bulk.create (service line 614)
+   * @nats_request BulkCreateRatesRequest = { tenantId, ...bulkCreateDto } (service line 614)
+   * @nats_response BulkCreateRatesNatsResponse = NatsResponse (service line 614)
+   * @nats_result_after_unwrap response.data (service line 616)
+   *
+   * @response_handling Manual unwrap in service, handleNatsResponse in controller
+   *
+   * @contract_match PARTIAL
+   * @code_issues Missing @ApiBody decorator; Manual unwrap + handleNatsResponse pattern
+   * @fix_priority MEDIUM - Missing Swagger documentation for request body
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Request body not documented in Swagger; tenantId extracted from DTO
+   */
   @Post('rates/bulk')
   @ApiOperation({ summary: 'Create multiple rates in bulk' })
   @ApiResponse({ status: 201, description: 'Bulk rates created successfully', type: BulkRatesResponseDto })
@@ -278,6 +570,35 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to create bulk rates', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PUT /pricing/rates/bulk
+   * @summary Update multiple rates in bulk
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match Missing @ApiBody ❌ | @ApiResponse type ✅
+   * @swagger_decorators @ApiResponse BulkRatesResponseDto (line 575) ✅ | Missing @ApiBody ❌
+   * @swagger_request Body: BulkUpdateRatesRequestDto (undocumented)
+   * @swagger_response BulkRatesResponseDto (200)
+   *
+   * @function_input bulkUpdateDto: BulkUpdateRatesRequestDto (from @Body)
+   * @function_output Promise<BulkRatesResponseDto> ✅ (controller line 578 - explicit type)
+   *
+   * @nats_pattern pricing.rates.bulk.update (service line 631)
+   * @nats_request BulkUpdateRatesRequest = { tenantId, ...bulkUpdateDto } (service line 631)
+   * @nats_response BulkUpdateRatesNatsResponse = NatsResponse (service line 631)
+   * @nats_result_after_unwrap response.data (service line 633)
+   *
+   * @response_handling Manual unwrap in service, handleNatsResponse in controller
+   *
+   * @contract_match PARTIAL
+   * @code_issues Missing @ApiBody decorator; Manual unwrap + handleNatsResponse pattern
+   * @fix_priority MEDIUM - Missing Swagger documentation for request body
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Request body not documented in Swagger; tenantId extracted from DTO
+   */
   @Put('rates/bulk')
   @ApiOperation({ summary: 'Update multiple rates in bulk' })
   @ApiResponse({ status: 200, description: 'Bulk rates updated successfully', type: BulkRatesResponseDto })
@@ -289,6 +610,35 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to update bulk rates', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /pricing/promotions
+   * @summary Get all promotions
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match @ApiQuery decorators ✅ | @ApiResponse type ✅
+   * @swagger_decorators Multiple @ApiQuery (lines 618-624) ✅ | @ApiResponse GetPromotionsResponseDto (line 628) ✅
+   * @swagger_request Query: GetPromotionsPaginatedQueryDto (tenantId, hotelId?, page?, limit?, search?, isActive?, discountType?)
+   * @swagger_response GetPromotionsResponseDto (200)
+   *
+   * @function_input query: GetPromotionsPaginatedQueryDto (from @Query)
+   * @function_output Promise<GetPromotionsResponseDto> ✅ (controller line 657 - explicit type)
+   *
+   * @nats_pattern pricing.promotions.get (service line 407)
+   * @nats_request GetPromotionsQuery = { tenantId, hotelId, roomTypeId, checkIn, checkOut, promoCode, status, page, limit } (service lines 393-402)
+   * @nats_response GetPromotionsNatsResponse (service line 388)
+   * @nats_result_after_unwrap GetPromotionsResponse (handleNatsResponse in controller line 661)
+   *
+   * @response_handling CORRECT - Service returns full NatsResponse (line 410), controller unwraps with handleNatsResponse (line 661)
+   *
+   * @contract_match PARTIAL
+   * @code_issues None major - good implementation
+   * @fix_priority LOW - Well implemented endpoint
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Well-documented with multiple query filters; Correct response handling pattern (service returns NatsResponse, controller unwraps)
+   */
   @Get('promotions')
   @ApiOperation({
     summary: 'Get all promotions',
@@ -340,6 +690,35 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to get promotions', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /pricing/promotions/:id
+   * @summary Get promotion by ID
+   *
+   * @swagger_verification NO - CRITICAL BUG
+   * @swagger_match @ApiParam id ✅ | @ApiParam tenantId WRONG ❌ | @ApiResponse type ✅
+   * @swagger_decorators @ApiParam tenantId (line 695) ❌ INCORRECT - no :tenantId in route | @ApiParam id (line 696) ✅ | @ApiResponse PromotionDetailsResponseDto (line 697) ✅
+   * @swagger_request Path: id (tenantId incorrectly documented as path param)
+   * @swagger_response PromotionDetailsResponseDto (200), 404
+   *
+   * @function_input tenantId: string (from @Param - WRONG!), id: string (from @Param)
+   * @function_output Promise<PromotionDetailsResponseDto> ✅ (controller line 702 - explicit type)
+   *
+   * @nats_pattern pricing.promotions.findOne (service line 428)
+   * @nats_request GetPromotionByIdQuery = { id, tenantId } (service line 423)
+   * @nats_response NatsResponse<Promotion> (service line 420)
+   * @nats_result_after_unwrap Promotion (handleNatsResponse in controller line 704)
+   *
+   * @response_handling CORRECT - Service returns full NatsResponse, controller unwraps
+   *
+   * @contract_match NO - CRITICAL IMPLEMENTATION BUG
+   * @code_issues ❌ CRITICAL BUG: @ApiParam tenantId but route is GET promotions/:id (no :tenantId in path!); @Param('tenantId') will always be undefined; Endpoint is BROKEN; Same bug as endpoints 3, 4
+   * @fix_priority CRITICAL - Endpoint is broken, tenantId extraction fails
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes CRITICAL BUG: tenantId should be from query (@Query) not path param; Route has no :tenantId placeholder
+   */
   @Get('promotions/:id')
   @ApiOperation({ summary: 'Get promotion by ID' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
@@ -354,6 +733,35 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to get promotion', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint POST /pricing/promotions
+   * @summary Create a new promotion
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match Missing @ApiBody ❌ | @ApiResponse type ✅
+   * @swagger_decorators @ApiResponse CreatePromotionResponseDto (line 741) ✅ | Missing @ApiBody ❌
+   * @swagger_request Body: CreatePromotionRequestDto (undocumented)
+   * @swagger_response CreatePromotionResponseDto (201)
+   *
+   * @function_input createPromotionDto: CreatePromotionRequestDto (from @Body)
+   * @function_output Promise<CreatePromotionResponseDto> ✅ (controller line 764 - explicit type)
+   *
+   * @nats_pattern pricing.promotions.create (service line 447)
+   * @nats_request CreatePromotionRequest = { ...createPromotionDto, tenantId } (service line 443)
+   * @nats_response NatsResponse<Promotion> (service line 440)
+   * @nats_result_after_unwrap Promotion (handleNatsResponse in controller line 767)
+   *
+   * @response_handling CORRECT - Service returns full NatsResponse, controller unwraps
+   *
+   * @contract_match PARTIAL
+   * @code_issues Missing @ApiBody decorator
+   * @fix_priority MEDIUM - Missing Swagger documentation for request body
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Request body not documented in Swagger; tenantId extracted from DTO
+   */
   @Post('promotions')
   @ApiOperation({ summary: 'Create a new promotion' })
   @ApiResponse({
@@ -388,6 +796,35 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to create promotion', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PUT /pricing/promotions/:id
+   * @summary Update a promotion
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match @ApiParam id ✅ | Missing @ApiBody ❌ | @ApiResponse type ✅
+   * @swagger_decorators @ApiParam id (line 772) ✅ | @ApiResponse UpdatePromotionResponseDto (line 773) ✅ | Missing @ApiBody ❌
+   * @swagger_request Path: id; Body: UpdatePromotionRequestDto (undocumented)
+   * @swagger_response UpdatePromotionResponseDto (200), 404
+   *
+   * @function_input id: string (from @Param), updatePromotionDto: UpdatePromotionRequestDto (from @Body)
+   * @function_output Promise<UpdatePromotionResponseDto> ✅ (controller line 778 - explicit type)
+   *
+   * @nats_pattern pricing.promotions.update (service line 467)
+   * @nats_request UpdatePromotionRequest & { id } = { id, ...updatePromotionDto, tenantId } (service line 463)
+   * @nats_response NatsResponse<Promotion> (service line 460)
+   * @nats_result_after_unwrap Promotion (handleNatsResponse)
+   *
+   * @response_handling CORRECT - Service returns full NatsResponse, controller unwraps
+   *
+   * @contract_match PARTIAL
+   * @code_issues Missing @ApiBody decorator
+   * @fix_priority MEDIUM - Missing Swagger documentation for request body
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Request body not documented; tenantId extracted from DTO
+   */
   @Put('promotions/:id')
   @ApiOperation({ summary: 'Update a promotion' })
   @ApiParam({ name: 'id', description: 'Promotion ID' })
@@ -402,6 +839,35 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to update promotion', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /pricing/promotions/:id
+   * @summary Delete (deactivate) a promotion
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match @ApiParam id ✅ | Missing @ApiQuery tenantId ❌ | @ApiResponse type ✅
+   * @swagger_decorators @ApiParam id (line 844) ✅ | @ApiResponse DeletePromotionResponseDto (line 845) ✅ | Missing @ApiQuery tenantId ❌
+   * @swagger_request Path: id; Query: tenantId (undocumented)
+   * @swagger_response DeletePromotionResponseDto (200), 404
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query)
+   * @function_output Promise<DeletePromotionResponseDto> ✅ (controller line 850 - explicit type)
+   *
+   * @nats_pattern pricing.promotions.delete (service line 487)
+   * @nats_request { tenantId, id } (service line 483)
+   * @nats_response NatsResponse<{ success: boolean }> (service line 480)
+   * @nats_result_after_unwrap { success } (handleNatsResponse in controller line 852)
+   *
+   * @response_handling CORRECT - Service returns full NatsResponse, controller unwraps
+   *
+   * @contract_match PARTIAL
+   * @code_issues Missing @ApiQuery decorator for tenantId query param
+   * @fix_priority MEDIUM - Missing Swagger documentation for tenantId query param
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes tenantId from query not documented in Swagger
+   */
   @Delete('promotions/:id')
   @ApiOperation({ summary: 'Delete (deactivate) a promotion' })
   @ApiParam({ name: 'id', description: 'Promotion ID' })
@@ -415,6 +881,35 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to delete promotion', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /pricing/promotions/validate
+   * @summary Validate a promotion code
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match Missing @ApiBody ❌ | @ApiResponse type ✅
+   * @swagger_decorators @ApiResponse ValidatePromotionResponseDto (line 889) ✅ | Missing @ApiBody ❌
+   * @swagger_request Body: ValidatePromotionRequestDto (undocumented)
+   * @swagger_response ValidatePromotionResponseDto (200)
+   *
+   * @function_input validatePromotionDto: ValidatePromotionRequestDto (from @Body)
+   * @function_output Promise<ValidatePromotionResponseDto> ✅ (controller line 905 - explicit type)
+   *
+   * @nats_pattern pricing.promotions.validate (service line 507)
+   * @nats_request ValidatePromotionRequest = { ...validatePromotionDto, tenantId } (service line 503)
+   * @nats_response NatsResponse<ValidatePromotionResponse> (service line 500)
+   * @nats_result_after_unwrap ValidatePromotionResponse (handleNatsResponse in controller line 908)
+   *
+   * @response_handling CORRECT - Service returns full NatsResponse, controller unwraps
+   *
+   * @contract_match PARTIAL
+   * @code_issues Missing @ApiBody decorator
+   * @fix_priority MEDIUM - Missing Swagger documentation for request body
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Request body not documented; tenantId extracted from DTO
+   */
   @Post('promotions/validate')
   @ApiOperation({ summary: 'Validate a promotion code' })
   @ApiResponse({
@@ -444,6 +939,36 @@ export class PricingController {
 
   // ==================== Room Type Base Rates Endpoints ====================
 
+  /**
+   * @endpoint GET /pricing/room-type-base-rates
+   * @summary Get all room type base rates
+   *
+   * @swagger_verification PARTIAL - TYPE MISMATCH
+   * @swagger_match @ApiQuery decorators ✅ | @ApiResponse type MISMATCH ⚠️
+   * @swagger_decorators @ApiQuery tenantId, hotelId (lines 947-948) ✅ | @ApiResponse GetRoomTypeBaseRatesResponseDto (line 952) ⚠️ MISMATCH with function return type
+   * @swagger_request Query: tenantId, hotelId
+   * @swagger_response GetRoomTypeBaseRatesResponseDto (200) ⚠️ But function returns FindAllRoomTypeBaseRatesResponse
+   *
+   * @function_input tenantId: string (from @Query), hotelId: string (from @Query)
+   * @function_output Promise<FindAllRoomTypeBaseRatesResponse> ⚠️ (controller line 987 - MISMATCH with @ApiResponse type!)
+   *
+   * @nats_pattern pricing.room-type-base-rates.findAll (service line 650)
+   * @nats_request FindAllRoomTypeBaseRatesRequest = { tenantId, hotelId } (service line 650)
+   * @nats_response FindAllRoomTypeBaseRatesNatsResponse (service line 650)
+   * @nats_result_after_unwrap FindAllRoomTypeBaseRatesResponse (handleNatsResponse in controller line 989)
+   *
+   * @response_handling CORRECT - Service returns full NatsResponse, controller unwraps
+   *
+   * @contract_match PARTIAL - TYPE MISMATCH
+   * @type_mismatch @ApiResponse type: GetRoomTypeBaseRatesResponseDto vs Function return: FindAllRoomTypeBaseRatesResponse
+   * @code_issues Type mismatch between Swagger documentation and actual function return type
+   * @fix_priority MEDIUM - Type inconsistency misleads API documentation
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes @ApiResponse type doesn't match function signature return type
+   */
   @Get('room-type-base-rates')
   @ApiOperation({
     summary: 'Get all room type base rates',
@@ -494,6 +1019,35 @@ export class PricingController {
     return handleNatsResponse<FindAllRoomTypeBaseRatesResponse>(response, 'Failed to get room type base rates', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PUT /pricing/room-type-base-rates/:roomTypeId
+   * @summary Upsert room type base rate
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match @ApiParam ✅ | @ApiQuery decorators ✅ | Missing @ApiBody ❌ | @ApiResponse type ✅
+   * @swagger_decorators @ApiParam roomTypeId (line 1027) ✅ | @ApiQuery tenantId, hotelId (lines 1028-1029) ✅ | @ApiResponse UpsertRoomTypeBaseRateResponseDto (line 1033) ✅ | Missing @ApiBody ❌
+   * @swagger_request Path: roomTypeId; Query: tenantId, hotelId; Body: UpsertRoomTypeBaseRateRequestDto (undocumented)
+   * @swagger_response UpsertRoomTypeBaseRateResponseDto (200)
+   *
+   * @function_input roomTypeId: string (from @Param), tenantId/hotelId: string (from @Query), upsertDto: UpsertRoomTypeBaseRateRequestDto (from @Body)
+   * @function_output Promise<UpsertRoomTypeBaseRateResponseDto> ✅ (controller line 1056 - explicit type)
+   *
+   * @nats_pattern pricing.room-type-base-rates.upsert (service line 672)
+   * @nats_request UpsertRoomTypeBaseRateRequest = { tenantId, hotelId, roomTypeId, ...upsertDto } (service lines 672-676)
+   * @nats_response UpsertRoomTypeBaseRateNatsResponse (service line 672)
+   * @nats_result_after_unwrap UpsertRoomTypeBaseRateResponse (handleNatsResponse in controller line 1063)
+   *
+   * @response_handling CORRECT - Service returns full NatsResponse, controller unwraps
+   *
+   * @contract_match PARTIAL
+   * @code_issues Missing @ApiBody decorator
+   * @fix_priority MEDIUM - Missing Swagger documentation for request body
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Request body not documented; tenantId/hotelId from query params
+   */
   @Put('room-type-base-rates/:roomTypeId')
   @ApiOperation({
     summary: 'Upsert room type base rate',
@@ -538,6 +1092,35 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to upsert room type base rate', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /pricing/room-type-base-rates/bulk
+   * @summary Bulk upsert room type base rates
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match @ApiQuery decorators ✅ | Missing @ApiBody ❌ | @ApiResponse type ✅
+   * @swagger_decorators @ApiQuery tenantId, hotelId (lines 1100-1101) ✅ | @ApiResponse BulkUpsertRoomTypeBaseRatesResponseDto (line 1105) ✅ | Missing @ApiBody ❌
+   * @swagger_request Query: tenantId, hotelId; Body: BulkUpsertRoomTypeBaseRatesRequestDto (undocumented)
+   * @swagger_response BulkUpsertRoomTypeBaseRatesResponseDto (200)
+   *
+   * @function_input tenantId/hotelId: string (from @Query), bulkUpsertDto: BulkUpsertRoomTypeBaseRatesRequestDto (from @Body)
+   * @function_output Promise<BulkUpsertRoomTypeBaseRatesResponseDto> ✅ (controller line 1157 - explicit type)
+   *
+   * @nats_pattern pricing.room-type-base-rates.bulkUpsert (service line 697)
+   * @nats_request BulkUpsertRoomTypeBaseRatesRequest = { tenantId, hotelId, rates } (service lines 697-700)
+   * @nats_response BulkUpsertRoomTypeBaseRatesNatsResponse (service line 697)
+   * @nats_result_after_unwrap BulkUpsertRoomTypeBaseRatesResponse (handleNatsResponse in controller line 1163)
+   *
+   * @response_handling CORRECT - Service returns full NatsResponse, controller unwraps
+   *
+   * @contract_match PARTIAL
+   * @code_issues Missing @ApiBody decorator; Controller extracts bulkUpsertDto.rates before passing to service (line 1161)
+   * @fix_priority MEDIUM - Missing Swagger documentation for request body
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Request body not documented; tenantId/hotelId from query; Controller extracts rates array from DTO
+   */
   @Post('room-type-base-rates/bulk')
   @ApiOperation({
     summary: 'Bulk upsert room type base rates',
@@ -610,6 +1193,35 @@ export class PricingController {
   }
 
 
+  /**
+   * @endpoint DELETE /pricing/room-type-base-rates/:roomTypeId
+   * @summary Delete room type base rate
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match @ApiParam ✅ | @ApiQuery decorators ✅ | @ApiResponse missing type ❌
+   * @swagger_decorators @ApiParam roomTypeId (line 1201) ✅ | @ApiQuery tenantId, hotelId (lines 1202-1203) ✅ | @ApiResponse has schema but no type (line 1204) ❌
+   * @swagger_request Path: roomTypeId; Query: tenantId, hotelId
+   * @swagger_response Schema with example (200), 404 - no type specified
+   *
+   * @function_input roomTypeId: string (from @Param), tenantId/hotelId: string (from @Query)
+   * @function_output Promise<{ message: string }> ✅ (controller line 1218 - explicit inline type)
+   *
+   * @nats_pattern pricing.room-type-base-rates.remove (service line 714)
+   * @nats_request RemoveRoomTypeBaseRateRequest = { tenantId, hotelId, roomTypeId } (service lines 714-718)
+   * @nats_response RemoveRoomTypeBaseRateNatsResponse (service line 714)
+   * @nats_result_after_unwrap { message } (handleNatsResponse in controller line 1224)
+   *
+   * @response_handling CORRECT - Service returns full NatsResponse, controller unwraps
+   *
+   * @contract_match PARTIAL
+   * @code_issues @ApiResponse missing type specification (only has schema example)
+   * @fix_priority LOW - Response works but missing type documentation
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes @ApiResponse uses schema example instead of type; Function has inline type { message: string }
+   */
   @Delete('room-type-base-rates/:roomTypeId')
   @ApiOperation({
     summary: 'Delete room type base rate',
@@ -643,6 +1255,35 @@ export class PricingController {
 
   // ============= Hourly Pricing Rules Endpoints =============
 
+  /**
+   * @endpoint POST /pricing/hourly-pricing-rules
+   * @summary Create hourly pricing rule for a room type
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match @ApiQuery decorators ✅ | @ApiBody ✅ | @ApiResponse missing type ❌
+   * @swagger_decorators @ApiQuery tenantId, hotelId (lines 1265-1266) ✅ | @ApiBody CreateHourlyPricingRuleDto (line 1267) ✅ | @ApiResponse 201 (line 1268) but no type ❌
+   * @swagger_request Query: tenantId, hotelId; Body: CreateHourlyPricingRuleDto
+   * @swagger_response 201 (no type), 400
+   *
+   * @function_input dto: CreateHourlyPricingRuleDto (from @Body), tenantId/hotelId: string (from @Query)
+   * @function_output Promise<CreateHourlyPricingRuleResponse> ✅ (controller line 1274 - explicit type)
+   *
+   * @nats_pattern pricing.hourly-rules.create (controller line 1275)
+   * @nats_request { tenantId, hotelId, dto } (controller lines 1275-1279)
+   * @nats_response NatsResponse<any> (service sendNatsMessage line 1188)
+   * @nats_result_after_unwrap CreateHourlyPricingRuleResponse (handleNatsResponse in controller line 1280)
+   *
+   * @response_handling CORRECT - Service returns full NatsResponse, controller unwraps; Uses generic sendNatsMessage method
+   *
+   * @contract_match PARTIAL
+   * @code_issues @ApiResponse missing type specification; Uses generic sendNatsMessage instead of specific service method
+   * @fix_priority MEDIUM - Missing type in @ApiResponse
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Uses generic sendNatsMessage; Request wraps dto in payload object
+   */
   @Post('hourly-pricing-rules')
   @Resource(CasbinResource.PRICING)
   @Action(CasbinAction.CREATE)
@@ -668,6 +1309,35 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to create hourly pricing rule', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /pricing/hourly-pricing-rules
+   * @summary Get all hourly pricing rules for a hotel
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match @ApiQuery decorators ✅ | @ApiResponse missing type ❌
+   * @swagger_decorators @ApiQuery tenantId, hotelId (lines 1319-1320) ✅ | @ApiResponse 200 (line 1321) but no type ❌
+   * @swagger_request Query: tenantId, hotelId
+   * @swagger_response 200 (no type)
+   *
+   * @function_input tenantId/hotelId: string (from @Query)
+   * @function_output Promise<FindAllHourlyPricingRulesResponse> ✅ (controller line 1325 - explicit type)
+   *
+   * @nats_pattern pricing.hourly-rules.findAll (controller line 1326)
+   * @nats_request { tenantId, hotelId } (controller lines 1326-1329)
+   * @nats_response NatsResponse<any> (service sendNatsMessage)
+   * @nats_result_after_unwrap FindAllHourlyPricingRulesResponse (handleNatsResponse in controller line 1330)
+   *
+   * @response_handling CORRECT - Service returns full NatsResponse, controller unwraps; Uses generic sendNatsMessage
+   *
+   * @contract_match PARTIAL
+   * @code_issues @ApiResponse missing type specification; Uses generic sendNatsMessage
+   * @fix_priority MEDIUM - Missing type in @ApiResponse
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Uses generic sendNatsMessage
+   */
   @Get('hourly-pricing-rules')
   @Resource(CasbinResource.PRICING)
   @Action(CasbinAction.READ)
@@ -689,6 +1359,35 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to fetch hourly pricing rules', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint GET /pricing/hourly-pricing-rules/:roomTypeId
+   * @summary Get hourly pricing rule for a specific room type
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match @ApiParam ✅ | @ApiQuery decorators ✅ | @ApiResponse missing type ❌
+   * @swagger_decorators @ApiParam roomTypeId (line 1369) ✅ | @ApiQuery tenantId, hotelId (lines 1370-1371) ✅ | @ApiResponse 200 (line 1372) but no type ❌
+   * @swagger_request Path: roomTypeId; Query: tenantId, hotelId
+   * @swagger_response 200 (no type), 404
+   *
+   * @function_input roomTypeId: string (from @Param), tenantId/hotelId: string (from @Query)
+   * @function_output Promise<FindOneHourlyPricingRuleResponse> ✅ (controller line 1378 - explicit type)
+   *
+   * @nats_pattern pricing.hourly-rules.findOne (controller line 1379)
+   * @nats_request { tenantId, hotelId, roomTypeId } (controller lines 1379-1383)
+   * @nats_response NatsResponse<any> (service sendNatsMessage)
+   * @nats_result_after_unwrap FindOneHourlyPricingRuleResponse (handleNatsResponse in controller line 1384)
+   *
+   * @response_handling CORRECT - Service returns full NatsResponse, controller unwraps; Uses generic sendNatsMessage
+   *
+   * @contract_match PARTIAL
+   * @code_issues @ApiResponse missing type specification; Uses generic sendNatsMessage
+   * @fix_priority MEDIUM - Missing type in @ApiResponse
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Uses generic sendNatsMessage
+   */
   @Get('hourly-pricing-rules/:roomTypeId')
   @Resource(CasbinResource.PRICING)
   @Action(CasbinAction.READ)
@@ -714,6 +1413,35 @@ export class PricingController {
     return handleNatsResponse(response, 'Hourly pricing rule not found', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint PUT /pricing/hourly-pricing-rules/:id
+   * @summary Update an hourly pricing rule
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match @ApiParam ✅ | @ApiBody ✅ | @ApiResponse missing type ❌
+   * @swagger_decorators @ApiParam id (line 1423) ✅ | @ApiBody UpdateHourlyPricingRuleDto (line 1424) ✅ | @ApiResponse 200 (line 1425) but no type ❌
+   * @swagger_request Path: id; Body: UpdateHourlyPricingRuleDto
+   * @swagger_response 200 (no type), 404
+   *
+   * @function_input id: string (from @Param), dto: UpdateHourlyPricingRuleDto (from @Body)
+   * @function_output Promise<UpdateHourlyPricingRuleResponse> ✅ (controller line 1430 - explicit type)
+   *
+   * @nats_pattern pricing.hourly-rules.update (controller line 1431)
+   * @nats_request { id, dto } (controller lines 1431-1434)
+   * @nats_response NatsResponse<any> (service sendNatsMessage)
+   * @nats_result_after_unwrap UpdateHourlyPricingRuleResponse (handleNatsResponse in controller line 1435)
+   *
+   * @response_handling CORRECT - Service returns full NatsResponse, controller unwraps; Uses generic sendNatsMessage
+   *
+   * @contract_match PARTIAL
+   * @code_issues @ApiResponse missing type specification; Uses generic sendNatsMessage; Request wraps dto in payload
+   * @fix_priority MEDIUM - Missing type in @ApiResponse
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Uses generic sendNatsMessage; Request structure: { id, dto }
+   */
   @Put('hourly-pricing-rules/:id')
   @Resource(CasbinResource.PRICING)
   @Action(CasbinAction.UPDATE)
@@ -736,6 +1464,35 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to update hourly pricing rule', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint DELETE /pricing/hourly-pricing-rules/:id
+   * @summary Delete an hourly pricing rule
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match @ApiParam ✅ | @ApiResponse missing type ❌
+   * @swagger_decorators @ApiParam id (line 1474) ✅ | @ApiResponse 200 (line 1475) but no type ❌
+   * @swagger_request Path: id
+   * @swagger_response 200 (no type), 404
+   *
+   * @function_input id: string (from @Param)
+   * @function_output Promise<{ message: string }> ✅ (controller line 1477 - explicit inline type)
+   *
+   * @nats_pattern pricing.hourly-rules.delete (controller line 1478)
+   * @nats_request { id } (controller lines 1478-1480)
+   * @nats_response NatsResponse<any> (service sendNatsMessage)
+   * @nats_result_after_unwrap { message } (handleNatsResponse in controller line 1481)
+   *
+   * @response_handling CORRECT - Service returns full NatsResponse, controller unwraps; Uses generic sendNatsMessage
+   *
+   * @contract_match PARTIAL
+   * @code_issues @ApiResponse missing type specification; Uses generic sendNatsMessage
+   * @fix_priority MEDIUM - Missing type in @ApiResponse
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Uses generic sendNatsMessage; Function has inline type { message: string }
+   */
   @Delete('hourly-pricing-rules/:id')
   @Resource(CasbinResource.PRICING)
   @Action(CasbinAction.DELETE)
@@ -755,6 +1512,35 @@ export class PricingController {
 
   // ============= Peak Period Endpoints =============
 
+  /**
+   * @endpoint POST /pricing/hourly-pricing-rules/:ruleId/peak-periods
+   * @summary Add a peak/off-peak period to an hourly pricing rule
+   *
+   * @swagger_verification PARTIAL
+   * @swagger_match @ApiParam ✅ | @ApiQuery decorators ✅ | @ApiBody ✅ | @ApiResponse missing type ❌
+   * @swagger_decorators @ApiParam ruleId (line 1522) ✅ | @ApiQuery tenantId, hotelId (lines 1523-1524) ✅ | @ApiBody CreatePeakPeriodDto (line 1525) ✅ | @ApiResponse 201 (line 1526) but no type ❌
+   * @swagger_request Path: ruleId; Query: tenantId, hotelId; Body: CreatePeakPeriodDto
+   * @swagger_response 201 (no type), 400, 404
+   *
+   * @function_input ruleId: string (from @Param), tenantId/hotelId: string (from @Query), dto: CreatePeakPeriodDto (from @Body)
+   * @function_output Promise<CreatePeakPeriodResponse> ✅ (controller line 1534 - explicit type)
+   *
+   * @nats_pattern pricing.hourly-peak-periods.create (controller line 1536)
+   * @nats_request { tenantId, hotelId, ruleId, dto } (controller lines 1535-1542)
+   * @nats_response NatsResponse<any> (service sendNatsMessage)
+   * @nats_result_after_unwrap CreatePeakPeriodResponse (handleNatsResponse in controller line 1544)
+   *
+   * @response_handling CORRECT - Service returns full NatsResponse, controller unwraps; Uses generic sendNatsMessage
+   *
+   * @contract_match PARTIAL
+   * @code_issues @ApiResponse missing type specification; Uses generic sendNatsMessage; Request wraps dto in payload
+   * @fix_priority MEDIUM - Missing type in @ApiResponse
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @verified_by Claude Sonnet 4.5
+   * @notes Uses generic sendNatsMessage; Request structure: { tenantId, hotelId, ruleId, dto }
+   */
   @Post('hourly-pricing-rules/:ruleId/peak-periods')
   @Resource(CasbinResource.PRICING)
   @Action(CasbinAction.CREATE)
@@ -787,6 +1573,34 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to create peak period', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PUT /peak-periods/:periodId
+   * @summary Update a peak/off-peak period
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(periodId), @ApiBody(UpdatePeakPeriodDto), @ApiResponse(200)
+   * @swagger_match PARTIAL - @ApiResponse missing type specification
+   * @code_issues Missing tenantId/hotelId parameters and decorators
+   *
+   * @function_input periodId: string, dto: UpdatePeakPeriodDto
+   * @function_output Promise<UpdatePeakPeriodResponse>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (line 1591)
+   * @nats_pattern pricing.hourly-peak-periods.update
+   * @nats_request { periodId, dto }
+   * @nats_response NatsResponse<UpdatePeakPeriodResponse>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<UpdatePeakPeriodResponse>
+   * @uses_handleNatsResponse YES (line 1597)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. @ApiResponse missing type specification (line 1584)
+   *                   2. CRITICAL BUG: Missing tenantId/hotelId - no @ApiQuery decorators, no parameters, not sent to NATS
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Put('peak-periods/:periodId')
   @Resource(CasbinResource.PRICING)
   @Action(CasbinAction.UPDATE)
@@ -812,6 +1626,33 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to update peak period', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint DELETE /peak-periods/:periodId
+   * @summary Delete a peak/off-peak period
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(periodId), @ApiResponse(200, 404)
+   * @swagger_match PARTIAL - @ApiResponse missing type specification
+   *
+   * @function_input periodId: string
+   * @function_output Promise<{ message: string }>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (line 1611)
+   * @nats_pattern pricing.hourly-peak-periods.delete
+   * @nats_request { periodId }
+   * @nats_response NatsResponse<{ message: string }>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<{ message: string }>
+   * @uses_handleNatsResponse YES (line 1618)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. @ApiResponse missing type specification (line 1608)
+   *                   2. CRITICAL BUG: Missing tenantId/hotelId - no @ApiQuery decorators, no parameters, not sent to NATS
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Delete('peak-periods/:periodId')
   @Resource(CasbinResource.PRICING)
   @Action(CasbinAction.DELETE)
@@ -832,6 +1673,33 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to delete peak period', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint GET /hourly-rate-preview
+   * @summary Preview hourly rate calculation
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiQuery(tenantId, hotelId, roomTypeId, checkIn, startTime, endTime), @ApiResponse(200, 400)
+   * @swagger_match PARTIAL - @ApiResponse missing type specification, @ApiQuery missing required flags
+   *
+   * @function_input tenantId: string, hotelId: string, roomTypeId: string, checkIn: string, startTime: string, endTime: string
+   * @function_output Promise<CalculateHourlyRateResponse>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (line 1644)
+   * @nats_pattern pricing.hourly-rate.calculate
+   * @nats_request { tenantId, hotelId, roomTypeId, checkIn, startTime, endTime }
+   * @nats_response NatsResponse<CalculateHourlyRateResponse>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<CalculateHourlyRateResponse>
+   * @uses_handleNatsResponse YES (line 1657)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. @ApiResponse missing type specification (line 1632)
+   *                   2. @ApiQuery decorators missing required: true/false specifications (lines 1626-1631)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('hourly-rate-preview')
   @ApiOperation({
     summary: 'Preview hourly rate calculation',

@@ -31,6 +31,24 @@ export class ExtraPersonChargesController {
 
   constructor(private readonly pricingService: PricingService) {}
 
+  /**
+   * @endpoint GET /pricing/extra-person-charges
+   * @summary Get all extra person charges for a hotel
+   *
+   * @swagger_request Query params: tenantId (required), hotelId (required)
+   * @swagger_response GetExtraPersonChargesResponseDto (200, 400)
+   *
+   * @function_input tenantId: string, hotelId: string (from @Query)
+   * @function_output Promise<GetExtraPersonChargesResponseDto>
+   *
+   * @nats_pattern pricing.extraPersonCharge.getAll
+   * @nats_request { tenantId, hotelId }
+   * @nats_response NatsResponse<ExtraPersonCharge[]>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns extra person charges for hotel; includes standard/max occupancy, adult/child charges, currency
+   */
   @Get()
   @ApiOperation({ summary: 'Get all extra person charges for a hotel' })
   @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
@@ -76,6 +94,24 @@ export class ExtraPersonChargesController {
     return handleNatsResponse(response, 'Failed to get extra person charges', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /pricing/extra-person-charges/:id
+   * @summary Get extra person charge by ID
+   *
+   * @swagger_request Path param: id; Query param: tenantId (required)
+   * @swagger_response ExtraPersonChargeResponseDto (200, 404)
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query)
+   * @function_output Promise<ExtraPersonChargeResponseDto>
+   *
+   * @nats_pattern pricing.extraPersonCharge.getById
+   * @nats_request { tenantId, id }
+   * @nats_response NatsResponse<ExtraPersonCharge>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Retrieves single extra person charge configuration by ID
+   */
   @Get(':id')
   @ApiOperation({ summary: 'Get extra person charge by ID' })
   @ApiParam({ name: 'id', description: 'Extra person charge ID' })
@@ -100,6 +136,24 @@ export class ExtraPersonChargesController {
     return handleNatsResponse(response, 'Failed to get extra person charge', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint POST /pricing/extra-person-charges
+   * @summary Create extra person charge configuration
+   *
+   * @swagger_request CreateExtraPersonChargeDto
+   * @swagger_response ExtraPersonChargeResponseDto (201, 400)
+   *
+   * @function_input dto: CreateExtraPersonChargeDto (from @Body)
+   * @function_output Promise<ExtraPersonChargeResponseDto>
+   *
+   * @nats_pattern pricing.extraPersonCharge.create
+   * @nats_request CreateExtraPersonChargeDto
+   * @nats_response NatsResponse<ExtraPersonCharge>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Creates extra person charge config for room type; includes occupancy limits, adult/child charges, currency
+   */
   @Post()
   @ApiOperation({ summary: 'Create extra person charge configuration' })
   @ApiResponse({
@@ -132,6 +186,24 @@ export class ExtraPersonChargesController {
     return handleNatsResponse(response, 'Failed to create extra person charge', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PUT /pricing/extra-person-charges/:id
+   * @summary Update extra person charge configuration
+   *
+   * @swagger_request Path param: id; Query param: tenantId (required); Body: UpdateExtraPersonChargeDto
+   * @swagger_response ExtraPersonChargeResponseDto (200, 400, 404)
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query), dto: UpdateExtraPersonChargeDto (from @Body)
+   * @function_output Promise<ExtraPersonChargeResponseDto>
+   *
+   * @nats_pattern pricing.extraPersonCharge.update
+   * @nats_request { tenantId, id, ...dto }
+   * @nats_response NatsResponse<ExtraPersonCharge>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Updates extra person charge configuration; partial update supported
+   */
   @Put(':id')
   @ApiOperation({ summary: 'Update extra person charge configuration' })
   @ApiParam({ name: 'id', description: 'Extra person charge ID' })
@@ -158,6 +230,24 @@ export class ExtraPersonChargesController {
     return handleNatsResponse(response, 'Failed to update extra person charge', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /pricing/extra-person-charges/:id
+   * @summary Delete extra person charge configuration
+   *
+   * @swagger_request Path param: id; Query param: tenantId (required)
+   * @swagger_response { message: string } (200, 404)
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query)
+   * @function_output Promise<{ message: string }>
+   *
+   * @nats_pattern pricing.extraPersonCharge.delete
+   * @nats_request { tenantId, id }
+   * @nats_response NatsResponse<void>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Deletes extra person charge configuration; returns success message
+   */
   @Delete(':id')
   @ApiOperation({ summary: 'Delete extra person charge configuration' })
   @ApiParam({ name: 'id', description: 'Extra person charge ID' })

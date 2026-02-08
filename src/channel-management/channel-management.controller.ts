@@ -109,6 +109,34 @@ export class ChannelManagementController {
   // Provider Configuration Management
   // =====================================
 
+  /**
+   * @endpoint GET /channel-management/providers
+   * @summary Get all configured channel management providers
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiQuery(tenantId, hotelId, providerType, status - all optional), @ApiResponse(200, type: [ChannelProviderDto])
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input tenantId?: string, hotelId?: string, providerType?: string, status?: string, req?: any
+   * @function_output Promise<ChannelProviderDto[]>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 208)
+   * @nats_pattern channel.providers.list
+   * @nats_request { tenantId, hotelId, providerType, status }
+   * @nats_response ListProvidersNatsResponse (NatsResponse<ChannelProvider[]>)
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ChannelProviderDto[]>
+   * @uses_handleNatsResponse YES (service line 214)
+   * @response_transformation YES - ChannelProvider[] → ChannelProviderDto[] via contractToDto (service line 217)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Response transformation from contract type to DTO type
+   * @context_autofill tenantId/hotelId from JWT if not provided (lines 160-161)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('providers')
   @ApiOperation({
     summary: 'Get all configured channel management providers',
@@ -141,6 +169,35 @@ export class ChannelManagementController {
     return this.channelManagementService.getProviders(query);
   }
 
+  /**
+   * @endpoint POST /channel-management/providers
+   * @summary Configure a new channel management provider
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiBody(CreateProviderConfigDto), @ApiResponse(201, type: ProviderConfigurationDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input createProviderDto: CreateProviderConfigDto, req: any
+   * @function_output Promise<ProviderConfigurationDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 248)
+   * @nats_pattern channel.providers.create
+   * @nats_request createProviderDto (with tenantId/hotelId injected if missing)
+   * @nats_response CreateProviderNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ProviderConfigurationDto>
+   * @uses_handleNatsResponse YES (service line 256)
+   * @code_issues Service casts return to 'as any' (service line 256) - type safety issue
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. Service uses 'as any' type cast
+   *                   2. DTO mutation in controller (lines 196-201) - adds tenantId/hotelId from JWT
+   * @context_autofill tenantId/hotelId from JWT if not in DTO (lines 196-201)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('providers')
   @ApiOperation({
     summary: 'Configure a new channel management provider',
@@ -167,6 +224,33 @@ export class ChannelManagementController {
     return this.channelManagementService.createProvider(createProviderDto);
   }
 
+  /**
+   * @endpoint PUT /channel-management/providers/:providerId
+   * @summary Update provider configuration
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(providerId), @ApiBody(UpdateProviderConfigDto), @ApiResponse(200, type: ProviderConfigurationDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input providerId: string (validated with ParseUUIDPipe), updateProviderDto: UpdateProviderConfigDto
+   * @function_output Promise<ProviderConfigurationDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 264)
+   * @nats_pattern channel.providers.update
+   * @nats_request { id: providerId, ...updateProviderDto }
+   * @nats_response UpdateProviderNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ProviderConfigurationDto>
+   * @uses_handleNatsResponse YES (service line 272)
+   * @code_issues Service casts return to 'as any' (service line 272) - type safety issue
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses 'as any' type cast
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Put('providers/:providerId')
   @ApiOperation({
     summary: 'Update provider configuration',
@@ -188,6 +272,35 @@ export class ChannelManagementController {
     return this.channelManagementService.updateProvider(providerId, updateProviderDto);
   }
 
+  /**
+   * @endpoint DELETE /channel-management/providers/:providerId
+   * @summary Remove provider configuration
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(providerId), @ApiResponse(200)
+   * @swagger_match PARTIAL - @ApiResponse missing type specification
+   *
+   * @function_input providerId: string (validated with ParseUUIDPipe)
+   * @function_output Promise<{ message: string }>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 280)
+   * @nats_pattern channel.providers.delete
+   * @nats_request { providerId }
+   * @nats_response DeleteProviderNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<{ message: string }>
+   * @uses_handleNatsResponse YES (service line 285)
+   * @code_issues Service casts return to 'as any' (service line 285) - type safety issue
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. @ApiResponse missing type specification (line 298)
+   *                   2. Service uses 'as any' type cast
+   * @notes Stops all sync operations for this provider
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Delete('providers/:providerId')
   @ApiOperation({
     summary: 'Remove provider configuration',
@@ -203,6 +316,33 @@ export class ChannelManagementController {
     return this.channelManagementService.removeProvider(providerId);
   }
 
+  /**
+   * @endpoint GET /channel-management/providers/:providerId/status
+   * @summary Get provider health status
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(providerId), @ApiResponse(200, type: ProviderStatusDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input providerId: string (validated with ParseUUIDPipe)
+   * @function_output Promise<ProviderStatusDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 293)
+   * @nats_pattern channel.providers.status
+   * @nats_request { providerId }
+   * @nats_response GetProviderStatusNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ProviderStatusDto>
+   * @uses_handleNatsResponse YES (service line 298)
+   * @code_issues Service casts return to 'as any' (service line 298) - type safety issue
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses 'as any' type cast
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('providers/:providerId/status')
   @ApiOperation({
     summary: 'Get provider health status',
@@ -222,6 +362,34 @@ export class ChannelManagementController {
     return this.channelManagementService.getProviderStatus(providerId);
   }
 
+  /**
+   * @endpoint POST /channel-management/providers/:providerId/test-connection
+   * @summary Test provider connection
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(providerId), @ApiResponse(200)
+   * @swagger_match PARTIAL - @ApiResponse missing type specification
+   *
+   * @function_input providerId: string (validated with ParseUUIDPipe)
+   * @function_output Promise<{ success: boolean; message: string; responseTime: number }>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 306)
+   * @nats_pattern channel.providers.test
+   * @nats_request { providerId }
+   * @nats_response TestProviderNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<{ success: boolean; message: string; responseTime: number }>
+   * @uses_handleNatsResponse YES (service line 311)
+   * @code_issues Service casts return to 'as any' (service line 311) - type safety issue
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. @ApiResponse missing type specification (line 388)
+   *                   2. Service uses 'as any' type cast
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('providers/:providerId/test-connection')
   @ApiOperation({
     summary: 'Test provider connection',
@@ -241,6 +409,35 @@ export class ChannelManagementController {
   // Room & Rate Mapping Management
   // =====================================
 
+  /**
+   * @endpoint GET /channel-management/room-mappings
+   * @summary Get room mappings for providers
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiQuery(providerId, roomId, tenantId, hotelId, page, limit - all optional), @ApiResponse(200, type: [RoomMappingDto])
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input query: GetMappingsQueryDto, req: any
+   * @function_output Promise<RoomMappingDto[]>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 323)
+   * @nats_pattern inventory.mappings.get
+   * @nats_request query (GetMappingsQueryDto with tenantId/hotelId from context)
+   * @nats_response GetRoomMappingsNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<RoomMappingDto[]>
+   * @uses_handleNatsResponse YES (service line 328)
+   * @code_issues Service casts return to 'as RoomMappingDto[]' (service line 328) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as RoomMappingDto[]'
+   * @context_autofill tenantId/hotelId from JWT if not in query (lines 451-454)
+   * @notes Supports pagination via page/limit query params
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('room-mappings')
   @ApiOperation({
     summary: 'Get room mappings for providers',
@@ -271,6 +468,35 @@ export class ChannelManagementController {
     return this.channelManagementService.getRoomMappings(mappingQuery);
   }
 
+  /**
+   * @endpoint POST /channel-management/room-mappings
+   * @summary Create room mapping
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiBody(CreateRoomMappingDto), @ApiResponse(201, type: RoomMappingDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input createMappingDto: CreateRoomMappingDto, req: any
+   * @function_output Promise<RoomMappingDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 336)
+   * @nats_pattern inventory.mapping.upsert
+   * @nats_request createMappingDto (with tenantId/hotelId injected if missing)
+   * @nats_response UpsertRoomMappingNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<RoomMappingDto>
+   * @uses_handleNatsResponse YES (service line 341)
+   * @code_issues Service casts return to 'as RoomMappingDto' (service line 341) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. Service uses type cast 'as RoomMappingDto'
+   *                   2. DTO mutation in controller (lines 507-513) - adds tenantId/hotelId from JWT
+   * @context_autofill tenantId/hotelId from JWT if not in DTO (lines 507-513)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('room-mappings')
   @ApiOperation({
     summary: 'Create room mapping',
@@ -297,6 +523,33 @@ export class ChannelManagementController {
     return this.channelManagementService.createRoomMapping(createMappingDto);
   }
 
+  /**
+   * @endpoint GET /channel-management/room-mappings/:mappingId
+   * @summary Get room mapping by ID
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(mappingId), @ApiResponse(200, type: RoomMappingDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input mappingId: string (validated with ParseUUIDPipe)
+   * @function_output Promise<RoomMappingDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 349)
+   * @nats_pattern inventory.mapping.get
+   * @nats_request { mappingId }
+   * @nats_response GetRoomMappingNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<RoomMappingDto>
+   * @uses_handleNatsResponse YES (service line 354)
+   * @code_issues Service casts return to 'as RoomMappingDto' (service line 354) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as RoomMappingDto'
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('room-mappings/:mappingId')
   @ApiOperation({
     summary: 'Get room mapping by ID',
@@ -316,6 +569,33 @@ export class ChannelManagementController {
     return this.channelManagementService.getRoomMapping(mappingId);
   }
 
+  /**
+   * @endpoint PUT /channel-management/room-mappings/:mappingId
+   * @summary Update room mapping
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(mappingId), @ApiBody(UpdateRoomMappingDto), @ApiResponse(200, type: RoomMappingDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input mappingId: string (validated with ParseUUIDPipe), updateMappingDto: UpdateRoomMappingDto
+   * @function_output Promise<RoomMappingDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 362)
+   * @nats_pattern inventory.mapping.update
+   * @nats_request { mappingId, ...updateMappingDto }
+   * @nats_response UpdateRoomMappingNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<RoomMappingDto>
+   * @uses_handleNatsResponse YES (service line 370)
+   * @code_issues Service casts return to 'as RoomMappingDto' (service line 370) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as RoomMappingDto'
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Put('room-mappings/:mappingId')
   @ApiOperation({
     summary: 'Update room mapping',
@@ -337,6 +617,35 @@ export class ChannelManagementController {
     return this.channelManagementService.updateRoomMapping(mappingId, updateMappingDto);
   }
 
+  /**
+   * @endpoint POST /channel-management/room-mappings/bulk
+   * @summary Bulk create room mappings
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiBody([CreateRoomMappingDto]), @ApiResponse(201, type: [RoomMappingDto])
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input createMappingDtos: CreateRoomMappingDto[], req: any
+   * @function_output Promise<RoomMappingDto[]>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 391)
+   * @nats_pattern inventory.mappings.bulk_create
+   * @nats_request { mappings: createMappingDtos } (array with tenantId/hotelId injected)
+   * @nats_response BulkCreateRoomMappingsNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<RoomMappingDto[]>
+   * @uses_handleNatsResponse YES (service line 396)
+   * @code_issues Service casts return to 'as RoomMappingDto[]' (service line 396) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. Service uses type cast 'as RoomMappingDto[]'
+   *                   2. Controller maps array to inject tenantId/hotelId from JWT (lines 655-659)
+   * @context_autofill tenantId/hotelId from JWT for each mapping if not provided
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('room-mappings/bulk')
   @ApiOperation({
     summary: 'Bulk create room mappings',
@@ -364,6 +673,34 @@ export class ChannelManagementController {
     return this.channelManagementService.bulkCreateRoomMappings(mappingsWithContext);
   }
 
+  /**
+   * @endpoint DELETE /channel-management/room-mappings/:mappingId
+   * @summary Delete room mapping
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(mappingId), @ApiResponse(200, schema with inline type)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input mappingId: string (validated with ParseUUIDPipe)
+   * @function_output Promise<{ message: string }>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 378)
+   * @nats_pattern inventory.mapping.delete
+   * @nats_request { mappingId }
+   * @nats_response DeleteRoomMappingNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<{ message: string }>
+   * @uses_handleNatsResponse YES (service line 383)
+   * @code_issues Service casts return to 'as { message: string }' (service line 383) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as { message: string }'
+   * @notes Stops sync for this room to the provider
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Delete('room-mappings/:mappingId')
   @ApiOperation({
     summary: 'Delete room mapping',
@@ -388,6 +725,35 @@ export class ChannelManagementController {
     return this.channelManagementService.deleteRoomMapping(mappingId);
   }
 
+  /**
+   * @endpoint GET /channel-management/rate-mappings
+   * @summary Get rate mappings for providers
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiQuery(providerId, rateId, tenantId, hotelId, page, limit - all optional), @ApiResponse(200, type: [RateMappingDto])
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input query: GetMappingsQueryDto, req: any
+   * @function_output Promise<RateMappingDto[]>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 404)
+   * @nats_pattern inventory.rate_mappings.get
+   * @nats_request query (GetMappingsQueryDto with tenantId/hotelId from context)
+   * @nats_response GetRateMappingsNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<RateMappingDto[]>
+   * @uses_handleNatsResponse YES (service line 409)
+   * @code_issues Service casts return to 'as RateMappingDto[]' (service line 409) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as RateMappingDto[]'
+   * @context_autofill tenantId/hotelId from JWT if not in query (lines 764-767)
+   * @notes Supports pagination via page/limit query params
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('rate-mappings')
   @ApiOperation({
     summary: 'Get rate mappings for providers',
@@ -418,6 +784,33 @@ export class ChannelManagementController {
     return this.channelManagementService.getRateMappings(mappingQuery);
   }
 
+  /**
+   * @endpoint GET /channel-management/rate-mappings/:mappingId
+   * @summary Get rate mapping by ID
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(mappingId), @ApiResponse(200, type: RateMappingDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input mappingId: string (validated with ParseUUIDPipe)
+   * @function_output Promise<RateMappingDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 459)
+   * @nats_pattern inventory.rate_mapping.get
+   * @nats_request { mappingId }
+   * @nats_response GetRateMappingNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<RateMappingDto>
+   * @uses_handleNatsResponse YES (service line 464)
+   * @code_issues Service casts return to 'as RateMappingDto' (service line 464) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as RateMappingDto'
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('rate-mappings/:mappingId')
   @ApiOperation({
     summary: 'Get rate mapping by ID',
@@ -437,6 +830,35 @@ export class ChannelManagementController {
     return this.channelManagementService.getRateMapping(mappingId);
   }
 
+  /**
+   * @endpoint POST /channel-management/rate-mappings
+   * @summary Create rate mapping
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiBody(CreateRateMappingDto), @ApiResponse(201, type: RateMappingDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input createMappingDto: CreateRateMappingDto, req: any
+   * @function_output Promise<RateMappingDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 417)
+   * @nats_pattern inventory.rate_mapping.upsert
+   * @nats_request createMappingDto (with tenantId/hotelId injected if missing)
+   * @nats_response UpsertRateMappingNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<RateMappingDto>
+   * @uses_handleNatsResponse YES (service line 422)
+   * @code_issues Service casts return to 'as RateMappingDto' (service line 422) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. Service uses type cast 'as RateMappingDto'
+   *                   2. DTO mutation in controller (lines 868-873) - adds tenantId/hotelId from JWT
+   * @context_autofill tenantId/hotelId from JWT if not in DTO (lines 868-873)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('rate-mappings')
   @ApiOperation({
     summary: 'Create rate mapping',
@@ -463,6 +885,33 @@ export class ChannelManagementController {
     return this.channelManagementService.createRateMapping(createMappingDto);
   }
 
+  /**
+   * @endpoint PUT /channel-management/rate-mappings/:mappingId
+   * @summary Update rate mapping
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(mappingId), @ApiBody(UpdateRateMappingDto), @ApiResponse(200, type: RateMappingDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input mappingId: string (validated with ParseUUIDPipe), updateMappingDto: UpdateRateMappingDto
+   * @function_output Promise<RateMappingDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 430)
+   * @nats_pattern inventory.rate_mapping.update
+   * @nats_request { mappingId, ...updateMappingDto }
+   * @nats_response UpdateRateMappingNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<RateMappingDto>
+   * @uses_handleNatsResponse YES (service line 438)
+   * @code_issues Service casts return to 'as RateMappingDto' (service line 438) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as RateMappingDto'
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Put('rate-mappings/:mappingId')
   @ApiOperation({
     summary: 'Update rate mapping',
@@ -484,6 +933,35 @@ export class ChannelManagementController {
     return this.channelManagementService.updateRateMapping(mappingId, updateMappingDto);
   }
 
+  /**
+   * @endpoint POST /channel-management/rate-mappings/bulk
+   * @summary Bulk create rate mappings
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiBody([CreateRateMappingDto]), @ApiResponse(201, type: [RateMappingDto])
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input createMappingDtos: CreateRateMappingDto[], req: any
+   * @function_output Promise<RateMappingDto[]>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 466)
+   * @nats_pattern inventory.rate_mappings.bulk_create
+   * @nats_request { mappings: createMappingDtos } (array with tenantId/hotelId injected)
+   * @nats_response BulkCreateRateMappingsNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<RateMappingDto[]>
+   * @uses_handleNatsResponse YES (service line 471)
+   * @code_issues Service casts return to 'as RateMappingDto[]' (service line 471) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. Service uses type cast 'as RateMappingDto[]'
+   *                   2. Controller maps array to inject tenantId/hotelId from JWT (lines 962-966)
+   * @context_autofill tenantId/hotelId from JWT for each mapping if not provided
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('rate-mappings/bulk')
   @ApiOperation({
     summary: 'Bulk create rate mappings',
@@ -511,6 +989,35 @@ export class ChannelManagementController {
     return this.channelManagementService.bulkCreateRateMappings(mappingsWithContext);
   }
 
+  /**
+   * @endpoint DELETE /channel-management/rate-mappings/:mappingId
+   * @summary Delete rate mapping
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(mappingId), @ApiResponse(200)
+   * @swagger_match PARTIAL - @ApiResponse missing type specification
+   *
+   * @function_input mappingId: string (validated with ParseUUIDPipe)
+   * @function_output Promise<{ message: string }>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 450)
+   * @nats_pattern inventory.rate_mapping.delete
+   * @nats_request { mappingId }
+   * @nats_response DeleteRateMappingNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<{ message: string }>
+   * @uses_handleNatsResponse YES (service line 451)
+   * @code_issues Service casts return to 'as { message: string }' (service line 451) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. @ApiResponse missing type specification (line 998)
+   *                   2. Service uses type cast 'as { message: string }'
+   * @notes Stops rate sync for this rate plan to the provider
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Delete('rate-mappings/:mappingId')
   @ApiOperation({
     summary: 'Delete rate mapping',
@@ -530,6 +1037,35 @@ export class ChannelManagementController {
   // Real-time Inventory Sync
   // =====================================
 
+  /**
+   * @endpoint POST /channel-management/sync/inventory
+   * @summary Trigger manual inventory sync
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiBody(InventoryUpdateDto), @ApiResponse(200, type: SyncResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input inventoryUpdateDto: InventoryUpdateDto, req: any
+   * @function_output Promise<SyncResponseDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 538)
+   * @nats_pattern inventory.sync.trigger
+   * @nats_request inventoryUpdateDto (with tenantId/hotelId injected if missing)
+   * @nats_response TriggerInventorySyncNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<SyncResponseDto>
+   * @uses_handleNatsResponse YES (service line 543)
+   * @code_issues Service casts return to 'as SyncResponseDto' (service line 543) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. Service uses type cast 'as SyncResponseDto'
+   *                   2. DTO mutation in controller (lines 1041-1046) - adds tenantId/hotelId from JWT
+   * @context_autofill tenantId/hotelId from JWT if not in DTO (lines 1041-1046)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('sync/inventory')
   @ApiOperation({
     summary: 'Trigger manual inventory sync',
@@ -556,6 +1092,35 @@ export class ChannelManagementController {
     return this.channelManagementService.syncInventory(inventoryUpdateDto);
   }
 
+  /**
+   * @endpoint POST /channel-management/sync/bulk-inventory
+   * @summary Trigger bulk inventory sync
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiBody(BulkInventoryUpdateDto), @ApiResponse(200, type: SyncResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input bulkInventoryDto: BulkInventoryUpdateDto, req: any
+   * @function_output Promise<SyncResponseDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 558)
+   * @nats_pattern inventory.sync.bulk
+   * @nats_request bulkInventoryDto (with tenantId/hotelId injected if missing)
+   * @nats_response BulkInventorySyncNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<SyncResponseDto>
+   * @uses_handleNatsResponse YES (service line 563)
+   * @code_issues Service casts return to 'as SyncResponseDto' (service line 563) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. Service uses type cast 'as SyncResponseDto'
+   *                   2. DTO mutation in controller (lines 1115-1120) - adds tenantId/hotelId from JWT
+   * @context_autofill tenantId/hotelId from JWT if not in DTO (lines 1115-1120)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('sync/bulk-inventory')
   @ApiOperation({
     summary: 'Trigger bulk inventory sync',
@@ -582,6 +1147,33 @@ export class ChannelManagementController {
     return this.channelManagementService.syncBulkInventory(bulkInventoryDto);
   }
 
+  /**
+   * @endpoint GET /channel-management/sync/status/:syncId
+   * @summary Get sync operation status
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(syncId), @ApiResponse(200, type: SyncStatusDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input syncId: string
+   * @function_output Promise<SyncStatusDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 598)
+   * @nats_pattern inventory.sync.status
+   * @nats_request { syncId }
+   * @nats_response GetSyncStatusNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<SyncStatusDto>
+   * @uses_handleNatsResponse YES (service line 603)
+   * @code_issues Service casts return to 'as SyncStatusDto' (service line 603) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as SyncStatusDto'
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('sync/status/:syncId')
   @ApiOperation({
     summary: 'Get sync operation status',
@@ -601,6 +1193,35 @@ export class ChannelManagementController {
     return this.channelManagementService.getSyncStatus(syncId);
   }
 
+  /**
+   * @endpoint POST /channel-management/sync/from-provider
+   * @summary Pull inventory from specific provider
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiBody(SyncFromProviderDto), @ApiResponse(200, type: SyncResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input syncFromProviderDto: SyncFromProviderDto, req: any
+   * @function_output Promise<SyncResponseDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 618)
+   * @nats_pattern inventory.sync.from_provider
+   * @nats_request syncFromProviderDto (with tenantId/hotelId injected if missing)
+   * @nats_response SyncFromProviderNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<SyncResponseDto>
+   * @uses_handleNatsResponse YES (service line 623)
+   * @code_issues Service casts return to 'as SyncResponseDto' (service line 623) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. Service uses type cast 'as SyncResponseDto'
+   *                   2. DTO mutation in controller - adds tenantId/hotelId from JWT
+   * @context_autofill tenantId/hotelId from JWT if not in DTO
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('sync/from-provider')
   @ApiOperation({
     summary: 'Pull inventory from specific provider',
@@ -631,6 +1252,35 @@ export class ChannelManagementController {
   // Rate Management Sync
   // =====================================
 
+  /**
+   * @endpoint POST /channel-management/sync/rates
+   * @summary Trigger rate sync across providers
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiBody(RateUpdateDto), @ApiResponse(200, type: SyncResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input rateUpdateDto: RateUpdateDto, req: any
+   * @function_output Promise<SyncResponseDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 638)
+   * @nats_pattern rates.sync.trigger
+   * @nats_request rateUpdateDto (with tenantId/hotelId injected if missing)
+   * @nats_response TriggerRateSyncNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<SyncResponseDto>
+   * @uses_handleNatsResponse YES (service line 643)
+   * @code_issues Service casts return to 'as SyncResponseDto' (service line 643) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. Service uses type cast 'as SyncResponseDto'
+   *                   2. DTO mutation in controller (lines 1285-1290) - adds tenantId/hotelId from JWT
+   * @context_autofill tenantId/hotelId from JWT if not in DTO (lines 1285-1290)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('sync/rates')
   @ApiOperation({
     summary: 'Trigger rate sync across providers',
@@ -657,6 +1307,35 @@ export class ChannelManagementController {
     return this.channelManagementService.syncRates(rateUpdateDto);
   }
 
+  /**
+   * @endpoint POST /channel-management/sync/promotions
+   * @summary Sync promotional rates
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiBody(PromotionSyncDto), @ApiResponse(200, type: SyncResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input promotionSyncDto: PromotionSyncDto, req: any
+   * @function_output Promise<SyncResponseDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 658)
+   * @nats_pattern rates.promotions.sync
+   * @nats_request promotionSyncDto (with tenantId/hotelId injected if missing)
+   * @nats_response SyncPromotionNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<SyncResponseDto>
+   * @uses_handleNatsResponse YES (service line 663)
+   * @code_issues Service casts return to 'as SyncResponseDto' (service line 663) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. Service uses type cast 'as SyncResponseDto'
+   *                   2. DTO mutation in controller (lines 1324-1329) - adds tenantId/hotelId from JWT
+   * @context_autofill tenantId/hotelId from JWT if not in DTO (lines 1324-1329)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('sync/promotions')
   @ApiOperation({
     summary: 'Sync promotional rates',
@@ -683,6 +1362,37 @@ export class ChannelManagementController {
     return this.channelManagementService.syncPromotions(promotionSyncDto);
   }
 
+  /**
+   * @endpoint POST /channel-management/sync/dynamic-rates
+   * @summary Handle AI-powered dynamic pricing updates
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiBody(missing!), @ApiResponse(200, type: SyncResponseDto)
+   * @swagger_match PARTIAL - Missing @ApiBody decorator
+   *
+   * @function_input syncRequestDto: SyncRequestDto, req: any
+   * @function_output Promise<SyncResponseDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 678)
+   * @nats_pattern rates.dynamic.sync
+   * @nats_request syncRequestDto (with tenantId/hotelId injected if missing)
+   * @nats_response SyncDynamicRatesNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<SyncResponseDto>
+   * @uses_handleNatsResponse YES (service line 683)
+   * @code_issues Service casts return to 'as SyncResponseDto' (service line 683) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. Missing @ApiBody(SyncRequestDto) decorator (line 1356)
+   *                   2. Service uses type cast 'as SyncResponseDto'
+   *                   3. DTO mutation in controller (lines 1364-1369) - adds tenantId/hotelId from JWT
+   * @context_autofill tenantId/hotelId from JWT if not in DTO (lines 1364-1369)
+   * @notes AI-generated rate recommendations
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('sync/dynamic-rates')
   @ApiOperation({
     summary: 'Handle AI-powered dynamic pricing updates',
@@ -708,6 +1418,37 @@ export class ChannelManagementController {
     return this.channelManagementService.syncDynamicRates(syncRequestDto);
   }
 
+  /**
+   * @endpoint POST /channel-management/sync/cancel/:syncId
+   * @summary Cancel running sync operation
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(syncId), @ApiResponse(200, schema with inline type)
+   * @swagger_match PARTIAL - Function returns Promise<any>
+   *
+   * @function_input syncId: string (validated with ParseUUIDPipe), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 698)
+   * @nats_pattern inventory.sync.cancel
+   * @nats_request { syncId, tenantId, hotelId }
+   * @nats_response CancelSyncNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Promise<any>!!!
+   * @uses_handleNatsResponse YES (service line 703)
+   * @code_issues 1. Function returns Promise<any> - should be specific type
+   *              2. Service casts return to 'as any' (service line 703)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. CRITICAL: Function returns Promise<any> instead of specific type
+   *                   2. @ApiResponse has inline schema but not typed DTO
+   *                   3. Service uses 'as any' type cast
+   * @context_autofill tenantId/hotelId from JWT (passed to service)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('sync/cancel/:syncId')
   @ApiOperation({
     summary: 'Cancel running sync operation',
@@ -740,6 +1481,34 @@ export class ChannelManagementController {
     );
   }
 
+  /**
+   * @endpoint POST /channel-management/sync/retry/:syncId
+   * @summary Retry failed sync operation
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(syncId), @ApiResponse(200, type: SyncResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input syncId: string (validated with ParseUUIDPipe), req: any
+   * @function_output Promise<SyncResponseDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 718)
+   * @nats_pattern inventory.sync.retry
+   * @nats_request { syncId, tenantId, hotelId }
+   * @nats_response RetrySyncNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<SyncResponseDto>
+   * @uses_handleNatsResponse YES (service line 723)
+   * @code_issues Service casts return to 'as SyncResponseDto' (service line 723) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as SyncResponseDto'
+   * @context_autofill tenantId/hotelId from JWT (passed to service)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('sync/retry/:syncId')
   @ApiOperation({
     summary: 'Retry failed sync operation',
@@ -768,6 +1537,33 @@ export class ChannelManagementController {
   // Multi-Provider Operations
   // =====================================
 
+  /**
+   * @endpoint POST /channel-management/failover/execute
+   * @summary Execute provider failover
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiBody(ExecuteFailoverDto), @ApiResponse(200, type: ProviderFailoverDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input executeFailoverDto: ExecuteFailoverDto
+   * @function_output Promise<ProviderFailoverDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 738)
+   * @nats_pattern channel.failover.execute
+   * @nats_request executeFailoverDto
+   * @nats_response ExecuteFailoverNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ProviderFailoverDto>
+   * @uses_handleNatsResponse YES (service line 743)
+   * @code_issues Service casts return to 'as ProviderFailoverDto' (service line 743) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as ProviderFailoverDto'
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('failover/execute')
   @ApiOperation({
     summary: 'Execute provider failover',
@@ -787,6 +1583,35 @@ export class ChannelManagementController {
     return this.channelManagementService.executeFailover(executeFailoverDto);
   }
 
+  /**
+   * @endpoint GET /channel-management/providers/performance
+   * @summary Get provider performance comparison
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiResponse(200, type: ProviderComparisonDto), NO @ApiQuery decorators
+   * @swagger_match PARTIAL - Missing @ApiQuery decorators for query params
+   *
+   * @function_input query: GetProviderComparisonQueryDto, req: any
+   * @function_output Promise<ProviderComparisonDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 758)
+   * @nats_pattern channel.providers.performance
+   * @nats_request comparisonQuery (with tenantId/hotelId from context)
+   * @nats_response GetProviderPerformanceNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ProviderComparisonDto>
+   * @uses_handleNatsResponse YES (service line 763)
+   * @code_issues Service casts return to 'as ProviderComparisonDto' (service line 763) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. Missing @ApiQuery decorators for query parameters
+   *                   2. Service uses type cast 'as ProviderComparisonDto'
+   * @context_autofill tenantId/hotelId from JWT if not in query (lines 1617-1620)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('providers/performance')
   @ApiOperation({
     summary: 'Get provider performance comparison',
@@ -811,6 +1636,33 @@ export class ChannelManagementController {
     return this.channelManagementService.getProviderPerformance(comparisonQuery);
   }
 
+  /**
+   * @endpoint POST /channel-management/ab-test/configure
+   * @summary Configure A/B testing between providers
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiBody(CreateABTestDto), @ApiResponse(201, type: ABTestConfigurationDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input createABTestDto: CreateABTestDto
+   * @function_output Promise<ABTestConfigurationDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 778)
+   * @nats_pattern channel.abtest.create
+   * @nats_request createABTestDto
+   * @nats_response CreateABTestNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ABTestConfigurationDto>
+   * @uses_handleNatsResponse YES (service line 783)
+   * @code_issues Service casts return to 'as ABTestConfigurationDto' (service line 783) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as ABTestConfigurationDto'
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('ab-test/configure')
   @ApiOperation({
     summary: 'Configure A/B testing between providers',
@@ -830,6 +1682,33 @@ export class ChannelManagementController {
     return this.channelManagementService.configureABTest(createABTestDto);
   }
 
+  /**
+   * @endpoint GET /channel-management/ab-tests
+   * @summary Get active A/B tests
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiResponse(200, type: [ABTestConfigurationDto])
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input none
+   * @function_output Promise<ABTestConfigurationDto[]>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 798)
+   * @nats_pattern channel.abtest.list
+   * @nats_request empty object
+   * @nats_response ListABTestsNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ABTestConfigurationDto[]>
+   * @uses_handleNatsResponse YES (service line 803)
+   * @code_issues Service casts return to 'as ABTestConfigurationDto[]' (service line 803) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as ABTestConfigurationDto[]'
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('ab-tests')
   @ApiOperation({
     summary: 'Get active A/B tests',
@@ -846,6 +1725,34 @@ export class ChannelManagementController {
     return this.channelManagementService.getABTests();
   }
 
+  /**
+   * @endpoint PUT /channel-management/ab-tests/:testId/status
+   * @summary Update A/B test status
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(testId), NO @ApiBody, @ApiResponse(200, type: ABTestConfigurationDto)
+   * @swagger_match PARTIAL - Missing @ApiBody decorator for statusUpdate
+   *
+   * @function_input testId: string (validated with ParseUUIDPipe), statusUpdate: { status: string }
+   * @function_output Promise<ABTestConfigurationDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 818)
+   * @nats_pattern channel.abtest.status
+   * @nats_request { testId, status: statusUpdate.status }
+   * @nats_response UpdateABTestStatusNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ABTestConfigurationDto>
+   * @uses_handleNatsResponse YES (service line 823)
+   * @code_issues Service casts return to 'as ABTestConfigurationDto' (service line 823) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. Missing @ApiBody decorator for statusUpdate parameter
+   *                   2. Service uses type cast 'as ABTestConfigurationDto'
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Put('ab-tests/:testId/status')
   @ApiOperation({
     summary: 'Update A/B test status',
@@ -870,6 +1777,34 @@ export class ChannelManagementController {
   // Monitoring & Analytics
   // =====================================
 
+  /**
+   * @endpoint GET /channel-management/analytics/dashboard
+   * @summary Get real-time provider performance dashboard
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiQuery(tenantId, hotelId, period, providerId - all optional), @ApiResponse(200, type: AnalyticsDashboardDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input query: GetAnalyticsQueryDto, req: any
+   * @function_output Promise<AnalyticsDashboardDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 838)
+   * @nats_pattern channel.analytics.dashboard
+   * @nats_request analyticsQuery (with tenantId/hotelId from context)
+   * @nats_response GetAnalyticsDashboardNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<AnalyticsDashboardDto>
+   * @uses_handleNatsResponse YES (service line 843)
+   * @code_issues Service casts return to 'as AnalyticsDashboardDto' (service line 843) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as AnalyticsDashboardDto'
+   * @context_autofill tenantId/hotelId from JWT if not in query (lines 1812-1815)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('analytics/dashboard')
   @ApiOperation({
     summary: 'Get real-time provider performance dashboard',
@@ -898,6 +1833,34 @@ export class ChannelManagementController {
     return this.channelManagementService.getAnalyticsDashboard(analyticsQuery);
   }
 
+  /**
+   * @endpoint GET /channel-management/analytics/real-time
+   * @summary Get real-time metrics
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiResponse(200, type: RealTimeMetricsDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input req: any
+   * @function_output Promise<RealTimeMetricsDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 858)
+   * @nats_pattern channel.analytics.real-time
+   * @nats_request { tenantId, hotelId }
+   * @nats_response GetRealTimeMetricsNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<RealTimeMetricsDto>
+   * @uses_handleNatsResponse YES (service line 863)
+   * @code_issues Service casts return to 'as RealTimeMetricsDto' (service line 863) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as RealTimeMetricsDto'
+   * @context_autofill tenantId/hotelId from JWT (lines 1849-1852)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('analytics/real-time')
   @ApiOperation({
     summary: 'Get real-time metrics',
@@ -919,6 +1882,35 @@ export class ChannelManagementController {
     });
   }
 
+  /**
+   * @endpoint GET /channel-management/sync-history
+   * @summary Get comprehensive sync history with filters
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiQuery(providerId, syncType, status, startDate, endDate, page, limit - all optional), @ApiResponse(200, type: SyncHistoryListResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input query: GetSyncHistoryQueryDto, req: any
+   * @function_output Promise<SyncHistoryListResponseDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 878)
+   * @nats_pattern inventory.sync_history.get
+   * @nats_request historyQuery (with tenantId/hotelId from context)
+   * @nats_response GetSyncHistoryNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<SyncHistoryListResponseDto>
+   * @uses_handleNatsResponse YES (service line 883)
+   * @code_issues Service casts return to 'as SyncHistoryListResponseDto' (service line 883) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as SyncHistoryListResponseDto'
+   * @context_autofill tenantId/hotelId from JWT if not in query (lines 1906-1909)
+   * @notes Supports pagination via page/limit query params
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('sync-history')
   @ApiOperation({
     summary: 'Get comprehensive sync history with filters',
@@ -950,6 +1942,34 @@ export class ChannelManagementController {
     return this.channelManagementService.getSyncHistory(historyQuery);
   }
 
+  /**
+   * @endpoint GET /channel-management/alerts
+   * @summary Get system alerts for provider issues
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiQuery(severity, providerId, acknowledged - all optional), @ApiResponse(200, type: [AlertDto])
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input severity?: string, providerId?: string, acknowledged?: boolean, req?: any
+   * @function_output Promise<AlertDto[]>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 898)
+   * @nats_pattern channel.alerts.list
+   * @nats_request { severity, providerId, acknowledged, tenantId, hotelId }
+   * @nats_response GetAlertsNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<AlertDto[]>
+   * @uses_handleNatsResponse YES (service line 903)
+   * @code_issues Service casts return to 'as AlertDto[]' (service line 903) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as AlertDto[]'
+   * @context_autofill tenantId/hotelId from JWT
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('alerts')
   @ApiOperation({
     summary: 'Get system alerts for provider issues',
@@ -981,6 +2001,33 @@ export class ChannelManagementController {
     return this.channelManagementService.getAlerts(alertQuery);
   }
 
+  /**
+   * @endpoint PUT /channel-management/alerts/:alertId/acknowledge
+   * @summary Acknowledge an alert
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(alertId), @ApiResponse(200, type: AlertDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input alertId: string (validated with ParseUUIDPipe)
+   * @function_output Promise<AlertDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 918)
+   * @nats_pattern channel.alerts.acknowledge
+   * @nats_request { alertId }
+   * @nats_response AcknowledgeAlertNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<AlertDto>
+   * @uses_handleNatsResponse YES (service line 923)
+   * @code_issues Service casts return to 'as AlertDto' (service line 923) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as AlertDto'
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Put('alerts/:alertId/acknowledge')
   @ApiOperation({
     summary: 'Acknowledge an alert',
@@ -1004,6 +2051,34 @@ export class ChannelManagementController {
   // Error Handling & Recovery
   // =====================================
 
+  /**
+   * @endpoint POST /channel-management/recovery/retry-failed
+   * @summary Retry failed sync operations
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiBody(RetryFailedOperationsDto), @ApiResponse(200, type: RetryResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input retryDto: RetryFailedOperationsDto
+   * @function_output Promise<RetryResponseDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 938)
+   * @nats_pattern channel.recovery.retry
+   * @nats_request retryDto
+   * @nats_response RetryFailedOperationsNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<RetryResponseDto>
+   * @uses_handleNatsResponse YES (service line 943)
+   * @code_issues Service casts return to 'as RetryResponseDto' (service line 943) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as RetryResponseDto'
+   * @notes Uses exponential backoff for retries
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('recovery/retry-failed')
   @ApiOperation({
     summary: 'Retry failed sync operations',
@@ -1023,6 +2098,35 @@ export class ChannelManagementController {
     return this.channelManagementService.retryFailedOperations(retryDto);
   }
 
+  /**
+   * @endpoint GET /channel-management/error-logs
+   * @summary Get error logs
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators NO @ApiQuery decorators, @ApiResponse(200, type: ErrorListResponseDto)
+   * @swagger_match PARTIAL - Missing @ApiQuery decorators for query params
+   *
+   * @function_input query: GetErrorsQueryDto, req: any
+   * @function_output Promise<ErrorListResponseDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 958)
+   * @nats_pattern channel.errors.sync
+   * @nats_request errorQuery (with tenantId/hotelId from context)
+   * @nats_response GetSyncErrorsNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ErrorListResponseDto>
+   * @uses_handleNatsResponse YES (service line 963)
+   * @code_issues Service casts return to 'as ErrorListResponseDto' (service line 963) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. Missing @ApiQuery decorators for query parameters
+   *                   2. Service uses type cast 'as ErrorListResponseDto'
+   * @context_autofill tenantId/hotelId from JWT (lines 2120-2123)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('error-logs')
   @ApiOperation({
     summary: 'Get error logs',
@@ -1047,6 +2151,36 @@ export class ChannelManagementController {
     return this.channelManagementService.getSyncErrors(errorQuery);
   }
 
+  /**
+   * @endpoint GET /channel-management/errors/sync
+   * @summary Get sync operation errors
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators NO @ApiQuery decorators, @ApiResponse(200, type: ErrorListResponseDto)
+   * @swagger_match PARTIAL - Missing @ApiQuery decorators for query params
+   *
+   * @function_input query: GetErrorsQueryDto, req: any
+   * @function_output Promise<ErrorListResponseDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 958)
+   * @nats_pattern channel.errors.sync
+   * @nats_request errorQuery (with tenantId/hotelId from context)
+   * @nats_response GetSyncErrorsNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ErrorListResponseDto>
+   * @uses_handleNatsResponse YES (service line 963)
+   * @code_issues Service casts return to 'as ErrorListResponseDto' (service line 963) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. Missing @ApiQuery decorators for query parameters
+   *                   2. Service uses type cast 'as ErrorListResponseDto'
+   *                   3. Same NATS pattern as error-logs endpoint - duplicate functionality
+   * @context_autofill tenantId/hotelId from JWT
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('errors/sync')
   @ApiOperation({
     summary: 'Get sync operation errors',
@@ -1071,6 +2205,34 @@ export class ChannelManagementController {
     return this.channelManagementService.getSyncErrors(errorQuery);
   }
 
+  /**
+   * @endpoint GET /channel-management/errors/mapping
+   * @summary Get data mapping errors
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiQuery(providerId, resolved - both optional), @ApiResponse(200, type: [MappingErrorDto])
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input providerId?: string, resolved?: boolean, req?: any
+   * @function_output Promise<MappingErrorDto[]>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 978)
+   * @nats_pattern channel.errors.mapping
+   * @nats_request { providerId, resolved, tenantId, hotelId }
+   * @nats_response GetMappingErrorsNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<MappingErrorDto[]>
+   * @uses_handleNatsResponse YES (service line 983)
+   * @code_issues Service casts return to 'as MappingErrorDto[]' (service line 983) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as MappingErrorDto[]'
+   * @context_autofill tenantId/hotelId from JWT (lines 2242-2245)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('errors/mapping')
   @ApiOperation({
     summary: 'Get data mapping errors',
@@ -1099,6 +2261,33 @@ export class ChannelManagementController {
     return this.channelManagementService.getMappingErrors(errorQuery);
   }
 
+  /**
+   * @endpoint POST /channel-management/errors/resolve
+   * @summary Resolve specific error conditions
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiBody(ResolveErrorDto), @ApiResponse(200, type: ErrorResolutionResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input resolveErrorDto: ResolveErrorDto
+   * @function_output Promise<ErrorResolutionResponseDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 998)
+   * @nats_pattern channel.errors.resolve
+   * @nats_request resolveErrorDto
+   * @nats_response ResolveErrorNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ErrorResolutionResponseDto>
+   * @uses_handleNatsResponse YES (service line 1003)
+   * @code_issues Service casts return to 'as ErrorResolutionResponseDto' (service line 1003) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as ErrorResolutionResponseDto'
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('errors/resolve')
   @ApiOperation({
     summary: 'Resolve specific error conditions',
@@ -1122,6 +2311,34 @@ export class ChannelManagementController {
   // OTA Account Management
   // =====================================
 
+  /**
+   * @endpoint GET /channel-management/ota-accounts
+   * @summary Get all OTA account configurations
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiQuery(providerId, otaName, enabled - all optional), @ApiResponse(200, type: [OTAAccountConfigurationDto])
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input providerId?: string, otaName?: string, enabled?: boolean, req?: any
+   * @function_output Promise<OTAAccountConfigurationDto[]>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 1018)
+   * @nats_pattern channel.ota.accounts.list
+   * @nats_request { providerId, otaName, enabled, tenantId, hotelId }
+   * @nats_response GetOTAAccountsNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<OTAAccountConfigurationDto[]>
+   * @uses_handleNatsResponse YES (service line 1023)
+   * @code_issues Service casts return to 'as OTAAccountConfigurationDto[]' (service line 1023) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as OTAAccountConfigurationDto[]'
+   * @context_autofill tenantId/hotelId from JWT (lines 2330-2333)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('ota-accounts')
   @ApiOperation({
     summary: 'Get all OTA account configurations',
@@ -1153,6 +2370,35 @@ export class ChannelManagementController {
     return this.channelManagementService.getOTAAccounts(query);
   }
 
+  /**
+   * @endpoint PUT /channel-management/ota-accounts/:otaName
+   * @summary Configure OTA account for a provider
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(otaName), @ApiBody(ConfigureOTAAccountDto), @ApiResponse(200, type: OTAAccountConfigurationDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input otaName: string, configureOTADto: ConfigureOTAAccountDto, req: any
+   * @function_output Promise<OTAAccountConfigurationDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 1038)
+   * @nats_pattern channel.ota.accounts.configure
+   * @nats_request { otaName, configureOTADto } (with tenant_id/hotel_id injected if missing)
+   * @nats_response ConfigureOTAAccountNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<OTAAccountConfigurationDto>
+   * @uses_handleNatsResponse YES (service line 1043)
+   * @code_issues Service casts return to 'as OTAAccountConfigurationDto' (service line 1043) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. Service uses type cast 'as OTAAccountConfigurationDto'
+   *                   2. DTO mutation in controller (lines 2388-2393) - adds tenant_id/hotel_id from JWT
+   * @context_autofill tenant_id/hotel_id from JWT if not in DTO (lines 2388-2393)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Put('ota-accounts/:otaName')
   @ApiOperation({
     summary: 'Configure OTA account for a provider',
@@ -1181,6 +2427,35 @@ export class ChannelManagementController {
     return this.channelManagementService.configureOTAAccount(otaName, configureOTADto);
   }
 
+  /**
+   * @endpoint POST /channel-management/ota-accounts/:otaName/test
+   * @summary Test OTA account connection
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(otaName), @ApiBody(TestOTAConnectionDto), @ApiResponse(200, type: OTAConnectionTestDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input otaName: string, testOTADto: TestOTAConnectionDto, req: any
+   * @function_output Promise<OTAConnectionTestDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 1058)
+   * @nats_pattern channel.ota.accounts.test
+   * @nats_request { otaName, testOTADto } (with tenant_id/hotel_id injected if missing)
+   * @nats_response TestOTAConnectionNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<OTAConnectionTestDto>
+   * @uses_handleNatsResponse YES (service line 1063)
+   * @code_issues Service casts return to 'as OTAConnectionTestDto' (service line 1063) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. Service uses type cast 'as OTAConnectionTestDto'
+   *                   2. DTO mutation in controller (lines 2465-2470) - adds tenant_id/hotel_id from JWT
+   * @context_autofill tenant_id/hotel_id from JWT if not in DTO (lines 2465-2470)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('ota-accounts/:otaName/test')
   @ApiOperation({
     summary: 'Test OTA account connection',
@@ -1209,6 +2484,35 @@ export class ChannelManagementController {
     return this.channelManagementService.testOTAConnection(otaName, testOTADto);
   }
 
+  /**
+   * @endpoint DELETE /channel-management/ota-accounts/:otaName
+   * @summary Disable OTA account
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(otaName), @ApiQuery(providerId, required: true), @ApiResponse(200)
+   * @swagger_match PARTIAL - @ApiResponse missing type specification
+   *
+   * @function_input otaName: string, providerId: string (validated with ParseUUIDPipe), req: any
+   * @function_output Promise<{ message: string }>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 1078)
+   * @nats_pattern channel.ota.accounts.disable
+   * @nats_request { otaName, providerId, tenantId, hotelId }
+   * @nats_response DisableOTAAccountNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<{ message: string }>
+   * @uses_handleNatsResponse YES (service line 1083)
+   * @code_issues Service casts return to 'as { message: string }' (service line 1083) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. @ApiResponse missing type specification (line 2500)
+   *                   2. Service uses type cast 'as { message: string }'
+   * @context_autofill tenantId/hotelId from JWT (lines 2509-2512)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Delete('ota-accounts/:otaName')
   @ApiOperation({
     summary: 'Disable OTA account',
@@ -1236,6 +2540,33 @@ export class ChannelManagementController {
   // Hotel Chain Configuration
   // =====================================
 
+  /**
+   * @endpoint GET /channel-management/chains/:chainId/configuration
+   * @summary Get chain-level channel configuration
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(chainId), @ApiResponse(200, type: ChainChannelConfigurationDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input chainId: string
+   * @function_output Promise<ChainChannelConfigurationDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 1098)
+   * @nats_pattern channel.chains.config.get
+   * @nats_request { chainId }
+   * @nats_response GetChainConfigNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ChainChannelConfigurationDto>
+   * @uses_handleNatsResponse YES (service line 1103)
+   * @code_issues Service casts return to 'as ChainChannelConfigurationDto' (service line 1103) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as ChainChannelConfigurationDto'
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('chains/:chainId/configuration')
   @ApiOperation({
     summary: 'Get chain-level channel configuration',
@@ -1255,6 +2586,33 @@ export class ChannelManagementController {
     return this.channelManagementService.getChainConfiguration(chainId);
   }
 
+  /**
+   * @endpoint PUT /channel-management/chains/:chainId/configuration
+   * @summary Update chain-level channel configuration
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(chainId), @ApiBody(UpdateChainConfigurationDto), @ApiResponse(200, type: ChainChannelConfigurationDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input chainId: string (validated with ParseUUIDPipe), updateChainDto: UpdateChainConfigurationDto
+   * @function_output Promise<ChainChannelConfigurationDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 1118)
+   * @nats_pattern channel.chains.config.update
+   * @nats_request { chainId, updateChainDto }
+   * @nats_response UpdateChainConfigNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ChainChannelConfigurationDto>
+   * @uses_handleNatsResponse YES (service line 1123)
+   * @code_issues Service casts return to 'as ChainChannelConfigurationDto' (service line 1123) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as ChainChannelConfigurationDto'
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Put('chains/:chainId/configuration')
   @ApiOperation({
     summary: 'Update chain-level channel configuration',
@@ -1276,6 +2634,33 @@ export class ChannelManagementController {
     return this.channelManagementService.updateChainConfiguration(chainId, updateChainDto);
   }
 
+  /**
+   * @endpoint POST /channel-management/chains/:chainId/apply-to-hotel
+   * @summary Apply chain configuration to hotel
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(chainId), @ApiBody(ApplyChainConfigDto), @ApiResponse(200, type: ChainHotelConfigurationDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input chainId: string (validated with ParseUUIDPipe), applyChainDto: ApplyChainConfigDto
+   * @function_output Promise<ChainHotelConfigurationDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 1138)
+   * @nats_pattern channel.chains.apply
+   * @nats_request { chainId, applyChainDto }
+   * @nats_response ApplyChainConfigNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ChainHotelConfigurationDto>
+   * @uses_handleNatsResponse YES (service line 1143)
+   * @code_issues Service casts return to 'as ChainHotelConfigurationDto' (service line 1143) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses type cast 'as ChainHotelConfigurationDto'
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('chains/:chainId/apply-to-hotel')
   @ApiOperation({
     summary: 'Apply chain configuration to hotel',
@@ -1297,6 +2682,35 @@ export class ChannelManagementController {
     return this.channelManagementService.applyChainToHotel(chainId, applyChainDto);
   }
 
+  /**
+   * @endpoint GET /channel-management/chains/:chainId/hotels
+   * @summary Get chain hotels with channel configurations
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(chainId), @ApiQuery(includeInactive, optional), @ApiResponse(200, type: [ChainHotelConfigurationDto])
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input chainId: string (validated with ParseUUIDPipe), includeInactive?: boolean
+   * @function_output Promise<ChainHotelConfigurationDto[]>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 1158)
+   * @nats_pattern channel.chains.hotels.list
+   * @nats_request { chainId, includeInactive }
+   * @nats_response GetChainHotelsNatsResponse
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ChainHotelConfigurationDto[]>
+   * @uses_handleNatsResponse YES (service line 1163)
+   * @code_issues 1. Service casts return to 'as ChainHotelConfigurationDto[]' (service line 1163) - type cast
+   *              2. Controller casts { includeInactive } to 'as any' (line 2720) - type cast
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1. Service uses type cast 'as ChainHotelConfigurationDto[]'
+   *                   2. Controller uses 'as any' cast for query object
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('chains/:chainId/hotels')
   @ApiOperation({
     summary: 'Get chain hotels with channel configurations',
@@ -1318,6 +2732,35 @@ export class ChannelManagementController {
     return this.channelManagementService.getChainHotelsConfiguration(chainId, { includeInactive } as any);
   }
 
+  /**
+   * @endpoint POST /channel-management/chains/:chainId/sync-to-hotels
+   * @summary Sync chain configuration to all hotels
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(chainId), @ApiBody(type: SyncChainConfigDto), @ApiResponse(200, type: ChainSyncResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input chainId: string, syncChainDto: SyncChainConfigDto
+   * @function_output Promise<ChainSyncResponseDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 1074)
+   * @nats_pattern channel.chains.sync
+   * @nats_request { chainId, tenantId: tenantId || '', hotelIds: config.hotel_ids, dryRun: config.force_override }
+   * @nats_response SyncChainNatsResponse (NatsResponse<any>)
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ChainSyncResponseDto>
+   * @uses_handleNatsResponse YES (service line 1082) - handleNatsResponse<any>
+   * @type_cast YES - Controller casts return as Promise<ChainSyncResponseDto>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1) handleNatsResponse uses any type; 2) Field transformations (hotel_ids → hotelIds, force_override → dryRun); 3) Manual response construction in service; 4) Controller uses type cast
+   * @field_transformation hotel_ids → hotelIds, force_override → dryRun (semantic mismatch: force_override maps to dryRun)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   * @notes Applies updated chain configuration to all hotels in the chain. Service manually constructs response DTO from NATS data.
+   */
   @Post('chains/:chainId/sync-to-hotels')
   @ApiOperation({
     summary: 'Sync chain configuration to all hotels',

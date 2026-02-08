@@ -57,6 +57,35 @@ export class ReportController {
     return { tenantId, hotelId };
   }
 
+  /**
+   * @endpoint GET /report/revenue
+   * @summary Get revenue report
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiQuery(tenantId, hotelId, dateFrom, dateTo, period - all optional), @ApiResponse(200, type: RevenueReportResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input query: GetRevenueReportQueryDto, req: any
+   * @function_output Missing explicit return type (should be Promise<RevenueReportResponseDto>)
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 166)
+   * @nats_pattern report.revenue
+   * @nats_request { ...query, tenantId, hotelId } (spreads all query params plus autofilled tenantId/hotelId)
+   * @nats_response NatsResponse<RevenueReportResponseDto>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Missing Promise<RevenueReportResponseDto>
+   * @uses_handleNatsResponse YES (controller line 90)
+   * @response_transformation NO - Direct unwrap from NatsResponse
+   * @service_param_type any (service line 163 uses params: any)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1) Missing explicit return type; 2) Service uses params: any instead of typed parameter
+   * @context_autofill tenantId/hotelId from JWT if not provided
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('revenue')
   @ApiOperation({ summary: 'Get revenue report' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
@@ -73,6 +102,35 @@ export class ReportController {
     return handleNatsResponse(response, 'Failed to get revenue report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /report/occupancy
+   * @summary Get occupancy report
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiQuery(tenantId, hotelId, dateFrom, dateTo, roomType - all optional), @ApiResponse(200, type: OccupancyReportResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input query: GetOccupancyReportQueryDto, req: any
+   * @function_output Missing explicit return type (should be Promise<OccupancyReportResponseDto>)
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 178)
+   * @nats_pattern report.occupancy
+   * @nats_request { ...query, tenantId, hotelId }
+   * @nats_response NatsResponse<OccupancyReportResponseDto>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Missing Promise<OccupancyReportResponseDto>
+   * @uses_handleNatsResponse YES (controller line 124)
+   * @response_transformation NO - Direct unwrap from NatsResponse
+   * @service_param_type any (service line 175 uses params: any)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1) Missing explicit return type; 2) Service uses params: any instead of typed parameter
+   * @context_autofill tenantId/hotelId from JWT if not provided
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('occupancy')
   @ApiOperation({ summary: 'Get occupancy report' })
   @ApiQuery({ name: 'tenantId', required: false })
@@ -89,6 +147,35 @@ export class ReportController {
     return handleNatsResponse(response, 'Failed to get occupancy report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /report/guest-analytics
+   * @summary Get guest analytics report
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiQuery(tenantId, hotelId, dateFrom, dateTo, segment - all optional), @ApiResponse(200, type: GuestReportResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input query: GetGuestAnalyticsReportQueryDto, req: any
+   * @function_output Missing explicit return type (should be Promise<GuestReportResponseDto>)
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 190)
+   * @nats_pattern report.guest-analytics (NOTE: uses hyphen, not camelCase!)
+   * @nats_request { ...query, tenantId, hotelId }
+   * @nats_response NatsResponse<GuestAnalyticsResponseDto>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Missing Promise<GuestReportResponseDto>
+   * @uses_handleNatsResponse YES (controller line 158)
+   * @response_transformation NO - Direct unwrap from NatsResponse
+   * @service_param_type any (service line 187 uses params: any)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1) Missing explicit return type; 2) Service uses params: any instead of typed parameter; 3) PREVIOUS JSDoc had WRONG NATS pattern (report.guestAnalytics vs report.guest-analytics)
+   * @context_autofill tenantId/hotelId from JWT if not provided
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('guest-analytics')
   @ApiOperation({ summary: 'Get guest analytics report' })
   @ApiQuery({ name: 'tenantId', required: false })
@@ -105,6 +192,35 @@ export class ReportController {
     return handleNatsResponse(response, 'Failed to get guest analytics report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /report/financial
+   * @summary Get financial report
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiQuery(tenantId, hotelId, dateFrom, dateTo, category - all optional), @ApiResponse(200, type: FinancialReportResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input query: GetFinancialReportQueryDto, req: any
+   * @function_output Missing explicit return type (should be Promise<FinancialReportResponseDto>)
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 202)
+   * @nats_pattern report.financial
+   * @nats_request { ...query, tenantId, hotelId }
+   * @nats_response NatsResponse<FinancialReportResponseDto>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Missing Promise<FinancialReportResponseDto>
+   * @uses_handleNatsResponse YES (controller line 192)
+   * @response_transformation NO - Direct unwrap from NatsResponse
+   * @service_param_type any (service line 199 uses params: any)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1) Missing explicit return type; 2) Service uses params: any instead of typed parameter
+   * @context_autofill tenantId/hotelId from JWT if not provided
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('financial')
   @ApiOperation({ summary: 'Get financial report' })
   @ApiQuery({ name: 'tenantId', required: false })
@@ -121,6 +237,35 @@ export class ReportController {
     return handleNatsResponse(response, 'Failed to get financial report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /report/performance
+   * @summary Get performance metrics report
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiQuery(tenantId, hotelId, dateFrom, dateTo, metric - all optional), @ApiResponse(200, type: StaffPerformanceReportResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input query: GetPerformanceReportQueryDto, req: any
+   * @function_output Missing explicit return type (should be Promise<StaffPerformanceReportResponseDto>)
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 214)
+   * @nats_pattern report.performance
+   * @nats_request { ...query, tenantId, hotelId }
+   * @nats_response NatsResponse<PerformanceReportResponseDto>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Missing Promise<StaffPerformanceReportResponseDto>
+   * @uses_handleNatsResponse YES (controller line 226)
+   * @response_transformation NO - Direct unwrap from NatsResponse
+   * @service_param_type any (service line 211 uses params: any)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1) Missing explicit return type; 2) Service uses params: any instead of typed parameter
+   * @context_autofill tenantId/hotelId from JWT if not provided
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('performance')
   @ApiOperation({ summary: 'Get performance metrics report' })
   @ApiQuery({ name: 'tenantId', required: false })
@@ -137,6 +282,36 @@ export class ReportController {
     return handleNatsResponse(response, 'Failed to get performance report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /report/export
+   * @summary Export report data
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiQuery(tenantId, hotelId, dateFrom, dateTo - optional; reportType, format - required), @ApiResponse(200)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input query: GetCustomReportQueryDto, req: any, res: Response
+   * @function_output Missing explicit return type (should be Promise<void> or Promise<any>)
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 226)
+   * @nats_pattern report.export
+   * @nats_request { ...query, tenantId, hotelId }
+   * @nats_response NatsResponse<ExportReportResponseDto>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Missing explicit return type
+   * @uses_handleNatsResponse YES (controller line 266)
+   * @response_transformation YES - Sets Content-Type and Content-Disposition headers for file download
+   * @service_param_type any (service line 223 uses params: any)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1) Missing explicit return type; 2) Service uses params: any instead of typed parameter
+   * @context_autofill tenantId/hotelId from JWT if not provided
+   * @special_handling Uses @Res() to send file with appropriate headers (Content-Type, Content-Disposition)
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('export')
   @ApiOperation({ summary: 'Export report data' })
   @ApiQuery({ name: 'tenantId', required: false })
@@ -169,6 +344,35 @@ export class ReportController {
     return res.send(result);
   }
 
+  /**
+   * @endpoint GET /report/dashboard
+   * @summary Get dashboard summary data
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiQuery(tenantId, hotelId, period - all optional), @ApiResponse(200, type: CustomReportResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input query: GetDashboardDataQueryDto, req: any
+   * @function_output Missing explicit return type (should be Promise<CustomReportResponseDto>)
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 238)
+   * @nats_pattern report.dashboard
+   * @nats_request { ...query, tenantId, hotelId }
+   * @nats_response NatsResponse<DashboardDataResponseDto>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Missing Promise<CustomReportResponseDto>
+   * @uses_handleNatsResponse YES (controller line 308)
+   * @response_transformation NO - Direct unwrap from NatsResponse
+   * @service_param_type any (service line 235 uses params: any)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1) Missing explicit return type; 2) Service uses params: any instead of typed parameter
+   * @context_autofill tenantId/hotelId from JWT if not provided
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('dashboard')
   @ApiOperation({ summary: 'Get dashboard summary data' })
   @ApiQuery({ name: 'tenantId', required: false })
@@ -183,6 +387,35 @@ export class ReportController {
     return handleNatsResponse(response, 'Failed to get dashboard data', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /report/comparative
+   * @summary Get comparative analysis report
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiQuery(tenantId, hotelId - optional; metric, period1From, period1To, period2From, period2To - required), @ApiResponse(200, type: CustomReportResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input query: GetComparativeReportQueryDto, req: any
+   * @function_output Missing explicit return type (should be Promise<CustomReportResponseDto>)
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 250)
+   * @nats_pattern report.comparative
+   * @nats_request { ...query, tenantId, hotelId }
+   * @nats_response NatsResponse<ComparativeReportResponseDto>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Missing Promise<CustomReportResponseDto>
+   * @uses_handleNatsResponse YES (controller line 344)
+   * @response_transformation NO - Direct unwrap from NatsResponse
+   * @service_param_type any (service line 247 uses params: any)
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1) Missing explicit return type; 2) Service uses params: any instead of typed parameter
+   * @context_autofill tenantId/hotelId from JWT if not provided
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('comparative')
   @ApiOperation({ summary: 'Get comparative analysis report' })
   @ApiQuery({ name: 'tenantId', required: false })

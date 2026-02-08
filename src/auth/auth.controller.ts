@@ -27,6 +27,25 @@ import { firstValueFrom } from 'rxjs';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  /**
+   * @endpoint POST /auth/login
+   * @summary Authenticate a user and get access token
+   *
+   * @swagger_request AuthUserDto
+   * @swagger_response LoginResponseDto (200, 401)
+   *
+   * @function_input authUserDto: AuthUserDto (from @Body)
+   * @function_output Promise<LoginResponse>
+   *
+   * @nats_pattern auth.login
+   * @nats_request AuthUserDto
+   * @nats_response NatsResponse<LoginResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Uses firstValueFrom + handleNatsResponse; returns accessToken, refreshToken, user data
+   */
   @Resource('auth')
   @Action('login')
   @Post('login')
@@ -46,6 +65,25 @@ export class AuthController {
     return handleNatsResponse(response, 'Login failed', HttpStatus.UNAUTHORIZED);
   }
 
+  /**
+   * @endpoint POST /auth/refresh
+   * @summary Refresh access token using refresh token
+   *
+   * @swagger_request RefreshTokenRequestDto
+   * @swagger_response RefreshTokenResponseDto (200, 401)
+   *
+   * @function_input refreshTokenRequest: RefreshTokenRequestDto (from @Body)
+   * @function_output Promise<RefreshTokenResponse>
+   *
+   * @nats_pattern auth.refresh
+   * @nats_request { refreshToken: string }
+   * @nats_response NatsResponse<RefreshTokenResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Extracts refreshToken from body; uses firstValueFrom + handleNatsResponse
+   */
   @Resource('auth')
   @Action('refresh')
   @Post('refresh')
@@ -66,6 +104,26 @@ export class AuthController {
     return handleNatsResponse(response, 'Token refresh failed', HttpStatus.UNAUTHORIZED);
   }
 
+  /**
+   * @endpoint GET /auth/validate-permission
+   * @summary Validate if a user has permission to access a resource
+   *
+   * @swagger_request Query params: userId (required), resource (required), action (required), tenantId?
+   * @swagger_response ValidationResponse (200) - no type specified in decorator
+   *
+   * @function_input userId: string, resource: string, action: string, tenantId?: string (from @Query)
+   * @function_output Promise<ValidationResponse>
+   *
+   * @nats_pattern auth.validate
+   * @nats_request { userId, resource, action, tenantId, hotelId }
+   * @nats_response NatsResponse<ValidationResponse>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details No explicit response DTO type in @ApiResponse; hotelId parameter not in @ApiQuery but sent to NATS
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes hotelId is undefined (not in query params) but sent to NATS anyway; uses firstValueFrom + handleNatsResponse
+   */
   @Get('validate-permission')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Validate if a user has permission to access a resource' })
@@ -89,6 +147,25 @@ export class AuthController {
     return handleNatsResponse(response, 'Permission validation failed', HttpStatus.FORBIDDEN);
   }
 
+  /**
+   * @endpoint POST /auth/policy
+   * @summary Add a new policy
+   *
+   * @swagger_request AuthPolicyDto
+   * @swagger_response PolicyResponseDto (201)
+   *
+   * @function_input policyDto: AuthPolicyDto (from @Body)
+   * @function_output Promise<PolicyResponse>
+   *
+   * @nats_pattern auth.policy.add
+   * @nats_request AuthPolicyDto
+   * @nats_response NatsResponse<PolicyResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Clean pass-through; uses firstValueFrom + handleNatsResponse
+   */
   @Post('policy')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Add a new policy' })
@@ -104,6 +181,25 @@ export class AuthController {
     return handleNatsResponse(response, 'Failed to add policy', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /auth/policy
+   * @summary Remove a policy
+   *
+   * @swagger_request AuthPolicyDto
+   * @swagger_response PolicyResponseDto (200)
+   *
+   * @function_input policyDto: AuthPolicyDto (from @Body)
+   * @function_output Promise<PolicyResponse>
+   *
+   * @nats_pattern auth.policy.remove
+   * @nats_request AuthPolicyDto
+   * @nats_response NatsResponse<PolicyResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Clean pass-through; uses firstValueFrom + handleNatsResponse
+   */
   @Delete('policy')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Remove a policy' })
@@ -119,6 +215,25 @@ export class AuthController {
     return handleNatsResponse(response, 'Failed to remove policy', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /auth/role
+   * @summary Add a role for a user
+   *
+   * @swagger_request AuthUserRoleDto
+   * @swagger_response UserRoleResponseDto (201)
+   *
+   * @function_input userRoleDto: AuthUserRoleDto (from @Body)
+   * @function_output Promise<UserRoleResponse>
+   *
+   * @nats_pattern auth.role.add
+   * @nats_request AuthUserRoleDto
+   * @nats_response NatsResponse<UserRoleResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Clean pass-through; uses firstValueFrom + handleNatsResponse
+   */
   @Post('role')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Add a role for a user' })
@@ -134,6 +249,25 @@ export class AuthController {
     return handleNatsResponse(response, 'Failed to add role for user', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /auth/role
+   * @summary Remove a role from a user
+   *
+   * @swagger_request AuthUserRoleDto
+   * @swagger_response UserRoleResponseDto (200)
+   *
+   * @function_input userRoleDto: AuthUserRoleDto (from @Body)
+   * @function_output Promise<UserRoleResponse>
+   *
+   * @nats_pattern auth.role.remove
+   * @nats_request AuthUserRoleDto
+   * @nats_response NatsResponse<UserRoleResponse>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Clean pass-through; uses firstValueFrom + handleNatsResponse
+   */
   @Delete('role')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Remove a role from a user' })
@@ -149,6 +283,26 @@ export class AuthController {
     return handleNatsResponse(response, 'Failed to remove role for user', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /auth/user-policies
+   * @summary Get all policies and roles for current user
+   *
+   * @swagger_request Query param: format? (json | csv)
+   * @swagger_response No explicit DTO (200)
+   *
+   * @function_input format?: string (from @Query), req: any
+   * @function_output Promise<{ userId, data?, policies?, roles }>
+   *
+   * @nats_pattern none
+   * @nats_request none
+   * @nats_response none
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details No NATS call - reads CSV file directly from file system (src/casbin/model/policy.csv); format=csv returns file content, format=json returns empty policies array; no explicit response DTO
+   * @deep_verify yes
+   * @verified_date 2026-02-05
+   * @notes Reads local policy.csv file; extracts userId from JWT token (req.user.sub || req.user.id); returns different structure based on format parameter
+   */
   @Get('user-policies')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get all policies and roles for current user' })

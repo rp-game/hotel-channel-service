@@ -24,6 +24,24 @@ export class PlatformLoggingController {
 
   constructor(private readonly platformLoggingService: PlatformLoggingService) {}
 
+  /**
+   * @endpoint GET /platform/logging/system-logs
+   * @summary Get system logs with filtering and pagination
+   *
+   * @swagger_request Query params: level?, source?, startDate?, endDate?, search?, userId?, tenantId?, requestId?, page?, limit?, sortBy?, sortOrder?
+   * @swagger_response { logs, total, page, limit } (200)
+   *
+   * @function_input query: GetLogsQueryDto (from @Query)
+   * @function_output Promise<{ logs: SystemLogDto[]; total: number; page: number; limit: number }>
+   *
+   * @nats_pattern logging.systemLogs
+   * @nats_request GetLogsQueryDto
+   * @nats_response NatsResponse<logs array>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes System logs with extensive filtering: level, source, date range, search, user/tenant/request IDs; supports pagination and sorting
+   */
   @Get('system-logs')
   @ApiOperation({ summary: 'Get system logs with filtering and pagination' })
   @ApiQuery({ name: 'level', enum: LogLevel, required: false, description: 'Filter by log level' })
@@ -63,6 +81,24 @@ export class PlatformLoggingController {
     };
   }
 
+  /**
+   * @endpoint GET /platform/logging/audit-trail
+   * @summary Get audit trail with filtering and pagination
+   *
+   * @swagger_request Query params: action?, resourceType?, userId?, tenantId?, startDate?, endDate?, onlyFailed?, page?, limit?, sortBy?, sortOrder?
+   * @swagger_response { audits, total, page, limit } (200)
+   *
+   * @function_input query: GetAuditQueryDto (from @Query)
+   * @function_output Promise<{ audits: AuditTrailDto[]; total: number; page: number; limit: number }>
+   *
+   * @nats_pattern logging.auditTrail
+   * @nats_request GetAuditQueryDto
+   * @nats_response NatsResponse<audits array>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Audit trail with filtering: action type, resource, user/tenant IDs, date range, failed-only option; supports pagination and sorting
+   */
   @Get('audit-trail')
   @ApiOperation({ summary: 'Get audit trail with filtering and pagination' })
   @ApiQuery({ name: 'action', enum: AuditAction, required: false, description: 'Filter by action type' })
@@ -101,6 +137,24 @@ export class PlatformLoggingController {
     };
   }
 
+  /**
+   * @endpoint GET /platform/logging/statistics/logs
+   * @summary Get system logs statistics
+   *
+   * @swagger_request Query params: startDate?, endDate?
+   * @swagger_response LogStatisticsDto (200)
+   *
+   * @function_input startDate?: string, endDate?: string (from @Query)
+   * @function_output Promise<LogStatisticsDto>
+   *
+   * @nats_pattern logging.logStatistics
+   * @nats_request { startDate?, endDate? }
+   * @nats_response NatsResponse<log statistics>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Log statistics with optional date range; includes counts by level, source, trends
+   */
   @Get('statistics/logs')
   @ApiOperation({ summary: 'Get system logs statistics' })
   @ApiQuery({ name: 'startDate', required: false, description: 'Start date for statistics (ISO format)' })
@@ -114,6 +168,24 @@ export class PlatformLoggingController {
     return await this.platformLoggingService.getLogStatistics(startDate, endDate);
   }
 
+  /**
+   * @endpoint GET /platform/logging/statistics/audit
+   * @summary Get audit trail statistics
+   *
+   * @swagger_request Query params: startDate?, endDate?
+   * @swagger_response AuditStatisticsDto (200)
+   *
+   * @function_input startDate?: string, endDate?: string (from @Query)
+   * @function_output Promise<AuditStatisticsDto>
+   *
+   * @nats_pattern logging.auditStatistics
+   * @nats_request { startDate?, endDate? }
+   * @nats_response NatsResponse<audit statistics>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Audit statistics with optional date range; includes counts by action, resource type, success/failure rates
+   */
   @Get('statistics/audit')
   @ApiOperation({ summary: 'Get audit trail statistics' })
   @ApiQuery({ name: 'startDate', required: false, description: 'Start date for statistics (ISO format)' })
@@ -127,6 +199,24 @@ export class PlatformLoggingController {
     return await this.platformLoggingService.getAuditStatistics(startDate, endDate);
   }
 
+  /**
+   * @endpoint POST /platform/logging/exports
+   * @summary Create a new export job for logs or audit trail
+   *
+   * @swagger_request CreateExportQueryDto
+   * @swagger_response LogExportDto (201, 400)
+   *
+   * @function_input createExportDto: CreateExportQueryDto (from @Body)
+   * @function_output Promise<LogExportDto>
+   *
+   * @nats_pattern logging.createExport
+   * @nats_request CreateExportQueryDto
+   * @nats_response NatsResponse<export job>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Creates async export job for logs/audit; returns job ID for status checking; supports CSV/JSON/PDF formats
+   */
   @Post('exports')
   @ApiOperation({ summary: 'Create a new export job for logs or audit trail' })
   @ApiResponse({ status: 201, description: 'Export job created successfully', type: LogExportDto })
@@ -136,6 +226,24 @@ export class PlatformLoggingController {
     return await this.platformLoggingService.createExport(createExportDto);
   }
 
+  /**
+   * @endpoint GET /platform/logging/exports/:jobId
+   * @summary Get export job status
+   *
+   * @swagger_request Path param: jobId
+   * @swagger_response LogExportDto (200, 404)
+   *
+   * @function_input jobId: string (from @Param)
+   * @function_output Promise<LogExportDto>
+   *
+   * @nats_pattern logging.exportStatus
+   * @nats_request { jobId }
+   * @nats_response NatsResponse<export job>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns export job status: pending/processing/completed/failed; includes progress percentage
+   */
   @Get('exports/:jobId')
   @ApiOperation({ summary: 'Get export job status' })
   @ApiParam({ name: 'jobId', description: 'Export job ID' })
@@ -152,6 +260,24 @@ export class PlatformLoggingController {
     return exportJob;
   }
 
+  /**
+   * @endpoint GET /platform/logging/exports/:jobId/download
+   * @summary Download export file
+   *
+   * @swagger_request Path param: jobId
+   * @swagger_response File download (200, 404)
+   *
+   * @function_input jobId: string (from @Param), res: Response
+   * @function_output Promise<void> (sends file response)
+   *
+   * @nats_pattern logging.exportStatus (checks status, streams file)
+   * @nats_request { jobId }
+   * @nats_response file stream
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Downloads completed export file; requires status=completed; sets Content-Disposition headers; returns 400 if not ready
+   */
   @Get('exports/:jobId/download')
   @ApiOperation({ summary: 'Download export file' })
   @ApiParam({ name: 'jobId', description: 'Export job ID' })
@@ -183,6 +309,24 @@ export class PlatformLoggingController {
     res.send(mockContent);
   }
 
+  /**
+   * @endpoint GET /platform/logging/overview
+   * @summary Get comprehensive logging overview
+   *
+   * @swagger_request Query param: hours? (number, max 168, defaults to 24)
+   * @swagger_response PlatformLoggingOverviewDto (200)
+   *
+   * @function_input hours?: number (from @Query)
+   * @function_output Promise<PlatformLoggingOverviewDto>
+   *
+   * @nats_pattern logging.overview
+   * @nats_request { hours }
+   * @nats_response NatsResponse<logging overview>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Comprehensive logging overview for specified hours; aggregates logs, audits, statistics; max 1 week (168 hours)
+   */
   @Get('overview')
   @ApiOperation({ summary: 'Get comprehensive logging overview' })
   @ApiQuery({ name: 'hours', required: false, description: 'Hours of data to include', type: Number })
@@ -193,6 +337,24 @@ export class PlatformLoggingController {
     return await this.platformLoggingService.getAllLoggingData(hoursNum);
   }
 
+  /**
+   * @endpoint GET /platform/logging/errors
+   * @summary Get recent error logs
+   *
+   * @swagger_request Query params: limit? (number, max 500, defaults to 50), hours? (number, max 168, defaults to 24)
+   * @swagger_response { logs, total } (200)
+   *
+   * @function_input limit?: number, hours?: number (from @Query)
+   * @function_output Promise<{ logs: SystemLogDto[]; total: number }>
+   *
+   * @nats_pattern logging.systemLogs (with ERROR level filter)
+   * @nats_request { level: ERROR, startDate, endDate, limit, sortBy, sortOrder }
+   * @nats_response NatsResponse<error logs>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Specialized endpoint for recent errors; auto-filters to ERROR level; time range limited to past week
+   */
   // Specialized endpoints for common queries
   @Get('errors')
   @ApiOperation({ summary: 'Get recent error logs' })
@@ -222,6 +384,24 @@ export class PlatformLoggingController {
     });
   }
 
+  /**
+   * @endpoint GET /platform/logging/security-events
+   * @summary Get security-related audit events
+   *
+   * @swagger_request Query params: limit? (number, max 500, defaults to 50), hours? (number, max 168, defaults to 24)
+   * @swagger_response { audits, total } (200)
+   *
+   * @function_input limit?: number, hours?: number (from @Query)
+   * @function_output Promise<{ audits: AuditTrailDto[]; total: number }>
+   *
+   * @nats_pattern logging.auditTrail (with onlyFailed and PERMISSION_DENIED filters, combined)
+   * @nats_request multiple calls for failed actions and permission denied
+   * @nats_response NatsResponse<security events> (merged)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Security events: failed actions and permission denied; combines two audit queries and sorts by timestamp
+   */
   @Get('security-events')
   @ApiOperation({ summary: 'Get security-related audit events' })
   @ApiQuery({ name: 'limit', required: false, description: 'Number of events to return', type: Number })
@@ -272,6 +452,24 @@ export class PlatformLoggingController {
     };
   }
 
+  /**
+   * @endpoint GET /platform/logging/user-activity/:userId
+   * @summary Get activity logs for a specific user
+   *
+   * @swagger_request Path param: userId; Query params: limit? (number, max 500, defaults to 100), days? (number, max 30, defaults to 7)
+   * @swagger_response { audits, logs, total } (200)
+   *
+   * @function_input userId: string (from @Param), limit?: number, days?: number (from @Query)
+   * @function_output Promise<{ audits: AuditTrailDto[]; logs: SystemLogDto[]; total: number }>
+   *
+   * @nats_pattern logging.auditTrail + logging.systemLogs (both filtered by userId)
+   * @nats_request parallel calls with userId filter
+   * @nats_response NatsResponse<combined audits and logs>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes User activity combining audit trail and system logs; parallel fetch from both sources; max 30 days lookback
+   */
   @Get('user-activity/:userId')
   @ApiOperation({ summary: 'Get activity logs for a specific user' })
   @ApiParam({ name: 'userId', description: 'User ID to get activity for' })

@@ -1,84 +1,29 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { Observable, timeout, catchError, throwError, from } from 'rxjs';
+// Import ts-proto generated types directly
+import * as ArticleProto from './generated/v1/cms/article';
+import * as PageProto from './generated/v1/cms/page';
+import * as TagProto from './generated/v1/cms/tag';
+import * as ImageProto from './generated/v1/cms/image';
+import * as CollectionProto from './generated/v1/cms/collection';
+
+// Import non-migrated types from old proto-types (for methods not yet migrated)
 import {
-  Article,
-  Page,
-  Tag,
-  Image,
-  Collection,
-  ListArticlesRequest,
-  ListArticlesResponse,
-  GetArticleRequest,
-  GetArticleResponse,
-  CreateArticleRequest,
-  CreateArticleResponse,
-  UpdateArticleRequest,
-  UpdateArticleResponse,
-  DeleteArticleRequest,
-  DeleteArticleResponse,
-  PublishArticleRequest,
-  PublishArticleResponse,
-  UnpublishArticleRequest,
-  UnpublishArticleResponse,
   ListFeaturedArticlesRequest,
   ListFeaturedArticlesResponse,
   ListArticlesByTypeRequest,
   ListArticlesByTypeResponse,
   ListRelatedArticlesRequest,
   ListRelatedArticlesResponse,
-  ListPagesRequest,
-  ListPagesResponse,
-  GetPageRequest,
-  GetPageResponse,
-  CreatePageRequest,
-  CreatePageResponse,
-  UpdatePageRequest,
-  UpdatePageResponse,
-  DeletePageRequest,
-  DeletePageResponse,
-  PublishPageRequest,
-  PublishPageResponse,
-  UnpublishPageRequest,
-  UnpublishPageResponse,
-  ListTagsRequest,
-  ListTagsResponse,
-  GetTagRequest,
-  GetTagResponse,
   GetTagBySlugRequest,
   GetTagBySlugResponse,
   GetTagHierarchyRequest,
   GetTagHierarchyResponse,
   GetTagChildrenRequest,
   GetTagChildrenResponse,
-  CreateTagRequest,
-  CreateTagResponse,
-  UpdateTagRequest,
-  UpdateTagResponse,
-  DeleteTagRequest,
-  DeleteTagResponse,
-  ListImagesRequest,
-  ListImagesResponse,
-  GetImageRequest,
-  GetImageResponse,
-  CreateImageRequest,
-  CreateImageResponse,
-  UpdateImageRequest,
-  UpdateImageResponse,
-  DeleteImageRequest,
-  DeleteImageResponse,
-  ListCollectionsRequest,
-  ListCollectionsResponse,
-  GetCollectionRequest,
-  GetCollectionResponse,
   GetCollectionChildrenRequest,
   GetCollectionChildrenResponse,
-  CreateCollectionRequest,
-  CreateCollectionResponse,
-  UpdateCollectionRequest,
-  UpdateCollectionResponse,
-  DeleteCollectionRequest,
-  DeleteCollectionResponse,
   ListCollectionMediaRequest,
   ListCollectionMediaResponse,
   AddMediaToCollectionRequest,
@@ -86,11 +31,9 @@ import {
   RemoveMediaFromCollectionRequest,
   RemoveMediaFromCollectionResponse,
 } from './proto-types';
+
 import { CMS_SERVICE } from './cms.constants';
 import { CmsProtobufService } from './cms-protobuf.service';
-
-// Import ts-proto generated Tag types (will gradually replace proto-types)
-import * as TagProto from './generated/v1/cms/tag';
 
 @Injectable()
 export class CmsService {
@@ -104,7 +47,7 @@ export class CmsService {
 
   // ============ ARTICLE OPERATIONS ============
 
-  listArticles(request: ListArticlesRequest): Observable<ListArticlesResponse> {
+  listArticles(request: ArticleProto.ListArticlesRequest): Observable<ArticleProto.ListArticlesResponse> {
     return from(
       this.cmsProtobufService.listArticles(
         request.organizerId,
@@ -121,7 +64,7 @@ export class CmsService {
     );
   }
 
-  getArticle(request: GetArticleRequest): Observable<GetArticleResponse> {
+  getArticle(request: ArticleProto.GetArticleRequest): Observable<ArticleProto.GetArticleResponse> {
     return from(
       this.cmsProtobufService.getArticle(request.id)
     ).pipe(
@@ -133,7 +76,7 @@ export class CmsService {
     );
   }
 
-  createArticle(request: CreateArticleRequest): Observable<CreateArticleResponse> {
+  createArticle(request: ArticleProto.CreateArticleRequest): Observable<ArticleProto.CreateArticleResponse> {
     return from(
       this.cmsProtobufService.createArticle(request)
     ).pipe(
@@ -145,7 +88,7 @@ export class CmsService {
     );
   }
 
-  updateArticle(request: UpdateArticleRequest): Observable<UpdateArticleResponse> {
+  updateArticle(request: ArticleProto.UpdateArticleRequest): Observable<ArticleProto.UpdateArticleResponse> {
     return from(
       this.cmsProtobufService.updateArticle(request.id, request)
     ).pipe(
@@ -157,7 +100,7 @@ export class CmsService {
     );
   }
 
-  deleteArticle(request: DeleteArticleRequest): Observable<DeleteArticleResponse> {
+  deleteArticle(request: ArticleProto.DeleteArticleRequest): Observable<ArticleProto.DeleteArticleResponse> {
     return from(
       this.cmsProtobufService.deleteArticle(request.id)
     ).pipe(
@@ -169,7 +112,7 @@ export class CmsService {
     );
   }
 
-  publishArticle(request: PublishArticleRequest): Observable<PublishArticleResponse> {
+  publishArticle(request: ArticleProto.PublishArticleRequest): Observable<ArticleProto.PublishArticleResponse> {
     return from(
       this.cmsProtobufService.publishArticle(request.id, request.publishDate)
     ).pipe(
@@ -181,7 +124,7 @@ export class CmsService {
     );
   }
 
-  unpublishArticle(request: UnpublishArticleRequest): Observable<UnpublishArticleResponse> {
+  unpublishArticle(request: ArticleProto.UnpublishArticleRequest): Observable<ArticleProto.UnpublishArticleResponse> {
     return from(
       this.cmsProtobufService.unpublishArticle(request.id)
     ).pipe(
@@ -231,7 +174,7 @@ export class CmsService {
 
   // ============ PAGE OPERATIONS ============
 
-  listPages(request: ListPagesRequest): Observable<ListPagesResponse> {
+  listPages(request: PageProto.ListPagesRequest): Observable<PageProto.ListPagesResponse> {
     return from(
       this.cmsProtobufService.listPages(
         request.organizerId,
@@ -248,7 +191,7 @@ export class CmsService {
     );
   }
 
-  getPage(request: GetPageRequest): Observable<GetPageResponse> {
+  getPage(request: PageProto.GetPageRequest): Observable<PageProto.GetPageResponse> {
     return from(this.cmsProtobufService.getPage(request.id)).pipe(
       timeout(this.requestTimeout),
       catchError((error) => {
@@ -258,7 +201,7 @@ export class CmsService {
     );
   }
 
-  createPage(request: CreatePageRequest): Observable<CreatePageResponse> {
+  createPage(request: PageProto.CreatePageRequest): Observable<PageProto.CreatePageResponse> {
     return from(this.cmsProtobufService.createPage(request)).pipe(
       timeout(this.requestTimeout),
       catchError((error) => {
@@ -268,7 +211,7 @@ export class CmsService {
     );
   }
 
-  updatePage(request: UpdatePageRequest): Observable<UpdatePageResponse> {
+  updatePage(request: PageProto.UpdatePageRequest): Observable<PageProto.UpdatePageResponse> {
     return from(
       this.cmsProtobufService.updatePage(request.id, request)
     ).pipe(
@@ -280,7 +223,7 @@ export class CmsService {
     );
   }
 
-  deletePage(request: DeletePageRequest): Observable<DeletePageResponse> {
+  deletePage(request: PageProto.DeletePageRequest): Observable<PageProto.DeletePageResponse> {
     return from(this.cmsProtobufService.deletePage(request.id)).pipe(
       timeout(this.requestTimeout),
       catchError((error) => {
@@ -290,7 +233,7 @@ export class CmsService {
     );
   }
 
-  publishPage(request: PublishPageRequest): Observable<PublishPageResponse> {
+  publishPage(request: PageProto.PublishPageRequest): Observable<PageProto.PublishPageResponse> {
     return from(
       this.cmsProtobufService.publishPage(request.id, request.publishDate)
     ).pipe(
@@ -302,7 +245,7 @@ export class CmsService {
     );
   }
 
-  unpublishPage(request: UnpublishPageRequest): Observable<UnpublishPageResponse> {
+  unpublishPage(request: PageProto.UnpublishPageRequest): Observable<PageProto.UnpublishPageResponse> {
     return from(this.cmsProtobufService.unpublishPage(request.id)).pipe(
       timeout(this.requestTimeout),
       catchError((error) => {
@@ -413,7 +356,7 @@ export class CmsService {
 
   // ============ IMAGE OPERATIONS ============
 
-  listImages(request: ListImagesRequest): Observable<ListImagesResponse> {
+  listImages(request: ImageProto.ListImagesRequest): Observable<ImageProto.ListImagesResponse> {
     return from(
       this.cmsProtobufService.listImages(request.organizerId, request.limit, request.offset)
     ).pipe(
@@ -425,7 +368,7 @@ export class CmsService {
     );
   }
 
-  getImage(request: GetImageRequest): Observable<GetImageResponse> {
+  getImage(request: ImageProto.GetImageRequest): Observable<ImageProto.GetImageResponse> {
     return from(
       this.cmsProtobufService.getImage(request.id)
     ).pipe(
@@ -437,9 +380,9 @@ export class CmsService {
     );
   }
 
-  createImage(request: CreateImageRequest): Observable<CreateImageResponse> {
+  createImage(request: ImageProto.CreateImageRequest): Observable<ImageProto.CreateImageResponse> {
     return this.cmsClient
-      .send<CreateImageResponse>('content.images.create.proto', request)
+      .send<ImageProto.CreateImageResponse>('content.images.create.proto', request)
       .pipe(
         timeout(this.requestTimeout),
         catchError((error) => {
@@ -449,7 +392,7 @@ export class CmsService {
       );
   }
 
-  updateImage(request: UpdateImageRequest): Observable<UpdateImageResponse> {
+  updateImage(request: ImageProto.UpdateImageRequest): Observable<ImageProto.UpdateImageResponse> {
     return from(
       this.cmsProtobufService.updateImage(request.id, request)
     ).pipe(
@@ -461,7 +404,7 @@ export class CmsService {
     );
   }
 
-  deleteImage(request: DeleteImageRequest): Observable<DeleteImageResponse> {
+  deleteImage(request: ImageProto.DeleteImageRequest): Observable<ImageProto.DeleteImageResponse> {
     return from(
       this.cmsProtobufService.deleteImage(request.id)
     ).pipe(
@@ -489,9 +432,15 @@ export class CmsService {
 
   // ============ COLLECTION OPERATIONS ============
 
-  listCollections(request: ListCollectionsRequest): Observable<ListCollectionsResponse> {
+  listCollections(request: CollectionProto.ListCollectionsRequest): Observable<CollectionProto.ListCollectionsResponse> {
     return from(
-      this.cmsProtobufService.listCollections(request.organizerId)
+      this.cmsProtobufService.listCollections(
+        request.organizerId,
+        request.limit,
+        request.offset,
+        request.status,
+        request.parentId
+      )
     ).pipe(
       timeout(this.requestTimeout),
       catchError((error) => {
@@ -501,7 +450,7 @@ export class CmsService {
     );
   }
 
-  getCollection(request: GetCollectionRequest): Observable<GetCollectionResponse> {
+  getCollection(request: CollectionProto.GetCollectionRequest): Observable<CollectionProto.GetCollectionResponse> {
     return from(
       this.cmsProtobufService.getCollection(request.id)
     ).pipe(
@@ -525,7 +474,7 @@ export class CmsService {
       );
   }
 
-  createCollection(request: CreateCollectionRequest): Observable<CreateCollectionResponse> {
+  createCollection(request: CollectionProto.CreateCollectionRequest): Observable<CollectionProto.CreateCollectionResponse> {
     return from(
       this.cmsProtobufService.createCollection(request)
     ).pipe(
@@ -537,7 +486,7 @@ export class CmsService {
     );
   }
 
-  updateCollection(request: UpdateCollectionRequest): Observable<UpdateCollectionResponse> {
+  updateCollection(request: CollectionProto.UpdateCollectionRequest): Observable<CollectionProto.UpdateCollectionResponse> {
     return from(
       this.cmsProtobufService.updateCollection(request.id, request)
     ).pipe(
@@ -549,7 +498,7 @@ export class CmsService {
     );
   }
 
-  deleteCollection(request: DeleteCollectionRequest): Observable<DeleteCollectionResponse> {
+  deleteCollection(request: CollectionProto.DeleteCollectionRequest): Observable<CollectionProto.DeleteCollectionResponse> {
     return from(
       this.cmsProtobufService.deleteCollection(request.id)
     ).pipe(

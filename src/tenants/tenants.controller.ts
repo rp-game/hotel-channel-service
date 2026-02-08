@@ -34,6 +34,33 @@ import { firstValueFrom } from 'rxjs';
 export class TenantsController {
   constructor(private readonly tenantsService: TenantsService) {}
 
+  /**
+   * @endpoint GET /tenants
+   * @summary Get all tenants with optional filters
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiQuery(country, city, status, type - all optional), @ApiResponse(200, type: [TenantResponseDto])
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input country?: string, city?: string, status?: string, type?: string
+   * @function_output Missing explicit return type (should be Promise<TenantResponseDto[]>)
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 21)
+   * @nats_pattern tenants.findAll
+   * @nats_request { filters: { country?, city?, status?, type? } }
+   * @nats_response Observable<NatsResponse<any>>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Missing Promise<TenantResponseDto[]>
+   * @uses_handleNatsResponse YES (controller line 74) with firstValueFrom wrapper
+   * @response_transformation NO - Direct unwrap from NatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1) Missing explicit return type; 2) Service uses NatsResponse<any> instead of typed response
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get()
   @ApiOperation({ summary: 'Get all tenants with optional filters' })
   @ApiQuery({ name: 'country', required: false, description: 'Filter by country' })
@@ -58,6 +85,33 @@ export class TenantsController {
     return handleNatsResponse(response, 'Failed to get tenants', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /tenants/:id
+   * @summary Get a tenant by ID
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(id), @ApiResponse(200, type: TenantResponseDto), @ApiResponse(404)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input id: string
+   * @function_output Missing explicit return type (should be Promise<TenantResponseDto>)
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 25)
+   * @nats_pattern tenants.findById
+   * @nats_request { id: string }
+   * @nats_response Observable<NatsResponse<any>>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Missing Promise<TenantResponseDto>
+   * @uses_handleNatsResponse YES (controller line 105) with firstValueFrom wrapper
+   * @response_transformation NO - Direct unwrap from NatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1) Missing explicit return type; 2) Service uses NatsResponse<any> instead of typed response
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get(':id')
   @ApiOperation({ summary: 'Get a tenant by ID' })
   @ApiParam({ name: 'id', description: 'Tenant ID' })
@@ -70,6 +124,33 @@ export class TenantsController {
     return handleNatsResponse(response, 'Failed to get tenant', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint POST /tenants
+   * @summary Create a new tenant
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiResponse(201, type: TenantResponseDto)
+   * @swagger_match PARTIAL - Missing @ApiBody decorator
+   *
+   * @function_input createTenantDto: CreateTenantDto
+   * @function_output Missing explicit return type (should be Promise<TenantResponseDto>)
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 29)
+   * @nats_pattern tenants.create
+   * @nats_request createTenantDto (entire DTO)
+   * @nats_response Observable<NatsResponse<any>>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Missing Promise<TenantResponseDto>
+   * @uses_handleNatsResponse YES (controller line 133) with firstValueFrom wrapper
+   * @response_transformation NO - Direct unwrap from NatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1) Missing @ApiBody decorator; 2) Missing explicit return type; 3) Service uses NatsResponse<any> instead of typed response
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post()
   @ApiOperation({ summary: 'Create a new tenant' })
   @ApiResponse({ status: 201, description: 'Tenant created successfully', type: TenantResponseDto })
@@ -80,6 +161,33 @@ export class TenantsController {
     return handleNatsResponse(response, 'Failed to create tenant', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PATCH /tenants/:id
+   * @summary Update a tenant (partial)
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(id), @ApiResponse(200, type: TenantResponseDto), @ApiResponse(404)
+   * @swagger_match PARTIAL - Missing @ApiBody decorator
+   *
+   * @function_input id: string, updateTenantDto: UpdateTenantDto
+   * @function_output Missing explicit return type (should be Promise<TenantResponseDto>)
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 33)
+   * @nats_pattern tenants.update
+   * @nats_request { id, ...updateTenantDto }
+   * @nats_response Observable<NatsResponse<any>>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Missing Promise<TenantResponseDto>
+   * @uses_handleNatsResponse YES (controller line 166) with firstValueFrom wrapper
+   * @response_transformation NO - Direct unwrap from NatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1) Missing @ApiBody decorator; 2) Missing explicit return type; 3) Service uses NatsResponse<any> instead of typed response
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Patch(':id')
   @ApiOperation({ summary: 'Update a tenant (partial)' })
   @ApiParam({ name: 'id', description: 'Tenant ID' })
@@ -95,6 +203,33 @@ export class TenantsController {
     return handleNatsResponse(response, 'Failed to update tenant', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /tenants/:id
+   * @summary Delete a tenant
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(id), @ApiResponse(200), @ApiResponse(404)
+   * @swagger_match YES - All decorators present (no response type expected for DELETE)
+   *
+   * @function_input id: string
+   * @function_output Missing explicit return type (should be Promise<void> or Promise<DeleteResponseDto>)
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 37)
+   * @nats_pattern tenants.delete
+   * @nats_request { id: string }
+   * @nats_response Observable<NatsResponse<any>>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Missing explicit return type
+   * @uses_handleNatsResponse YES (controller line 196) with firstValueFrom wrapper
+   * @response_transformation NO - Direct unwrap from NatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1) Missing explicit return type; 2) Service uses NatsResponse<any> instead of typed response
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Delete(':id')
   @ApiOperation({ summary: 'Delete a tenant' })
   @ApiParam({ name: 'id', description: 'Tenant ID' })
@@ -107,6 +242,33 @@ export class TenantsController {
     return handleNatsResponse(response, 'Failed to delete tenant', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint POST /tenants/:id/settings
+   * @summary Update tenant settings
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(id), @ApiResponse(200, description only - no type)
+   * @swagger_match PARTIAL - Missing @ApiBody decorator and response type
+   *
+   * @function_input id: string, settings: UpdateTenantSettingsDto
+   * @function_output Missing explicit return type (should be Promise<UpdateSettingsResponseDto>)
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 41)
+   * @nats_pattern tenants.updateSettings
+   * @nats_request { id, settings }
+   * @nats_response Observable<NatsResponse<any>>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Missing explicit return type
+   * @uses_handleNatsResponse YES (controller line 228) with firstValueFrom wrapper
+   * @response_transformation NO - Direct unwrap from NatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1) Missing @ApiBody decorator; 2) Missing @ApiResponse type; 3) Missing explicit return type; 4) Service uses NatsResponse<any> instead of typed response
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post(':id/settings')
   @ApiOperation({ summary: 'Update tenant settings' })
   @ApiParam({ name: 'id', description: 'Tenant ID' })
@@ -121,6 +283,33 @@ export class TenantsController {
     return handleNatsResponse(response, 'Failed to update tenant settings', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint GET /tenants/:id/settings
+   * @summary Get tenant settings
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(id), @ApiResponse(200, description only - no type)
+   * @swagger_match PARTIAL - Missing response type in @ApiResponse
+   *
+   * @function_input id: string
+   * @function_output Missing explicit return type (should be Promise<TenantSettingsResponseDto>)
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 45)
+   * @nats_pattern tenants.getSettings
+   * @nats_request { id: string }
+   * @nats_response Observable<NatsResponse<any>>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Missing explicit return type
+   * @uses_handleNatsResponse YES (controller line 257) with firstValueFrom wrapper
+   * @response_transformation NO - Direct unwrap from NatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1) Missing @ApiResponse type; 2) Missing explicit return type; 3) Service uses NatsResponse<any> instead of typed response
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get(':id/settings')
   @ApiOperation({ summary: 'Get tenant settings' })
   @ApiParam({ name: 'id', description: 'Tenant ID' })

@@ -54,6 +54,24 @@ import {
 export class ConflictsController {
   constructor(private readonly bookingService: BookingService) {}
 
+  /**
+   * @endpoint GET /conflicts
+   * @summary Get all booking conflicts
+   *
+   * @swagger_request Query params: tenantId?, hotelId?, status?, severity?, page?, limit?
+   * @swagger_response ConflictListSwaggerDto (200)
+   *
+   * @function_input query: ConflictQueryDto (from @Query), req: any
+   * @function_output Promise<ConflictListResponseDto>
+   *
+   * @nats_pattern booking.conflicts.get
+   * @nats_request { tenantId?, hotelId?, status?, page?, limit? }
+   * @nats_response GetConflictsNatsResponse
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Controller manually maps NATS response to DTO format (response.data.data and response.data.pagination)
+   */
   @Get()
   @ApiOperation({
     summary: 'Get all booking conflicts',
@@ -127,6 +145,24 @@ export class ConflictsController {
     return { data: [], total: 0, page: 1, limit: 0 } as unknown as ConflictListResponseDto;
   }
 
+  /**
+   * @endpoint GET /conflicts/pending
+   * @summary Get pending conflicts
+   *
+   * @swagger_request Query params: hotelId (required)
+   * @swagger_response ConflictListSwaggerDto (200)
+   *
+   * @function_input hotelId: string (from @Query), req: any
+   * @function_output Promise<ConflictListResponseDto>
+   *
+   * @nats_pattern booking.conflicts.pending
+   * @nats_request { tenantId?, hotelId? }
+   * @nats_response GetPendingConflictsNatsResponse
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Controller manually maps NATS response, auto-injects tenantId from JWT
+   */
   @Get('pending')
   @ApiOperation({
     summary: 'Get pending conflicts',
@@ -163,6 +199,24 @@ export class ConflictsController {
     return { data: [], total: 0, page: 1, limit: 0 } as unknown as ConflictListResponseDto;
   }
 
+  /**
+   * @endpoint GET /conflicts/critical
+   * @summary Get critical conflicts
+   *
+   * @swagger_request Query params: hotelId (required)
+   * @swagger_response ConflictListSwaggerDto (200)
+   *
+   * @function_input hotelId: string (from @Query), req: any
+   * @function_output Promise<ConflictListResponseDto>
+   *
+   * @nats_pattern booking.conflicts.critical
+   * @nats_request { tenantId?, hotelId? }
+   * @nats_response GetCriticalConflictsNatsResponse
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Controller manually maps NATS response, auto-injects tenantId from JWT
+   */
   @Get('critical')
   @ApiOperation({
     summary: 'Get critical conflicts',
@@ -198,6 +252,24 @@ export class ConflictsController {
     return { data: [], total: 0, page: 1, limit: 0 } as unknown as ConflictListResponseDto;
   }
 
+  /**
+   * @endpoint GET /conflicts/stats
+   * @summary Get conflict statistics
+   *
+   * @swagger_request Query params: hotelId (required)
+   * @swagger_response ConflictStatsSwaggerDto (200)
+   *
+   * @function_input hotelId: string (from @Query), req: any
+   * @function_output Promise<ConflictStatsResponseDto>
+   *
+   * @nats_pattern booking.conflicts.stats
+   * @nats_request { tenantId?, hotelId?, startDate?, endDate? }
+   * @nats_response GetConflictStatsNatsResponse
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Controller directly returns response.data as ConflictStatsResponseDto
+   */
   @Get('stats')
   @ApiOperation({
     summary: 'Get conflict statistics',
@@ -225,6 +297,24 @@ export class ConflictsController {
     return response.data as unknown as ConflictStatsResponseDto;
   }
 
+  /**
+   * @endpoint GET /conflicts/:id
+   * @summary Get conflict by ID
+   *
+   * @swagger_request Path param: id (required)
+   * @swagger_response ConflictSwaggerDto (200), 404
+   *
+   * @function_input id: string (from @Param), req: any
+   * @function_output Promise<ConflictResponseDto>
+   *
+   * @nats_pattern booking.conflict.get_by_id
+   * @nats_request { id, tenantId? }
+   * @nats_response GetConflictByIdNatsResponse
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Controller directly returns response.data as ConflictResponseDto
+   */
   @Get(':id')
   @ApiOperation({
     summary: 'Get conflict by ID',
@@ -253,6 +343,24 @@ export class ConflictsController {
     return response.data as unknown as ConflictResponseDto;
   }
 
+  /**
+   * @endpoint POST /conflicts/detect
+   * @summary Detect booking conflicts
+   *
+   * @swagger_request Body: DetectConflictDto
+   * @swagger_response ConflictListSwaggerDto (201)
+   *
+   * @function_input dto: DetectConflictDto (from @Body), req: any
+   * @function_output Promise<ConflictListResponseDto>
+   *
+   * @nats_pattern booking.conflicts.detect
+   * @nats_request { tenantId, hotelId, startDate?, endDate?, roomIds? }
+   * @nats_response DetectConflictsNatsResponse
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Controller manually maps response.data.conflicts to ConflictListResponseDto format
+   */
   @Post('detect')
   @ApiOperation({
     summary: 'Detect booking conflicts',
@@ -314,6 +422,25 @@ export class ConflictsController {
     return { data: [], total: 0, page: 1, limit: 0 };
   }
 
+  /**
+   * @endpoint POST /conflicts
+   * @summary Create a conflict manually
+   *
+   * @swagger_request Body: CreateConflictDto
+   * @swagger_response ConflictSwaggerDto (201)
+   *
+   * @function_input dto: CreateConflictDto (from @Body), req: any
+   * @function_output Promise<ConflictResponseDto>
+   *
+   * @nats_pattern booking.conflict.create
+   * @nats_request CreateConflictDto (any type in service)
+   * @nats_response CreateConflictNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses 'any' type for request params instead of strongly typed DTO.
+   * @verified_date 2026-02-05
+   * @notes Controller auto-injects tenantId from JWT
+   */
   @Post()
   @ApiOperation({
     summary: 'Create a conflict manually',
@@ -338,6 +465,25 @@ export class ConflictsController {
     return response.data as unknown as ConflictResponseDto;
   }
 
+  /**
+   * @endpoint PUT /conflicts/:id
+   * @summary Update a conflict
+   *
+   * @swagger_request Path param: id (required); Body: UpdateConflictDto
+   * @swagger_response ConflictSwaggerDto (200)
+   *
+   * @function_input id: string (from @Param), dto: UpdateConflictDto (from @Body), req: any
+   * @function_output Promise<ConflictResponseDto>
+   *
+   * @nats_pattern booking.conflict.update
+   * @nats_request { id, ...params } (any type in service)
+   * @nats_response UpdateConflictNatsResponse
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Service uses 'any' type for params instead of strongly typed DTO.
+   * @verified_date 2026-02-05
+   * @notes Controller auto-injects resolvedBy from JWT if not provided
+   */
   @Put(':id')
   @ApiOperation({
     summary: 'Update a conflict',
@@ -392,6 +538,24 @@ export class ConflictsController {
     return response.data as unknown as ConflictResponseDto;
   }
 
+  /**
+   * @endpoint DELETE /conflicts/:id
+   * @summary Delete a conflict
+   *
+   * @swagger_request Path param: id (required)
+   * @swagger_response { deleted: boolean } (200)
+   *
+   * @function_input id: string (from @Param), req: any
+   * @function_output Promise<{ deleted: boolean }>
+   *
+   * @nats_pattern booking.conflict.delete
+   * @nats_request { id, tenantId }
+   * @nats_response DeleteConflictNatsResponse
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Controller auto-injects tenantId from JWT, uses handleNatsResponse utility
+   */
   @Delete(':id')
   @ApiOperation({
     summary: 'Delete a conflict',

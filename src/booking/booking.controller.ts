@@ -70,7 +70,6 @@ import {
 import {
   BookingListResponseDto,
   BookingResponseDto,
-  PendingCheckinsResponseDto,
   BookingConflictsResponseDto,
   CalendarDataResponseDto,
   BookingOperationResponseDto,

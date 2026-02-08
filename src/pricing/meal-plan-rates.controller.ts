@@ -32,6 +32,24 @@ export class MealPlanRatesController {
 
   constructor(private readonly pricingService: PricingService) {}
 
+  /**
+   * @endpoint GET /pricing/meal-plan-rates
+   * @summary Get all meal plan rates for a hotel
+   *
+   * @swagger_request Query params: tenantId (required), hotelId (required), roomTypeId?
+   * @swagger_response GetMealPlanRatesResponseDto (200, 400)
+   *
+   * @function_input tenantId: string, hotelId: string, roomTypeId?: string (from @Query)
+   * @function_output Promise<GetMealPlanRatesResponseDto>
+   *
+   * @nats_pattern pricing.mealPlanRate.getAll
+   * @nats_request { tenantId, hotelId, roomTypeId? }
+   * @nats_response NatsResponse<MealPlanRate[]>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns meal plan rates (BB, HB, FB, etc.); optional room type filtering; includes additional charges
+   */
   @Get()
   @ApiOperation({ summary: 'Get all meal plan rates for a hotel' })
   @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
@@ -90,6 +108,24 @@ export class MealPlanRatesController {
     return handleNatsResponse(response, 'Failed to get meal plan rates', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /pricing/meal-plan-rates/:id
+   * @summary Get meal plan rate by ID
+   *
+   * @swagger_request Path param: id; Query param: tenantId (required)
+   * @swagger_response GetMealPlanRateResponseDto (200, 404)
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query)
+   * @function_output Promise<GetMealPlanRateResponseDto>
+   *
+   * @nats_pattern pricing.mealPlanRate.getById
+   * @nats_request { tenantId, id }
+   * @nats_response NatsResponse<MealPlanRate>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Retrieves single meal plan rate configuration by ID
+   */
   @Get(':id')
   @ApiOperation({ summary: 'Get meal plan rate by ID' })
   @ApiParam({ name: 'id', description: 'Meal plan rate ID' })
@@ -114,6 +150,24 @@ export class MealPlanRatesController {
     return handleNatsResponse(response, 'Failed to get meal plan rate', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint POST /pricing/meal-plan-rates
+   * @summary Create meal plan rate configuration
+   *
+   * @swagger_request CreateMealPlanRateDto
+   * @swagger_response GetMealPlanRateResponseDto (201, 400)
+   *
+   * @function_input dto: CreateMealPlanRateDto (from @Body)
+   * @function_output Promise<GetMealPlanRateResponseDto>
+   *
+   * @nats_pattern pricing.mealPlanRate.create
+   * @nats_request CreateMealPlanRateDto
+   * @nats_response NatsResponse<MealPlanRate>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Creates meal plan rate config; includes plan type (BB/HB/FB), description, additional charge
+   */
   @Post()
   @ApiOperation({ summary: 'Create meal plan rate configuration' })
   @ApiResponse({
@@ -146,6 +200,24 @@ export class MealPlanRatesController {
     return handleNatsResponse(response, 'Failed to create meal plan rate', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PUT /pricing/meal-plan-rates/:id
+   * @summary Update meal plan rate configuration
+   *
+   * @swagger_request Path param: id; Query param: tenantId (required); Body: UpdateMealPlanRateDto
+   * @swagger_response GetMealPlanRateResponseDto (200, 400, 404)
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query), dto: UpdateMealPlanRateDto (from @Body)
+   * @function_output Promise<GetMealPlanRateResponseDto>
+   *
+   * @nats_pattern pricing.mealPlanRate.update
+   * @nats_request { tenantId, id, ...dto }
+   * @nats_response NatsResponse<MealPlanRate>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Updates meal plan rate configuration; partial update supported
+   */
   @Put(':id')
   @ApiOperation({ summary: 'Update meal plan rate configuration' })
   @ApiParam({ name: 'id', description: 'Meal plan rate ID' })
@@ -172,6 +244,24 @@ export class MealPlanRatesController {
     return handleNatsResponse(response, 'Failed to update meal plan rate', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /pricing/meal-plan-rates/:id
+   * @summary Delete meal plan rate configuration
+   *
+   * @swagger_request Path param: id; Query param: tenantId (required)
+   * @swagger_response { message: string } (200, 404)
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query)
+   * @function_output Promise<{ message: string }>
+   *
+   * @nats_pattern pricing.mealPlanRate.delete
+   * @nats_request { tenantId, id }
+   * @nats_response NatsResponse<void>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Deletes meal plan rate configuration; returns success message
+   */
   @Delete(':id')
   @ApiOperation({ summary: 'Delete meal plan rate configuration' })
   @ApiParam({ name: 'id', description: 'Meal plan rate ID' })

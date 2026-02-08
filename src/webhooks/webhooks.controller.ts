@@ -30,6 +30,34 @@ import { CasbinResource, CasbinAction } from '../casbin/interfaces/casbin.consta
 export class WebhooksController {
   constructor() {}
 
+  /**
+   * @endpoint GET /webhooks/urls/:tenantId/:hotelId
+   * @summary Get webhook URLs for a specific tenant and hotel
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(tenantId, hotelId), @ApiQuery(gateway, optional), @ApiResponse(200, description only - no type)
+   * @swagger_match PARTIAL - Missing response DTO type in @ApiResponse
+   *
+   * @function_input tenantId: string, hotelId: string, gateway?: string, req?: any
+   * @function_output Missing explicit return type (should be WebhookUrlsResponseDto or union type)
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @nats_pattern none (local computation)
+   * @nats_request none
+   * @nats_response none
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Missing return type annotation
+   * @uses_handleNatsResponse NO - Local computation, no NATS call
+   * @response_transformation NO - Direct object construction from env vars
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1) No explicit response DTO defined; 2) Missing explicit return type; 3) Generates URLs dynamically from environment variables
+   * @business_logic Generates webhook URLs for payment gateways (VNPay, Stripe, MoMo, OnePay); returns specific gateway or all gateways; includes configuration instructions
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('urls/:tenantId/:hotelId')
   @ApiOperation({ summary: 'Get webhook URLs for a specific tenant and hotel' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
@@ -91,6 +119,34 @@ export class WebhooksController {
     };
   }
 
+  /**
+   * @endpoint GET /webhooks/urls/:tenantId/:hotelId/:gateway/config
+   * @summary Get webhook configuration instructions for a specific gateway
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(tenantId, hotelId, gateway), @ApiResponse(200, description only - no type)
+   * @swagger_match PARTIAL - Missing response DTO type in @ApiResponse
+   *
+   * @function_input tenantId: string, hotelId: string, gateway: string, req?: any
+   * @function_output Missing explicit return type (should be WebhookConfigResponseDto)
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @nats_pattern none (local computation)
+   * @nats_request none
+   * @nats_response none
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Missing return type annotation
+   * @uses_handleNatsResponse NO - Local computation, no NATS call
+   * @response_transformation NO - Direct object construction with HTML instructions
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details 1) No explicit response DTO defined; 2) Missing explicit return type; 3) Returns gateway-specific HTML instructions and configuration details
+   * @business_logic Provides detailed setup instructions for VNPay, Stripe, MoMo, OnePay; includes requirements, testing steps, and HTML-formatted instructions
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Get('urls/:tenantId/:hotelId/:gateway/config')
   @ApiOperation({ summary: 'Get webhook configuration instructions for a specific gateway' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
@@ -224,6 +280,34 @@ export class WebhooksController {
     };
   }
 
+  /**
+   * @endpoint POST /webhooks/urls/validate
+   * @summary Validate webhook URL format and accessibility
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiBody(inline schema with webhookUrl), @ApiResponse(200, inline schema with isValid/errors)
+   * @swagger_match YES - All decorators present with inline schemas
+   *
+   * @function_input body: { webhookUrl: string }, req?: any
+   * @function_output Missing explicit return type (should be { isValid: boolean; errors: string[]; parsed?: URL })
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @nats_pattern none (local validation)
+   * @nats_request none
+   * @nats_response none
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type NO - Missing return type annotation
+   * @uses_handleNatsResponse NO - Local computation, no NATS call
+   * @response_transformation NO - Direct object construction with validation results
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details Missing explicit return type in controller function signature
+   * @business_logic Validates URL format, HTTPS requirement for production, hostname validity; returns validation errors and parsed URL object
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-06
+   */
   @Post('urls/validate')
   @ApiOperation({ summary: 'Validate webhook URL format and accessibility' })
   @ApiBody({ schema: { type: 'object', properties: { webhookUrl: { type: 'string', description: 'Webhook URL to validate' } } } })

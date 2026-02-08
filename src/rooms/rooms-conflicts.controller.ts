@@ -50,6 +50,24 @@ import { ConflictQueryDto } from '../booking/dto/conflict-query.dto';
 export class RoomsConflictsController {
   constructor(private readonly bookingService: BookingService) {}
 
+  /**
+   * @endpoint GET /rooms/conflicts/detect
+   * @summary Detect room conflicts
+   *
+   * @swagger_request Query params: tenantId (required), hotelId?, startDate?, endDate?, roomIds?
+   * @swagger_response ConflictListSwaggerDto (200)
+   *
+   * @function_input tenantId: string, hotelId?: string, startDate?: string, endDate?: string, roomIds?: string | string[], req?: any
+   * @function_output Promise<ConflictListResponseDto>
+   *
+   * @nats_pattern booking.conflicts.detect
+   * @nats_request { tenantId, hotelId?, startDate?, endDate?, roomIds? }
+   * @nats_response NatsResponse<{ conflicts, totalConflicts }>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Scans rooms for booking conflicts; optional date range and room filtering; converts roomIds to array
+   */
   @Get('detect')
   @ApiOperation({
     summary: 'Detect room conflicts',
@@ -123,6 +141,24 @@ export class RoomsConflictsController {
     return { data: [], total: 0, page: 1, limit: 0 };
   }
 
+  /**
+   * @endpoint GET /rooms/conflicts/:conflictId/resolutions
+   * @summary Get available resolution options
+   *
+   * @swagger_request Path param: conflictId
+   * @swagger_response Array of ResolutionType (200)
+   *
+   * @function_input conflictId: string (from @Param)
+   * @function_output Promise<ResolutionType[]>
+   *
+   * @nats_pattern none (local computation)
+   * @nats_request none
+   * @nats_response none
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns available resolution types: UPGRADE, RELOCATE, COMPENSATE, CANCEL, SPLIT_BOOKING, MANUAL
+   */
   @Get(':conflictId/resolutions')
   @ApiOperation({
     summary: 'Get available resolution options',
@@ -161,6 +197,24 @@ export class RoomsConflictsController {
     ];
   }
 
+  /**
+   * @endpoint GET /rooms/conflicts/analysis
+   * @summary Analyze conflict patterns
+   *
+   * @swagger_request Query params: tenantId (required), hotelId?, startDate?, endDate?
+   * @swagger_response ConflictStatsSwaggerDto (200)
+   *
+   * @function_input tenantId: string, hotelId?: string, startDate?: string, endDate?: string
+   * @function_output Promise<ConflictStatsResponseDto>
+   *
+   * @nats_pattern booking.conflicts.stats
+   * @nats_request { tenantId, hotelId?, startDate?, endDate? }
+   * @nats_response NatsResponse<ConflictStatsData>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Retrieves conflict statistics for pattern identification; optional date range filtering
+   */
   @Get('analysis')
   @ApiOperation({
     summary: 'Analyze conflict patterns',
@@ -218,6 +272,24 @@ export class RoomsConflictsController {
     ) as unknown as ConflictStatsResponseDto;
   }
 
+  /**
+   * @endpoint POST /rooms/conflicts/resolve
+   * @summary Resolve a conflict
+   *
+   * @swagger_request ResolveConflictDto
+   * @swagger_response ConflictSwaggerDto (200)
+   *
+   * @function_input dto: ResolveConflictDto (from @Body)
+   * @function_output Promise<ConflictResponseDto>
+   *
+   * @nats_pattern booking.conflict.update
+   * @nats_request { conflictId, tenantId, status, resolutionType, notes }
+   * @nats_response NatsResponse<ConflictData>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Manually resolves conflict by applying resolution type; updates status to RESOLVED
+   */
   @Post('resolve')
   @ApiOperation({
     summary: 'Resolve a conflict',
@@ -252,6 +324,24 @@ export class RoomsConflictsController {
     ) as unknown as ConflictResponseDto;
   }
 
+  /**
+   * @endpoint POST /rooms/conflicts/auto-resolve
+   * @summary Auto-resolve conflicts
+   *
+   * @swagger_request AutoResolveDto
+   * @swagger_response ConflictListSwaggerDto (200)
+   *
+   * @function_input dto: AutoResolveDto (from @Body)
+   * @function_output Promise<ConflictListResponseDto>
+   *
+   * @nats_pattern booking.conflicts.autoResolve
+   * @nats_request { tenantId, hotelId?, dryRun? }
+   * @nats_response NatsResponse<{ conflicts, totalConflicts }>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Automatically resolves conflicts based on predefined rules; supports dry-run mode
+   */
   @Post('auto-resolve')
   @ApiOperation({
     summary: 'Auto-resolve conflicts',

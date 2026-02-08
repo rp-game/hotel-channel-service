@@ -19,6 +19,24 @@ export class PlatformAnalyticsController {
 
   constructor(private readonly platformAnalyticsService: PlatformAnalyticsService) {}
 
+  /**
+   * @endpoint GET /platform/analytics/kpis
+   * @summary Get platform-wide KPIs
+   *
+   * @swagger_request Query param: timeRange? (enum: TimeRange)
+   * @swagger_response Array of PlatformKPIDto (200)
+   *
+   * @function_input timeRange?: TimeRange (from @Query)
+   * @function_output Promise<PlatformKPIDto[]>
+   *
+   * @nats_pattern analytics.kpis
+   * @nats_request { timeRange? }
+   * @nats_response NatsResponse<KPIs array>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns platform-wide KPIs with time range filtering; includes revenue, bookings, occupancy, growth metrics
+   */
   @Get('kpis')
   @ApiOperation({ summary: 'Get platform-wide KPIs' })
   @ApiQuery({ name: 'timeRange', enum: TimeRange, required: false, description: 'Time range for KPIs' })
@@ -28,6 +46,24 @@ export class PlatformAnalyticsController {
     return await this.platformAnalyticsService.getPlatformKPIs(timeRange);
   }
 
+  /**
+   * @endpoint GET /platform/analytics/cross-tenant
+   * @summary Get cross-tenant metrics and comparisons
+   *
+   * @swagger_request Query param: tenantIds? (comma-separated)
+   * @swagger_response Array of CrossTenantMetricDto (200)
+   *
+   * @function_input tenantIds?: string (from @Query)
+   * @function_output Promise<CrossTenantMetricDto[]>
+   *
+   * @nats_pattern analytics.crossTenant
+   * @nats_request { tenantIds?: string[] }
+   * @nats_response NatsResponse<cross-tenant metrics>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Cross-tenant comparison metrics; optional tenant filtering; includes revenue, occupancy, subscription tier
+   */
   @Get('cross-tenant')
   @ApiOperation({ summary: 'Get cross-tenant metrics and comparisons' })
   @ApiQuery({ name: 'tenantIds', required: false, description: 'Comma-separated tenant IDs to filter', type: String })
@@ -38,6 +74,24 @@ export class PlatformAnalyticsController {
     return await this.platformAnalyticsService.getCrossTenantMetrics(tenantIdArray);
   }
 
+  /**
+   * @endpoint GET /platform/analytics/time-series
+   * @summary Get time series analytics data
+   *
+   * @swagger_request Query params: timeRange?, metrics?, tenantIds?, startDate?, endDate?, includeBreakdown?
+   * @swagger_response Array of TimeSeriesMetricDto (200)
+   *
+   * @function_input timeRange?: TimeRange, metrics?: MetricType | MetricType[], tenantIds?: string, startDate?: string, endDate?: string, includeBreakdown?: boolean (from @Query)
+   * @function_output Promise<TimeSeriesMetricDto[]>
+   *
+   * @nats_pattern analytics.timeSeries
+   * @nats_request GetAnalyticsQueryDto
+   * @nats_response NatsResponse<time series data>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Time series analytics with flexible filtering; supports multiple metrics, custom date ranges, breakdown details
+   */
   @Get('time-series')
   @ApiOperation({ summary: 'Get time series analytics data' })
   @ApiQuery({ name: 'timeRange', enum: TimeRange, required: false, description: 'Time range for metrics' })
@@ -68,6 +122,24 @@ export class PlatformAnalyticsController {
     return await this.platformAnalyticsService.getTimeSeriesMetrics(query);
   }
 
+  /**
+   * @endpoint GET /platform/analytics/tenant-performance
+   * @summary Get tenant performance rankings and analysis
+   *
+   * @swagger_request none
+   * @swagger_response Array of TenantPerformanceDto (200)
+   *
+   * @function_input none
+   * @function_output Promise<TenantPerformanceDto[]>
+   *
+   * @nats_pattern analytics.tenantPerformance
+   * @nats_request none
+   * @nats_response NatsResponse<tenant performance array>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns tenant performance rankings with scores, metrics, and comparative analysis
+   */
   @Get('tenant-performance')
   @ApiOperation({ summary: 'Get tenant performance rankings and analysis' })
   @ApiResponse({ status: 200, description: 'Tenant performance retrieved successfully', type: [TenantPerformanceDto] })
@@ -76,6 +148,24 @@ export class PlatformAnalyticsController {
     return await this.platformAnalyticsService.getTenantPerformance();
   }
 
+  /**
+   * @endpoint GET /platform/analytics/overview
+   * @summary Get comprehensive platform analytics overview
+   *
+   * @swagger_request Query params: timeRange?, metrics?, tenantIds?, includeBreakdown?
+   * @swagger_response PlatformAnalyticsOverviewDto (200)
+   *
+   * @function_input timeRange?: TimeRange, metrics?: MetricType | MetricType[], tenantIds?: string, includeBreakdown?: boolean (from @Query)
+   * @function_output Promise<PlatformAnalyticsOverviewDto>
+   *
+   * @nats_pattern analytics.overview
+   * @nats_request GetAnalyticsQueryDto
+   * @nats_response NatsResponse<comprehensive analytics>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Comprehensive analytics overview; aggregates KPIs, trends, performance, with flexible filtering
+   */
   @Get('overview')
   @ApiOperation({ summary: 'Get comprehensive platform analytics overview' })
   @ApiQuery({ name: 'timeRange', enum: TimeRange, required: false, description: 'Time range for analytics' })
@@ -100,6 +190,24 @@ export class PlatformAnalyticsController {
     return await this.platformAnalyticsService.getAllAnalytics(query);
   }
 
+  /**
+   * @endpoint GET /platform/analytics/revenue-trends
+   * @summary Get platform revenue trends
+   *
+   * @swagger_request Query param: timeRange? (enum: TimeRange)
+   * @swagger_response Array of TimeSeriesMetricDto (200)
+   *
+   * @function_input timeRange?: TimeRange (from @Query)
+   * @function_output Promise<TimeSeriesMetricDto[]>
+   *
+   * @nats_pattern analytics.timeSeries (with REVENUE metric)
+   * @nats_request { timeRange?, metrics: [REVENUE] }
+   * @nats_response NatsResponse<revenue time series>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Specialized endpoint for revenue trends; time series data filtered to REVENUE metric only
+   */
   // Specialized endpoints for common use cases
   @Get('revenue-trends')
   @ApiOperation({ summary: 'Get platform revenue trends' })
@@ -114,6 +222,24 @@ export class PlatformAnalyticsController {
     return await this.platformAnalyticsService.getTimeSeriesMetrics(query);
   }
 
+  /**
+   * @endpoint GET /platform/analytics/occupancy-trends
+   * @summary Get platform occupancy trends
+   *
+   * @swagger_request Query param: timeRange? (enum: TimeRange)
+   * @swagger_response Array of TimeSeriesMetricDto (200)
+   *
+   * @function_input timeRange?: TimeRange (from @Query)
+   * @function_output Promise<TimeSeriesMetricDto[]>
+   *
+   * @nats_pattern analytics.timeSeries (with OCCUPANCY metric)
+   * @nats_request { timeRange?, metrics: [OCCUPANCY] }
+   * @nats_response NatsResponse<occupancy time series>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Specialized endpoint for occupancy trends; time series data filtered to OCCUPANCY metric only
+   */
   @Get('occupancy-trends')
   @ApiOperation({ summary: 'Get platform occupancy trends' })
   @ApiQuery({ name: 'timeRange', enum: TimeRange, required: false, description: 'Time range for trends' })
@@ -127,6 +253,24 @@ export class PlatformAnalyticsController {
     return await this.platformAnalyticsService.getTimeSeriesMetrics(query);
   }
 
+  /**
+   * @endpoint GET /platform/analytics/top-performers
+   * @summary Get top performing tenants
+   *
+   * @swagger_request Query param: limit? (number, defaults to 10)
+   * @swagger_response Array of TenantPerformanceDto (200)
+   *
+   * @function_input limit?: number (from @Query)
+   * @function_output Promise<TenantPerformanceDto[]>
+   *
+   * @nats_pattern analytics.tenantPerformance (with local sorting/limiting)
+   * @nats_request none (fetches all, sorts locally)
+   * @nats_response NatsResponse<tenant performance> (sorted and limited)
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns top N performers sorted by performance score; local sorting after NATS fetch
+   */
   @Get('top-performers')
   @ApiOperation({ summary: 'Get top performing tenants' })
   @ApiQuery({ name: 'limit', required: false, description: 'Number of top performers to return', type: Number })
@@ -141,6 +285,24 @@ export class PlatformAnalyticsController {
       .slice(0, topLimit);
   }
 
+  /**
+   * @endpoint GET /platform/analytics/growth-analysis
+   * @summary Get platform growth analysis
+   *
+   * @swagger_request Query param: timeRange? (enum: TimeRange)
+   * @swagger_response Growth analysis object (200)
+   *
+   * @function_input timeRange?: TimeRange (from @Query)
+   * @function_output Promise<any>
+   *
+   * @nats_pattern multiple (aggregated from KPIs, cross-tenant, time series)
+   * @nats_request various analytics calls
+   * @nats_response NatsResponse<aggregated growth data>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Comprehensive growth analysis; includes revenue/bookings growth, tenant activity, tier distribution, performance quartiles
+   */
   @Get('growth-analysis')
   @ApiOperation({ summary: 'Get platform growth analysis' })
   @ApiQuery({ name: 'timeRange', enum: TimeRange, required: false, description: 'Time range for growth analysis' })

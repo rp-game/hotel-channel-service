@@ -59,6 +59,24 @@ export class RatePlansController {
     @Inject('PRICING_SERVICE') private readonly pricingClient: ClientProxy,
   ) {}
 
+  /**
+   * @endpoint GET /pricing/rate-plans
+   * @summary Get all rate plans for a hotel
+   *
+   * @swagger_request Query params: tenantId (required), hotelId (required)
+   * @swagger_response GetRatePlansResponseDto (200, 400, 500)
+   *
+   * @function_input tenantId: string, hotelId: string (from @Query)
+   * @function_output Promise<GetRatePlansResponseDto>
+   *
+   * @nats_pattern pricing.rate-plan.list
+   * @nats_request { tenantId, hotelId }
+   * @nats_response NatsResponse<RatePlan[]>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns all rate plans; includes BASE and DERIVED types; DERIVED plans reference parent with derivation type/value
+   */
   @Get()
   @ApiOperation({ summary: 'Get all rate plans for a hotel' })
   @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
@@ -123,6 +141,24 @@ export class RatePlansController {
     return handleNatsResponse(response, 'Failed to get rate plans', HttpStatus.INTERNAL_SERVER_ERROR) as any;
   }
 
+  /**
+   * @endpoint POST /pricing/rate-plans
+   * @summary Create a new rate plan
+   *
+   * @swagger_request CreateRatePlanDto
+   * @swagger_response RatePlanResponseDto (201, 400)
+   *
+   * @function_input dto: CreateRatePlanDto (from @Body)
+   * @function_output Promise<RatePlanResponseDto>
+   *
+   * @nats_pattern pricing.rate-plan.create
+   * @nats_request CreateRatePlanDto
+   * @nats_response NatsResponse<RatePlan>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Creates BASE or DERIVED rate plan; DERIVED plans require parent, derivation type (PERCENTAGE/FIXED), and value
+   */
   @Post()
   @ApiOperation({ summary: 'Create a new rate plan' })
   @ApiResponse({
@@ -158,6 +194,24 @@ export class RatePlansController {
     return handleNatsResponse(response, 'Failed to create rate plan', HttpStatus.BAD_REQUEST) as any;
   }
 
+  /**
+   * @endpoint GET /pricing/rate-plans/:id
+   * @summary Get rate plan by ID with details
+   *
+   * @swagger_request Path param: id
+   * @swagger_response RatePlanResponseDto (200, 404)
+   *
+   * @function_input id: string (from @Param)
+   * @function_output Promise<RatePlanResponseDto>
+   *
+   * @nats_pattern pricing.rate-plan.get
+   * @nats_request { id }
+   * @nats_response NatsResponse<RatePlan>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Retrieves rate plan with channel mappings; includes BASE/DERIVED configuration
+   */
   @Get(':id')
   @ApiOperation({ summary: 'Get rate plan by ID with details' })
   @ApiParam({ name: 'id', description: 'Rate plan ID' })
@@ -205,6 +259,24 @@ export class RatePlansController {
     return handleNatsResponse(response, 'Failed to get rate plan', HttpStatus.NOT_FOUND) as any;
   }
 
+  /**
+   * @endpoint PUT /pricing/rate-plans/:id
+   * @summary Update a rate plan
+   *
+   * @swagger_request Path param: id; Body: UpdateRatePlanDto
+   * @swagger_response RatePlanResponseDto (200, 400, 404)
+   *
+   * @function_input id: string (from @Param), dto: UpdateRatePlanDto (from @Body)
+   * @function_output Promise<RatePlanResponseDto>
+   *
+   * @nats_pattern pricing.rate-plan.update
+   * @nats_request { id, dto }
+   * @nats_response NatsResponse<RatePlan>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Updates rate plan; can modify name, derivation value, description, active status
+   */
   @Put(':id')
   @ApiOperation({ summary: 'Update a rate plan' })
   @ApiParam({ name: 'id', description: 'Rate plan ID' })
@@ -245,6 +317,24 @@ export class RatePlansController {
     return handleNatsResponse(response, 'Failed to update rate plan', HttpStatus.BAD_REQUEST) as any;
   }
 
+  /**
+   * @endpoint DELETE /pricing/rate-plans/:id
+   * @summary Delete rate plan (soft delete)
+   *
+   * @swagger_request Path param: id
+   * @swagger_response { message: string } (200, 400, 404)
+   *
+   * @function_input id: string (from @Param)
+   * @function_output Promise<{ message: string }>
+   *
+   * @nats_pattern pricing.rate-plan.delete
+   * @nats_request { id }
+   * @nats_response NatsResponse<void>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Soft deletes rate plan; returns 400 if plan is in use
+   */
   @Delete(':id')
   @ApiOperation({ summary: 'Delete rate plan (soft delete)' })
   @ApiParam({ name: 'id', description: 'Rate plan ID' })
@@ -271,6 +361,24 @@ export class RatePlansController {
     return { message: 'Rate plan deleted successfully' };
   }
 
+  /**
+   * @endpoint GET /pricing/rate-plans/:id/channel-mappings
+   * @summary Get all channel mappings for a rate plan
+   *
+   * @swagger_request Path param: id
+   * @swagger_response Array of ChannelRateMappingResponseDto (200)
+   *
+   * @function_input id: string (from @Param)
+   * @function_output Promise<ChannelRateMappingResponseDto[]>
+   *
+   * @nats_pattern pricing.rate-plan.get-channel-mappings
+   * @nats_request { ratePlanId }
+   * @nats_response NatsResponse<ChannelRateMapping[]>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns OTA channel mappings (Booking.com, Expedia, etc.) with external rate plan IDs
+   */
   @Get(':id/channel-mappings')
   @ApiOperation({ summary: 'Get all channel mappings for a rate plan' })
   @ApiParam({ name: 'id', description: 'Rate plan ID' })
@@ -313,6 +421,24 @@ export class RatePlansController {
     return handleNatsResponse(response, 'Failed to get channel mappings', HttpStatus.INTERNAL_SERVER_ERROR) as any;
   }
 
+  /**
+   * @endpoint POST /pricing/rate-plans/:id/channel-mappings
+   * @summary Add channel mapping to rate plan
+   *
+   * @swagger_request Path param: id; Body: CreateChannelMappingDto
+   * @swagger_response ChannelRateMappingResponseDto (201, 400)
+   *
+   * @function_input id: string (from @Param), dto: CreateChannelMappingDto (from @Body)
+   * @function_output Promise<ChannelRateMappingResponseDto>
+   *
+   * @nats_pattern pricing.rate-plan.add-channel-mapping
+   * @nats_request { ratePlanId, dto }
+   * @nats_response NatsResponse<ChannelRateMapping>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Creates channel mapping for OTA; links rate plan to external channel rate plan ID
+   */
   @Post(':id/channel-mappings')
   @ApiOperation({ summary: 'Add channel mapping to rate plan' })
   @ApiParam({ name: 'id', description: 'Rate plan ID' })
@@ -347,6 +473,24 @@ export class RatePlansController {
     return handleNatsResponse(response, 'Failed to add channel mapping', HttpStatus.BAD_REQUEST) as any;
   }
 
+  /**
+   * @endpoint DELETE /pricing/rate-plans/channel-mappings/:mappingId
+   * @summary Remove channel mapping
+   *
+   * @swagger_request Path param: mappingId
+   * @swagger_response { message: string } (200, 404)
+   *
+   * @function_input mappingId: string (from @Param)
+   * @function_output Promise<{ message: string }>
+   *
+   * @nats_pattern pricing.rate-plan.remove-channel-mapping
+   * @nats_request { mappingId }
+   * @nats_response NatsResponse<void>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Removes channel mapping; disconnects rate plan from OTA channel
+   */
   @Delete('channel-mappings/:mappingId')
   @ApiOperation({ summary: 'Remove channel mapping' })
   @ApiParam({ name: 'mappingId', description: 'Channel mapping ID' })
@@ -372,6 +516,24 @@ export class RatePlansController {
     return { message: 'Channel mapping removed successfully' };
   }
 
+  /**
+   * @endpoint GET /pricing/rate-plans/:id/calculate-price
+   * @summary Calculate derived price for a rate plan
+   *
+   * @swagger_request Path param: id; Query param: basePrice (required, number)
+   * @swagger_response CalculatePriceResponseDto (200, 400, 404)
+   *
+   * @function_input id: string (from @Param), basePrice: number (from @Query)
+   * @function_output Promise<CalculatePriceResponseDto>
+   *
+   * @nats_pattern pricing.rate-plan.calculate-price
+   * @nats_request { ratePlanId, basePrice }
+   * @nats_response NatsResponse<CalculatedPrice>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Calculates DERIVED rate from base price; applies PERCENTAGE or FIXED derivation; basePrice must be positive
+   */
   @Get(':id/calculate-price')
   @ApiOperation({ summary: 'Calculate derived price for a rate plan' })
   @ApiParam({ name: 'id', description: 'Rate plan ID' })

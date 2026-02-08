@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { HotelOperationSettingsDto } from '@hotel/contracts';
 
 export class RoomsBaseResponseDto {
   @ApiProperty({ description: 'Response status' })
@@ -862,49 +863,9 @@ export class UnassignedBookingItemDto {
  * Hotel Operation Settings DTO
  * Contains operational configuration for a hotel
  */
-export class HotelOperationSettingsResponseDto {
-  @ApiProperty({ description: 'Hotel ID', format: 'uuid' })
-  hotelId: string;
-
-  @ApiPropertyOptional({ description: 'Default check-in time (HH:mm format)' })
-  defaultCheckInTime?: string;
-
-  @ApiPropertyOptional({ description: 'Default check-out time (HH:mm format)' })
-  defaultCheckOutTime?: string;
-
-  @ApiPropertyOptional({ description: 'Early check-in allowed' })
-  earlyCheckInAllowed?: boolean;
-
-  @ApiPropertyOptional({ description: 'Early check-in fee in currency units' })
-  earlyCheckInFee?: number;
-
-  @ApiPropertyOptional({ description: 'Late check-out allowed' })
-  lateCheckOutAllowed?: boolean;
-
-  @ApiPropertyOptional({ description: 'Late check-out fee in currency units' })
-  lateCheckOutFee?: number;
-
-  @ApiPropertyOptional({ description: 'Default cleaning time in minutes' })
-  defaultCleaningTime?: number;
-
-  @ApiPropertyOptional({ description: 'Default maintenance buffer in minutes' })
-  defaultMaintenanceBuffer?: number;
-
-  @ApiPropertyOptional({ description: 'Currency code (e.g., USD, EUR, VND)' })
-  currency?: string;
-
-  @ApiPropertyOptional({ description: 'Language code for the hotel' })
-  language?: string;
-
-  @ApiPropertyOptional({ description: 'Timezone for the hotel' })
-  timezone?: string;
-
-  @ApiPropertyOptional({ description: 'Additional custom settings', type: 'object', additionalProperties: true })
-  customSettings?: Record<string, any>;
-
-  @ApiPropertyOptional({ description: 'Timestamp when settings were last updated' })
-  updatedAt?: string;
-}
+// Re-export HotelOperationSettingsDto from contracts as response DTO
+// Single source of truth: contracts/src/user/types/tenant-settings.ts
+export { HotelOperationSettingsDto as HotelOperationSettingsResponseDto };
 
 // ============================================================
 // DTOs for endpoints missing Swagger documentation

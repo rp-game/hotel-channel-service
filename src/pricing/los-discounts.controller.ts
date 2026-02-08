@@ -32,6 +32,24 @@ export class LosDiscountsController {
 
   constructor(private readonly pricingService: PricingService) {}
 
+  /**
+   * @endpoint GET /pricing/los-discounts
+   * @summary Get all LOS (Length of Stay) discounts for a hotel
+   *
+   * @swagger_request Query params: tenantId (required), hotelId (required), roomTypeId?
+   * @swagger_response GetLosDiscountsResponseDto (200, 400)
+   *
+   * @function_input tenantId: string, hotelId: string, roomTypeId?: string (from @Query)
+   * @function_output Promise<GetLosDiscountsResponseDto>
+   *
+   * @nats_pattern pricing.losDiscount.getAll
+   * @nats_request { tenantId, hotelId, roomTypeId? }
+   * @nats_response NatsResponse<LosDiscount[]>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns LOS discounts; optional room type filtering; includes min/max nights, discount type/value, validity period
+   */
   @Get()
   @ApiOperation({ summary: 'Get all LOS (Length of Stay) discounts for a hotel' })
   @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
@@ -98,6 +116,24 @@ export class LosDiscountsController {
     return handleNatsResponse(response, 'Failed to get LOS discounts', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /pricing/los-discounts/:id
+   * @summary Get LOS discount by ID
+   *
+   * @swagger_request Path param: id; Query param: tenantId (required)
+   * @swagger_response GetLosDiscountResponseDto (200, 404)
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query)
+   * @function_output Promise<GetLosDiscountResponseDto>
+   *
+   * @nats_pattern pricing.losDiscount.getById
+   * @nats_request { tenantId, id }
+   * @nats_response NatsResponse<LosDiscount>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Retrieves single LOS discount configuration by ID
+   */
   @Get(':id')
   @ApiOperation({ summary: 'Get LOS discount by ID' })
   @ApiParam({ name: 'id', description: 'LOS discount ID' })
@@ -143,6 +179,24 @@ export class LosDiscountsController {
     return handleNatsResponse(response, 'Failed to get LOS discount', HttpStatus.NOT_FOUND);
   }
 
+  /**
+   * @endpoint POST /pricing/los-discounts
+   * @summary Create LOS discount configuration
+   *
+   * @swagger_request CreateLosDiscountDto
+   * @swagger_response GetLosDiscountResponseDto (201, 400)
+   *
+   * @function_input dto: CreateLosDiscountDto (from @Body)
+   * @function_output Promise<GetLosDiscountResponseDto>
+   *
+   * @nats_pattern pricing.losDiscount.create
+   * @nats_request CreateLosDiscountDto
+   * @nats_response NatsResponse<LosDiscount>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Creates LOS discount config; includes min/max nights, discount type (PERCENTAGE/FIXED), value, validity dates
+   */
   @Post()
   @ApiOperation({ summary: 'Create LOS discount configuration' })
   @ApiResponse({
@@ -179,6 +233,24 @@ export class LosDiscountsController {
     return handleNatsResponse(response, 'Failed to create LOS discount', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint PUT /pricing/los-discounts/:id
+   * @summary Update LOS discount configuration
+   *
+   * @swagger_request Path param: id; Query param: tenantId (required); Body: UpdateLosDiscountDto
+   * @swagger_response GetLosDiscountResponseDto (200, 400, 404)
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query), dto: UpdateLosDiscountDto (from @Body)
+   * @function_output Promise<GetLosDiscountResponseDto>
+   *
+   * @nats_pattern pricing.losDiscount.update
+   * @nats_request { tenantId, id, ...dto }
+   * @nats_response NatsResponse<LosDiscount>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Updates LOS discount configuration; partial update supported
+   */
   @Put(':id')
   @ApiOperation({ summary: 'Update LOS discount configuration' })
   @ApiParam({ name: 'id', description: 'LOS discount ID' })
@@ -226,6 +298,24 @@ export class LosDiscountsController {
     return handleNatsResponse(response, 'Failed to update LOS discount', HttpStatus.BAD_REQUEST);
   }
 
+  /**
+   * @endpoint DELETE /pricing/los-discounts/:id
+   * @summary Delete LOS discount configuration
+   *
+   * @swagger_request Path param: id; Query param: tenantId (required)
+   * @swagger_response { message: string } (200, 404)
+   *
+   * @function_input id: string (from @Param), tenantId: string (from @Query)
+   * @function_output Promise<{ message: string }>
+   *
+   * @nats_pattern pricing.losDiscount.delete
+   * @nats_request { tenantId, id }
+   * @nats_response NatsResponse<void>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Deletes LOS discount configuration; returns success message
+   */
   @Delete(':id')
   @ApiOperation({ summary: 'Delete LOS discount configuration' })
   @ApiParam({ name: 'id', description: 'LOS discount ID' })

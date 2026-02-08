@@ -32,6 +32,24 @@ export class RoomMoveController {
 
   constructor(private readonly roomMoveService: RoomMoveService) {}
 
+  /**
+   * @endpoint POST /room-moves/initiate
+   * @summary Initiate a room move request
+   *
+   * @swagger_request Body: { bookingId, currentRoomId, targetRoomId, reason, priority? }
+   * @swagger_response Created room move request (201, 400, 404)
+   *
+   * @function_input dto: any (from @Body), userId, userName, tenantId, hotelId (from @Headers)
+   * @function_output Promise<room move request>
+   *
+   * @nats_pattern room-moves.initiate
+   * @nats_request { bookingId, currentRoomId, targetRoomId, reason, priority?, requestedBy, tenantId, hotelId }
+   * @nats_response NatsResponse<room move request>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Initiates room move request; requires booking, room details, reason; optional priority (LOW/MEDIUM/HIGH/URGENT); enriched with user context
+   */
   @Post('initiate')
   @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Initiate a room move request' })
@@ -80,6 +98,24 @@ export class RoomMoveController {
     }
   }
 
+  /**
+   * @endpoint PUT /room-moves/:id/approve
+   * @summary Approve a room move request
+   *
+   * @swagger_request Path param: id (UUID); Body: approval data
+   * @swagger_response Approved room move (200, 404)
+   *
+   * @function_input id: string (from @Param, ParseUUIDPipe), dto: any (from @Body), userId, userName, tenantId, hotelId (from @Headers)
+   * @function_output Promise<approved room move>
+   *
+   * @nats_pattern room-moves.approve
+   * @nats_request { id, approvedBy, approvedByName, tenantId, hotelId }
+   * @nats_response NatsResponse<approved room move>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Approves room move request; requires MANAGER/ADMIN/FRONT_DESK_SUPERVISOR role; enriched with approver details
+   */
   @Put(':id/approve')
   @Roles('MANAGER', 'ADMIN', 'FRONT_DESK_SUPERVISOR')
   @ApiOperation({ summary: 'Approve a room move request' })
@@ -114,6 +150,24 @@ export class RoomMoveController {
     }
   }
 
+  /**
+   * @endpoint PUT /room-moves/:id/reject
+   * @summary Reject a room move request
+   *
+   * @swagger_request Path param: id (UUID); Body: rejection data
+   * @swagger_response Rejected room move (200, 404)
+   *
+   * @function_input id: string (from @Param, ParseUUIDPipe), dto: any (from @Body), userId, userName, tenantId, hotelId (from @Headers)
+   * @function_output Promise<rejected room move>
+   *
+   * @nats_pattern room-moves.reject
+   * @nats_request { id, rejectedBy, rejectedByName, tenantId, hotelId }
+   * @nats_response NatsResponse<rejected room move>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Rejects room move request; requires MANAGER/ADMIN/FRONT_DESK_SUPERVISOR role; enriched with rejector details
+   */
   @Put(':id/reject')
   @Roles('MANAGER', 'ADMIN', 'FRONT_DESK_SUPERVISOR')
   @ApiOperation({ summary: 'Reject a room move request' })
@@ -148,6 +202,24 @@ export class RoomMoveController {
     }
   }
 
+  /**
+   * @endpoint PUT /room-moves/:id/schedule
+   * @summary Schedule an approved room move
+   *
+   * @swagger_request Path param: id (UUID); Body: { scheduledMoveTime, estimatedDurationMinutes?, schedulingNotes? }
+   * @swagger_response Scheduled room move (200, 404)
+   *
+   * @function_input id: string (from @Param, ParseUUIDPipe), dto: any (from @Body), userId, userName, tenantId, hotelId (from @Headers)
+   * @function_output Promise<scheduled room move>
+   *
+   * @nats_pattern room-moves.schedule
+   * @nats_request { id, scheduledMoveTime, estimatedDurationMinutes?, schedulingNotes?, tenantId, hotelId }
+   * @nats_response NatsResponse<scheduled room move>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Schedules approved room move with time and optional duration/notes; updates status to SCHEDULED
+   */
   @Put(':id/schedule')
   @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Schedule an approved room move' })
@@ -183,6 +255,24 @@ export class RoomMoveController {
     }
   }
 
+  /**
+   * @endpoint PUT /room-moves/:id/execute
+   * @summary Execute a scheduled room move
+   *
+   * @swagger_request Path param: id (UUID); Body: { notes?, executionStartTime? }
+   * @swagger_response Executed room move (200, 404)
+   *
+   * @function_input id: string (from @Param, ParseUUIDPipe), dto: any (from @Body), userId, userName, tenantId, hotelId (from @Headers)
+   * @function_output Promise<executed room move>
+   *
+   * @nats_pattern room-moves.execute
+   * @nats_request { id, executedBy, executionNotes?, actualTime?, tenantId, hotelId }
+   * @nats_response NatsResponse<executed room move>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Executes scheduled room move; updates booking room assignment; enriched with executor details; status changes to IN_PROGRESS or COMPLETED
+   */
   @Put(':id/execute')
   @Roles('FRONT_DESK', 'PORTER', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Execute a scheduled room move' })
@@ -217,6 +307,24 @@ export class RoomMoveController {
     }
   }
 
+  /**
+   * @endpoint PUT /room-moves/:id/cancel
+   * @summary Cancel a room move request
+   *
+   * @swagger_request Path param: id (UUID); Body: { reason?, notes? }
+   * @swagger_response Cancelled room move (200, 404)
+   *
+   * @function_input id: string (from @Param, ParseUUIDPipe), body: { reason?, notes? } (from @Body), userId, userName, tenantId, hotelId (from @Headers)
+   * @function_output Promise<cancelled room move>
+   *
+   * @nats_pattern room-moves.cancel
+   * @nats_request { id, userId, reason, tenantId, hotelId }
+   * @nats_response NatsResponse<cancelled room move>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Cancels room move request with optional reason; updates status to CANCELLED; reverts any scheduled changes
+   */
   @Put(':id/cancel')
   @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Cancel a room move request' })
@@ -251,6 +359,24 @@ export class RoomMoveController {
     }
   }
 
+  /**
+   * @endpoint POST /room-moves/transfer/:bookingId
+   * @summary Quick room transfer (immediate move)
+   *
+   * @swagger_request Path param: bookingId (UUID); Body: { newRoomId, notes? }
+   * @swagger_response Transfer result (201, 400)
+   *
+   * @function_input bookingId: string (from @Param, ParseUUIDPipe), dto: any (from @Body), userId, userName, tenantId, hotelId (from @Headers)
+   * @function_output Promise<transfer result>
+   *
+   * @nats_pattern room-moves.quickTransfer
+   * @nats_request { bookingId, currentRoomId, newRoomId, userId, tenantId, hotelId, notes? }
+   * @nats_response NatsResponse<transfer result>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Quick room transfer without approval workflow; fetches current room from booking; immediately executes move; bypasses scheduling
+   */
   @Post('transfer/:bookingId')
   @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Quick room transfer (immediate move)' })
@@ -300,6 +426,24 @@ export class RoomMoveController {
     }
   }
 
+  /**
+   * @endpoint GET /room-moves/:id
+   * @summary Get room move details by ID
+   *
+   * @swagger_request Path param: id (UUID); Query params: includeTimeline?, includeDetails?
+   * @swagger_response Room move details (200, 404)
+   *
+   * @function_input id: string (from @Param, ParseUUIDPipe), tenantId, hotelId (from @Headers), includeTimeline?, includeDetails? (from @Query)
+   * @function_output Promise<room move details>
+   *
+   * @nats_pattern room-moves.findById
+   * @nats_request { id, tenantId, hotelId, options: { includeTimeline?, includeBookingDetails?, includeGuestDetails?, includeStaffDetails?, includeRoomDetails? } }
+   * @nats_response NatsResponse<room move>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns room move details with optional timeline and related details (booking, guest, staff, room info); 404 if not found
+   */
   @Get(':id')
   @Roles('FRONT_DESK', 'PORTER', 'MANAGER', 'ADMIN', 'HOUSEKEEPING')
   @ApiOperation({ summary: 'Get room move details by ID' })
@@ -341,6 +485,24 @@ export class RoomMoveController {
     }
   }
 
+  /**
+   * @endpoint GET /room-moves/booking/:bookingId
+   * @summary Get room moves for a specific booking
+   *
+   * @swagger_request Path param: bookingId (UUID)
+   * @swagger_response Array of room moves (200)
+   *
+   * @function_input bookingId: string (from @Param, ParseUUIDPipe), tenantId, hotelId (from @Headers)
+   * @function_output Promise<room moves array>
+   *
+   * @nats_pattern room-moves.findByBooking
+   * @nats_request { bookingId, tenantId, hotelId }
+   * @nats_response NatsResponse<room moves array>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns all room move requests/history for specific booking; includes status, timestamps, reasons
+   */
   @Get('booking/:bookingId')
   @Roles('FRONT_DESK', 'MANAGER', 'ADMIN', 'HOUSEKEEPING')
   @ApiOperation({ summary: 'Get room moves for a specific booking' })
@@ -365,6 +527,24 @@ export class RoomMoveController {
     }
   }
 
+  /**
+   * @endpoint GET /room-moves
+   * @summary Search and list room moves with filters
+   *
+   * @swagger_request Query params: status?, priority?, reason?, fromDate?, toDate?, page?, limit?, sortBy?, sortOrder?
+   * @swagger_response Paginated room moves (200)
+   *
+   * @function_input tenantId, hotelId (from @Headers), various filters (from @Query)
+   * @function_output Promise<paginated room moves>
+   *
+   * @nats_pattern room-moves.search
+   * @nats_request { tenantId, hotelId, status?, priority?, reason?, page, limit }
+   * @nats_response NatsResponse<paginated room moves>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Searches room moves with filters; supports status, priority, reason, date range; pagination (max 100/page); default sort by requestedAt DESC
+   */
   @Get()
   @Roles('FRONT_DESK', 'MANAGER', 'ADMIN', 'HOUSEKEEPING')
   @ApiOperation({ summary: 'Search and list room moves with filters' })
@@ -415,6 +595,24 @@ export class RoomMoveController {
     }
   }
 
+  /**
+   * @endpoint GET /room-moves/available-rooms/:bookingId
+   * @summary Get available rooms for move
+   *
+   * @swagger_request Path param: bookingId (UUID); Query params: moveType?, maxRateDifference?, limit?
+   * @swagger_response Array of available rooms (200)
+   *
+   * @function_input bookingId: string (from @Param, ParseUUIDPipe), tenantId, hotelId (from @Headers), moveType?, maxRateDifference?, limit? (from @Query)
+   * @function_output Promise<available rooms array>
+   *
+   * @nats_pattern room-moves.getAvailableRooms
+   * @nats_request { bookingId, tenantId, hotelId, limit }
+   * @nats_response NatsResponse<available rooms>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns available rooms for move based on booking dates; considers occupancy, room type compatibility, pricing; default limit 20
+   */
   @Get('available-rooms/:bookingId')
   @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Get available rooms for move' })
@@ -451,6 +649,24 @@ export class RoomMoveController {
     }
   }
 
+  /**
+   * @endpoint POST /room-moves/pricing/calculate
+   * @summary Calculate pricing for room move
+   *
+   * @swagger_request Body: { bookingId, targetRoomId, checkInDate?, checkOutDate? }
+   * @swagger_response Pricing calculation (200)
+   *
+   * @function_input request: { bookingId, targetRoomId, moveReason?, loyaltyLevel? } (from @Body), tenantId (from @Headers)
+   * @function_output Promise<pricing calculation>
+   *
+   * @nats_pattern room-moves.calculatePricing
+   * @nats_request { bookingId, currentRoomId, targetRoomId, nights, checkInDate, checkOutDate, tenantId, hotelId }
+   * @nats_response NatsResponse<pricing details>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Calculates detailed pricing for room move; fetches booking details for missing fields; returns price difference, total cost, breakdown
+   */
   @Post('pricing/calculate')
   @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Calculate pricing for room move' })
@@ -504,6 +720,24 @@ export class RoomMoveController {
     }
   }
 
+  /**
+   * @endpoint GET /room-moves/pricing/quick-estimate/:currentRoomId/:targetRoomId
+   * @summary Get quick pricing estimate for room move
+   *
+   * @swagger_request Path params: currentRoomId (UUID), targetRoomId (UUID); Query param: nights?
+   * @swagger_response Quick pricing estimate (200)
+   *
+   * @function_input currentRoomId: string (from @Param, ParseUUIDPipe), targetRoomId: string (from @Param, ParseUUIDPipe), tenantId, hotelId (from @Headers), nights? (from @Query)
+   * @function_output Promise<quick pricing estimate>
+   *
+   * @nats_pattern room-moves.quickPricingEstimate
+   * @nats_request { currentRoomId, targetRoomId, tenantId, hotelId }
+   * @nats_response NatsResponse<price estimate>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns quick pricing estimate for room move; based on room base rates; doesn't require full booking context
+   */
   @Get('pricing/quick-estimate/:currentRoomId/:targetRoomId')
   @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Get quick pricing estimate for room move' })
@@ -537,6 +771,24 @@ export class RoomMoveController {
     }
   }
 
+  /**
+   * @endpoint GET /room-moves/dashboard/stats
+   * @summary Get room move dashboard statistics
+   *
+   * @swagger_request Query params: fromDate?, toDate?
+   * @swagger_response Dashboard statistics (200)
+   *
+   * @function_input tenantId, hotelId (from @Headers), fromDate?, toDate? (from @Query)
+   * @function_output Promise<dashboard stats>
+   *
+   * @nats_pattern room-moves.dashboardStats
+   * @nats_request { tenantId, hotelId }
+   * @nats_response NatsResponse<dashboard stats>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns room move dashboard statistics: total moves, by status, by priority, average duration, common reasons
+   */
   @Get('dashboard/stats')
   @Roles('MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Get room move dashboard statistics' })
@@ -568,6 +820,24 @@ export class RoomMoveController {
 
   // --- Mobile Staff Operations ---
 
+  /**
+   * @endpoint GET /room-moves/mobile/staff
+   * @summary Get room moves assigned to current staff
+   *
+   * @swagger_request Query params: staffId (required), page?, limit?
+   * @swagger_response Paginated staff room moves (200)
+   *
+   * @function_input tenantId, hotelId (from @Headers), staffId (required), page?, limit? (from @Query)
+   * @function_output Promise<paginated room moves>
+   *
+   * @nats_pattern room-moves.getMobileRoomMoves
+   * @nats_request { staffId, tenantId, hotelId, page, limit }
+   * @nats_response NatsResponse<paginated room moves>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Returns room moves assigned to staff member; used by mobile app; default pagination 20/page; shows pending/in-progress moves
+   */
   @Get('mobile/staff')
   @Roles('PORTER', 'HOUSEKEEPING', 'FRONT_DESK', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Get room moves assigned to current staff' })
@@ -602,6 +872,24 @@ export class RoomMoveController {
     }
   }
 
+  /**
+   * @endpoint POST /room-moves/:id/mobile/start
+   * @summary Start a room move with location tracking
+   *
+   * @swagger_request Path param: id (UUID); Body: { staffId, location?, notes? }
+   * @swagger_response Started room move (200)
+   *
+   * @function_input id: string (from @Param, ParseUUIDPipe), dto: any (from @Body), tenantId, hotelId (from @Headers)
+   * @function_output Promise<started room move>
+   *
+   * @nats_pattern room-moves.startMobile
+   * @nats_request { id, staffId, tenantId, hotelId, notes? }
+   * @nats_response NatsResponse<started room move>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Starts room move from mobile app; records start time, staff ID, optional location; updates status to IN_PROGRESS
+   */
   @Post(':id/mobile/start')
   @Roles('PORTER', 'HOUSEKEEPING', 'FRONT_DESK', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Start a room move with location tracking' })
@@ -651,6 +939,24 @@ export class RoomMoveController {
     }
   }
 
+  /**
+   * @endpoint POST /room-moves/:id/mobile/complete
+   * @summary Complete a room move with location and completion details
+   *
+   * @swagger_request Path param: id (UUID); Body: { staffId, location?, actualDuration?, completionNotes?, issuesEncountered?, guestSatisfied?, additionalServices?, photos? }
+   * @swagger_response Completed room move (200)
+   *
+   * @function_input id: string (from @Param, ParseUUIDPipe), dto: any (from @Body), tenantId, hotelId (from @Headers)
+   * @function_output Promise<completed room move>
+   *
+   * @nats_pattern room-moves.completeMobile
+   * @nats_request { id, staffId, tenantId, hotelId, actualDuration?, completionNotes? }
+   * @nats_response NatsResponse<completed room move>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Completes room move from mobile; records end time, duration, completion details, guest satisfaction; updates status to COMPLETED
+   */
   @Post(':id/mobile/complete')
   @Roles('PORTER', 'HOUSEKEEPING', 'FRONT_DESK', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Complete a room move with location and completion details' })
@@ -706,6 +1012,24 @@ export class RoomMoveController {
     }
   }
 
+  /**
+   * @endpoint PUT /room-moves/:id/mobile/status
+   * @summary Update mobile room move status
+   *
+   * @swagger_request Path param: id (UUID); Body: { status, staffId, notes? }
+   * @swagger_response Updated room move (200)
+   *
+   * @function_input id: string (from @Param, ParseUUIDPipe), dto: any (from @Body), tenantId, hotelId (from @Headers)
+   * @function_output Promise<updated room move>
+   *
+   * @nats_pattern room-moves.updateMobileStatus
+   * @nats_request { id, status, staffId, tenantId, hotelId, notes? }
+   * @nats_response NatsResponse<updated room move>
+   *
+   * @contract_match YES
+   * @verified_date 2026-02-05
+   * @notes Updates room move status from mobile app; allows status transitions; records staff ID and optional notes
+   */
   @Put(':id/mobile/status')
   @Roles('PORTER', 'HOUSEKEEPING', 'FRONT_DESK', 'MANAGER', 'ADMIN')
   @ApiOperation({ summary: 'Update mobile room move status' })

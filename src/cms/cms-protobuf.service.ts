@@ -12,17 +12,6 @@ import * as PageProto from './generated/v1/cms/page';
 import * as ImageProto from './generated/v1/cms/image';
 import * as CollectionProto from './generated/v1/cms/collection';
 
-// Legacy imports (keeping for backward compatibility during migration)
-import {
-  ListPagesResponse,
-  GetPageResponse,
-  CreatePageResponse,
-  UpdatePageResponse,
-  DeletePageResponse,
-  PublishPageResponse,
-  UnpublishPageResponse,
-} from './proto-types';
-
 @Injectable()
 export class CmsProtobufService implements OnModuleInit {
   private protoRoot: any;
@@ -152,64 +141,8 @@ export class CmsProtobufService implements OnModuleInit {
   }
 
   /**
-   * Send a protobuf-encoded message via NATS and decode the response
-   */
-  async sendProtobuf<TResponse>(
-    pattern: string,
-    requestTypeName: string,
-    responseTypeName: string,
-    data: any,
-  ): Promise<TResponse> {
-    // Get message types
-    const RequestType = this.getMessageType(requestTypeName);
-    const ResponseType = this.getMessageType(responseTypeName);
-
-    // Encode request to protobuf
-    const requestMessage = RequestType.create(data);
-    const requestBuffer = RequestType.encode(requestMessage).finish();
-
-    try {
-      // Ensure the client is connected
-      await this.natsClient.connect();
-
-      // Access the underlying NATS connection
-      const natsConnection = (this.natsClient as any).natsClient;
-
-      if (!natsConnection) {
-        console.error('natsClient is undefined');
-        console.error('Available properties:', Object.keys(this.natsClient));
-        throw new Error('Unable to access NATS client connection');
-      }
-
-      if (!natsConnection.request) {
-        console.error('natsConnection.request is undefined');
-        console.error('Available methods on natsConnection:', Object.keys(natsConnection));
-        throw new Error('NATS connection does not have request method');
-      }
-
-      // Send raw NATS request with protobuf payload
-      const response = await natsConnection.request(pattern, requestBuffer, { timeout: 10000 });
-
-      // Decode response from protobuf
-      const responseMessage = ResponseType.decode(new Uint8Array(response.data));
-      return ResponseType.toObject(responseMessage, {
-        longs: String,
-        enums: String,
-        bytes: String,
-        defaults: true,
-        arrays: true,
-        objects: true,
-        oneofs: true,
-      }) as TResponse;
-    } catch (error) {
-      console.error(`Protobuf NATS error for ${pattern}:`, error);
-      throw error;
-    }
-  }
-
-  /**
    * Send a protobuf-encoded message via NATS using ts-proto generated codecs
-   * This provides type safety and automatic field name conversion
+   * This provides type safety and automatic field name conversion (camelCase ↔ snake_case)
    */
   async sendProtobufTyped<TRequest, TResponse>(
     pattern: string,
@@ -256,13 +189,13 @@ export class CmsProtobufService implements OnModuleInit {
   /**
    * List pages with protobuf encoding
    */
-  async listPages(organizerId: number, status: string, limit: number, offset: number): Promise<ListPagesResponse> {
-    return this.sendProtobuf<ListPagesResponse>(
+  async listPages(organizerId: number, status: string, limit: number, offset: number): Promise<PageProto.ListPagesResponse> {
+    return this.sendProtobufTyped<PageProto.ListPagesRequest, PageProto.ListPagesResponse>(
       'content.pages.list.proto',
-      'hotel.cms.v1.ListPagesRequest',
-      'hotel.cms.v1.ListPagesResponse',
+      PageProto.ListPagesRequest,
+      PageProto.ListPagesResponse,
       {
-        organizer_id: organizerId,
+        organizerId,
         status: status || undefined,
         limit,
         offset,
@@ -273,11 +206,11 @@ export class CmsProtobufService implements OnModuleInit {
   /**
    * Get page by ID with protobuf encoding
    */
-  async getPage(id: string): Promise<GetPageResponse> {
-    return this.sendProtobuf<GetPageResponse>(
+  async getPage(id: string): Promise<PageProto.GetPageResponse> {
+    return this.sendProtobufTyped<PageProto.GetPageRequest, PageProto.GetPageResponse>(
       'content.pages.get.proto',
-      'hotel.cms.v1.GetPageRequest',
-      'hotel.cms.v1.GetPageResponse',
+      PageProto.GetPageRequest,
+      PageProto.GetPageResponse,
       { id },
     );
   }
@@ -285,11 +218,11 @@ export class CmsProtobufService implements OnModuleInit {
   /**
    * Create page with protobuf encoding
    */
-  async createPage(data: any): Promise<CreatePageResponse> {
-    return this.sendProtobuf<CreatePageResponse>(
+  async createPage(data: PageProto.CreatePageRequest): Promise<PageProto.CreatePageResponse> {
+    return this.sendProtobufTyped<PageProto.CreatePageRequest, PageProto.CreatePageResponse>(
       'content.pages.create.proto',
-      'hotel.cms.v1.CreatePageRequest',
-      'hotel.cms.v1.CreatePageResponse',
+      PageProto.CreatePageRequest,
+      PageProto.CreatePageResponse,
       data,
     );
   }
@@ -297,11 +230,11 @@ export class CmsProtobufService implements OnModuleInit {
   /**
    * Update page with protobuf encoding
    */
-  async updatePage(id: string, data: any): Promise<UpdatePageResponse> {
-    return this.sendProtobuf<UpdatePageResponse>(
+  async updatePage(id: string, data: any): Promise<PageProto.UpdatePageResponse> {
+    return this.sendProtobufTyped<PageProto.UpdatePageRequest, PageProto.UpdatePageResponse>(
       'content.pages.update.proto',
-      'hotel.cms.v1.UpdatePageRequest',
-      'hotel.cms.v1.UpdatePageResponse',
+      PageProto.UpdatePageRequest,
+      PageProto.UpdatePageResponse,
       { id, ...data },
     );
   }
@@ -309,11 +242,11 @@ export class CmsProtobufService implements OnModuleInit {
   /**
    * Delete page with protobuf encoding
    */
-  async deletePage(id: string): Promise<DeletePageResponse> {
-    return this.sendProtobuf<DeletePageResponse>(
+  async deletePage(id: string): Promise<PageProto.DeletePageResponse> {
+    return this.sendProtobufTyped<PageProto.DeletePageRequest, PageProto.DeletePageResponse>(
       'content.pages.delete.proto',
-      'hotel.cms.v1.DeletePageRequest',
-      'hotel.cms.v1.DeletePageResponse',
+      PageProto.DeletePageRequest,
+      PageProto.DeletePageResponse,
       { id },
     );
   }
@@ -321,88 +254,88 @@ export class CmsProtobufService implements OnModuleInit {
   /**
    * Publish page with protobuf encoding
    */
-  async publishPage(id: string, publishDate?: string): Promise<PublishPageResponse> {
-    return this.sendProtobuf<PublishPageResponse>(
+  async publishPage(id: string, publishDate?: string): Promise<PageProto.PublishPageResponse> {
+    return this.sendProtobufTyped<PageProto.PublishPageRequest, PageProto.PublishPageResponse>(
       'content.pages.publish.proto',
-      'hotel.cms.v1.PublishPageRequest',
-      'hotel.cms.v1.PublishPageResponse',
-      { id, publish_date: publishDate },
+      PageProto.PublishPageRequest,
+      PageProto.PublishPageResponse,
+      { id, publishDate },
     );
   }
 
   /**
    * Unpublish page with protobuf encoding
    */
-  async unpublishPage(id: string): Promise<UnpublishPageResponse> {
-    return this.sendProtobuf<UnpublishPageResponse>(
+  async unpublishPage(id: string): Promise<PageProto.UnpublishPageResponse> {
+    return this.sendProtobufTyped<PageProto.UnpublishPageRequest, PageProto.UnpublishPageResponse>(
       'content.pages.unpublish.proto',
-      'hotel.cms.v1.UnpublishPageRequest',
-      'hotel.cms.v1.UnpublishPageResponse',
+      PageProto.UnpublishPageRequest,
+      PageProto.UnpublishPageResponse,
       { id },
     );
   }
 
   // ============ ARTICLE OPERATIONS ============
 
-  async listArticles(organizerId: number, status: string, limit: number, offset: number): Promise<any> {
-    return this.sendProtobuf(
+  async listArticles(organizerId: number, status: string, limit: number, offset: number): Promise<ArticleProto.ListArticlesResponse> {
+    return this.sendProtobufTyped<ArticleProto.ListArticlesRequest, ArticleProto.ListArticlesResponse>(
       'content.articles.list.proto',
-      'hotel.cms.v1.ListArticlesRequest',
-      'hotel.cms.v1.ListArticlesResponse',
-      { organizer_id: organizerId, status: status || undefined, limit, offset },
+      ArticleProto.ListArticlesRequest,
+      ArticleProto.ListArticlesResponse,
+      { organizerId, status: status || undefined, limit, offset },
     );
   }
 
-  async getArticle(id: string): Promise<any> {
-    return this.sendProtobuf(
+  async getArticle(id: string): Promise<ArticleProto.GetArticleResponse> {
+    return this.sendProtobufTyped<ArticleProto.GetArticleRequest, ArticleProto.GetArticleResponse>(
       'content.articles.get.proto',
-      'hotel.cms.v1.GetArticleRequest',
-      'hotel.cms.v1.GetArticleResponse',
+      ArticleProto.GetArticleRequest,
+      ArticleProto.GetArticleResponse,
       { id },
     );
   }
 
-  async createArticle(data: any): Promise<any> {
-    return this.sendProtobuf(
+  async createArticle(data: ArticleProto.CreateArticleRequest): Promise<ArticleProto.CreateArticleResponse> {
+    return this.sendProtobufTyped<ArticleProto.CreateArticleRequest, ArticleProto.CreateArticleResponse>(
       'content.articles.create.proto',
-      'hotel.cms.v1.CreateArticleRequest',
-      'hotel.cms.v1.CreateArticleResponse',
+      ArticleProto.CreateArticleRequest,
+      ArticleProto.CreateArticleResponse,
       data,
     );
   }
 
-  async updateArticle(id: string, data: any): Promise<any> {
-    return this.sendProtobuf(
+  async updateArticle(id: string, data: Omit<ArticleProto.UpdateArticleRequest, 'id'>): Promise<ArticleProto.UpdateArticleResponse> {
+    return this.sendProtobufTyped<ArticleProto.UpdateArticleRequest, ArticleProto.UpdateArticleResponse>(
       'content.articles.update.proto',
-      'hotel.cms.v1.UpdateArticleRequest',
-      'hotel.cms.v1.UpdateArticleResponse',
+      ArticleProto.UpdateArticleRequest,
+      ArticleProto.UpdateArticleResponse,
       { id, ...data },
     );
   }
 
-  async deleteArticle(id: string): Promise<any> {
-    return this.sendProtobuf(
+  async deleteArticle(id: string): Promise<ArticleProto.DeleteArticleResponse> {
+    return this.sendProtobufTyped<ArticleProto.DeleteArticleRequest, ArticleProto.DeleteArticleResponse>(
       'content.articles.delete.proto',
-      'hotel.cms.v1.DeleteArticleRequest',
-      'hotel.cms.v1.DeleteArticleResponse',
+      ArticleProto.DeleteArticleRequest,
+      ArticleProto.DeleteArticleResponse,
       { id },
     );
   }
 
-  async publishArticle(id: string, publishDate?: string): Promise<any> {
-    return this.sendProtobuf(
+  async publishArticle(id: string, publishDate?: string): Promise<ArticleProto.PublishArticleResponse> {
+    return this.sendProtobufTyped<ArticleProto.PublishArticleRequest, ArticleProto.PublishArticleResponse>(
       'content.articles.publish.proto',
-      'hotel.cms.v1.PublishArticleRequest',
-      'hotel.cms.v1.PublishArticleResponse',
-      { id, publish_date: publishDate },
+      ArticleProto.PublishArticleRequest,
+      ArticleProto.PublishArticleResponse,
+      { id, publishDate },
     );
   }
 
-  async unpublishArticle(id: string): Promise<any> {
-    return this.sendProtobuf(
+  async unpublishArticle(id: string): Promise<ArticleProto.UnpublishArticleResponse> {
+    return this.sendProtobufTyped<ArticleProto.UnpublishArticleRequest, ArticleProto.UnpublishArticleResponse>(
       'content.articles.unpublish.proto',
-      'hotel.cms.v1.UnpublishArticleRequest',
-      'hotel.cms.v1.UnpublishArticleResponse',
+      ArticleProto.UnpublishArticleRequest,
+      ArticleProto.UnpublishArticleResponse,
       { id },
     );
   }
@@ -456,85 +389,97 @@ export class CmsProtobufService implements OnModuleInit {
 
   // ============ IMAGE OPERATIONS ============
 
-  async listImages(organizerId: number, limit: number, offset: number): Promise<any> {
-    return this.sendProtobuf(
+  async listImages(organizerId: number, limit: number, offset: number): Promise<ImageProto.ListImagesResponse> {
+    return this.sendProtobufTyped<ImageProto.ListImagesRequest, ImageProto.ListImagesResponse>(
       'content.images.list.proto',
-      'hotel.cms.v1.ListImagesRequest',
-      'hotel.cms.v1.ListImagesResponse',
-      { organizer_id: organizerId, limit, offset },
+      ImageProto.ListImagesRequest,
+      ImageProto.ListImagesResponse,
+      { organizerId, limit, offset },
     );
   }
 
-  async getImage(id: string): Promise<any> {
-    return this.sendProtobuf(
+  async getImage(id: string): Promise<ImageProto.GetImageResponse> {
+    return this.sendProtobufTyped<ImageProto.GetImageRequest, ImageProto.GetImageResponse>(
       'content.images.get.proto',
-      'hotel.cms.v1.GetImageRequest',
-      'hotel.cms.v1.GetImageResponse',
+      ImageProto.GetImageRequest,
+      ImageProto.GetImageResponse,
       { id },
     );
   }
 
-  async updateImage(id: string, data: any): Promise<any> {
-    return this.sendProtobuf(
+  async updateImage(id: string, data: Omit<ImageProto.UpdateImageRequest, 'id'>): Promise<ImageProto.UpdateImageResponse> {
+    return this.sendProtobufTyped<ImageProto.UpdateImageRequest, ImageProto.UpdateImageResponse>(
       'content.images.update.proto',
-      'hotel.cms.v1.UpdateImageRequest',
-      'hotel.cms.v1.UpdateImageResponse',
+      ImageProto.UpdateImageRequest,
+      ImageProto.UpdateImageResponse,
       { id, ...data },
     );
   }
 
-  async deleteImage(id: string): Promise<any> {
-    return this.sendProtobuf(
+  async deleteImage(id: string): Promise<ImageProto.DeleteImageResponse> {
+    return this.sendProtobufTyped<ImageProto.DeleteImageRequest, ImageProto.DeleteImageResponse>(
       'content.images.delete.proto',
-      'hotel.cms.v1.DeleteImageRequest',
-      'hotel.cms.v1.DeleteImageResponse',
+      ImageProto.DeleteImageRequest,
+      ImageProto.DeleteImageResponse,
       { id },
     );
   }
 
   // ============ COLLECTION OPERATIONS ============
 
-  async listCollections(organizerId: number): Promise<any> {
-    return this.sendProtobuf(
+  async listCollections(
+    organizerId: number,
+    limit: number = 10,
+    offset: number = 0,
+    status?: string,
+    parentId?: string
+  ): Promise<CollectionProto.ListCollectionsResponse> {
+    return this.sendProtobufTyped<CollectionProto.ListCollectionsRequest, CollectionProto.ListCollectionsResponse>(
       'content.collections.list.proto',
-      'hotel.cms.v1.ListCollectionsRequest',
-      'hotel.cms.v1.ListCollectionsResponse',
-      { organizer_id: organizerId },
+      CollectionProto.ListCollectionsRequest,
+      CollectionProto.ListCollectionsResponse,
+      {
+        organizerId,
+        limit,
+        offset,
+        status,
+        parentId,
+      },
     );
   }
 
-  async getCollection(id: string): Promise<any> {
-    return this.sendProtobuf(
+  async getCollection(id: string): Promise<CollectionProto.GetCollectionResponse> {
+    return this.sendProtobufTyped<CollectionProto.GetCollectionRequest, CollectionProto.GetCollectionResponse>(
       'content.collections.get.proto',
-      'hotel.cms.v1.GetCollectionRequest',
-      'hotel.cms.v1.GetCollectionResponse',
+      CollectionProto.GetCollectionRequest,
+      CollectionProto.GetCollectionResponse,
       { id },
     );
   }
 
-  async createCollection(data: any): Promise<any> {
-    return this.sendProtobuf(
+  async createCollection(data: CollectionProto.CreateCollectionRequest): Promise<CollectionProto.CreateCollectionResponse> {
+    return this.sendProtobufTyped<CollectionProto.CreateCollectionRequest, CollectionProto.CreateCollectionResponse>(
       'content.collections.create.proto',
-      'hotel.cms.v1.CreateCollectionRequest',
-      'hotel.cms.v1.CreateCollectionResponse',
+      CollectionProto.CreateCollectionRequest,
+      CollectionProto.CreateCollectionResponse,
       data,
     );
   }
 
-  async updateCollection(id: string, data: any): Promise<any> {
-    return this.sendProtobuf(
+  async updateCollection(id: string, data: Omit<CollectionProto.UpdateCollectionRequest, 'id'>): Promise<CollectionProto.UpdateCollectionResponse> {
+    return this.sendProtobufTyped<CollectionProto.UpdateCollectionRequest, CollectionProto.UpdateCollectionResponse>(
       'content.collections.update.proto',
-      'hotel.cms.v1.UpdateCollectionRequest',
-      'hotel.cms.v1.UpdateCollectionResponse',
+      CollectionProto.UpdateCollectionRequest,
+      CollectionProto.UpdateCollectionResponse,
       { id, ...data },
     );
   }
 
-  async deleteCollection(id: string): Promise<any> {
-    return this.sendProtobuf(
+  async deleteCollection(id: string): Promise<CollectionProto.DeleteCollectionResponse> {
+    return this.sendProtobufTyped<CollectionProto.DeleteCollectionRequest, CollectionProto.DeleteCollectionResponse>(
       'content.collections.delete.proto',
-      'hotel.cms.v1.DeleteCollectionRequest',
-      'hotel.cms.v1.DeleteCollectionResponse',
+      CollectionProto.DeleteCollectionRequest,
+      CollectionProto.DeleteCollectionResponse,
       { id },
     );
   }

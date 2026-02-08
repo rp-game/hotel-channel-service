@@ -39,6 +39,25 @@ export class GatewaysController {
     return { tenantId, hotelId };
   }
 
+  /**
+   * @endpoint GET /gateways
+   * @summary Get payment gateways
+   *
+   * @swagger_request Query params: tenantId?, hotelId?
+   * @swagger_response No specific DTO (200)
+   *
+   * @function_input query: GetPaymentGatewaysQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.gateways.get
+   * @nats_request GetPaymentGatewaysNatsRequest { tenantId, hotelId }
+   * @nats_response NatsResponse<PaymentGatewaysResponse>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details No explicit response DTO defined in @ApiResponse decorator
+   * @verified_date 2026-02-05
+   * @notes Returns available payment gateways for hotel; requires payment.read permission
+   */
   @Get()
   @ApiOperation({ summary: 'Get payment gateways' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
@@ -52,6 +71,25 @@ export class GatewaysController {
     return handleNatsResponse(response, 'Failed to get payment gateways', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /gateways/hotel
+   * @summary Get hotel-level payment gateways
+   *
+   * @swagger_request Query params: tenantId?, hotelId?
+   * @swagger_response No specific DTO (200)
+   *
+   * @function_input query: GetHotelPaymentGatewaysQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.gateways.getHotel
+   * @nats_request GetHotelPaymentGatewaysNatsRequest { tenantId, hotelId }
+   * @nats_response NatsResponse<HotelPaymentGatewaysResponse>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details No explicit response DTO defined in @ApiResponse decorator
+   * @verified_date 2026-02-05
+   * @notes Returns payment gateways configured at hotel level; requires payment.read permission
+   */
   @Get('hotel')
   @ApiOperation({ summary: 'Get hotel-level payment gateways' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
@@ -65,6 +103,25 @@ export class GatewaysController {
     return handleNatsResponse(response, 'Failed to get hotel payment gateways', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  /**
+   * @endpoint GET /gateways/chain
+   * @summary Get chain-level payment gateways
+   *
+   * @swagger_request Query params: tenantId?, chainId?
+   * @swagger_response No specific DTO (200)
+   *
+   * @function_input query: GetChainPaymentGatewaysQueryDto (from @Query), req: any
+   * @function_output Promise<any>
+   *
+   * @nats_pattern payment.gateways.getChain
+   * @nats_request GetChainPaymentGatewaysNatsRequest { tenantId, chainId }
+   * @nats_response NatsResponse<ChainPaymentGatewaysResponse>
+   *
+   * @contract_match PARTIAL
+   * @mismatch_details No explicit response DTO defined in @ApiResponse decorator
+   * @verified_date 2026-02-05
+   * @notes Returns payment gateways configured at chain level for multi-hotel chains; requires payment.read permission
+   */
   @Get('chain')
   @ApiOperation({ summary: 'Get chain-level payment gateways' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })

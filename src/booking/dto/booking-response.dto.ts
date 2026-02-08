@@ -1,10 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BookingStatus } from './booking-query.dto';
-import { BookingSummary, PendingCheckinBooking } from '@hotel/contracts/booking/nats';
+import { BookingSummary } from '@hotel/contracts/booking/nats';
 import type { Booking } from '../booking.service';
 
 // Re-export contract DTOs for internal use
 export {
+  BookingListResponseDto,
+  BookingSummary,
   BookingResponseDto,
   BookingRoomResponseDto,
   BookingGuestResponseDto,
@@ -95,95 +97,18 @@ export class BookingDto {
   actualCheckOutTime?: string;
 }
 
-export class BookingListResponseDto {
-  @ApiProperty({
-    description: 'List of bookings summary',
-    type: [BookingDto]
-  })
-  bookings: any[];
+// BookingListResponseDto is now re-exported from @hotel/contracts (see line 8)
+// BookingResponseDto is now re-exported from @hotel/contracts (see line 8)
+// BookingSummary is now re-exported from @hotel/contracts (see line 8)
+//
+// NOTE: BookingDto (above) is different from BookingSummary:
+// - BookingDto: Detailed booking object with guestCount, numberOfNights, balance, etc.
+// - BookingSummary: Lite version for list display with adultCount, childCount, assignmentStatus, etc.
+// Both are kept for their different use cases.
 
-  @ApiProperty({ description: 'Total number of bookings' })
-  total: number;
-
-  @ApiProperty({ description: 'Current page number' })
-  page: number;
-
-  @ApiProperty({ description: 'Number of items per page' })
-  limit: number;
-
-  @ApiProperty({ description: 'Total number of pages' })
-  totalPages: number;
-}
-
-// BookingResponseDto is now re-exported from @hotel/contracts (see line 6)
-// The local class has been removed to avoid conflicts with contract definition
-
-export class PendingCheckinBookingDto implements PendingCheckinBooking {
-  @ApiProperty({ description: 'Booking ID' })
-  id: string;
-
-  @ApiProperty({ description: 'Booking reference code' })
-  bookingCode: string;
-
-  @ApiProperty({ description: 'Main guest full name' })
-  guestName: string;
-
-  @ApiProperty({ description: 'Main guest email' })
-  guestEmail: string;
-
-  @ApiProperty({ description: 'Main guest phone' })
-  guestPhone: string;
-
-  @ApiProperty({ description: 'Check-in date (YYYY-MM-DD)' })
-  checkInDate: string;
-
-  @ApiProperty({ description: 'Check-out date (YYYY-MM-DD)' })
-  checkOutDate: string;
-
-  @ApiProperty({ description: 'Total guest count (adults + children)' })
-  guestCount: number;
-
-  @ApiProperty({ description: 'Room type name' })
-  roomType: string;
-
-  @ApiProperty({ description: 'Assigned room number or "Unassigned"' })
-  roomNumber: string;
-
-  @ApiProperty({ description: 'Total booking amount' })
-  totalAmount: number;
-
-  @ApiProperty({ description: 'Booking status' })
-  status: string;
-
-  @ApiPropertyOptional({ description: 'Special requests from guest' })
-  specialRequests?: string;
-
-  @ApiProperty({ description: 'Room assignment status (ASSIGNED, PENDING, UNASSIGNED)' })
-  assignmentStatus: string;
-
-  @ApiPropertyOptional({ description: 'Assigned room ID' })
-  roomId?: string;
-
-  @ApiProperty({ description: 'Room type ID' })
-  roomTypeId: string;
-}
-
-export class PendingCheckinsResponseDto {
-  @ApiProperty({
-    description: 'List of bookings pending check-in',
-    type: [PendingCheckinBookingDto]
-  })
-  bookings: PendingCheckinBookingDto[];
-
-  @ApiProperty({ description: 'Total number of pending check-ins (for pagination)' })
-  total: number;
-
-  @ApiProperty({ description: 'Current page number', example: 1 })
-  page: number;
-
-  @ApiProperty({ description: 'Number of items per page', example: 10 })
-  limit: number;
-}
+// PendingCheckinBookingDto and PendingCheckinsResponseDto have been moved to @hotel/contracts/booking
+// as PendingCheckinBooking and PendingCheckinsListData respectively (single source of truth)
+// See: services/contracts/src/booking/nats/check-in.nats.ts
 
 export class AdditionalServiceDto {
   @ApiProperty({ description: 'Service ID' })

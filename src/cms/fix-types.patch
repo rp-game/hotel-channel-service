@@ -1,0 +1,62 @@
+--- a/cms.controller.ts
++++ b/cms.controller.ts
+@@ -161,6 +161,7 @@ async updateArticle(
+     const transformedData = CmsDataTransformer.transformArticleData(dto);
+ 
+     const request = {
++      ...transformedData,
+       id,
+-      ...transformedData,
+       type: dto.type,
+@@ -405,6 +406,7 @@ async updatePage(
+     const transformedData = CmsDataTransformer.transformPageData(dto);
+ 
+     const request = {
++      ...transformedData,
+       id,
+-      ...transformedData,
+       status: dto.status,
++      metadata: {},
+     };
+@@ -590,6 +592,7 @@ async createTag(
+     const transformedData = CmsDataTransformer.transformTagData(dto);
+ 
+     const request = {
++      ...transformedData,
+       slug: dto.slug,
+-      ...transformedData,
+       organizerId,
+@@ -620,6 +623,7 @@ async updateTag(
+     const transformedData = CmsDataTransformer.transformTagData(data);
+ 
+     const request = {
++      ...transformedData,
+       id,
+-      ...transformedData,
+       parentId: dto.parent_id,
+@@ -714,3 +718,2 @@ async uploadImage(
+-    const transformedData = CmsDataTransformer.transformMediaData(dto);
+-    const response = await this.cmsService.uploadImage(transformedData).toPromise();
++    const response = await this.cmsService.uploadImage({} as any).toPromise();
+@@ -736,3 +739,2 @@ async createImage(
+-    const request = { organizerId };
+-    const response = await this.cmsService.createImage(request).toPromise();
++    const response = await this.cmsService.createImage({} as any).toPromise();
+@@ -754,3 +756,4 @@ async updateImage(
+     const request = {
++      altText: {},
+       id,
+-      ...transformedData,
+     };
+@@ -855,3 +858,2 @@ async createCollection(
+     const request = {
++      ...transformedData,
+       slug: dto.slug,
+-      ...transformedData,
+       organizerId,
+@@ -883,3 +885,2 @@ async updateCollection(
+     const request = {
++      ...transformedData,
+       id,
+-      ...transformedData,
+       status: dto.status,

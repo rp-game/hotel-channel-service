@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { RoomType } from '@hotel/contracts/inventory';
 
 export class InventoryBaseResponseDto {
   @ApiProperty({ description: 'Response status' })
@@ -348,74 +349,9 @@ export class RoomStatusResponseDto extends InventoryBaseResponseDto {
   data: RoomStatusDataDto;
 }
 
-export class RoomTypeDto {
-  @ApiProperty({ description: 'Room type ID' })
-  id: string;
-
-  @ApiProperty({ description: 'Hotel ID' })
-  hotelId: string;
-
-  @ApiProperty({ description: 'Room type name' })
-  name: string;
-
-  @ApiProperty({ description: 'Description' })
-  description: string;
-
-  @ApiProperty({ description: 'Base rate per night' })
-  baseRate: number;
-
-  @ApiProperty({ description: 'Base price per night (alias for baseRate for contract compatibility)', required: false })
-  basePrice?: number;
-
-  @ApiProperty({ description: 'Currency code', example: 'VND' })
-  currency: string;
-
-  @ApiProperty({ description: 'Maximum adults' })
-  maxAdults: number;
-
-  @ApiProperty({ description: 'Maximum children' })
-  maxChildren: number;
-
-  @ApiProperty({ description: 'Total capacity' })
-  totalCapacity: number;
-
-  @ApiProperty({ description: 'Maximum occupancy (alias for totalCapacity for frontend compatibility)', required: false })
-  maxOccupancy?: number;
-
-  @ApiProperty({ description: 'Total capacity (alias for totalCapacity for contract compatibility)', required: false })
-  capacity?: number;
-
-  @ApiProperty({ description: 'Room size in square meters' })
-  roomSize: number;
-
-  @ApiProperty({ description: 'Bed type' })
-  bedType: string;
-
-  @ApiProperty({ description: 'Bed count' })
-  bedCount: number;
-
-  @ApiProperty({ description: 'Standard amenities', type: [String] })
-  amenities: string[];
-
-  @ApiProperty({ description: 'Room features' })
-  features: any;
-
-  @ApiProperty({ description: 'Room type images', type: [String] })
-  images: string[];
-
-  @ApiProperty({ description: 'Is active' })
-  active: boolean;
-
-  @ApiProperty({ description: 'Created date' })
-  createdAt: string;
-
-  @ApiProperty({ description: 'Updated date' })
-  updatedAt: string;
-}
-
 export class GetRoomTypesResponseDto {
-  @ApiProperty({ type: [RoomTypeDto], description: 'List of room types' })
-  data: RoomTypeDto[];
+  @ApiProperty({ type: [RoomType], description: 'List of room types' })
+  data: RoomType[];
 
   @ApiProperty({ description: 'Total number of room types' })
   total: number;
@@ -428,13 +364,13 @@ export class GetRoomTypesResponseDto {
 }
 
 export class CreateRoomTypeResponseDto extends InventoryBaseResponseDto {
-  @ApiProperty({ type: RoomTypeDto, description: 'Created room type data' })
-  data: RoomTypeDto;
+  @ApiProperty({ type: RoomType, description: 'Created room type data' })
+  data: RoomType;
 }
 
 export class UpdateRoomTypeResponseDto extends InventoryBaseResponseDto {
-  @ApiProperty({ type: RoomTypeDto, description: 'Updated room type data' })
-  data: RoomTypeDto;
+  @ApiProperty({ type: RoomType, description: 'Updated room type data' })
+  data: RoomType;
 }
 
 export class DeleteRoomTypeResponseDto {

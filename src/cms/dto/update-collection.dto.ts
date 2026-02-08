@@ -1,35 +1,41 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional, IsObject, IsNumber } from 'class-validator';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsString, IsOptional, IsNumber, Allow } from 'class-validator';
 
 /**
  * DTO for updating collections
- * Matches Riptik API structure (snake_case)
+ * Matches Riptik API - accepts simple strings OR i18n maps
+ * Controller converts strings to { en: value } internally
  */
 export class UpdateCollectionDto {
   // id injected by controller from route param - not in request body
   id?: string;
 
-  @ApiProperty({
-    description: 'Collection name (i18n map)',
-    example: { en: 'Updated Collection', vi: 'Bộ sưu tập cập nhật' }
+  @ApiPropertyOptional({
+    description: 'Collection name - string or i18n map',
+    example: 'Updated Collection',
+    oneOf: [{ type: 'string' }, { type: 'object', additionalProperties: { type: 'string' } }]
   })
-  @IsObject()
-  name: Record<string, string>;
+  @IsOptional()
+  @Allow()
+  name?: string | Record<string, string>;
 
-  @ApiProperty({
-    description: 'Collection description (i18n map)',
-    example: { en: 'Updated description', vi: 'Mô tả cập nhật' }
+  @ApiPropertyOptional({
+    description: 'Collection description - string or i18n map',
+    example: 'Updated description',
+    oneOf: [{ type: 'string' }, { type: 'object', additionalProperties: { type: 'string' } }]
   })
-  @IsObject()
-  description: Record<string, string>;
+  @IsOptional()
+  @Allow()
+  description?: string | Record<string, string>;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'Collection status',
     example: 'active',
     enum: ['active', 'inactive']
   })
+  @IsOptional()
   @IsString()
-  status: string;
+  status?: string;
 
   @ApiPropertyOptional({ description: 'Parent collection ID (UUID)', format: 'uuid' })
   @IsOptional()

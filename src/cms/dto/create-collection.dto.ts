@@ -1,9 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional, IsObject } from 'class-validator';
+import { IsString, IsOptional, Allow } from 'class-validator';
 
 /**
  * DTO for creating collections
- * Matches Riptik API structure (snake_case)
+ * Matches Riptik API - accepts simple strings OR i18n maps
+ * Controller converts strings to { en: value } internally
  */
 export class CreateCollectionDto {
   @ApiProperty({ description: 'Collection slug (URL-friendly identifier)', example: 'summer-2026' })
@@ -11,18 +12,21 @@ export class CreateCollectionDto {
   slug: string;
 
   @ApiProperty({
-    description: 'Collection name (i18n map)',
-    example: { en: 'Summer 2026', vi: 'Hè 2026' }
+    description: 'Collection name - string or i18n map',
+    example: 'Summer 2026',
+    oneOf: [{ type: 'string' }, { type: 'object', additionalProperties: { type: 'string' } }]
   })
-  @IsObject()
-  name: Record<string, string>;
+  @Allow()
+  name: string | Record<string, string>;
 
-  @ApiProperty({
-    description: 'Collection description (i18n map)',
-    example: { en: 'Summer collection', vi: 'Bộ sưu tập hè' }
+  @ApiPropertyOptional({
+    description: 'Collection description - string or i18n map',
+    example: 'Summer collection',
+    oneOf: [{ type: 'string' }, { type: 'object', additionalProperties: { type: 'string' } }]
   })
-  @IsObject()
-  description: Record<string, string>;
+  @IsOptional()
+  @Allow()
+  description?: string | Record<string, string>;
 
   @ApiProperty({
     description: 'Collection status',
