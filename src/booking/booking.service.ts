@@ -236,9 +236,9 @@ export class BookingService {
   }
 
   // Pending Check-ins
-  getPendingCheckIns(params: GetPendingCheckinsNatsRequest): Observable<NatsResponse<GetPendingCheckinsNatsResponse>> {
+  getPendingCheckIns(params: GetPendingCheckinsNatsRequest): Observable<GetPendingCheckinsNatsResponse> {
     return this.natsClient.send<
-      NatsResponse<GetPendingCheckinsNatsResponse>,
+      GetPendingCheckinsNatsResponse,
       GetPendingCheckinsNatsRequest
     >('booking.checkins.pending', params);
   }

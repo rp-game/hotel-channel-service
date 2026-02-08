@@ -31,6 +31,8 @@ import {
   MoveBookingResponse,
   SmartSearchRequest,
   SmartSearchResponseDto,
+  PendingCheckinsListData,
+  PendingCheckinBooking,
 } from '@hotel/contracts/booking';
 import { PricingService } from '../pricing/pricing.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -375,14 +377,14 @@ export class BookingController {
   @ApiOperation({ summary: 'Get pending check-ins' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
-  @ApiResponse({ status: 200, description: 'Returns pending check-ins', type: BookingResponseTypes.PendingCheckinsResponseDto })
+  @ApiResponse({ status: 200, description: 'Returns pending check-ins', type: PendingCheckinsListData })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
 
   async getPendingCheckins(
     @Query() query: PendingCheckinsQueryDto,
     @Req() req: any,
-  ): Promise<PendingCheckinsResponseDto> {
+  ): Promise<PendingCheckinsListData> {
     // Auto-inject tenantId from token if not provided
     if (!query.tenantId && req.user?.tenantId) {
       query.tenantId = req.user.tenantId;
