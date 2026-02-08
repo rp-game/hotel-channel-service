@@ -239,10 +239,10 @@ export class UpdateBookingDto {
   @IsEnum(['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED'])
   status?: 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED';
 
-  @ApiProperty({ description: 'User ID who updated the booking' })
-  @IsNotEmpty()
+  @ApiPropertyOptional({ description: 'User ID who updated the booking (auto-filled from JWT if not provided)' })
+  @IsOptional()
   @IsUUID()
-  updatedBy: string;
+  updatedBy?: string;
 
   @ApiPropertyOptional({ description: 'Additional metadata' })
   @IsOptional()

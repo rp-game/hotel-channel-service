@@ -594,8 +594,8 @@ export class BookingController {
       updateData.hotelId = req.user.hotelId;
     }
 
-    if (!updateData.updatedBy && req.user?.id) {
-      updateData.updatedBy = req.user.id;
+    if (!updateData.updatedBy && (req.user?.id || req.user?.sub)) {
+      updateData.updatedBy = req.user.id || req.user.sub;
     }
 
     // Frontend status is already in correct uppercase format for database enum
