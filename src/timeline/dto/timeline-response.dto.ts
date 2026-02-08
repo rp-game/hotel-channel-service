@@ -178,9 +178,9 @@ export class RoomMetadataDto {
 }
 
 /**
- * Response for room details
+ * Response for room details in timeline context
  */
-export class RoomDetailsResponseDto {
+export class TimelineRoomDetailsDto {
   @ApiProperty({ description: 'Room ID' })
   roomId: string;
 
