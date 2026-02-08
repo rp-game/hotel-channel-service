@@ -719,6 +719,7 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Booking checked in successfully',
+    type: BookingDto,
   })
   @ApiResponse({ status: 400, description: 'Invalid check-in data or booking not found' })
   @ApiResponse({ status: 403, description: 'Insufficient permissions to check in booking' })
