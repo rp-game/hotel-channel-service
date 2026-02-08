@@ -1083,30 +1083,75 @@ export class BookingController {
    * @endpoint PATCH /bookings/:id/move
    * @summary Move booking to different dates or room
    *
-   * @swagger_request Path param: id (required); Body: Move booking data
+   * @swagger_request Path param: id (required); Body: BookingMoveDto with @ApiPropertyOptional
    * @swagger_response MoveBookingResponseDto (200)
    *
    * @function_input id: string (from @Param), moveData: BookingMoveDto (from @Body), req: any
    * @function_output Promise<MoveBookingResponse>
    *
    * @nats_pattern booking.move
-   * @nats_request MoveBookingRequest { id, tenantId, hotelId: req.user.hotelId, checkInDate: newCheckInDate, checkOutDate: newCheckOutDate, roomId: newRoomId, transferReason: reason, movedBy: updatedBy }
+   * @nats_request MoveBookingRequest { id, tenantId, hotelId, checkInDate, checkOutDate, roomId?, transferReason?, movedBy }
    * @nats_response NatsResponse<MoveBookingResponse>
    *
    * @contract_match PARTIAL
-   * @mismatch_details Service manually constructs request with field mapping (newCheckInDate→checkInDate, newCheckOutDate→checkOutDate, newRoomId→roomId, reason→transferReason, updatedBy→movedBy). Uses 'as MoveBookingRequest' cast at line 499.
-   * @fix_required Align field names between BookingMoveDto and MoveBookingRequest; Remove unsafe cast
+   * @mismatch_details Service manually maps field names (newCheckInDate→checkInDate, newCheckOutDate→checkOutDate, newRoomId→roomId, reason→transferReason, updatedBy→movedBy). Uses unsafe cast at booking.service.ts.
+   * @fix_required Service layer field mapping should be replaced with proper DTO mapping utility to eliminate unsafe cast
    * @deep_verify yes
-   * @verified_date 2026-02-06
+   * @verified_date 2026-02-08
    */
   @Patch(':id/move')
-  @ApiOperation({ summary: 'Move booking to different dates or room' })
-  @ApiParam({ name: 'id', description: 'Booking ID' })
-  @ApiBody({ description: 'Move booking data' })
+  @ApiOperation({
+    summary: 'Move booking to different dates or room',
+    description: 'Move a booking to different dates and/or room. At least one of newCheckInDate, newCheckOutDate, or newRoomId must be provided.',
+  })
+  @ApiParam({ name: 'id', description: 'Booking ID (UUID)', example: 'booking-uuid' })
+  @ApiBody({
+    type: BookingMoveDto,
+    description: 'Move booking data containing new dates and/or room information',
+    required: true,
+  })
   @ApiResponse({
     status: 200,
     description: 'Booking moved successfully',
     type: BookingResponseTypes.MoveBookingResponseDto,
+    examples: {
+      success: {
+        summary: 'Successful move response',
+        value: {
+          id: 'booking-uuid',
+          bookingCode: 'BK-2025-001',
+          status: 'CONFIRMED',
+          checkInDate: '2025-09-01',
+          checkOutDate: '2025-09-05',
+          guestName: 'John Doe',
+          totalAmount: 1500,
+          rooms: [
+            {
+              roomId: 'room-uuid',
+              roomNumber: '301',
+              roomTypeId: 'roomtype-uuid',
+              roomTypeName: 'Deluxe Room',
+              checkInDate: '2025-09-01',
+              checkOutDate: '2025-09-05',
+              pricePerNight: 300,
+              totalPrice: 1500,
+            },
+          ],
+          numberOfNights: 4,
+          movedAt: '2026-02-08T10:30:00Z',
+          movedBy: 'user-uuid',
+          moveReason: 'Guest requested room upgrade',
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - booking conflict or invalid data',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Booking not found',
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
