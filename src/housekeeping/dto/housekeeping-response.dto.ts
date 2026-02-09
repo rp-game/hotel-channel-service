@@ -1,4 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  AutomationStatusDto,
+  ActiveRulesDto,
+  AutomationStatsDto,
+  LastRunTimesDto,
+} from '@hotel/contracts/housekeeping/rest';
 
 // Base Response DTOs
 export class HousekeepingOperationResponseDto {
@@ -260,68 +266,8 @@ export class HousekeepingStaffResponseDto {
   message?: string;
 }
 
-// Automation Response DTOs - Last Run Times
-export class LastRunTimesDto {
-  @ApiProperty({ description: 'Last auto-assignment run time (ISO datetime)', nullable: true })
-  autoAssignment: string | null;
-
-  @ApiProperty({ description: 'Last task creation run time (ISO datetime)', nullable: true })
-  taskCreation: string | null;
-
-  @ApiProperty({ description: 'Last overdue processing run time (ISO datetime)', nullable: true })
-  overdueProcessing: string | null;
-}
-
-// Automation Response DTOs - Active Rules
-export class ActiveRulesDto {
-  @ApiProperty({ description: 'Checkout automation enabled' })
-  checkoutAutomation: boolean;
-
-  @ApiProperty({ description: 'Checkin automation enabled' })
-  checkinAutomation: boolean;
-
-  @ApiProperty({ description: 'Auto-assignment enabled' })
-  autoAssignment: boolean;
-
-  @ApiProperty({ description: 'Overdue monitoring enabled' })
-  overdueMonitoring: boolean;
-}
-
-// Automation Response DTOs - Statistics
-export class AutomationStatsDto {
-  @ApiProperty({ description: 'Tasks auto-assigned today' })
-  tasksAutoAssigned: number;
-
-  @ApiProperty({ description: 'Tasks auto-created today' })
-  tasksAutoCreated: number;
-
-  @ApiProperty({ description: 'Overdue tasks processed today' })
-  overdueTasksProcessed: number;
-
-  @ApiProperty({ description: 'Automation success rate percentage (0-100)' })
-  automationSuccessRate: number;
-}
-
-// Automation Status Response
-export class AutomationStatusDto {
-  @ApiProperty({ description: 'Tenant ID' })
-  tenantId: string;
-
-  @ApiProperty({ description: 'Hotel ID' })
-  hotelId: string;
-
-  @ApiProperty({ description: 'Automation enabled status' })
-  automationEnabled: boolean;
-
-  @ApiProperty({ description: 'Last run times for different automation types', type: LastRunTimesDto })
-  lastRunTimes: LastRunTimesDto;
-
-  @ApiProperty({ description: 'Active automation rules and their enablement status', type: ActiveRulesDto })
-  activeRules: ActiveRulesDto;
-
-  @ApiProperty({ description: 'Today\'s automation statistics', type: AutomationStatsDto })
-  stats: AutomationStatsDto;
-}
+// Automation Response DTOs are now imported from @hotel/contracts/housekeeping/rest
+// Removed duplicates - using shared definitions for consistency across NATS and REST
 
 export class AutomationSettingsDto {
   @ApiProperty({ description: 'Tenant ID' })
@@ -1197,3 +1143,12 @@ export class ComparisonResultDto {
   })
   trends: Record<string, ComparisonTrendDto>;
 }
+
+// Re-export shared automation DTOs for backward compatibility
+// These are now defined in @hotel/contracts/housekeeping/rest
+export {
+  AutomationStatusDto,
+  ActiveRulesDto,
+  AutomationStatsDto,
+  LastRunTimesDto,
+} from '@hotel/contracts/housekeeping/rest';

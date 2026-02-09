@@ -180,6 +180,8 @@ export class BookingService {
       ...updateData,
       bookingId: id,
     };
+    console.log('[booking.service] request.notes:', request.notes);
+    console.log('[booking.service] sending NATS with notes:', request.notes);
     return this.natsClient.send<UpdateBookingNatsResponse, UpdateBookingRequest>('booking.update', request);
   }
 

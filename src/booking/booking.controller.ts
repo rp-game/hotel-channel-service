@@ -26,6 +26,7 @@ import {
   GetBookingByIdRequest,
   GetBookingByIdResponse,
   UpdateBookingRequest,
+  UpdateBookingDto,
   UpdateBookingResponse,
   MoveBookingRequest,
   MoveBookingResponse,
@@ -62,7 +63,6 @@ import {
 } from './dto/booking-query.dto';
 import {
   CreateBookingDto,
-  UpdateBookingDto,
   CheckInBookingDto,
   CheckOutBookingDto,
   AddServiceDto,
@@ -570,16 +570,6 @@ export class BookingController {
    * @verified_date 2026-02-06
    * @notes Status validation ensures only valid enum values (PENDING, CONFIRMED, CHECKED_IN, CHECKED_OUT, COMPLETED, CANCELLED, NO_SHOW). Auto-injects tenantId, hotelId, updatedBy from req.user.
    */
-  @Put(':id')
-  @ApiOperation({ summary: 'Update booking' })
-  @ApiParam({ name: 'id', description: 'Booking ID' })
-  @ApiResponse({
-    status: 200,
-    description: 'Booking updated successfully',
-    type: BookingResponseTypes.BookingSimpleDto,
-  })
-  @Resource(CasbinResource.BOOKING)
-  @Action(CasbinAction.UPDATE)
   async updateBooking(
     @Param('id') id: string,
     @Body() updateData: UpdateBookingDto,
@@ -600,6 +590,8 @@ export class BookingController {
 
     // Frontend status is already in correct uppercase format for database enum
     const mappedUpdateData: any = { ...updateData };
+    console.log('[booking.controller] updateData.notes:', updateData.notes);
+    console.log('[booking.controller] mappedUpdateData.notes:', mappedUpdateData.notes);
     if (updateData.status) {
       // Database enum expects: PENDING, CONFIRMED, CHECKED_IN, CHECKED_OUT, COMPLETED, CANCELLED, NO_SHOW
       const validStatuses = ['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'COMPLETED', 'CANCELLED', 'NO_SHOW'];

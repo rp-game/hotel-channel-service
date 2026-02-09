@@ -12,6 +12,8 @@ import { HousekeepingDataTransform } from './utils/data-transform.util';
 import { NotificationTransformUtil } from './utils/notification-transform.util';
 import { CleaningTask, CleaningTaskType, CleaningTaskStatus, CleaningTaskPriority } from '../shared-types/housekeeping';
 import {
+  AutomationStatusData,
+  AutomationStatusPayload,
   GetAutomationEventsNatsRequest,
   GetAutomationEventsNatsResponse,
   CleaningTaskStatsData,
@@ -458,11 +460,6 @@ interface TriggerAutomationPayload {
   hotelId: string;
 }
 
-interface AutomationStatusPayload {
-  tenantId: string;
-  hotelId: string;
-}
-
 interface AutomationSettingsPayload {
   tenantId: string;
   hotelId: string;
@@ -472,13 +469,6 @@ export interface AutomationResult {
   success: boolean;
   message: string;
   data?: object;
-}
-
-export interface AutomationStatusResult {
-  tenantId: string;
-  hotelId: string;
-  enabled: boolean;
-  rules: object;
 }
 
 @Injectable()
@@ -885,9 +875,9 @@ export class HousekeepingService {
     );
   }
 
-  async getAutomationStatus(tenantId: string, hotelId: string): Promise<NatsResponse<AutomationStatusResult>> {
+  async getAutomationStatus(tenantId: string, hotelId: string): Promise<NatsResponse<AutomationStatusData>> {
     return await firstValueFrom(
-      this.housekeepingClient.send<NatsResponse<AutomationStatusResult>, AutomationStatusPayload>(
+      this.housekeepingClient.send<NatsResponse<AutomationStatusData>, AutomationStatusPayload>(
         'housekeeping.automation.status',
         {
           tenantId,

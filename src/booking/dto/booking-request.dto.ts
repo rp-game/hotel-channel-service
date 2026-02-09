@@ -2,7 +2,10 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsUUID, IsString, IsNumber, IsDateString, IsOptional, IsEnum, IsArray, ValidateNested, Min, IsNumberString, IsNotEmpty, ValidateIf, Matches, IsEmail } from 'class-validator';
 import { Type } from 'class-transformer';
 import { BookingStatus } from './booking-query.dto';
-import { BookingType, BillItem } from '@hotel/contracts/booking';
+import { BookingType, BillItem, UpdateBookingDto as ContractUpdateBookingDto } from '@hotel/contracts/booking';
+
+// Re-export unified UpdateBookingDto from contracts (single source of truth for both REST and NATS)
+export { UpdateBookingDto } from '@hotel/contracts/booking';
 
 // Nested DTOs for consistent structure with frontend and NATS handlers
 export class GuestInfoDto {
@@ -173,81 +176,9 @@ export class CreateBookingDto {
   paymentInfo?: PaymentInfoDto;
 }
 
-export class UpdateBookingDto {
-  @ApiPropertyOptional({ description: 'Tenant ID' })
-  @IsOptional()
-  @IsUUID()
-  tenantId?: string;
-
-  @ApiPropertyOptional({ description: 'Hotel ID' })
-  @IsOptional()
-  @IsUUID()
-  hotelId?: string;
-
-  @ApiPropertyOptional({ description: 'Guest full name' })
-  @IsOptional()
-  @IsString()
-  guestName?: string;
-
-  @ApiPropertyOptional({ description: 'Guest email address' })
-  @IsOptional()
-  @IsEmail()
-  guestEmail?: string;
-
-  @ApiPropertyOptional({ description: 'Guest phone number' })
-  @IsOptional()
-  @IsString()
-  phoneNumber?: string;
-
-  @ApiPropertyOptional({ description: 'Check-in date', example: '2025-09-02' })
-  @IsOptional()
-  @IsDateString()
-  checkInDate?: string;
-
-  @ApiPropertyOptional({ description: 'Check-out date', example: '2025-09-04' })
-  @IsOptional()
-  @IsDateString()
-  checkOutDate?: string;
-
-  @ApiPropertyOptional({ description: 'Room ID for assignment' })
-  @IsOptional()
-  @IsUUID()
-  roomId?: string;
-
-  @ApiPropertyOptional({ description: 'Number of adults' })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  adultCount?: number;
-
-  @ApiPropertyOptional({ description: 'Number of children' })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  childCount?: number;
-
-  @ApiPropertyOptional({ description: 'Special requests from guest' })
-  @IsOptional()
-  @IsString()
-  specialRequests?: string;
-
-  @ApiPropertyOptional({ 
-    description: 'Booking status',
-    enum: ['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED']
-  })
-  @IsOptional()
-  @IsEnum(['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED'])
-  status?: 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED';
-
-  @ApiPropertyOptional({ description: 'User ID who updated the booking (auto-filled from JWT if not provided)' })
-  @IsOptional()
-  @IsUUID()
-  updatedBy?: string;
-
-  @ApiPropertyOptional({ description: 'Additional metadata' })
-  @IsOptional()
-  metadata?: Record<string, any>;
-}
+// UpdateBookingDto now imported/re-exported from @hotel/contracts/booking
+// This ensures single source of truth for both REST and NATS uses
+// @deprecated Use import from this file's re-export instead: `import { UpdateBookingDto } from './booking-request.dto'`
 
 // Primary guest information for check-in
 export class PrimaryGuestDto {

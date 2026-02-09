@@ -511,6 +511,9 @@ export class BookingSimpleDto {
   @ApiPropertyOptional({ description: 'Special requests from guest' })
   specialRequests?: string;
 
+  @ApiPropertyOptional({ description: 'Internal notes about the booking' })
+  notes?: string;
+
   @ApiProperty({ description: 'Last update timestamp' })
   updatedAt: string;
 
