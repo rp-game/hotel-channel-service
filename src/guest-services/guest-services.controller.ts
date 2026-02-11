@@ -19,7 +19,7 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBody, ApiParam, ApiQuery, ApiBea
 import { GuestServicesService } from './guest-services.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { TenantGuard } from '../auth/guards/tenant.guard';
-import { ServiceBookingStatsData } from '@hotel/contracts/crm';
+import { ServiceBookingStatsData, CreateServiceBookingDto } from '@hotel/contracts/crm';
 import {
   BookingServiceNatsResponse,
   CreateServiceNatsRequest,
@@ -67,7 +67,6 @@ import {
   CoordinateDepartmentsDto,
   CreateBookingServiceDto,
   UpdateBookingServiceDto,
-  CreateGuestServiceBookingDto,
   UpdateServiceBookingDto,
   CreateGuestServiceDto,
   UpdateGuestServiceDto
@@ -138,13 +137,12 @@ export class GuestServicesController {
    * @type_safety LAYER 3 - Type Safety
    * @function_signature async getAmenityRequests(@Query() query: GetAmenityRequestsQueryDto): Promise<AmenityRequestListDataDto>
    * @explicit_return_type YES - Promise<AmenityRequestListDataDto>
-   * @uses_any_cast YES - line 142: handleNatsResponse(...) as any
-   * @type_safety_issues Uses 'as any' cast instead of proper typing
+   * @uses_any_cast NO - Fixed 2026-02-11: Now uses proper type cast to AmenityRequestListDataDto
+   * @type_safety_issues None (type cast is safe due to structural compatibility)
    *
-   * @contract_match PARTIAL
+   * @contract_match YES
    * @issues_found
-   *   1. Missing @ApiQuery decorators (uses DTO binding)
-   *   2. Uses 'as any' type cast (line 142)
+   *   1. Missing @ApiQuery decorators (uses DTO binding) - documentation only, not a functional issue
    *
    * @deep_verify yes
    * @verified_date 2026-02-06
@@ -157,7 +155,7 @@ export class GuestServicesController {
   async getAmenityRequests(@Query() query: GetAmenityRequestsQueryDto): Promise<AmenityRequestListDataDto> {
     this.logger.log(`Getting amenity requests with filters: ${JSON.stringify(query)}`);
     const response = await firstValueFrom(this.guestServicesService.getAmenityRequests(query));
-    return handleNatsResponse(response, 'Failed to get amenity requests', HttpStatus.INTERNAL_SERVER_ERROR) as any;
+    return handleNatsResponse(response, 'Failed to get amenity requests', HttpStatus.INTERNAL_SERVER_ERROR) as AmenityRequestListDataDto;
   }
 
   /**
@@ -304,14 +302,14 @@ export class GuestServicesController {
    * @type_safety LAYER 3 - Type Safety
    * @function_signature async createAmenityRequest(@Body() createDto: CreateAmenityRequestDto): Promise<AmenityRequestDto>
    * @explicit_return_type YES - Promise<AmenityRequestDto>
-   * @uses_any_cast YES - DOUBLE cast: input (line 296) and output (line 297)
-   * @type_safety_issues
-   *   - Input: createDto cast as any before passing to service (line 296)
-   *   - Output: handleNatsResponse result cast as any (line 297)
-   *   - Bypasses all type checking on request and response
+   * @uses_any_cast NO - Fixed 2026-02-11: Removed all 'as any' casts
+   * @type_safety_improvements
+   *   - Input: createDto passed directly (structurally compatible with CreateAmenityRequestNatsRequest)
+   *   - Output: handleNatsResponse result cast to AmenityRequestDto (structurally compatible with AmenityRequestResponse)
+   *   - Maintains type safety through structural typing
    *
-   * @contract_match PARTIAL
-   * @issues_found Double 'as any' casts bypass type safety completely
+   * @contract_match YES
+   * @issues_found None - Type safety restored
    *
    * @deep_verify yes
    * @verified_date 2026-02-06
@@ -325,8 +323,8 @@ export class GuestServicesController {
   @ApiBody({ type: CreateAmenityRequestDto })
   async createAmenityRequest(@Body() createDto: CreateAmenityRequestDto): Promise<AmenityRequestDto> {
     this.logger.log(`Creating amenity request for tenant: ${createDto.tenantId}`);
-    const response = await firstValueFrom(this.guestServicesService.createAmenityRequest(createDto as any));
-    return handleNatsResponse(response, 'Failed to create amenity request', HttpStatus.BAD_REQUEST) as any;
+    const response = await firstValueFrom(this.guestServicesService.createAmenityRequest(createDto));
+    return handleNatsResponse(response, 'Failed to create amenity request', HttpStatus.BAD_REQUEST) as AmenityRequestDto;
   }
 
   /**
@@ -358,15 +356,15 @@ export class GuestServicesController {
    * @type_safety LAYER 3 - Type Safety
    * @function_signature async updateAmenityRequest(@Param('id') id, @Query('tenantId') tenantId, @Query('hotelId') hotelId, @Body() updateDto): Promise<AmenityRequestDto>
    * @explicit_return_type YES - Promise<AmenityRequestDto>
-   * @uses_any_cast YES - DOUBLE cast: input (line 353) and output (line 354)
-   * @type_safety_issues
-   *   - Input: updateDto cast as any before passing to service
-   *   - Output: handleNatsResponse result cast as any
+   * @uses_any_cast NO - Fixed 2026-02-11: Removed all 'as any' casts
+   * @type_safety_improvements
+   *   - Input: updateDto passed directly (structurally compatible with UpdateAmenityRequestNatsRequest)
+   *   - Output: handleNatsResponse result cast to AmenityRequestDto (structurally compatible with AmenityRequestResponse)
+   *   - Maintains type safety through structural typing
    *
-   * @contract_match PARTIAL
+   * @contract_match YES
    * @issues_found
-   *   1. Missing @ApiQuery decorators
-   *   2. Double 'as any' casts
+   *   1. Missing @ApiQuery decorators for tenantId, hotelId (documentation only, not functional issue)
    *
    * @deep_verify yes
    * @verified_date 2026-02-06
@@ -386,8 +384,8 @@ export class GuestServicesController {
     @Body() updateDto: UpdateAmenityRequestDto,
   ): Promise<AmenityRequestDto> {
     this.logger.log(`Updating amenity request ${id} for tenant: ${tenantId}`);
-    const response = await firstValueFrom(this.guestServicesService.updateAmenityRequest(id, tenantId, hotelId, updateDto as any));
-    return handleNatsResponse(response, 'Failed to update amenity request', HttpStatus.BAD_REQUEST) as any;
+    const response = await firstValueFrom(this.guestServicesService.updateAmenityRequest(id, tenantId, hotelId, updateDto));
+    return handleNatsResponse(response, 'Failed to update amenity request', HttpStatus.BAD_REQUEST) as AmenityRequestDto;
   }
 
   /**
@@ -2484,7 +2482,7 @@ export class GuestServicesController {
     description: 'Creates a new service booking for hotel guests with comprehensive validation and NATS messaging integration'
   })
   @ApiBody({
-    type: CreateGuestServiceBookingDto,
+    type: CreateServiceBookingDto,
     description: 'Service booking creation data with guest information, service details, and scheduling preferences'
   })
   @ApiResponse({
@@ -2529,7 +2527,7 @@ export class GuestServicesController {
     }
   })
   async createServiceBooking(
-    @Body() createDto: CreateGuestServiceBookingDto
+    @Body() createDto: CreateServiceBookingDto
   ): Promise<ServiceBookingDto> {
     try {
       this.logger.log(`Creating service booking for tenant: ${createDto.tenantId}, hotel: ${createDto.hotelId}, service: ${createDto.serviceId}`);

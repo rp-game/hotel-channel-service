@@ -2,111 +2,14 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsUUID, IsOptional, IsEnum, IsNumber, IsArray, IsBoolean, IsDateString, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
 
-export class CreateAmenityRequestDto {
-  @ApiProperty({ description: 'Tenant ID' })
-  @IsUUID()
-  tenantId: string;
-
-  @ApiProperty({ description: 'Hotel ID' })
-  @IsUUID()
-  hotelId: string;
-
-  @ApiPropertyOptional({ description: 'Guest ID' })
-  @IsOptional()
-  @IsUUID()
-  guestId?: string;
-
-  @ApiProperty({ description: 'Guest name' })
-  @IsString()
-  guestName: string;
-
-  @ApiProperty({ description: 'Room number' })
-  @IsString()
-  roomNumber: string;
-
-  @ApiProperty({ description: 'Amenity type requested' })
-  @IsString()
-  amenityType: string;
-
-  @ApiPropertyOptional({ description: 'Request category', enum: ['ROOM_PREFERENCE', 'ACCESSIBILITY_NEEDS', 'DIETARY_REQUIREMENTS', 'CELEBRATION_SERVICES', 'BUSINESS_NEEDS', 'AMENITIES', 'SERVICES'] })
-  @IsOptional()
-  @IsEnum(['ROOM_PREFERENCE', 'ACCESSIBILITY_NEEDS', 'DIETARY_REQUIREMENTS', 'CELEBRATION_SERVICES', 'BUSINESS_NEEDS', 'AMENITIES', 'SERVICES'])
-  requestCategory?: string;
-
-  @ApiProperty({ description: 'Request description' })
-  @IsString()
-  description: string;
-
-  @ApiPropertyOptional({ description: 'Priority level', enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] })
-  @IsOptional()
-  @IsEnum(['LOW', 'MEDIUM', 'HIGH', 'URGENT'])
-  priority?: string;
-
-  @ApiPropertyOptional({ description: 'Assigned to staff ID' })
-  @IsOptional()
-  @IsString()
-  assignedTo?: string;
-
-  @ApiPropertyOptional({ description: 'Estimated time in minutes' })
-  @IsOptional()
-  @IsNumber()
-  @Min(1)
-  estimatedTime?: number;
-
-  @ApiPropertyOptional({ description: 'Staff notes' })
-  @IsOptional()
-  @IsString()
-  staffNotes?: string;
-
-  @ApiPropertyOptional({ description: 'Estimated cost' })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  estimatedCost?: number;
-
-  @ApiPropertyOptional({ description: 'Departments involved' })
-  @IsOptional()
-  @IsArray()
-  departmentsInvolved?: string[];
-
-  @ApiPropertyOptional({ description: 'Guest approval required' })
-  @IsOptional()
-  @IsBoolean()
-  guestApprovalRequired?: boolean;
-
-  @ApiPropertyOptional({ description: 'Customer preferences applied' })
-  @IsOptional()
-  @IsArray()
-  customerPreferencesApplied?: string[];
-}
-
-export class UpdateAmenityRequestDto {
-  @ApiPropertyOptional({ description: 'Request status' })
-  @IsOptional()
-  @IsEnum(['PENDING', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'])
-  status?: string;
-
-  @ApiPropertyOptional({ description: 'Updated description' })
-  @IsOptional()
-  @IsString()
-  description?: string;
-
-  @ApiPropertyOptional({ description: 'Priority level' })
-  @IsOptional()
-  @IsEnum(['LOW', 'MEDIUM', 'HIGH', 'URGENT'])
-  priority?: string;
-
-  @ApiPropertyOptional({ description: 'Update notes' })
-  @IsOptional()
-  @IsString()
-  notes?: string;
-
-  @ApiPropertyOptional({ description: 'Estimated cost' })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  estimatedCost?: number;
-}
+/**
+ * Re-export standardized DTOs from contracts
+ * These are shared between NATS messaging and REST API
+ */
+export {
+  CreateAmenityRequestDto,
+  UpdateAmenityRequestDto
+} from '@hotel/contracts/booking/nats';
 
 export class AssignAmenityRequestDto {
   @ApiProperty({ description: 'Staff member ID to assign to' })
@@ -302,47 +205,13 @@ export class UpdateBookingServiceDto {
   isActive?: boolean;
 }
 
-export class CreateGuestServiceBookingDto {
-  @ApiProperty({ description: 'Tenant ID' })
-  @IsUUID()
-  tenantId: string;
-
-  @ApiProperty({ description: 'Hotel ID' })
-  @IsUUID()
-  hotelId: string;
-
-  @ApiProperty({ description: 'Service ID' })
-  @IsUUID()
-  serviceId: string;
-
-  @ApiProperty({ description: 'Guest ID' })
-  @IsUUID()
-  guestId: string;
-
-  @ApiProperty({ description: 'Room ID' })
-  @IsUUID()
-  roomId: string;
-
-  @ApiProperty({ description: 'Booking date and time' })
-  @IsDateString()
-  bookingDateTime: string;
-
-  @ApiPropertyOptional({ description: 'Number of guests' })
-  @IsOptional()
-  @IsNumber()
-  @Min(1)
-  numberOfGuests?: number;
-
-  @ApiPropertyOptional({ description: 'Special requests' })
-  @IsOptional()
-  @IsString()
-  specialRequests?: string;
-
-  @ApiPropertyOptional({ description: 'Additional notes' })
-  @IsOptional()
-  @IsString()
-  notes?: string;
-}
+/**
+ * Alias for CreateServiceBookingDto from contracts
+ * Re-exported here for Swagger documentation generation
+ *
+ * @deprecated Use CreateServiceBookingDto from @hotel/contracts/crm instead
+ */
+export { CreateServiceBookingDto as CreateGuestServiceBookingDto } from '@hotel/contracts/crm';
 
 export class UpdateServiceBookingDto {
   @ApiPropertyOptional({ description: 'Booking status' })

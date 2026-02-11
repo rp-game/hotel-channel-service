@@ -7,11 +7,13 @@ import { natsMessageError, natsMessageSuccess, NatsResponse } from '../common/ut
 import {
   GetServiceBookingStatsNatsRequest,
   GetServiceBookingStatsNatsResponse,
+  CreateServiceBookingDto,
 } from '@hotel/contracts/crm';
 import {
   // Amenity Request NATS contracts
   FindAllAmenityRequestsNatsRequest,
-  CreateAmenityRequestNatsRequest,
+  CreateAmenityRequestDto,
+  UpdateAmenityRequestDto,
   UpdateAmenityRequestNatsRequest,
   AssignAmenityRequestNatsRequest,
   CompleteAmenityRequestNatsRequest,
@@ -82,26 +84,6 @@ interface UpdateServiceDto {
   availableHours?: string;
   maxDuration?: number;
   requiresReservation?: boolean;
-}
-
-interface CreateServiceBookingDto {
-  tenantId: string;
-  hotelId: string;
-  bookingId?: string;
-  serviceId: string;
-  customerId?: string;
-  customerEmail?: string;
-  guestId?: string;
-  requestedDate?: string;
-  requestedTime?: string;
-  bookingDate?: string;
-  bookingTime?: string;
-  serviceDate?: string;
-  duration?: number;
-  specialRequests?: string;
-  estimatedCost?: number;
-  numberOfGuests?: number | string;
-  bookedBy?: string;
 }
 
 interface UpdateServiceBookingDto {
@@ -336,9 +318,9 @@ export class GuestServicesService {
     >('amenity_requests.find_one', { id, tenantId, hotelId });
   }
 
-  createAmenityRequest(createDto: CreateAmenityRequestNatsRequest): Observable<NatsResponse<AmenityRequestResponse>> {
+  createAmenityRequest(createDto: CreateAmenityRequestDto): Observable<NatsResponse<AmenityRequestResponse>> {
     this.logger.log(`Creating amenity request for tenant ${createDto.tenantId}`);
-    return this.bookingClient.send<NatsResponse<AmenityRequestResponse>, CreateAmenityRequestNatsRequest>(
+    return this.bookingClient.send<NatsResponse<AmenityRequestResponse>, CreateAmenityRequestDto>(
       'amenity_requests.create',
       createDto,
     );
@@ -348,7 +330,7 @@ export class GuestServicesService {
     id: string,
     tenantId: string,
     hotelId: string,
-    updateDto: UpdateAmenityRequestNatsRequest['updateDto'],
+    updateDto: UpdateAmenityRequestDto,
   ): Observable<NatsResponse<AmenityRequestResponse>> {
     this.logger.log(`Updating amenity request ${id} for tenant ${tenantId}`);
     return this.bookingClient.send<
@@ -807,56 +789,14 @@ export class GuestServicesService {
 
   async createServiceBooking(createDto: CreateServiceBookingDto): Promise<NatsResponse<ServiceBookingResponse>> {
     try {
-      this.logger.log(`Creating service booking for tenant ${createDto.tenantId}`);
+      this.logger.log(`Creating service booking for tenant ${createDto.tenantId}, hotel ${createDto.hotelId}, service ${createDto.serviceId}`);
+      this.logger.debug(`Service booking details: guestId=${createDto.guestId}, bookingDateTime=${createDto.bookingDateTime}, numberOfGuests=${createDto.numberOfGuests}`);
 
-      // Transform frontend fields to backend DTO format
-      const mappedDto: CreateServiceBookingDto & {
-        bookingDate?: string;
-        bookingTime?: string;
-        customerEmail?: string;
-        serviceDate?: string;
-        numberOfGuests?: number | string;
-      } = { ...createDto };
-
-      // Combine bookingDate and bookingTime into serviceDate
-      if (createDto.bookingDate && createDto.bookingTime) {
-        // Get hotel timezone - fallback to Asia/Ho_Chi_Minh if not set
-        const hotelTimezone = await this.getHotelTimezone(createDto.tenantId, createDto.hotelId);
-
-        try {
-          // Convert hotel local time to UTC using helper method
-          mappedDto.serviceDate = this.convertHotelTimeToUTC(
-            createDto.bookingDate,
-            createDto.bookingTime,
-            hotelTimezone,
-          );
-        } catch (error) {
-          // Fallback if datetime parsing fails
-          this.logger.error(
-            `Failed to parse datetime ${createDto.bookingDate} ${createDto.bookingTime}: ${(error as Error).message}`,
-          );
-          throw new Error('Invalid date/time format');
-        }
-
-        delete mappedDto.bookingDate;
-        delete mappedDto.bookingTime;
-      }
-
-      // For now, create a placeholder customerId if not provided
-      if (!mappedDto.customerId && createDto.customerEmail) {
-        // Generate a UUID based on email or use a placeholder
-        mappedDto.customerId = '550e8400-e29b-41d4-a716-446655440001'; // Placeholder customer ID
-      }
-
-      // Convert numberOfGuests from string to number if needed
-      if (typeof mappedDto.numberOfGuests === 'string') {
-        mappedDto.numberOfGuests = parseInt(mappedDto.numberOfGuests, 10);
-      }
-
+      // No transformation needed - standardized DTO is used across all layers
       return await firstValueFrom(
         this.crmClient.send<NatsResponse<ServiceBookingResponse>, CreateServiceBookingDto>(
           'guest_services.bookings.create',
-          mappedDto,
+          createDto,
         ),
       );
     } catch (error) {
