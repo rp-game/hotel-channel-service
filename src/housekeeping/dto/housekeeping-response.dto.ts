@@ -5,6 +5,12 @@ import {
   AutomationStatsDto,
   LastRunTimesDto,
 } from '@hotel/contracts/housekeeping/rest';
+import { StaffDto } from '@hotel/contracts/user/nats';
+import {
+  QualityStandard,
+  QualityStandardItem,
+  QualityStandardsStatistics,
+} from '@hotel/contracts/housekeeping/nats';
 
 // Base Response DTOs
 export class HousekeepingOperationResponseDto {
@@ -268,23 +274,7 @@ export class HousekeepingStaffResponseDto {
 
 // Automation Response DTOs are now imported from @hotel/contracts/housekeeping/rest
 // Removed duplicates - using shared definitions for consistency across NATS and REST
-
-export class AutomationSettingsDto {
-  @ApiProperty({ description: 'Tenant ID' })
-  tenantId: string;
-
-  @ApiProperty({ description: 'Hotel ID' })
-  hotelId: string;
-
-  @ApiProperty({ description: 'Automation configuration' })
-  settings: any;
-
-  @ApiPropertyOptional({ description: 'Last updated timestamp' })
-  lastUpdated?: string;
-
-  @ApiPropertyOptional({ description: 'Updated by user ID' })
-  updatedBy?: string;
-}
+// AutomationSettingsDto - REMOVED - Now using unified DTO from @hotel/contracts/housekeeping/rest
 
 export class AutomationStatisticsDto {
   @ApiProperty({ description: 'Total automated tasks created' })
@@ -348,16 +338,39 @@ export class PerformanceMetricsDto {
   dailyTrends?: any[];
 }
 
-// Quality Standards DTOs
+// Quality Standards DTOs - Re-declare with decorators for OpenAPI generation
+export class QualityStandardItemDto {
+  @ApiProperty({ description: 'Item name' })
+  name: string;
+
+  @ApiPropertyOptional({ description: 'Item description' })
+  description?: string;
+
+  @ApiProperty({ description: 'InspectionItemCategory enum value as string' })
+  category: string;
+
+  @ApiProperty({ description: 'Points for this item' })
+  points: number;
+
+  @ApiPropertyOptional({ description: 'Is this a critical item' })
+  isCritical?: boolean;
+
+  @ApiProperty({ description: 'Sort order' })
+  sortOrder: number;
+
+  @ApiPropertyOptional({ description: 'Is item active' })
+  isActive?: boolean;
+
+  @ApiPropertyOptional({ description: 'Additional instructions' })
+  instructions?: Record<string, any>;
+
+  @ApiPropertyOptional({ description: 'Inspector notes' })
+  inspectorNotes?: string;
+}
+
 export class QualityStandardDto {
   @ApiProperty({ description: 'Quality standard ID' })
   id: string;
-
-  @ApiProperty({ description: 'Tenant ID' })
-  tenantId: string;
-
-  @ApiProperty({ description: 'Hotel ID' })
-  hotelId: string;
 
   @ApiProperty({ description: 'Standard name' })
   name: string;
@@ -365,26 +378,44 @@ export class QualityStandardDto {
   @ApiPropertyOptional({ description: 'Standard description' })
   description?: string;
 
-  @ApiProperty({ description: 'Room type' })
+  @ApiProperty({ description: 'RoomType enum value as string' })
   roomType: string;
 
-  @ApiProperty({ description: 'Requirements and checklist' })
-  requirements: any;
+  @ApiProperty({ description: 'Version number' })
+  version: number;
 
-  @ApiPropertyOptional({ description: 'Minimum score required' })
-  minimumScore?: number;
-
-  @ApiProperty({ description: 'Is active' })
+  @ApiProperty({ description: 'Is standard active' })
   isActive: boolean;
 
-  @ApiPropertyOptional({ description: 'Tags' })
-  tags?: string[];
+  @ApiProperty({ description: 'Quality standard items', type: [QualityStandardItemDto] })
+  items: QualityStandardItemDto[];
+
+  @ApiPropertyOptional({ description: 'Minimum passing score' })
+  passingScore?: number;
+
+  @ApiPropertyOptional({ description: 'Additional configuration' })
+  configuration?: Record<string, any>;
+
+  @ApiPropertyOptional({ description: 'Effective date' })
+  effectiveDate?: string | Date;
+
+  @ApiPropertyOptional({ description: 'Expiry date' })
+  expiryDate?: string | Date;
+
+  @ApiProperty({ description: 'User ID who created this standard' })
+  createdBy: string;
+
+  @ApiProperty({ description: 'Tenant ID' })
+  tenantId: string;
+
+  @ApiProperty({ description: 'Hotel ID' })
+  hotelId: string;
 
   @ApiProperty({ description: 'Creation timestamp' })
-  createdAt: string;
+  createdAt: string | Date;
 
   @ApiProperty({ description: 'Last update timestamp' })
-  updatedAt: string;
+  updatedAt: string | Date;
 }
 
 export class QualityStandardsListResponseDto {
@@ -622,34 +653,7 @@ export class MetricsQueryResultDto {
 }
 
 // Staff Response DTOs
-export class StaffDto {
-  @ApiProperty({ description: 'Staff ID' })
-  id: string;
-
-  @ApiProperty({ description: 'Staff name' })
-  name: string;
-
-  @ApiProperty({ description: 'Staff email' })
-  email: string;
-
-  @ApiPropertyOptional({ description: 'Staff phone number' })
-  phone?: string;
-
-  @ApiProperty({ description: 'Staff role' })
-  role: string;
-
-  @ApiPropertyOptional({ description: 'Staff position' })
-  position?: string;
-
-  @ApiProperty({ description: 'Staff status' })
-  status: string;
-
-  @ApiProperty({ description: 'Staff is active' })
-  isActive: boolean;
-
-  @ApiProperty({ description: 'Department' })
-  department: string;
-}
+// Note: StaffDto is now imported from @hotel/contracts/user/nats (single source of truth)
 
 export class StaffResponseDto {
   @ApiProperty({ description: 'Staff member details', type: StaffDto })
@@ -1035,7 +1039,7 @@ export class AutomationRuleToggleResultDto {
   message?: string;
 }
 
-// Quality Standards Statistics DTO
+// Quality Standards Statistics - Re-declare with decorators for OpenAPI generation
 export class QualityStandardsStatisticsDto {
   @ApiProperty({ description: 'Total number of quality standards' })
   totalStandards: number;
@@ -1043,8 +1047,20 @@ export class QualityStandardsStatisticsDto {
   @ApiProperty({ description: 'Number of active quality standards' })
   activeStandards: number;
 
+  @ApiPropertyOptional({ description: 'Number of inactive quality standards' })
+  inactiveStandards?: number;
+
   @ApiProperty({ description: 'Average quality score across all standards' })
   averageScore: number;
+
+  @ApiPropertyOptional({ description: 'Standards count by room type' })
+  standardsByRoomType?: Record<string, number>;
+
+  @ApiPropertyOptional({ description: 'Standards count by room type (alternative field)' })
+  byRoomType?: Record<string, number>;
+
+  @ApiPropertyOptional({ description: 'Average number of items per standard' })
+  averageItemsPerStandard?: number;
 }
 
 // Analytics Metric Response DTOs - Record types documented in schemas
@@ -1152,3 +1168,7 @@ export {
   AutomationStatsDto,
   LastRunTimesDto,
 } from '@hotel/contracts/housekeeping/rest';
+
+// Re-export StaffDto from contracts (single source of truth)
+// Note: StaffDto is now imported from @hotel/contracts/user/nats (line 8)
+export { StaffDto } from '@hotel/contracts/user/nats';

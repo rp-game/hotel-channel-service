@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsUUID, IsString, IsNumber, IsDateString, IsEnum, Min, Max, IsBoolean, ValidateIf } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
+import { FindStaffByHotelQueryDto } from '@hotel/contracts/user/rest';
 
 // Base Query DTO for common fields
 export class BaseHousekeepingQueryDto {
@@ -104,60 +105,47 @@ export class ListCleaningTasksQueryDto extends BaseHousekeepingQueryDto {
 }
 
 export class GetCleaningTaskStatsQueryDto extends BaseHousekeepingQueryDto {
-  @ApiPropertyOptional({ description: 'Start date for stats period' })
-  @IsOptional()
-  @IsDateString()
-  startDate?: string;
-
-  @ApiPropertyOptional({ description: 'End date for stats period' })
-  @IsOptional()
-  @IsDateString()
-  endDate?: string;
-
-  @ApiPropertyOptional({ description: 'Group by period', enum: ['DAY', 'WEEK', 'MONTH'] })
-  @IsOptional()
-  @IsEnum(['DAY', 'WEEK', 'MONTH'])
-  groupBy?: string;
+  // Only accepts tenantId, hotelId from BaseHousekeepingQueryDto
+  // Note: startDate, endDate, groupBy removed - not used by backend service/NATS
+  // See: ENDPOINT-VERIFICATION-CLEANING-TASK-STATS.md for explanation
 }
 
 export class GetCleaningTaskQueryDto extends BaseHousekeepingQueryDto {}
 
 // Staff Query DTOs
+/**
+ * List Staff Query DTO
+ * Extends unified DTO from contracts to ensure consistency between REST and NATS
+ * Also includes tenantId from JWT context (from BaseHousekeepingQueryDto)
+ */
 export class ListStaffQueryDto extends BaseHousekeepingQueryDto {
-  @ApiPropertyOptional({ description: 'Filter by staff status', enum: ['ACTIVE', 'INACTIVE', 'ON_LEAVE'] })
+  // hotelId inherited from BaseHousekeepingQueryDto, no need to redeclare
+
+  @ApiPropertyOptional({
+    description: 'Comma-separated list of roles to filter by',
+    example: 'HOUSEKEEPING_STAFF,HOUSEKEEPING_MANAGER'
+  })
+  @IsOptional()
+  @IsString()
+  roles?: string;
+
+  @ApiPropertyOptional({
+    description: 'Filter by staff status',
+    enum: ['ACTIVE', 'INACTIVE', 'ON_LEAVE']
+  })
   @IsOptional()
   @IsEnum(['ACTIVE', 'INACTIVE', 'ON_LEAVE'])
   status?: string;
 
-  @ApiPropertyOptional({ description: 'Filter by role', enum: ['HOUSEKEEPER', 'SUPERVISOR', 'MANAGER'] })
+  @ApiPropertyOptional({ description: 'Filter by staff role', enum: ['HOUSEKEEPER', 'SUPERVISOR', 'MANAGER'] })
   @IsOptional()
   @IsEnum(['HOUSEKEEPER', 'SUPERVISOR', 'MANAGER'])
   role?: string;
-
-  @ApiPropertyOptional({ description: 'Comma-separated list of roles to filter by' })
-  @IsOptional()
-  @IsString()
-  roles?: string;
 
   @ApiPropertyOptional({ description: 'Filter by department' })
   @IsOptional()
   @IsString()
   department?: string;
-
-  @ApiPropertyOptional({ description: 'Page number for pagination', minimum: 1, default: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(1)
-  page?: number;
-
-  @ApiPropertyOptional({ description: 'Items per page', minimum: 1, maximum: 100, default: 10 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(1)
-  @Max(100)
-  limit?: number;
 }
 
 export class GetStaffQueryDto extends BaseHousekeepingQueryDto {}

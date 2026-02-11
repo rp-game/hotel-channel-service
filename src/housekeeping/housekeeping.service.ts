@@ -108,8 +108,30 @@ import {
   ReviewTimerNatsResponse,
   GetTimerReportNatsRequest,
   GetTimerReportNatsResponse,
+  AutoScheduleTasksDataDto,
+  AutoScheduleTasksPayload,
+  OperationResult,
+  UpdateAutomationSettingsPayload,
+  UpdateAutomationSettingsNatsResponse,
+  ToggleAutomationPayload,
+  ToggleAutomationNatsResponse,
+  ToggleAutomationResult,
+  ToggleAutomationRulePayload,
+  ToggleAutomationRuleNatsResponse,
+  ToggleAutomationRuleResult,
+  AssignTaskRequest,
+  GetAutomationStatisticsPayload,
+  GetAutomationStatisticsNatsResponse,
+  AutomationStatisticsData,
+  GetHousekeepingTasksPayload,
+  GetHousekeepingTasksNatsResponse,
+  EnhancedCleaningTask,
+  GetPerformanceMetricsPayload,
+  GetPerformanceMetricsNatsResponse,
+  StaffPerformanceMetrics,
 } from '@hotel/contracts/housekeeping/nats';
-import { StaffDto } from '@hotel/contracts/user/nats';
+import { StaffDto, FindStaffByHotelPayload } from '@hotel/contracts/user/nats';
+import { AutomationSettingsDto } from '@hotel/contracts/housekeeping/rest';
 
 // DTOs are imported from @hotel/contracts/housekeeping/nats for NATS communication
 // Local REST-specific DTOs can be added here if needed for input validation
@@ -297,26 +319,8 @@ export interface AmenityResponse {
   updatedAt: Date | string;
 }
 
-// Performance and Task DTOs
-export interface PerformanceMetrics {
-  totalTasks: number;
-  completedTasks: number;
-  averageCompletionTime: number;
-  efficiencyScore: number;
-  qualityScore: number;
-  onTimeCompletion: number;
-}
+// Performance and Task DTOs - moved to contracts
 
-export interface TaskSummaryResponse {
-  date: string;
-  total: number;
-  pending: number;
-  inProgress: number;
-  completed: number;
-  overdue: number;
-  byPriority: Record<string, number>;
-  byStatus: Record<string, number>;
-}
 
 export interface AutomationSettings {
   enabled: boolean;
@@ -706,45 +710,32 @@ export class HousekeepingService {
   }
 
   // Route staff requests to user service via NATS
-  async findAllStaffFromUserService(hotelId: string, userRoles?: string[]) {
+  async findAllStaffFromUserService(hotelId: string, userRoles?: string[], status?: string) {
     try {
-      this.logger.log(`Finding staff for hotelId: ${hotelId}, userRoles: ${JSON.stringify(userRoles)}`);
+      this.logger.log(`Finding staff for hotelId: ${hotelId}, userRoles: ${JSON.stringify(userRoles)}, status: ${status}`);
 
-      // For task assignment, get all staff regardless of roles
-      const requestPayload = { hotelId };
+      // Build NATS payload with provided filters
+      const requestPayload: FindStaffByHotelPayload = { hotelId };
+      if (userRoles && userRoles.length > 0) {
+        requestPayload.roles = userRoles;
+      }
+      if (status) {
+        requestPayload.status = status as any; // Cast to match optional StaffStatus type
+      }
       this.logger.log(`Sending NATS request: ${JSON.stringify(requestPayload)}`);
 
       const staffData = await firstValueFrom(
-        this.userClient.send<NatsResponse<StaffDto[]>, { hotelId: string }>('users.staff.findByHotel', requestPayload),
+        this.userClient.send<NatsResponse<StaffDto[]>, FindStaffByHotelPayload>('users.staff.findByHotel', requestPayload),
       );
 
-      // Transform the data to match frontend Staff interface
+      // Return NATS contract data directly with pagination wrapper
       const staffArray = staffData?.data || [];
-      const transformedData = staffArray.map((staff) => ({
-        id: staff.id,
-        fullName: staff.fullName || 'Unknown Staff',
-        email: staff.email,
-        phone: staff.phoneNumber || '', // Map phoneNumber to phone
-        position: staff.position || 'staff',
-        status: this.mapStaffStatusToWorkingStatus(staff.staffStatus), // Map staffStatus to working status
-        shiftStart: '08:00', // Default shift times
-        shiftEnd: '17:00',
-        skills: [], // Default empty skills
-        rating: 4.5, // Default rating
-        totalTasksCompleted: 0, // Default - could be fetched from housekeeping service
-        currentTasksCount: 0, // Default - could be fetched from housekeeping service
-        roles: staff.roles,
-        tenantId: staff.tenantId,
-        hotelId: staff.hotelId,
-        createdAt: staff.createdAt,
-        updatedAt: staff.updatedAt,
-      }));
 
       return {
-        data: transformedData,
-        total: transformedData.length,
+        data: staffArray,
+        total: staffArray.length,
         page: 1,
-        limit: transformedData.length,
+        limit: staffArray.length,
       };
     } catch (error) {
       this.logger.error(`Failed to fetch staff from user service via NATS: ${(error as Error).message}`);
@@ -887,9 +878,9 @@ export class HousekeepingService {
     );
   }
 
-  async getAutomationSettings(tenantId: string, hotelId: string): Promise<NatsResponse<object>> {
+  async getAutomationSettings(tenantId: string, hotelId: string): Promise<NatsResponse<AutomationSettingsDto>> {
     return await firstValueFrom(
-      this.housekeepingClient.send<NatsResponse<object>, AutomationSettingsPayload>(
+      this.housekeepingClient.send<NatsResponse<AutomationSettingsDto>, AutomationSettingsPayload>(
         'housekeeping.automation.settings.get',
         {
           tenantId,
@@ -903,11 +894,11 @@ export class HousekeepingService {
     tenantId: string,
     hotelId: string,
     settings: AutomationSettings,
-  ): Promise<NatsResponse<{ success: boolean; message: string }>> {
+  ): Promise<NatsResponse<OperationResult>> {
     return await firstValueFrom(
       this.housekeepingClient.send<
-        NatsResponse<{ success: boolean; message: string }>,
-        { tenantId: string; hotelId: string; settings: AutomationSettings }
+        UpdateAutomationSettingsNatsResponse,
+        UpdateAutomationSettingsPayload
       >('housekeeping.automation.settings.update', {
         tenantId,
         hotelId,
@@ -920,11 +911,11 @@ export class HousekeepingService {
     tenantId: string,
     hotelId: string,
     enabled: boolean,
-  ): Promise<NatsResponse<{ success: boolean; enabled: boolean }>> {
+  ): Promise<ToggleAutomationNatsResponse> {
     return await firstValueFrom(
       this.housekeepingClient.send<
-        NatsResponse<{ success: boolean; enabled: boolean }>,
-        { tenantId: string; hotelId: string; enabled: boolean }
+        ToggleAutomationNatsResponse,
+        ToggleAutomationPayload
       >('housekeeping.automation.settings.toggle', {
         tenantId,
         hotelId,
@@ -938,11 +929,11 @@ export class HousekeepingService {
     hotelId: string,
     ruleKey: string,
     enabled: boolean,
-  ): Promise<NatsResponse<{ success: boolean; ruleKey: string; enabled: boolean }>> {
+  ): Promise<ToggleAutomationRuleNatsResponse> {
     return await firstValueFrom(
       this.housekeepingClient.send<
-        NatsResponse<{ success: boolean; ruleKey: string; enabled: boolean }>,
-        { tenantId: string; hotelId: string; ruleKey: string; enabled: boolean }
+        ToggleAutomationRuleNatsResponse,
+        ToggleAutomationRulePayload
       >('housekeeping.automation.rule.toggle', {
         tenantId,
         hotelId,
@@ -957,25 +948,11 @@ export class HousekeepingService {
     hotelId: string,
     startDate?: string,
     endDate?: string,
-  ): Promise<
-    NatsResponse<{
-      totalAutomations: number;
-      successRate: number;
-      averageProcessingTime: number;
-      tasksByType: Record<string, number>;
-      errorCount: number;
-    }>
-  > {
+  ): Promise<GetAutomationStatisticsNatsResponse> {
     return await firstValueFrom(
       this.housekeepingClient.send<
-        NatsResponse<{
-          totalAutomations: number;
-          successRate: number;
-          averageProcessingTime: number;
-          tasksByType: Record<string, number>;
-          errorCount: number;
-        }>,
-        { tenantId: string; hotelId: string; startDate?: string; endDate?: string }
+        GetAutomationStatisticsNatsResponse,
+        GetAutomationStatisticsPayload
       >('housekeeping.automation.statistics', {
         tenantId,
         hotelId,
@@ -986,20 +963,25 @@ export class HousekeepingService {
   }
 
   // Automation Events
-  getAutomationEvents(params: GetAutomationEventsNatsRequest): Observable<NatsResponse<GetAutomationEventsNatsResponse>> {
-    return this.housekeepingClient.send<NatsResponse<GetAutomationEventsNatsResponse>, GetAutomationEventsNatsRequest>(
+  getAutomationEvents(params: GetAutomationEventsNatsRequest): Observable<GetAutomationEventsNatsResponse> {
+    return this.housekeepingClient.send<GetAutomationEventsNatsResponse, GetAutomationEventsNatsRequest>(
       'housekeeping.automation.events.findAll',
       params,
     );
   }
 
   // --- NATS-based methods for Week 6 frontend ---
-  async getHousekeepingTasks(hotelId: string, date: string): Promise<NatsResponse<TaskSummaryResponse>> {
-    this.logger.log(`Getting housekeeping tasks for hotel ${hotelId} on ${date}`);
+  async getHousekeepingTasks(
+    tenantId: string,
+    hotelId: string,
+    date?: string,
+  ): Promise<GetHousekeepingTasksNatsResponse> {
+    this.logger.log(`Getting housekeeping tasks for tenant ${tenantId}, hotel ${hotelId} on ${date || 'today'}`);
     return await firstValueFrom(
-      this.housekeepingClient.send<NatsResponse<TaskSummaryResponse>, { hotelId: string; date: string }>(
+      this.housekeepingClient.send<GetHousekeepingTasksNatsResponse, GetHousekeepingTasksPayload>(
         'housekeeping.tasks',
         {
+          tenantId,
           hotelId,
           date,
         },
@@ -1039,12 +1021,18 @@ export class HousekeepingService {
     return natsResponse;
   }
 
-  async assignTask(taskId: string, staffId: string): Promise<NatsResponse<TaskData>> {
+  async assignTask(
+    tenantId: string,
+    hotelId: string,
+    taskId: string,
+    staffId: string,
+    assignedBy: string,
+  ): Promise<NatsResponse<TaskData>> {
     this.logger.log(`Assigning task ${taskId} to staff ${staffId}`);
     return await firstValueFrom(
-      this.housekeepingClient.send<NatsResponse<TaskData>, { taskId: string; staffId: string }>(
+      this.housekeepingClient.send<NatsResponse<TaskData>, AssignTaskRequest>(
         'housekeeping.tasks.assign',
-        { taskId, staffId },
+        { tenantId, hotelId, taskId, staffId, assignedBy },
       ),
     );
   }
@@ -1174,25 +1162,30 @@ export class HousekeepingService {
     );
   }
 
-  async getPerformanceMetrics(hotelId: string, date: string): Promise<NatsResponse<PerformanceMetrics>> {
-    this.logger.log(`Getting performance metrics for hotel ${hotelId} on ${date}`);
+  async getPerformanceMetrics(
+    tenantId: string,
+    hotelId: string,
+    date?: string,
+  ): Promise<GetPerformanceMetricsNatsResponse> {
+    this.logger.log(`Getting performance metrics for tenant ${tenantId}, hotel ${hotelId} on ${date || 'today'}`);
     return await firstValueFrom(
-      this.housekeepingClient.send<NatsResponse<PerformanceMetrics>, { hotelId: string; date: string }>(
+      this.housekeepingClient.send<GetPerformanceMetricsNatsResponse, GetPerformanceMetricsPayload>(
         'housekeeping.performance',
-        { hotelId, date },
+        { tenantId, hotelId, date },
       ),
     );
   }
 
   autoScheduleTasks(
+    tenantId: string,
     hotelId: string,
     date: string,
-  ): Observable<NatsResponse<{ scheduledTasks: number; optimizedRoutes: number; estimatedTime: number }>> {
+  ): Observable<NatsResponse<AutoScheduleTasksDataDto>> {
     this.logger.log(`Auto scheduling tasks for hotel ${hotelId} on ${date}`);
     return this.housekeepingClient.send<
-      NatsResponse<{ scheduledTasks: number; optimizedRoutes: number; estimatedTime: number }>,
-      { hotelId: string; date: string }
-    >('housekeeping.automation.schedule', { hotelId, date });
+      NatsResponse<AutoScheduleTasksDataDto>,
+      AutoScheduleTasksPayload
+    >('housekeeping.automation.schedule', { tenantId, hotelId, date });
   }
 
   // --- Quality Standards Methods - NATS enabled ---
@@ -1723,11 +1716,11 @@ export class HousekeepingService {
     tenantId: string,
     hotelId: string,
   ): Promise<MarkAsReadNatsResponse> {
-    this.logger.log(`Marking notification ${id} as read`);
+    this.logger.log(`Marking notification ${id} as ${readData.isRead ? 'read' : 'unread'}`);
     const payload: MarkAsReadNatsRequest = {
       id,
       readData: {
-        isRead: true,
+        isRead: readData.isRead,
       },
       tenantId,
       hotelId,

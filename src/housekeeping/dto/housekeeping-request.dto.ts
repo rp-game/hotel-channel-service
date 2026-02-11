@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsUUID, IsOptional, IsBoolean, IsDateString, IsEmail, IsEnum, IsArray, IsNumber, IsObject, Min, Max, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
+import { QualityStandardItem } from '@hotel/contracts/housekeeping/nats';
 
 // Base Request DTO for common fields
 export class BaseHousekeepingRequestDto {
@@ -185,27 +186,40 @@ export class CreateQualityStandardDto extends BaseHousekeepingRequestDto {
   @IsString()
   roomType: string;
 
-  @ApiProperty({ description: 'Standard requirements and checklist' })
-  @IsObject()
-  requirements: any;
+  @ApiProperty({ description: 'Quality standard items', type: [QualityStandardItem] })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => QualityStandardItem)
+  items: QualityStandardItem[];
 
-  @ApiPropertyOptional({ description: 'Minimum score required' })
-  @IsOptional()
+  @ApiProperty({ description: 'Minimum passing score' })
   @IsNumber()
   @Min(0)
-  @Max(100)
-  minimumScore?: number;
+  passingScore: number;
+
+  @ApiProperty({ description: 'User ID creating this standard' })
+  @IsString()
+  createdBy: string;
 
   @ApiPropertyOptional({ description: 'Standard is active' })
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
 
-  @ApiPropertyOptional({ description: 'Tags for categorization' })
+  @ApiPropertyOptional({ description: 'Additional configuration' })
   @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  tags?: string[];
+  @IsObject()
+  configuration?: Record<string, any>;
+
+  @ApiPropertyOptional({ description: 'Effective date' })
+  @IsOptional()
+  @IsDateString()
+  effectiveDate?: string;
+
+  @ApiPropertyOptional({ description: 'Expiry date' })
+  @IsOptional()
+  @IsDateString()
+  expiryDate?: string;
 }
 
 export class UpdateQualityStandardDto extends BaseHousekeepingRequestDto {
@@ -224,28 +238,43 @@ export class UpdateQualityStandardDto extends BaseHousekeepingRequestDto {
   @IsString()
   roomType?: string;
 
-  @ApiPropertyOptional({ description: 'Standard requirements and checklist' })
+  @ApiPropertyOptional({ description: 'Quality standard items', type: [QualityStandardItem] })
   @IsOptional()
-  @IsObject()
-  requirements?: any;
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => QualityStandardItem)
+  items?: QualityStandardItem[];
 
-  @ApiPropertyOptional({ description: 'Minimum score required' })
+  @ApiPropertyOptional({ description: 'Minimum passing score' })
   @IsOptional()
   @IsNumber()
   @Min(0)
-  @Max(100)
-  minimumScore?: number;
+  passingScore?: number;
+
+  @ApiPropertyOptional({ description: 'User ID updating this standard' })
+  @IsOptional()
+  @IsString()
+  updatedBy?: string;
 
   @ApiPropertyOptional({ description: 'Standard is active' })
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
 
-  @ApiPropertyOptional({ description: 'Tags for categorization' })
+  @ApiPropertyOptional({ description: 'Additional configuration' })
   @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  tags?: string[];
+  @IsObject()
+  configuration?: Record<string, any>;
+
+  @ApiPropertyOptional({ description: 'Effective date' })
+  @IsOptional()
+  @IsDateString()
+  effectiveDate?: string;
+
+  @ApiPropertyOptional({ description: 'Expiry date' })
+  @IsOptional()
+  @IsDateString()
+  expiryDate?: string;
 }
 
 // Timer Request DTOs

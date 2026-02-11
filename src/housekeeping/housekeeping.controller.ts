@@ -178,6 +178,7 @@ import { GetAutomationEventsQueryDto } from './dto/automation-events-query.dto';
 // Import contract types
 import {
   QualityStandard,
+  QualityStandardsStatistics,
   Amenity,
   AmenitiesListData,
   TimerReportDataDto,
@@ -186,6 +187,7 @@ import {
   ToggleAutomationResult,
   ToggleAutomationRuleResult,
   AutomationStatisticsData,
+  DashboardSummary,
 } from '@hotel/contracts/housekeeping/nats';
 import { AutomationSettingsDto } from '@hotel/contracts/housekeeping/rest';
 import { StaffDto } from '@hotel/contracts/user/nats';
@@ -2142,11 +2144,11 @@ export class HousekeepingController {
    * @nats_request { createData: { name, description, roomType, passingScore, createdBy, items, configuration, effectiveDate?, expiryDate? }, tenantId, hotelId }
    * @nats_response CreateQualityStandardNatsResponse
    *
-   * @contract_match NO
-   * @mismatch_details NATS pattern was 'housekeeping.qualityStandards.create' (camelCase) but actual is 'housekeeping.quality-standards.create' (kebab-case); extensive DTO transformation: minimumScore→passingScore, requirements→items array, adds default version=1, adds configuration object, adds createdBy from user context; controller performs additional response transformation (lines 1804-1814) with date conversion
+   * @contract_match YES
+   * @mismatch_details None - DTOs now use shared contract classes with consistent field names (items, passingScore)
    * @deep_verify yes
-   * @verified_date 2026-02-05
-   * @notes Creates quality standard; maps minimumScore to passingScore; maps requirements to items array; returns 409 if active standard exists for room type; tenantId/hotelId from user context if not provided; NEEDS FIX: align NATS pattern in docs, document all transformations
+   * @verified_date 2026-02-11
+   * @notes Creates quality standard; uses shared contract DTO (QualityStandard) with items and passingScore; returns 409 if active standard exists for room type; tenantId/hotelId from user context if not provided; createdBy from user context
    */
   @Post('quality-standards')
   @ApiOperation({ summary: 'Create a new quality standard' })
@@ -2162,32 +2164,19 @@ export class HousekeepingController {
   ): Promise<QualityStandardResponseDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, createData);
 
-    // Map API Gateway DTO to housekeeping service DTO structure
-    const mappedData = {
-      name: createData.name,
-      description: createData.description,
-      roomType: createData.roomType,
-      version: 1, // Default version
-      isActive: createData.isActive !== false, // Required isActive property
-      passingScore: createData.minimumScore || 85, // Map minimumScore to passingScore with default
-      createdBy: req.user?.id || 'system', // Required by service
-      items: createData.requirements ? [createData.requirements] : [], // Map requirements to items array
-      tenantId, // Required tenantId
-      hotelId, // Required hotelId
-      configuration: {
-        isActive: createData.isActive !== false, // Map isActive to configuration
-        tags: createData.tags || [],
-        ...createData.requirements, // Include requirements in configuration for backward compatibility
-      },
+    // Set default values and user context
+    const dataWithDefaults = {
+      ...createData,
+      createdBy: req.user?.id || 'system',
+      isActive: createData.isActive !== false,
     };
 
-    const response = await this.housekeepingService.createQualityStandard(mappedData, tenantId, hotelId);
+    const response = await this.housekeepingService.createQualityStandard(dataWithDefaults, tenantId, hotelId);
     const data = handleNatsResponse(response, 'Failed to create quality standard', HttpStatus.BAD_REQUEST);
 
-    // Ensure the standard has all required properties and handle date conversion
+    // Handle date conversion
     const standardData = {
       ...data,
-      requirements: (data as any).requirements || {},
       createdAt: data.createdAt instanceof Date ? data.createdAt.toISOString() : data.createdAt,
       updatedAt: data.updatedAt instanceof Date ? data.updatedAt.toISOString() : data.updatedAt,
     };
@@ -2384,11 +2373,11 @@ export class HousekeepingController {
    * @nats_request { id, updateData: { name?, description?, roomType?, passingScore?, configuration?, effectiveDate?, expiryDate?, updatedBy, items? }, tenantId, hotelId }
    * @nats_response UpdateQualityStandardNatsResponse
    *
-   * @contract_match NO
-   * @mismatch_details Function returns Promise<QualityStandard> but @ApiResponse says QualityStandardResponseDto (type mismatch); extensive DTO transformation: minimumScore→passingScore, requirements→items array, adds updatedBy from user context, conditional configuration object building; NATS request nests updateData in object structure
+   * @contract_match YES
+   * @mismatch_details None - DTOs now use shared contract classes with consistent field names (items, passingScore); QualityStandardDto is type alias for QualityStandard
    * @deep_verify yes
-   * @verified_date 2026-02-05
-   * @notes Updates quality standard; maps minimumScore to passingScore; tenantId/hotelId from user context if not provided; returns 404 if not found; NEEDS FIX: align function return type with @ApiResponse (QualityStandard vs QualityStandardResponseDto), document all transformations
+   * @verified_date 2026-02-11
+   * @notes Updates quality standard; uses shared contract DTO (QualityStandard) with items and passingScore; tenantId/hotelId from user context if not provided; returns 404 if not found; updatedBy from user context
    */
   @Patch('quality-standards/:id')
   @ApiOperation({ summary: 'Update quality standard' })
@@ -2409,26 +2398,13 @@ export class HousekeepingController {
   ): Promise<QualityStandard> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, updateData);
 
-    // Map API Gateway DTO to housekeeping service DTO structure
-    const mappedUpdateData = {
-      ...(updateData.name && { name: updateData.name }),
-      ...(updateData.description && { description: updateData.description }),
-      ...(updateData.roomType && { roomType: updateData.roomType }),
-      ...(updateData.minimumScore && { passingScore: updateData.minimumScore }), // Map minimumScore to passingScore
+    // Add user context
+    const dataWithContext = {
+      ...updateData,
       updatedBy: req.user?.id || 'system',
-      ...(updateData.requirements && {
-        items: updateData.requirements ? [updateData.requirements] : undefined, // Map requirements to items
-      }),
-      ...((updateData.isActive !== undefined || updateData.tags || updateData.requirements) && {
-        configuration: {
-          ...(updateData.isActive !== undefined && { isActive: updateData.isActive }),
-          ...(updateData.tags && { tags: updateData.tags }),
-          ...(updateData.requirements && updateData.requirements), // Include requirements in configuration
-        },
-      }),
     };
 
-    const response = await this.housekeepingService.updateQualityStandard(id, mappedUpdateData, tenantId, hotelId);
+    const response = await this.housekeepingService.updateQualityStandard(id, dataWithContext, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to update quality standard', HttpStatus.BAD_REQUEST);
   }
 
@@ -3279,14 +3255,15 @@ export class HousekeepingController {
    * @function_output Promise<NotificationOperationResponseDto>
    *
    * @nats_pattern housekeeping.notifications.mark-read
-   * @nats_request { id, readData: { isRead: true }, tenantId, hotelId }
+   * @nats_request { id, readData: { isRead: boolean }, tenantId, hotelId }
    * @nats_response NatsResponse<updated notification>
    *
    * @contract_match PARTIAL
-   * @mismatch_details Response transformation: NotificationTransformUtil.transformNotification; service hardcodes isRead: true ignoring readData parameter
+   * @mismatch_details Response transformation: NotificationTransformUtil.transformNotification applied
    * @deep_verify yes
-   * @verified_date 2026-02-05
-   * @notes Service always sets isRead: true regardless of readData.isRead value; returns success message and transformed notification
+   * @verified_date 2026-02-10
+   * @production_ready YES
+   * @notes Service respects readData.isRead parameter for marking as read/unread; returns success message and transformed notification
    */
   @Patch('notifications/:id/read')
   @ApiOperation({ summary: 'Mark notification as read/unread' })
@@ -3578,37 +3555,37 @@ export class HousekeepingController {
    * @endpoint GET /housekeeping/analytics/dashboard/summary
    * @summary Get dashboard summary with key metrics
    *
-   * @swagger_request Query params: tenantId?, hotelId?, period?, date?
-   * @swagger_response DashboardSummaryResponseDto (200)
+   * @swagger_request Query params: tenantId?, hotelId?, period?
+   * @swagger_response DashboardSummary (200) - Contract class with @ApiProperty decorators
    *
    * @function_input query: GetAnalyticsDashboardSummaryQueryDto (from @Query), req: any
-   * @function_output Promise<DashboardSummaryResponseDto>
+   * @function_output Promise<DashboardSummary>
    *
    * @nats_pattern housekeeping.analytics.dashboard-summary
    * @nats_request { tenantId, hotelId, dateRange: { startDate, endDate }, departments: [], staffIds: [] }
-   * @nats_response NatsResponse<dashboard summary data>
+   * @nats_response NatsResponse<DashboardSummary>
    *
-   * @contract_match PARTIAL
-   * @mismatch_details BUG: 'date' query param documented but NOT USED; hardcodes departments=[], staffIds=[]; converts period to dateRange via getDateRangeStart(); response transformation: adds period from query and lastUpdated=now
+   * @contract_match YES ✅
+   * @mismatch_details FIXED: Removed unused 'date' parameter; Removed transformation layer - now returns NATS contract directly; DashboardSummary converted from interface to class with @ApiProperty decorators for use in both NATS and REST
    * @deep_verify yes
-   * @verified_date 2026-02-05
-   * @notes period mapping: TODAY→today, WEEK→7 days, MONTH→30 days, YEAR→365 days; endDate always today; cannot filter by departments or staffIds
+   * @verified_date 2026-02-10
+   * @production_ready YES ✅
+   * @notes period mapping: TODAY→today, WEEK→7 days, MONTH→30 days, YEAR→365 days; endDate always today; hardcodes departments=[] and staffIds=[] (cannot filter by these); uses DashboardSummary contract directly without transformation
    */
   @Get('analytics/dashboard/summary')
   @ApiOperation({ summary: 'Get dashboard summary with key metrics' })
   @ApiResponse({
     status: 200,
     description: 'Dashboard summary retrieved successfully',
-    type: DashboardSummaryResponseDto,
+    type: DashboardSummary,
   })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
   @ApiQuery({ name: 'period', required: false, description: 'Time period for metrics' })
-  @ApiQuery({ name: 'date', required: false, description: 'Specific date (YYYY-MM-DD)' })
   async getAnalyticsDashboardSummary(
     @Query() query: GetAnalyticsDashboardSummaryQueryDto,
     @Req() req: any,
-  ): Promise<DashboardSummaryResponseDto> {
+  ): Promise<DashboardSummary> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
 
     const filters = {
@@ -3623,26 +3600,11 @@ export class HousekeepingController {
     };
 
     const response = await this.housekeepingService.getAnalyticsDashboardSummary(tenantId, hotelId, filters);
-    const data = handleNatsResponse(
+    return handleNatsResponse(
       response,
       'Failed to get analytics dashboard summary',
       HttpStatus.INTERNAL_SERVER_ERROR,
     );
-
-    // Transform the response to match DashboardSummaryResponseDto structure
-    return {
-      kpis: {
-        totalTasks: data.totalTasks || 0,
-        completedTasks: data.completedTasks || 0,
-        averageCompletionTime: data.averageCompletionTime || 0,
-        qualityScore: data.qualityScore || 0,
-      },
-      stats: {
-        topPerformers: data.topPerformers || [],
-      },
-      period: query.period || 'daily',
-      lastUpdated: new Date().toISOString(),
-    } as DashboardSummaryResponseDto;
   }
 
   /**
