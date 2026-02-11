@@ -21,6 +21,14 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { TenantGuard } from '../auth/guards/tenant.guard';
 import { ServiceBookingStatsData } from '@hotel/contracts/crm';
 import {
+  BookingServiceNatsResponse,
+  CreateServiceNatsRequest,
+  FindAllServicesData,
+  BookingServiceStatsData,
+  ServiceCategory,
+  BookingServiceStatus,
+} from '@hotel/contracts/booking/nats';
+import {
   GetAmenityRequestsQueryDto,
   GetServicesQueryDto,
   GetServiceBookingsQueryDto,
@@ -89,7 +97,8 @@ import {
   DeleteGuestServiceResponseDto,
   ServiceStatsDataDto,
   ServiceBookingDto,
-  ServiceBookingListDataDto
+  ServiceBookingListDataDto,
+  PreferencesSuggestionsResponseDto
 } from './dto/guest-services-response.dto';
 
 @ApiTags('Guest Services')
@@ -1170,7 +1179,7 @@ export class GuestServicesController {
    */
   @Get('amenity-requests/:id/preferences-suggestions')
   @ApiOperation({ summary: 'Get preferences and suggestions for amenity request based on guest history' })
-  @ApiResponse({ status: 200, description: 'Preferences suggestions retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Preferences suggestions retrieved successfully', type: PreferencesSuggestionsResponseDto })
   @ApiResponse({ status: 404, description: 'Amenity request not found' })
   @ApiResponse({ status: 400, description: 'Bad request - invalid parameters' })
   async getPreferencesSuggestions(
@@ -1268,7 +1277,7 @@ export class GuestServicesController {
     required: false,
     type: String,
     example: 'SPA',
-    enum: ['SPA', 'RESTAURANT', 'TRANSPORTATION', 'ENTERTAINMENT', 'BUSINESS', 'OTHER']
+    enum: ['SPA', 'FITNESS', 'DINING', 'ENTERTAINMENT', 'TRANSPORT', 'BUSINESS', 'WELLNESS', 'TOURS', 'OTHER']
   })
   @ApiQuery({
     name: 'available',
@@ -1294,7 +1303,7 @@ export class GuestServicesController {
   @ApiResponse({
     status: 200,
     description: 'Booking services retrieved successfully',
-    type: BookingServiceListDataDto
+    type: FindAllServicesData
   })
   @ApiResponse({
     status: 400,
@@ -1304,10 +1313,10 @@ export class GuestServicesController {
     status: 500,
     description: 'Internal server error'
   })
-  async getServices(@Query() query: GetServicesQueryDto): Promise<BookingServiceListDataDto> {
+  async getServices(@Query() query: GetServicesQueryDto): Promise<FindAllServicesData> {
     this.logger.log(`Getting services with filters: ${JSON.stringify(query)}`);
     const response = await this.guestServicesService.getServices(query);
-    return handleNatsResponse(response, 'Failed to get services', HttpStatus.INTERNAL_SERVER_ERROR) as BookingServiceListDataDto;
+    return handleNatsResponse<FindAllServicesData>(response, 'Failed to get services', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   /**
@@ -1379,7 +1388,7 @@ export class GuestServicesController {
   @ApiResponse({
     status: 200,
     description: 'Service statistics retrieved successfully',
-    type: ServiceStatsDataDto
+    type: BookingServiceStatsData
   })
   @ApiResponse({
     status: 400,
@@ -1391,10 +1400,10 @@ export class GuestServicesController {
   })
   async getServiceStats(
     @Query() queryDto: GetServiceStatsQueryDto
-  ): Promise<ServiceStatsDataDto> {
+  ): Promise<BookingServiceStatsData> {
     this.logger.log(`Getting service stats for tenant: ${queryDto.tenantId}, hotel: ${queryDto.hotelId}`);
     const response = await this.guestServicesService.getServiceStats(queryDto.tenantId, queryDto.hotelId);
-    return handleNatsResponse(response, 'Failed to get service stats', HttpStatus.INTERNAL_SERVER_ERROR) as ServiceStatsDataDto;
+    return handleNatsResponse<BookingServiceStatsData>(response, 'Failed to get service stats', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   /**
@@ -1604,12 +1613,13 @@ export class GuestServicesController {
    */
   @Post('booking-services')
   @ApiOperation({ summary: 'Create a new booking service' })
-  @ApiResponse({ status: 201, description: 'Booking service created successfully', type: ServiceBookingDto })
+  @ApiBody({ type: CreateServiceNatsRequest })
+  @ApiResponse({ status: 201, description: 'Booking service created successfully', type: BookingServiceNatsResponse })
   @ApiResponse({ status: 400, description: 'Bad request - invalid service data or validation failed' })
-  async createBookingService(@Body() createDto: CreateBookingServiceDto) {
+  async createBookingService(@Body() createDto: CreateServiceNatsRequest): Promise<BookingServiceNatsResponse> {
     this.logger.log(`Creating service for tenant: ${createDto.tenantId}`);
     const response = await firstValueFrom(this.guestServicesService.createService(createDto));
-    return handleNatsResponse(response, 'Failed to create service', HttpStatus.BAD_REQUEST);
+    return handleNatsResponse<BookingServiceNatsResponse>(response, 'Failed to create service', HttpStatus.BAD_REQUEST);
   }
 
   /**
@@ -1700,7 +1710,7 @@ export class GuestServicesController {
     example: '550e8400-e29b-41d4-a716-446655440002'
   })
   @ApiBody({
-    type: UpdateBookingServiceDto,
+    type: CreateServiceNatsRequest,
     description: 'Service update data (partial update supported)',
     examples: {
       priceUpdate: {
@@ -1795,7 +1805,7 @@ export class GuestServicesController {
   async updateBookingService(
     @Param() paramsDto: UpdateServiceParamsDto,
     @Query() queryDto: UpdateServiceQueryDto,
-    @Body() updateData: UpdateBookingServiceDto,
+    @Body() updateData: Partial<CreateServiceNatsRequest>,
   ): Promise<UpdateServiceResponseDto> {
     this.logger.log(`Updating service ${paramsDto.id} for tenant: ${queryDto.tenantId}, hotel: ${queryDto.hotelId}`);
     const response = await this.guestServicesService.updateService(paramsDto.id, queryDto.tenantId, queryDto.hotelId, updateData);

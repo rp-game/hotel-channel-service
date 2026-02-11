@@ -22,6 +22,11 @@ import {
   CoordinateDepartmentsNatsRequest,
   AmenityRequestStatsNatsResponse,
 } from '@hotel/contracts';
+import {
+  FindAllServicesData,
+  BookingServiceStatsData,
+  BookingServiceNatsResponse,
+} from '@hotel/contracts/booking/nats';
 import { GetAmenityRequestsQueryDto, GetServicesQueryDto } from './dto/guest-services-query.dto';
 
 // Service query DTOs
@@ -576,6 +581,11 @@ export class GuestServicesService {
         >('amenity_requests.find_one', { id, tenantId, hotelId }),
       );
 
+      // Validate request response
+      if (!request.data) {
+        throw new Error('Amenity request not found');
+      }
+
       // Get customer preferences from CRM service
       const customerPrefs = customerId
         ? await firstValueFrom(
@@ -590,13 +600,13 @@ export class GuestServicesService {
           )
         : null;
 
-      // Combine request details with preferences
+      // Combine request details with preferences (extract .data from NatsResponse)
       const suggestionsData = {
-        request,
-        preferences: customerPrefs,
-        suggestions: this.generatePreferencesSuggestions(request, customerPrefs?.data || []),
+        request: request.data,
+        preferences: customerPrefs?.data || null,
+        suggestions: this.generatePreferencesSuggestions(request.data, customerPrefs?.data || []),
       };
-      
+
       return natsMessageSuccess(suggestionsData);
     } catch (error) {
       this.logger.error(
@@ -608,7 +618,7 @@ export class GuestServicesService {
   }
 
   private generatePreferencesSuggestions(
-    request: NatsResponse<AmenityRequestResponse>,
+    request: AmenityRequestResponse,
     preferences: CustomerPreference[],
   ): Array<{
     type: string;
@@ -624,8 +634,8 @@ export class GuestServicesService {
       priority: number;
     }> = [];
 
-    if (request?.data) {
-      const category = request.data.amenityType || 'GENERAL';
+    if (request) {
+      const category = request.amenityType || 'GENERAL';
       const relevantPrefs = preferences.filter((pref) => this.isPreferenceRelevant(pref.preferenceType, category));
 
       for (const pref of relevantPrefs) {
@@ -656,7 +666,7 @@ export class GuestServicesService {
   }
 
   // Service Booking methods - delegate to booking service
-  async getServices(query: GetServicesQueryDto) {
+  async getServices(query: GetServicesQueryDto): Promise<NatsResponse<FindAllServicesData>> {
     try {
       this.logger.log(`Fetching services with query: ${JSON.stringify(query)}`);
       // Map controller DTO to internal DTO
@@ -669,7 +679,7 @@ export class GuestServicesService {
         limit: query.limit,
       };
       return await firstValueFrom(
-        this.bookingClient.send<NatsResponse<ServiceResponse[]>, FindServicesDto>('services.find_all', mappedQuery),
+        this.bookingClient.send<NatsResponse<FindAllServicesData>, FindServicesDto>('services.find_all', mappedQuery),
       );
     } catch (error) {
       this.logger.error(`Failed to get services: ${(error as Error).message}`, (error as Error).stack);
@@ -681,9 +691,9 @@ export class GuestServicesService {
     try {
       this.logger.log(`Fetching service ${id} for tenant ${tenantId}`);
       return await firstValueFrom(
-        this.bookingClient.send<NatsResponse<ServiceResponse>, { id: string; tenantId: string; hotelId: string }>(
+        this.bookingClient.send<NatsResponse<ServiceResponse>, { serviceId: string; tenantId: string; hotelId: string }>(
           'services.find_one',
-          { id, tenantId, hotelId },
+          { serviceId: id, tenantId, hotelId },
         ),
       );
     } catch (error) {
@@ -692,9 +702,9 @@ export class GuestServicesService {
     }
   }
 
-  createService(createDto: CreateServiceDto): Observable<NatsResponse<ServiceResponse>> {
+  createService(createDto: CreateServiceDto): Observable<NatsResponse<BookingServiceNatsResponse>> {
     this.logger.log(`Creating service for tenant ${createDto.tenantId}`);
-    return this.bookingClient.send<NatsResponse<ServiceResponse>, CreateServiceDto>('services.create', createDto);
+    return this.bookingClient.send<NatsResponse<BookingServiceNatsResponse>, CreateServiceDto>('services.create', createDto);
   }
 
   async updateService(id: string, tenantId: string, hotelId: string, updateData: UpdateServiceDto) {
@@ -703,8 +713,8 @@ export class GuestServicesService {
       return await firstValueFrom(
         this.bookingClient.send<
           NatsResponse<ServiceResponse>,
-          { id: string; tenantId: string; hotelId: string; updateData: UpdateServiceDto }
-        >('services.update', { id, tenantId, hotelId, updateData }),
+          { serviceId: string; tenantId: string; hotelId: string; updateData: UpdateServiceDto }
+        >('services.update', { serviceId: id, tenantId, hotelId, updateData }),
       );
     } catch (error) {
       this.logger.error(`Failed to update service ${id}: ${(error as Error).message}`, (error as Error).stack);
@@ -718,8 +728,8 @@ export class GuestServicesService {
       return await firstValueFrom(
         this.bookingClient.send<
           NatsResponse<{ success: boolean; message: string }>,
-          { id: string; tenantId: string; hotelId: string }
-        >('services.remove', { id, tenantId, hotelId }),
+          { serviceId: string; tenantId: string; hotelId: string }
+        >('services.remove', { serviceId: id, tenantId, hotelId }),
       );
     } catch (error) {
       this.logger.error(`Failed to delete service ${id}: ${(error as Error).message}`, (error as Error).stack);
@@ -727,11 +737,11 @@ export class GuestServicesService {
     }
   }
 
-  async getServiceStats(tenantId: string, hotelId: string) {
+  async getServiceStats(tenantId: string, hotelId: string): Promise<NatsResponse<BookingServiceStatsData>> {
     try {
       this.logger.log(`Getting service stats for tenant ${tenantId}, hotel ${hotelId}`);
       return await firstValueFrom(
-        this.bookingClient.send<NatsResponse<object>, { tenantId: string; hotelId: string }>('services.stats', {
+        this.bookingClient.send<NatsResponse<BookingServiceStatsData>, { tenantId: string; hotelId: string }>('services.stats', {
           tenantId,
           hotelId,
         }),

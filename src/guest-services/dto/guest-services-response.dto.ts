@@ -270,6 +270,82 @@ export class DepartmentCoordinationResponseDto {
   };
 }
 
+export class CustomerPreferenceDto {
+  @ApiProperty({ description: 'Preference ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Tenant ID' })
+  tenantId: string;
+
+  @ApiProperty({ description: 'Hotel ID' })
+  hotelId: string;
+
+  @ApiProperty({ description: 'Customer ID' })
+  customerId: string;
+
+  @ApiProperty({ description: 'Preference type' })
+  preferenceType: string;
+
+  @ApiProperty({ description: 'Preference value' })
+  preferenceValue: string;
+
+  @ApiProperty({ description: 'Preference description', required: false })
+  preferenceDescription?: string;
+
+  @ApiProperty({ description: 'Whether preference is active' })
+  isActive: boolean;
+
+  @ApiProperty({ description: 'Preference priority' })
+  priority: number;
+
+  @ApiProperty({ description: 'Preference source', required: false })
+  source?: string;
+
+  @ApiProperty({ description: 'Created at timestamp' })
+  createdAt: string;
+
+  @ApiProperty({ description: 'Updated at timestamp' })
+  updatedAt: string;
+
+  @ApiProperty({ description: 'Created by', required: false })
+  createdBy?: string;
+
+  @ApiProperty({ description: 'Updated by', required: false })
+  updatedBy?: string;
+}
+
+export class PreferenceSuggestionDto {
+  @ApiProperty({ description: 'Suggestion type', example: 'AUTO_APPLY' })
+  type: string;
+
+  @ApiProperty({ description: 'Suggestion description' })
+  description: string;
+
+  @ApiProperty({ description: 'Related preference ID' })
+  preferenceId: string;
+
+  @ApiProperty({ description: 'Suggestion priority' })
+  priority: number;
+}
+
+export class PreferencesSuggestionsResponseDto {
+  @ApiProperty({ type: AmenityRequestDto, description: 'Amenity request details' })
+  request: AmenityRequestDto;
+
+  @ApiProperty({ 
+    type: [CustomerPreferenceDto], 
+    description: 'Customer preferences related to this request',
+    required: false 
+  })
+  preferences: CustomerPreferenceDto[] | null;
+
+  @ApiProperty({ 
+    type: [PreferenceSuggestionDto], 
+    description: 'AI-generated preference suggestions' 
+  })
+  suggestions: PreferenceSuggestionDto[];
+}
+
 export class BookingServiceDto {
   @ApiProperty({ description: 'Service ID' })
   id: string;
