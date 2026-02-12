@@ -1064,7 +1064,7 @@ export class PricingService {
   /**
    * Create LOS discount configuration
    */
-  async createLosDiscount(createDto: any) {
+  async createLosDiscount(createDto: CreateLosDiscountRequest) {
     this.logger.log(`Creating LOS discount for ${createDto.minNights} nights`);
 
     try {
@@ -1081,7 +1081,7 @@ export class PricingService {
   /**
    * Update LOS discount configuration
    */
-  async updateLosDiscount(tenantId: string, id: string, updateDto: any) {
+  async updateLosDiscount(tenantId: string, id: string, updateDto: Partial<UpdateLosDiscountRequest>) {
     this.logger.log(`Updating LOS discount ${id}`);
 
     try {

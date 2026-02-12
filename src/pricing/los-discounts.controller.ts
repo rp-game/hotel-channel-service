@@ -11,17 +11,27 @@ import {
   HttpStatus,
   HttpException,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBody } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard as CasbinGuard } from '../casbin/guards/casbin-authorization.guard';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { PricingService } from './pricing.service';
+
+// Import contracts directly for Swagger metadata (re-exports lose @ApiProperty)
+import {
+  CreateLosDiscountRequest,
+  UpdateLosDiscountRequest,
+  FindAllLosDiscountsResponse,
+  FindLosDiscountByIdResponse,
+  CreateLosDiscountResponse,
+  UpdateLosDiscountResponse,
+  DeleteLosDiscountResponse,
+} from '@hotel/contracts/pricing/nats';
+
+// Import DTO aliases for backward compatibility
 import {
   CreateLosDiscountDto,
   UpdateLosDiscountDto,
-  LosDiscountResponseDto,
-  GetLosDiscountsResponseDto,
-  GetLosDiscountResponseDto,
 } from './dto/los-discount.dto';
 
 @ApiTags('Pricing - LOS Discounts')
@@ -37,17 +47,18 @@ export class LosDiscountsController {
    * @summary Get all LOS (Length of Stay) discounts for a hotel
    *
    * @swagger_request Query params: tenantId (required), hotelId (required), roomTypeId?
-   * @swagger_response GetLosDiscountsResponseDto (200, 400)
+   * @swagger_response FindAllLosDiscountsResponse (200, 400)
    *
    * @function_input tenantId: string, hotelId: string, roomTypeId?: string (from @Query)
-   * @function_output Promise<GetLosDiscountsResponseDto>
+   * @function_output Promise<FindAllLosDiscountsResponse>
    *
-   * @nats_pattern pricing.losDiscount.getAll
-   * @nats_request { tenantId, hotelId, roomTypeId? }
-   * @nats_response NatsResponse<LosDiscount[]>
+   * @nats_pattern pricing.los-discounts.findAll
+   * @nats_request FindAllLosDiscountsRequest { tenantId, hotelId, roomTypeId? }
+   * @nats_response FindAllLosDiscountsNatsResponse
    *
-   * @contract_match YES
-   * @verified_date 2026-02-05
+   * @deep_verify YES
+   * @contract_match YES - All fields verified in NATS handler real code
+   * @verified_date 2026-02-12
    * @notes Returns LOS discounts; optional room type filtering; includes min/max nights, discount type/value, validity period
    */
   @Get()
@@ -58,7 +69,7 @@ export class LosDiscountsController {
   @ApiResponse({
     status: 200,
     description: 'LOS discounts retrieved successfully',
-    type: GetLosDiscountsResponseDto,
+    type: FindAllLosDiscountsResponse,
     schema: {
       example: {
         data: [
@@ -105,7 +116,7 @@ export class LosDiscountsController {
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
     @Query('roomTypeId') roomTypeId?: string,
-  ): Promise<GetLosDiscountsResponseDto> {
+  ): Promise<FindAllLosDiscountsResponse> {
     this.logger.log(`Getting LOS discounts for hotel: ${hotelId}, roomType: ${roomTypeId || 'all'}`);
 
     if (!tenantId || !hotelId) {
@@ -121,17 +132,18 @@ export class LosDiscountsController {
    * @summary Get LOS discount by ID
    *
    * @swagger_request Path param: id; Query param: tenantId (required)
-   * @swagger_response GetLosDiscountResponseDto (200, 404)
+   * @swagger_response FindLosDiscountByIdResponse (200, 404)
    *
    * @function_input id: string (from @Param), tenantId: string (from @Query)
-   * @function_output Promise<GetLosDiscountResponseDto>
+   * @function_output Promise<FindLosDiscountByIdResponse>
    *
-   * @nats_pattern pricing.losDiscount.getById
-   * @nats_request { tenantId, id }
-   * @nats_response NatsResponse<LosDiscount>
+   * @nats_pattern pricing.los-discounts.findById
+   * @nats_request FindLosDiscountByIdRequest { tenantId, id }
+   * @nats_response FindLosDiscountByIdNatsResponse
    *
-   * @contract_match YES
-   * @verified_date 2026-02-05
+   * @deep_verify YES
+   * @contract_match YES - All fields verified in NATS handler real code
+   * @verified_date 2026-02-12
    * @notes Retrieves single LOS discount configuration by ID
    */
   @Get(':id')
@@ -141,7 +153,7 @@ export class LosDiscountsController {
   @ApiResponse({
     status: 200,
     description: 'LOS discount retrieved successfully',
-    type: GetLosDiscountResponseDto,
+    type: FindLosDiscountByIdResponse,
     schema: {
       example: {
         data: {
@@ -168,7 +180,7 @@ export class LosDiscountsController {
   async findById(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
-  ): Promise<GetLosDiscountResponseDto> {
+  ): Promise<FindLosDiscountByIdResponse> {
     this.logger.log(`Getting LOS discount: ${id}`);
 
     if (!tenantId) {
@@ -183,26 +195,28 @@ export class LosDiscountsController {
    * @endpoint POST /pricing/los-discounts
    * @summary Create LOS discount configuration
    *
-   * @swagger_request CreateLosDiscountDto
-   * @swagger_response GetLosDiscountResponseDto (201, 400)
+   * @swagger_request CreateLosDiscountRequest (@ApiBody)
+   * @swagger_response CreateLosDiscountResponse (201, 400)
    *
-   * @function_input dto: CreateLosDiscountDto (from @Body)
-   * @function_output Promise<GetLosDiscountResponseDto>
+   * @function_input dto: CreateLosDiscountRequest (from @Body)
+   * @function_output Promise<CreateLosDiscountResponse>
    *
-   * @nats_pattern pricing.losDiscount.create
-   * @nats_request CreateLosDiscountDto
-   * @nats_response NatsResponse<LosDiscount>
+   * @nats_pattern pricing.los-discounts.create
+   * @nats_request CreateLosDiscountRequest
+   * @nats_response CreateLosDiscountNatsResponse
    *
-   * @contract_match YES
-   * @verified_date 2026-02-05
-   * @notes Creates LOS discount config; includes min/max nights, discount type (PERCENTAGE/FIXED), value, validity dates
+   * @deep_verify YES
+   * @contract_match YES - All fields verified in NATS handler real code
+   * @verified_date 2026-02-12
+   * @notes Creates LOS discount config; includes min/max nights, discount type (PERCENTAGE/FIXED), value, validity dates; returns data + message
    */
   @Post()
   @ApiOperation({ summary: 'Create LOS discount configuration' })
+  @ApiBody({ type: CreateLosDiscountRequest, description: 'LOS discount creation data' })
   @ApiResponse({
     status: 201,
     description: 'LOS discount created successfully',
-    type: GetLosDiscountResponseDto,
+    type: CreateLosDiscountResponse,
     schema: {
       example: {
         data: {
@@ -222,11 +236,12 @@ export class LosDiscountsController {
           createdAt: '2025-01-01T00:00:00.000Z',
           updatedAt: '2025-01-01T00:00:00.000Z',
         },
+        message: 'LOS discount created successfully',
       },
     },
   })
   @ApiResponse({ status: 400, description: 'Invalid input data or validation failed' })
-  async create(@Body() dto: CreateLosDiscountDto): Promise<GetLosDiscountResponseDto> {
+  async create(@Body() dto: CreateLosDiscountDto): Promise<CreateLosDiscountResponse> {
     this.logger.log(`Creating LOS discount for ${dto.minNights} nights`);
 
     const response = await this.pricingService.createLosDiscount(dto);
@@ -237,28 +252,30 @@ export class LosDiscountsController {
    * @endpoint PUT /pricing/los-discounts/:id
    * @summary Update LOS discount configuration
    *
-   * @swagger_request Path param: id; Query param: tenantId (required); Body: UpdateLosDiscountDto
-   * @swagger_response GetLosDiscountResponseDto (200, 400, 404)
+   * @swagger_request Path param: id; Query param: tenantId (required); Body: UpdateLosDiscountRequest (@ApiBody)
+   * @swagger_response UpdateLosDiscountResponse (200, 400, 404)
    *
-   * @function_input id: string (from @Param), tenantId: string (from @Query), dto: UpdateLosDiscountDto (from @Body)
-   * @function_output Promise<GetLosDiscountResponseDto>
+   * @function_input id: string (from @Param), tenantId: string (from @Query), dto: UpdateLosDiscountRequest (from @Body)
+   * @function_output Promise<UpdateLosDiscountResponse>
    *
-   * @nats_pattern pricing.losDiscount.update
-   * @nats_request { tenantId, id, ...dto }
-   * @nats_response NatsResponse<LosDiscount>
+   * @nats_pattern pricing.los-discounts.update
+   * @nats_request UpdateLosDiscountRequest { tenantId, id, ...dto }
+   * @nats_response UpdateLosDiscountNatsResponse
    *
-   * @contract_match YES
-   * @verified_date 2026-02-05
-   * @notes Updates LOS discount configuration; partial update supported
+   * @deep_verify YES
+   * @contract_match YES - All fields verified in NATS handler real code
+   * @verified_date 2026-02-12
+   * @notes Updates LOS discount configuration; partial update supported; now includes currency field; returns data + message
    */
   @Put(':id')
   @ApiOperation({ summary: 'Update LOS discount configuration' })
   @ApiParam({ name: 'id', description: 'LOS discount ID' })
   @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiBody({ type: UpdateLosDiscountRequest, description: 'LOS discount update data' })
   @ApiResponse({
     status: 200,
     description: 'LOS discount updated successfully',
-    type: GetLosDiscountResponseDto,
+    type: UpdateLosDiscountResponse,
     schema: {
       example: {
         data: {
@@ -278,6 +295,7 @@ export class LosDiscountsController {
           createdAt: '2025-01-01T00:00:00.000Z',
           updatedAt: '2025-01-01T00:00:00.000Z',
         },
+        message: 'LOS discount updated successfully',
       },
     },
   })
@@ -287,7 +305,7 @@ export class LosDiscountsController {
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
     @Body() dto: UpdateLosDiscountDto,
-  ): Promise<GetLosDiscountResponseDto> {
+  ): Promise<UpdateLosDiscountResponse> {
     this.logger.log(`Updating LOS discount: ${id}`);
 
     if (!tenantId) {
@@ -303,17 +321,18 @@ export class LosDiscountsController {
    * @summary Delete LOS discount configuration
    *
    * @swagger_request Path param: id; Query param: tenantId (required)
-   * @swagger_response { message: string } (200, 404)
+   * @swagger_response DeleteLosDiscountResponse (200, 404)
    *
    * @function_input id: string (from @Param), tenantId: string (from @Query)
-   * @function_output Promise<{ message: string }>
+   * @function_output Promise<DeleteLosDiscountResponse>
    *
-   * @nats_pattern pricing.losDiscount.delete
-   * @nats_request { tenantId, id }
-   * @nats_response NatsResponse<void>
+   * @nats_pattern pricing.los-discounts.delete
+   * @nats_request DeleteLosDiscountRequest { tenantId, id }
+   * @nats_response DeleteLosDiscountNatsResponse
    *
-   * @contract_match YES
-   * @verified_date 2026-02-05
+   * @deep_verify YES
+   * @contract_match YES - All fields verified in NATS handler real code
+   * @verified_date 2026-02-12
    * @notes Deletes LOS discount configuration; returns success message
    */
   @Delete(':id')
@@ -323,6 +342,7 @@ export class LosDiscountsController {
   @ApiResponse({
     status: 200,
     description: 'LOS discount deleted successfully',
+    type: DeleteLosDiscountResponse,
     schema: {
       example: {
         message: 'LOS discount deleted successfully',
@@ -333,7 +353,7 @@ export class LosDiscountsController {
   async delete(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
-  ): Promise<{ message: string }> {
+  ): Promise<DeleteLosDiscountResponse> {
     this.logger.log(`Deleting LOS discount: ${id}`);
 
     if (!tenantId) {
@@ -341,8 +361,6 @@ export class LosDiscountsController {
     }
 
     const response = await this.pricingService.deleteLosDiscount(tenantId, id);
-    handleNatsResponse(response, 'Failed to delete LOS discount', HttpStatus.NOT_FOUND);
-
-    return { message: 'LOS discount deleted successfully' };
+    return handleNatsResponse(response, 'Failed to delete LOS discount', HttpStatus.NOT_FOUND);
   }
 }
