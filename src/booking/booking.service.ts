@@ -172,7 +172,7 @@ export class BookingService {
       tenantId,
       hotelId,
     };
-    return this.natsClient.send<GetBookingByIdNatsResponse, GetBookingByIdRequest>('booking.get_by_id', request);
+    return this.natsClient.send<GetBookingByIdNatsResponse, GetBookingByIdRequest>('booking.find_one', request);
   }
 
   updateBooking(id: string, updateData: Omit<UpdateBookingRequest, 'bookingId'>): Observable<UpdateBookingNatsResponse> {

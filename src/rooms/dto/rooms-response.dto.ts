@@ -1,5 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { HotelOperationSettingsDto } from '@hotel/contracts';
+import {
+  HotelOperationSettingsDto,
+  TimelineEvent,
+  RoomTimelineItem,
+} from '@hotel/contracts';
 
 export class RoomsBaseResponseDto {
   @ApiProperty({ description: 'Response status' })
@@ -9,68 +13,8 @@ export class RoomsBaseResponseDto {
   message: string;
 }
 
-// Timeline Block DTO
-export class TimelineBlockDto {
-  @ApiProperty({ description: 'Block ID' })
-  id: string;
-
-  @ApiProperty({ description: 'Block type', enum: ['booking', 'maintenance', 'cleaning', 'block'] })
-  type: 'booking' | 'maintenance' | 'cleaning' | 'block';
-
-  @ApiProperty({ description: 'Start time (ISO datetime string)' })
-  startTime: string;
-
-  @ApiProperty({ description: 'End time (ISO datetime string)' })
-  endTime: string;
-
-  @ApiProperty({ description: 'Block title' })
-  title: string;
-
-  @ApiPropertyOptional({ description: 'Block description' })
-  description?: string;
-
-  @ApiPropertyOptional({ description: 'Guest name (for bookings)' })
-  guestName?: string;
-
-  @ApiPropertyOptional({ description: 'Booking ID (for bookings)' })
-  bookingId?: string;
-}
-
-// Room Timeline Item DTO
-export class RoomTimelineItemDto {
-  @ApiProperty({ description: 'Room ID' })
-  roomId: string;
-
-  @ApiProperty({ description: 'Room number' })
-  roomNumber: string;
-
-  @ApiProperty({ description: 'Floor number' })
-  floor: number;
-
-  @ApiProperty({ description: 'Room type (string or object)' })
-  roomType: string;
-
-  @ApiPropertyOptional({ description: 'Room type ID' })
-  roomTypeId?: string;
-
-  @ApiProperty({ description: 'Room status', enum: ['AVAILABLE', 'OCCUPIED', 'CLEANING', 'MAINTENANCE', 'OUT_OF_ORDER'] })
-  status: 'AVAILABLE' | 'OCCUPIED' | 'CLEANING' | 'MAINTENANCE' | 'OUT_OF_ORDER';
-
-  @ApiProperty({ description: 'Time blocks for this room', type: [TimelineBlockDto] })
-  timeBlocks: TimelineBlockDto[];
-
-  @ApiProperty({ description: 'Cleaning time in minutes' })
-  cleaningTime: number;
-
-  @ApiProperty({ description: 'Last cleaned timestamp (ISO datetime or null)', nullable: true })
-  lastCleaned: string | null;
-
-  @ApiProperty({ description: 'Next maintenance timestamp (ISO datetime or null)', nullable: true })
-  nextMaintenance: string | null;
-
-  @ApiProperty({ description: 'Additional notes', nullable: true })
-  notes: string | null;
-}
+// Timeline DTOs are now in @hotel/contracts and used directly
+// Import TimelineEvent and RoomTimelineItem from @hotel/contracts where needed
 
 // Booking Timeline Item DTO
 export class BookingTimelineItemDto {
@@ -145,8 +89,8 @@ export class MaintenanceEventDto {
 }
 
 export class RoomTimelineDto {
-  @ApiProperty({ description: 'Array of room timeline items', type: [RoomTimelineItemDto] })
-  rooms: RoomTimelineItemDto[];
+  @ApiProperty({ description: 'Array of room timeline items', type: [RoomTimelineItem] })
+  rooms: RoomTimelineItem[];
 
   @ApiProperty({ description: 'Array of booking timeline items', type: [BookingTimelineItemDto] })
   bookings: BookingTimelineItemDto[];

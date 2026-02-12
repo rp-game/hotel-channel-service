@@ -977,7 +977,7 @@ export class PricingService {
   /**
    * Create meal plan rate configuration
    */
-  async createMealPlanRate(createDto: any) {
+  async createMealPlanRate(createDto: CreateMealPlanRateRequest) {
     this.logger.log(`Creating meal plan rate ${createDto.mealPlanType} for room type ${createDto.roomTypeId}`);
 
     try {
@@ -994,7 +994,7 @@ export class PricingService {
   /**
    * Update meal plan rate configuration
    */
-  async updateMealPlanRate(tenantId: string, id: string, updateDto: any) {
+  async updateMealPlanRate(tenantId: string, id: string, updateDto: Partial<UpdateMealPlanRateRequest>) {
     this.logger.log(`Updating meal plan rate ${id}`);
 
     try {

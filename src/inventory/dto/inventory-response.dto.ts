@@ -9,70 +9,6 @@ export class InventoryBaseResponseDto {
   message: string;
 }
 
-export class RoomDto {
-  @ApiProperty({ description: 'Room ID' })
-  id: string;
-
-  @ApiProperty({ description: 'Room number' })
-  roomNumber: string;
-
-  @ApiProperty({ description: 'Room type ID' })
-  roomTypeId: string;
-
-  @ApiProperty({ description: 'Room type name' })
-  roomTypeName: string;
-
-  @ApiProperty({ description: 'Floor number' })
-  floor: number;
-
-  @ApiProperty({ description: 'Room status' })
-  status: 'AVAILABLE' | 'OCCUPIED' | 'MAINTENANCE' | 'OUT_OF_ORDER' | 'BLOCKED';
-
-  @ApiProperty({ description: 'Room capacity (maximum occupancy)' })
-  capacity: number;
-
-  @ApiProperty({ description: 'Room size in square meters' })
-  size: number;
-
-  @ApiProperty({ description: 'Base rate per night' })
-  baseRate: number;
-
-  @ApiProperty({ description: 'Room amenities' })
-  amenities: string[];
-
-  @ApiProperty({ description: 'Room price per night (from room type)' })
-  price: number;
-
-  @ApiProperty({ description: 'Number of beds in room' })
-  numberOfBeds: number;
-
-  @ApiProperty({ description: 'Number of active bookings for this room' })
-  bookingCount: number;
-
-  @ApiProperty({ description: 'Current booking ID if occupied' })
-  currentBookingId?: string;
-
-  @ApiProperty({ description: 'Check-in time if occupied' })
-  checkInTime?: string;
-
-  @ApiProperty({ description: 'Expected check-out time' })
-  expectedCheckOut?: string;
-}
-
-export class RoomListResponseDto {
-  @ApiProperty({ type: [RoomDto], description: 'List of rooms' })
-  data: RoomDto[];
-
-  @ApiProperty({ description: 'Total count of rooms' })
-  total: number;
-
-  @ApiProperty({ description: 'Current page number' })
-  page: number;
-
-  @ApiProperty({ description: 'Items per page' })
-  limit: number;
-}
-
 // Room Type nested object for RoomDetailResponse
 export class RoomTypeInfoDto {
   @ApiProperty({ description: 'Room type ID' })
@@ -126,11 +62,6 @@ export class DeleteRoomResponseDto {
 
   @ApiProperty({ description: 'Deletion confirmation message' })
   message: string;
-}
-
-export class UpdateRoomResponseDto extends InventoryBaseResponseDto {
-  @ApiProperty({ type: RoomDto, description: 'Updated room data' })
-  data: RoomDto;
 }
 
 export class AvailableRoomTypeInfoDto {

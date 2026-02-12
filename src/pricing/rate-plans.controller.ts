@@ -14,39 +14,37 @@ import {
   ParseFloatPipe
 } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBody } from '@nestjs/swagger';
 import { firstValueFrom } from 'rxjs';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard as CasbinGuard } from '../casbin/guards/casbin-authorization.guard';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
+// Import contract classes directly for Swagger (needs direct import, not re-export)
 import {
-  RatePlanResponseDto,
-  ChannelRateMappingResponseDto,
-  CalculatePriceResponseDto,
-  CreateRatePlanDto,
+  CreateRatePlanRequest,
+  CreateRatePlanResponse,
+  CreateRatePlanNatsResponse,
   UpdateRatePlanDto,
-  CreateChannelMappingDto,
-  GetRatePlansResponseDto,
-} from './dto';
-import {
+  UpdateRatePlanRequest,
+  UpdateRatePlanNatsResponse,
   ListRatePlansRequest,
+  ListRatePlansResponse,
   ListRatePlansNatsResponse,
   GetRatePlanRequest,
   GetRatePlanNatsResponse,
-  UpdateRatePlanRequest,
-  UpdateRatePlanNatsResponse,
   DeleteRatePlanRequest,
   DeleteRatePlanNatsResponse,
+  CalculateRatePlanPriceRequest,
+  CalculateRatePlanPriceResponse,
+  CalculateRatePlanPriceNatsResponse,
   GetChannelMappingsRequest,
   GetChannelMappingsNatsResponse,
+  ChannelRateMappingResponse,
   AddChannelMappingRequest,
   AddChannelMappingNatsResponse,
+  CreateChannelMappingDto,
   RemoveChannelMappingRequest,
   RemoveChannelMappingNatsResponse,
-  CalculateRatePlanPriceRequest,
-  CalculateRatePlanPriceNatsResponse,
-  CreateRatePlanRequest,
-  CreateRatePlanNatsResponse,
 } from '@hotel/contracts/pricing';
 
 @ApiTags('Pricing - Rate Plans')
@@ -62,19 +60,22 @@ export class RatePlansController {
   /**
    * @endpoint GET /pricing/rate-plans
    * @summary Get all rate plans for a hotel
+   * @deep_verify yes
    *
    * @swagger_request Query params: tenantId (required), hotelId (required)
-   * @swagger_response GetRatePlansResponseDto (200, 400, 500)
+   * @swagger_response ListRatePlansResponse (200, 400, 500)
    *
    * @function_input tenantId: string, hotelId: string (from @Query)
-   * @function_output Promise<GetRatePlansResponseDto>
+   * @function_output Promise<ListRatePlansResponse>
    *
    * @nats_pattern pricing.rate-plan.list
-   * @nats_request { tenantId, hotelId }
-   * @nats_response NatsResponse<RatePlan[]>
+   * @nats_request ListRatePlansRequest { tenantId, hotelId }
+   * @nats_response ListRatePlansNatsResponse (NatsResponse<ListRatePlansResponse>)
    *
    * @contract_match YES
-   * @verified_date 2026-02-05
+   * @verified_date 2026-02-12
+   * @last_fixed 2026-02-12
+   * @contract_centralization Contracts centralized in @hotel/contracts; ListRatePlansRequest/Response classes with @ApiProperty
    * @notes Returns all rate plans; includes BASE and DERIVED types; DERIVED plans reference parent with derivation type/value
    */
   @Get()
@@ -84,7 +85,7 @@ export class RatePlansController {
   @ApiResponse({
     status: 200,
     description: 'Rate plans retrieved successfully',
-    type: GetRatePlansResponseDto,
+    type: ListRatePlansResponse,
     schema: {
       example: {
         data: [
@@ -127,7 +128,7 @@ export class RatePlansController {
   async findAll(
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
-  ): Promise<GetRatePlansResponseDto> {
+  ): Promise<ListRatePlansResponse> {
     this.logger.log(`Getting rate plans for hotel: ${hotelId}`);
 
     if (!tenantId || !hotelId) {
@@ -144,27 +145,31 @@ export class RatePlansController {
   /**
    * @endpoint POST /pricing/rate-plans
    * @summary Create a new rate plan
+   * @deep_verify yes
    *
-   * @swagger_request CreateRatePlanDto
-   * @swagger_response RatePlanResponseDto (201, 400)
+   * @swagger_request CreateRatePlanRequest (with @ApiBody decorator)
+   * @swagger_response CreateRatePlanResponse (201, 400)
    *
-   * @function_input dto: CreateRatePlanDto (from @Body)
-   * @function_output Promise<RatePlanResponseDto>
+   * @function_input dto: CreateRatePlanRequest (from @Body)
+   * @function_output Promise<CreateRatePlanResponse>
    *
    * @nats_pattern pricing.rate-plan.create
-   * @nats_request CreateRatePlanDto
-   * @nats_response NatsResponse<RatePlan>
+   * @nats_request CreateRatePlanRequest { tenantId, hotelId, name, type, parentRatePlanId?, derivationType?, derivationValue?, description? }
+   * @nats_response CreateRatePlanNatsResponse (NatsResponse<CreateRatePlanResponse>)
    *
    * @contract_match YES
-   * @verified_date 2026-02-05
-   * @notes Creates BASE or DERIVED rate plan; DERIVED plans require parent, derivation type (PERCENTAGE/FIXED), and value
+   * @verified_date 2026-02-12
+   * @last_fixed 2026-02-12
+   * @contract_centralization Contracts centralized in @hotel/contracts; CreateRatePlanRequest/Response classes with @ApiProperty; @ApiBody decorator added
+   * @notes Creates BASE or DERIVED rate plan; DERIVED plans require parent, derivation type (PERCENTAGE/AMOUNT), and value
    */
   @Post()
   @ApiOperation({ summary: 'Create a new rate plan' })
+  @ApiBody({ type: CreateRatePlanRequest, description: 'Rate plan creation data' })
   @ApiResponse({
     status: 201,
     description: 'Rate plan created successfully',
-    type: RatePlanResponseDto,
+    type: CreateRatePlanResponse,
     schema: {
       example: {
         id: '550e8400-e29b-41d4-a716-446655440010',
@@ -184,7 +189,7 @@ export class RatePlansController {
     },
   })
   @ApiResponse({ status: 400, description: 'Invalid input data or validation failed' })
-  async create(@Body() dto: CreateRatePlanDto): Promise<RatePlanResponseDto> {
+  async create(@Body() dto: CreateRatePlanRequest): Promise<CreateRatePlanResponse> {
     this.logger.log(`Creating rate plan: ${dto.name}`);
 
     const response = await firstValueFrom(
@@ -197,19 +202,21 @@ export class RatePlansController {
   /**
    * @endpoint GET /pricing/rate-plans/:id
    * @summary Get rate plan by ID with details
+   * @deep_verify yes
    *
    * @swagger_request Path param: id
-   * @swagger_response RatePlanResponseDto (200, 404)
+   * @swagger_response CreateRatePlanResponse (200, 404)
    *
    * @function_input id: string (from @Param)
-   * @function_output Promise<RatePlanResponseDto>
+   * @function_output Promise<CreateRatePlanResponse>
    *
    * @nats_pattern pricing.rate-plan.get
-   * @nats_request { id }
-   * @nats_response NatsResponse<RatePlan>
+   * @nats_request GetRatePlanRequest { id }
+   * @nats_response GetRatePlanNatsResponse (NatsResponse<CreateRatePlanResponse>)
    *
    * @contract_match YES
-   * @verified_date 2026-02-05
+   * @verified_date 2026-02-12
+   * @contract_centralization Contracts centralized in @hotel/contracts; GetRatePlanRequest class with @ApiProperty
    * @notes Retrieves rate plan with channel mappings; includes BASE/DERIVED configuration
    */
   @Get(':id')
@@ -218,7 +225,7 @@ export class RatePlansController {
   @ApiResponse({
     status: 200,
     description: 'Rate plan retrieved successfully',
-    type: RatePlanResponseDto,
+    type: CreateRatePlanResponse,
     schema: {
       example: {
         id: '550e8400-e29b-41d4-a716-446655440010',
@@ -249,7 +256,7 @@ export class RatePlansController {
     },
   })
   @ApiResponse({ status: 404, description: 'Rate plan not found' })
-  async findById(@Param('id') id: string): Promise<RatePlanResponseDto> {
+  async findById(@Param('id') id: string): Promise<CreateRatePlanResponse> {
     this.logger.log(`Getting rate plan: ${id}`);
 
     const response = await firstValueFrom(
@@ -262,28 +269,32 @@ export class RatePlansController {
   /**
    * @endpoint PUT /pricing/rate-plans/:id
    * @summary Update a rate plan
+   * @deep_verify yes
    *
-   * @swagger_request Path param: id; Body: UpdateRatePlanDto
-   * @swagger_response RatePlanResponseDto (200, 400, 404)
+   * @swagger_request Path param: id; Body: UpdateRatePlanDto (with @ApiBody decorator)
+   * @swagger_response CreateRatePlanResponse (200, 400, 404)
    *
    * @function_input id: string (from @Param), dto: UpdateRatePlanDto (from @Body)
-   * @function_output Promise<RatePlanResponseDto>
+   * @function_output Promise<CreateRatePlanResponse>
    *
    * @nats_pattern pricing.rate-plan.update
-   * @nats_request { id, dto }
-   * @nats_response NatsResponse<RatePlan>
+   * @nats_request UpdateRatePlanRequest { id, dto: UpdateRatePlanDto }
+   * @nats_response UpdateRatePlanNatsResponse (NatsResponse<CreateRatePlanResponse>)
    *
    * @contract_match YES
-   * @verified_date 2026-02-05
+   * @verified_date 2026-02-12
+   * @last_fixed 2026-02-12
+   * @contract_centralization Contracts centralized in @hotel/contracts; UpdateRatePlanDto class with @ApiProperty; @ApiBody decorator added
    * @notes Updates rate plan; can modify name, derivation value, description, active status
    */
   @Put(':id')
   @ApiOperation({ summary: 'Update a rate plan' })
   @ApiParam({ name: 'id', description: 'Rate plan ID' })
+  @ApiBody({ type: UpdateRatePlanDto, description: 'Rate plan update data' })
   @ApiResponse({
     status: 200,
     description: 'Rate plan updated successfully',
-    type: RatePlanResponseDto,
+    type: CreateRatePlanResponse,
     schema: {
       example: {
         id: '550e8400-e29b-41d4-a716-446655440011',
@@ -307,7 +318,7 @@ export class RatePlansController {
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateRatePlanDto,
-  ): Promise<RatePlanResponseDto> {
+  ): Promise<CreateRatePlanResponse> {
     this.logger.log(`Updating rate plan: ${id}`);
 
     const response = await firstValueFrom(
@@ -320,6 +331,7 @@ export class RatePlansController {
   /**
    * @endpoint DELETE /pricing/rate-plans/:id
    * @summary Delete rate plan (soft delete)
+   * @deep_verify yes
    *
    * @swagger_request Path param: id
    * @swagger_response { message: string } (200, 400, 404)
@@ -328,11 +340,12 @@ export class RatePlansController {
    * @function_output Promise<{ message: string }>
    *
    * @nats_pattern pricing.rate-plan.delete
-   * @nats_request { id }
-   * @nats_response NatsResponse<void>
+   * @nats_request DeleteRatePlanRequest { id }
+   * @nats_response DeleteRatePlanNatsResponse (NatsResponse<void>)
    *
    * @contract_match YES
-   * @verified_date 2026-02-05
+   * @verified_date 2026-02-12
+   * @contract_centralization Contracts centralized in @hotel/contracts; DeleteRatePlanRequest class with @ApiProperty
    * @notes Soft deletes rate plan; returns 400 if plan is in use
    */
   @Delete(':id')
@@ -364,19 +377,21 @@ export class RatePlansController {
   /**
    * @endpoint GET /pricing/rate-plans/:id/channel-mappings
    * @summary Get all channel mappings for a rate plan
+   * @deep_verify yes
    *
    * @swagger_request Path param: id
-   * @swagger_response Array of ChannelRateMappingResponseDto (200)
+   * @swagger_response Array of ChannelRateMappingResponse (200)
    *
    * @function_input id: string (from @Param)
-   * @function_output Promise<ChannelRateMappingResponseDto[]>
+   * @function_output Promise<ChannelRateMappingResponse[]>
    *
    * @nats_pattern pricing.rate-plan.get-channel-mappings
-   * @nats_request { ratePlanId }
-   * @nats_response NatsResponse<ChannelRateMapping[]>
+   * @nats_request GetChannelMappingsRequest { ratePlanId }
+   * @nats_response GetChannelMappingsNatsResponse (NatsResponse<ChannelRateMappingResponse[]>)
    *
    * @contract_match YES
-   * @verified_date 2026-02-05
+   * @verified_date 2026-02-12
+   * @contract_centralization Contracts centralized in @hotel/contracts; GetChannelMappingsRequest and ChannelRateMappingResponse classes with @ApiProperty
    * @notes Returns OTA channel mappings (Booking.com, Expedia, etc.) with external rate plan IDs
    */
   @Get(':id/channel-mappings')
@@ -385,7 +400,7 @@ export class RatePlansController {
   @ApiResponse({
     status: 200,
     description: 'Channel mappings retrieved successfully',
-    type: [ChannelRateMappingResponseDto],
+    type: [ChannelRateMappingResponse],
     schema: {
       example: [
         {
@@ -411,7 +426,7 @@ export class RatePlansController {
       ],
     },
   })
-  async getChannelMappings(@Param('id') id: string): Promise<ChannelRateMappingResponseDto[]> {
+  async getChannelMappings(@Param('id') id: string): Promise<ChannelRateMappingResponse[]> {
     this.logger.log(`Getting channel mappings for rate plan: ${id}`);
 
     const response = await firstValueFrom(
@@ -424,19 +439,22 @@ export class RatePlansController {
   /**
    * @endpoint POST /pricing/rate-plans/:id/channel-mappings
    * @summary Add channel mapping to rate plan
+   * @deep_verify yes
    *
    * @swagger_request Path param: id; Body: CreateChannelMappingDto
-   * @swagger_response ChannelRateMappingResponseDto (201, 400)
+   * @swagger_response ChannelRateMappingResponse (201, 400)
    *
    * @function_input id: string (from @Param), dto: CreateChannelMappingDto (from @Body)
-   * @function_output Promise<ChannelRateMappingResponseDto>
+   * @function_output Promise<ChannelRateMappingResponse>
    *
    * @nats_pattern pricing.rate-plan.add-channel-mapping
-   * @nats_request { ratePlanId, dto }
-   * @nats_response NatsResponse<ChannelRateMapping>
+   * @nats_request AddChannelMappingRequest { ratePlanId, dto: CreateChannelMappingDto }
+   * @nats_response AddChannelMappingNatsResponse (NatsResponse<ChannelRateMappingResponse>)
    *
    * @contract_match YES
-   * @verified_date 2026-02-05
+   * @verified_date 2026-02-12
+   * @last_fixed 2026-02-12
+   * @contract_centralization Contracts centralized in @hotel/contracts; CreateChannelMappingDto and ChannelRateMappingResponse classes with @ApiProperty; NATS handler response structure fixed
    * @notes Creates channel mapping for OTA; links rate plan to external channel rate plan ID
    */
   @Post(':id/channel-mappings')
@@ -445,7 +463,7 @@ export class RatePlansController {
   @ApiResponse({
     status: 201,
     description: 'Channel mapping created successfully',
-    type: ChannelRateMappingResponseDto,
+    type: ChannelRateMappingResponse,
     schema: {
       example: {
         id: '550e8400-e29b-41d4-a716-446655440020',
@@ -463,7 +481,7 @@ export class RatePlansController {
   async addChannelMapping(
     @Param('id') id: string,
     @Body() dto: CreateChannelMappingDto,
-  ): Promise<ChannelRateMappingResponseDto> {
+  ): Promise<ChannelRateMappingResponse> {
     this.logger.log(`Adding channel mapping to rate plan: ${id}`);
 
     const response = await firstValueFrom(
@@ -476,6 +494,7 @@ export class RatePlansController {
   /**
    * @endpoint DELETE /pricing/rate-plans/channel-mappings/:mappingId
    * @summary Remove channel mapping
+   * @deep_verify yes
    *
    * @swagger_request Path param: mappingId
    * @swagger_response { message: string } (200, 404)
@@ -484,11 +503,12 @@ export class RatePlansController {
    * @function_output Promise<{ message: string }>
    *
    * @nats_pattern pricing.rate-plan.remove-channel-mapping
-   * @nats_request { mappingId }
-   * @nats_response NatsResponse<void>
+   * @nats_request RemoveChannelMappingRequest { mappingId }
+   * @nats_response RemoveChannelMappingNatsResponse (NatsResponse<void>)
    *
    * @contract_match YES
-   * @verified_date 2026-02-05
+   * @verified_date 2026-02-12
+   * @contract_centralization Contracts centralized in @hotel/contracts; RemoveChannelMappingRequest class with @ApiProperty
    * @notes Removes channel mapping; disconnects rate plan from OTA channel
    */
   @Delete('channel-mappings/:mappingId')
@@ -519,20 +539,23 @@ export class RatePlansController {
   /**
    * @endpoint GET /pricing/rate-plans/:id/calculate-price
    * @summary Calculate derived price for a rate plan
+   * @deep_verify yes
    *
    * @swagger_request Path param: id; Query param: basePrice (required, number)
-   * @swagger_response CalculatePriceResponseDto (200, 400, 404)
+   * @swagger_response CalculateRatePlanPriceResponse (200, 400, 404)
    *
-   * @function_input id: string (from @Param), basePrice: number (from @Query)
-   * @function_output Promise<CalculatePriceResponseDto>
+   * @function_input id: string (from @Param), basePrice: number (from @Query with ParseFloatPipe)
+   * @function_output Promise<CalculateRatePlanPriceResponse>
    *
    * @nats_pattern pricing.rate-plan.calculate-price
-   * @nats_request { ratePlanId, basePrice }
-   * @nats_response NatsResponse<CalculatedPrice>
+   * @nats_request CalculateRatePlanPriceRequest { ratePlanId, basePrice }
+   * @nats_response CalculateRatePlanPriceNatsResponse (NatsResponse<CalculateRatePlanPriceResponse>)
    *
    * @contract_match YES
-   * @verified_date 2026-02-05
-   * @notes Calculates DERIVED rate from base price; applies PERCENTAGE or FIXED derivation; basePrice must be positive
+   * @verified_date 2026-02-12
+   * @last_fixed 2026-02-12
+   * @contract_centralization Contracts centralized in @hotel/contracts; CalculateRatePlanPriceRequest/Response classes with @ApiProperty; NATS handler response structure fixed (removed double-wrap)
+   * @notes Calculates DERIVED rate from base price; applies PERCENTAGE or AMOUNT derivation; basePrice must be positive; returns ratePlanId, basePrice, calculatedPrice, derivationType, derivationValue, currency
    */
   @Get(':id/calculate-price')
   @ApiOperation({ summary: 'Calculate derived price for a rate plan' })
@@ -541,7 +564,7 @@ export class RatePlansController {
   @ApiResponse({
     status: 200,
     description: 'Price calculated successfully',
-    type: CalculatePriceResponseDto,
+    type: CalculateRatePlanPriceResponse,
     schema: {
       example: {
         ratePlanId: '550e8400-e29b-41d4-a716-446655440011',
@@ -558,7 +581,7 @@ export class RatePlansController {
   async calculatePrice(
     @Param('id') id: string,
     @Query('basePrice', new ParseFloatPipe({ errorHttpStatusCode: HttpStatus.BAD_REQUEST })) basePrice: number,
-  ): Promise<CalculatePriceResponseDto> {
+  ): Promise<CalculateRatePlanPriceResponse> {
     this.logger.log(`Calculating price for rate plan: ${id}, basePrice: ${basePrice}`);
 
     if (basePrice <= 0) {

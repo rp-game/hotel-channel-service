@@ -1,4 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
+import {
+  InvoiceDataItem,
+  InvoiceItemData,
+  GetPaymentInvoicesData,
+} from '@hotel/contracts/payment';
 
 export class FinancialBaseResponseDto {
   @ApiProperty({ description: 'Response status' })
@@ -8,154 +13,19 @@ export class FinancialBaseResponseDto {
   message: string;
 }
 
-export class InvoiceItemDto {
-  @ApiProperty({ description: 'Item ID' })
-  id: string;
+// Re-export contract type with alias for backward compatibility
+export { InvoiceItemData as InvoiceItemDto } from '@hotel/contracts/payment';
 
-  @ApiProperty({ description: 'Item description' })
-  description: string;
-
-  @ApiProperty({ description: 'Quantity' })
-  quantity: number;
-
-  @ApiProperty({ description: 'Unit price' })
-  unitPrice: number;
-
-  @ApiProperty({ description: 'Amount' })
-  amount: number;
-
-  @ApiProperty({ description: 'Subtotal' })
-  subtotal: number;
-
-  @ApiProperty({ description: 'Tax amount' })
-  taxAmount: number;
-
-  @ApiProperty({ description: 'Tax rate' })
-  taxRate: number;
-
-  @ApiProperty({ description: 'Discount' })
-  discount: number;
-
-  @ApiProperty({ description: 'Total' })
-  total: number;
-}
-
-export class InvoiceResponseDto {
-  @ApiProperty({ description: 'Invoice ID' })
-  id: string;
-
-  @ApiProperty({ description: 'Invoice number' })
-  invoiceNumber: string;
-
-  @ApiProperty({ description: 'Booking ID', required: false })
-  bookingId?: string;
-
-  @ApiProperty({ description: 'Booking code', required: false })
-  bookingCode?: string;
-
-  @ApiProperty({ description: 'Customer ID', required: false })
-  customerId?: string;
-
-  @ApiProperty({ description: 'Guest name', required: false })
-  guestName?: string;
-
-  @ApiProperty({ description: 'Guest email', required: false })
-  guestEmail?: string;
-
-  @ApiProperty({ description: 'Customer name', required: false })
-  customerName?: string;
-
-  @ApiProperty({ description: 'Customer address', required: false })
-  customerAddress?: string;
-
-  @ApiProperty({ description: 'Customer tax code', required: false })
-  customerTaxCode?: string;
-
-  @ApiProperty({ description: 'Amount' })
-  amount: number;
-
-  @ApiProperty({ description: 'Subtotal' })
-  subtotal: number;
-
-  @ApiProperty({ description: 'Tax amount' })
-  taxAmount: number;
-
-  @ApiProperty({ description: 'Tax rate' })
-  taxRate: number;
-
-  @ApiProperty({ description: 'Discount' })
-  discount: number;
-
-  @ApiProperty({ description: 'Total amount' })
-  totalAmount: number;
-
-  @ApiProperty({ description: 'Total' })
-  total: number;
-
-  @ApiProperty({ description: 'Paid amount', required: false })
-  paidAmount?: number;
-
-  @ApiProperty({ description: 'Remaining amount', required: false })
-  remainingAmount?: number;
-
-  @ApiProperty({ description: 'Currency' })
-  currency: string;
-
-  @ApiProperty({ description: 'Invoice status' })
-  status: string;
-
-  @ApiProperty({ description: 'Payment status' })
-  paymentStatus: string;
-
-  @ApiProperty({ description: 'Due date', required: false })
-  dueDate?: string;
-
-  @ApiProperty({ description: 'Issued date', required: false })
-  issuedDate?: string;
-
-  @ApiProperty({ description: 'Issued at', required: false })
-  issuedAt?: string;
-
-  @ApiProperty({ description: 'Paid at', required: false })
-  paidAt?: string;
-
-  @ApiProperty({ description: 'Notes', required: false })
-  notes?: string;
-
-  @ApiProperty({ description: 'Tenant ID' })
-  tenantId: string;
-
-  @ApiProperty({ description: 'Hotel ID', required: false })
-  hotelId?: string;
-
-  @ApiProperty({ description: 'Creation date' })
-  createdAt: string;
-
-  @ApiProperty({ description: 'Updated date' })
-  updatedAt: string;
-
-  @ApiProperty({ description: 'Items list', type: [InvoiceItemDto], required: false })
-  items?: InvoiceItemDto[];
-}
+// Re-export contract type with alias for backward compatibility
+export { InvoiceDataItem as InvoiceResponseDto } from '@hotel/contracts/payment';
 
 export class CreateInvoiceResponseDto extends FinancialBaseResponseDto {
-  @ApiProperty({ type: InvoiceResponseDto, description: 'Created invoice data' })
-  data: InvoiceResponseDto;
+  @ApiProperty({ type: InvoiceDataItem, description: 'Created invoice data' })
+  data: InvoiceDataItem;
 }
 
-export class InvoiceListResponseDto {
-  @ApiProperty({ type: [InvoiceResponseDto], description: 'List of invoices' })
-  data: InvoiceResponseDto[];
-
-  @ApiProperty({ description: 'Total count' })
-  total: number;
-
-  @ApiProperty({ description: 'Current page' })
-  page: number;
-
-  @ApiProperty({ description: 'Items per page' })
-  limit: number;
-}
+// Re-export contract type with alias for backward compatibility
+export { GetPaymentInvoicesData as InvoiceListResponseDto } from '@hotel/contracts/payment';
 
 export class FinancialStatsDataDto {
   @ApiProperty({ description: 'Total number of payments' })
@@ -505,8 +375,8 @@ export class DeleteServiceBookingSuccessDto {
 }
 
 export class UpdateInvoiceResponseDto extends FinancialBaseResponseDto {
-  @ApiProperty({ type: InvoiceResponseDto, description: 'Updated invoice data' })
-  data: InvoiceResponseDto;
+  @ApiProperty({ type: InvoiceDataItem, description: 'Updated invoice data' })
+  data: InvoiceDataItem;
 }
 
 export class DeleteInvoiceSuccessDto {

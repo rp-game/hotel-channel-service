@@ -66,6 +66,9 @@ export class BookingDto {
   @ApiPropertyOptional({ description: 'Special requests from guest' })
   specialRequests?: string;
 
+  @ApiPropertyOptional({ description: 'Internal notes about the booking' })
+  notes?: string;
+
   @ApiProperty({ description: 'Booking creation date' })
   createdAt: string;
 
@@ -820,6 +823,9 @@ export class GetBookingByIdResponseDto {
 
   @ApiPropertyOptional({ description: 'Special requests from guest' })
   specialRequests?: string;
+
+  @ApiPropertyOptional({ description: 'Internal notes about the booking' })
+  notes?: string;
 
   @ApiProperty({ description: 'Booking creation date' })
   createdAt: string;

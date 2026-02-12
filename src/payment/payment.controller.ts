@@ -54,13 +54,18 @@ import {
   ProcessRefundResponseDto,
   PaymentStatsResponseDto,
   PaymentGatewayListResponseDto,
-  UpdateGatewayResponseDto,
-  TestGatewayResponseDto,
   PaymentSettingsResponseDto,
   UpdateSettingsResponseDto,
   OfflinePaymentResponseDto,
   OfflinePaymentListResponseDto,
 } from './dto/payment-response.dto';
+
+// Import contracts directly for @ApiResponse (Swagger needs direct import)
+import {
+  GatewayConfigData,
+  TestPaymentGatewayData,
+  BulkUpdateGatewayResponseData,
+} from '@hotel/contracts/payment/nats';
 
 @ApiTags('Payment')
 @ApiBearerAuth()
@@ -595,27 +600,27 @@ export class PaymentController {
    * @summary Update hotel-level payment gateway configuration
    *
    * @swagger_request Path: hotelId, gatewayId; Body: UpdateGatewayDto
-   * @swagger_response UpdateGatewayResponseDto (200)
+   * @swagger_response GatewayConfigData (200)
    *
    * @function_input hotelId: string, gatewayId: string, gatewayData: UpdateGatewayDto, req: any
-   * @function_output Promise<UpdateHotelPaymentGatewayNatsResponse>
+   * @function_output Promise<GatewayConfigData>
    *
    * @nats_pattern gateway.update
-   * @nats_request UpdateHotelPaymentGatewayNatsRequest { id: gatewayId, tenantId, hotelId, isActive, merchantId, apiKey, secretKey, configuration }
-   * @nats_response UpdateHotelPaymentGatewayNatsResponse
+   * @nats_request UpdateGatewayPayload { id: gatewayId, tenantId, hotelId, isActive, merchantId, apiKey, secretKey, fees, configuration }
+   * @nats_response NatsResponse<GatewayConfigData>
    *
-   * @contract_match PARTIAL
-   * @mismatch_details Service does complex field transformation: extracts merchantId/apiKey/secretKey from configuration.* to root level. Returns Promise directly (no handleNatsResponse).
-   * @fix_required Simplify field transformations; Align DTO structure with backend expectations
+   * @contract_match YES
+   * @mismatch_details FIXED (2026-02-11): Service now properly transforms feeConfiguration to fees structure. Contracts unified - GatewayConfigData class with @ApiProperty used for both NATS and REST. Local DTOs removed.
+   * @fix_applied Service payment.service.ts lines 422-432 now sends fees: { percentage, fixedAmount, minimumFee, maximumFee }
    * @deep_verify yes
-   * @verified_date 2026-02-06
-   * @notes Root-level credentials (merchantId, apiKey, secretKey) extracted from nested configuration object
+   * @verified_date 2026-02-11
+   * @notes Root-level credentials (merchantId, apiKey, secretKey) extracted from nested configuration object. Fees properly transformed from feeConfiguration.
    */
   @Put('gateways/hotel/:hotelId/:gatewayId')
   @ApiOperation({ summary: 'Update hotel-level payment gateway configuration' })
   @ApiParam({ name: 'hotelId', description: 'Hotel ID' })
   @ApiParam({ name: 'gatewayId', description: 'Gateway ID' })
-  @ApiResponse({ status: 200, description: 'Hotel gateway updated successfully', type: UpdateGatewayResponseDto })
+  @ApiResponse({ status: 200, description: 'Hotel gateway updated successfully', type: GatewayConfigData })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.UPDATE)
   async updateHotelPaymentGateway(
@@ -637,27 +642,27 @@ export class PaymentController {
    * @summary Update chain-level payment gateway configuration
    *
    * @swagger_request Path: chainId, gatewayId; Body: UpdateGatewayDto
-   * @swagger_response UpdateGatewayResponseDto (200)
+   * @swagger_response GatewayConfigData (200)
    *
    * @function_input chainId: string, gatewayId: string, gatewayData: UpdateGatewayDto, req: any
-   * @function_output Promise<any>
+   * @function_output Promise<GatewayConfigData>
    *
    * @nats_pattern gateway.update
-   * @nats_request UpdateChainPaymentGatewayNatsRequest { id: gatewayId, tenantId, chainId, isActive, merchantId, apiKey, secretKey, configuration }
-   * @nats_response UpdateChainPaymentGatewayNatsResponse
+   * @nats_request UpdateGatewayPayload { id: gatewayId, tenantId, chainId, isActive, merchantId, apiKey, secretKey, fees, configuration }
+   * @nats_response NatsResponse<GatewayConfigData>
    *
-   * @contract_match PARTIAL
-   * @mismatch_details Function return type not explicitly declared. Service does complex field transformation (same as updateHotelPaymentGateway).
-   * @fix_required Add explicit return type; Simplify field transformations
+   * @contract_match YES
+   * @mismatch_details FIXED (2026-02-11): Service now properly transforms feeConfiguration to fees structure. Contracts unified - GatewayConfigData class with @ApiProperty used for both NATS and REST. Local DTOs removed.
+   * @fix_applied Service payment.service.ts lines 473-483 now sends fees: { percentage, fixedAmount, minimumFee, maximumFee }
    * @deep_verify yes
-   * @verified_date 2026-02-06
-   * @notes Same NATS pattern as updateHotelPaymentGateway (gateway.update)
+   * @verified_date 2026-02-11
+   * @notes Same NATS pattern as updateHotelPaymentGateway (gateway.update). Fees properly transformed from feeConfiguration.
    */
   @Put('gateways/chain/:chainId/:gatewayId')
   @ApiOperation({ summary: 'Update chain-level payment gateway configuration' })
   @ApiParam({ name: 'chainId', description: 'Chain ID' })
   @ApiParam({ name: 'gatewayId', description: 'Gateway ID' })
-  @ApiResponse({ status: 200, description: 'Chain gateway updated successfully', type: UpdateGatewayResponseDto })
+  @ApiResponse({ status: 200, description: 'Chain gateway updated successfully', type: GatewayConfigData })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.UPDATE)
   async updateChainPaymentGateway(
@@ -680,25 +685,26 @@ export class PaymentController {
    * @summary Test payment gateway connection and credentials
    *
    * @swagger_request Path: id; Body: { amount: string, currency: string }
-   * @swagger_response TestGatewayResponseDto (200)
+   * @swagger_response TestPaymentGatewayData (200)
    *
    * @function_input id: string, testData: { amount: string, currency: string }, req: any
-   * @function_output Promise<any>
+   * @function_output Promise<TestPaymentGatewayData>
    *
    * @nats_pattern gateway.test
    * @nats_request TestPaymentGatewayNatsRequest { id, amount: parseFloat(testData.amount), currency, tenantId }
-   * @nats_response TestPaymentGatewayNatsResponse
+   * @nats_response NatsResponse<TestPaymentGatewayData>
    *
    * @contract_match PARTIAL
-   * @mismatch_details Function return type not explicitly declared. Amount parsing (string → float). Body type not a proper DTO.
-   * @fix_required Add explicit return type; Create TestGatewayRequestDto
+   * @mismatch_details IMPROVED (2026-02-11): Response type now uses TestPaymentGatewayData class from contracts. Contract unified with @ApiProperty. Amount parsing still needed (string → float). Body type still not a proper DTO.
+   * @fix_required Create TestGatewayRequestDto with proper validation; Update handler to accept number directly
    * @deep_verify yes
-   * @verified_date 2026-02-06
+   * @verified_date 2026-02-11
+   * @notes Contract classes now unified - TestPaymentGatewayData used for both NATS and REST responses
    */
   @Post('gateways/:id/test')
   @ApiOperation({ summary: 'Test payment gateway' })
   @ApiParam({ name: 'id', description: 'Gateway ID' })
-  @ApiResponse({ status: 200, description: 'Gateway test result', type: TestGatewayResponseDto })
+  @ApiResponse({ status: 200, description: 'Gateway test result', type: TestPaymentGatewayData })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
   async testPaymentGateway(
@@ -721,26 +727,26 @@ export class PaymentController {
    * @summary Update payment gateway configuration (general - delegates to hotel-level update)
    *
    * @swagger_request Path: id; Body: UpdateGatewayDto
-   * @swagger_response UpdateGatewayResponseDto (200)
+   * @swagger_response GatewayConfigData (200)
    *
    * @function_input id: string, gatewayData: UpdateGatewayDto, req: any
-   * @function_output Promise<any>
+   * @function_output Promise<GatewayConfigData>
    *
    * @nats_pattern gateway.update
-   * @nats_request UpdateHotelPaymentGatewayNatsRequest (via updateHotelPaymentGateway)
-   * @nats_response UpdateHotelPaymentGatewayNatsResponse
+   * @nats_request UpdateGatewayPayload (via updateHotelPaymentGateway)
+   * @nats_response NatsResponse<GatewayConfigData>
    *
-   * @contract_match PARTIAL
-   * @mismatch_details Function return type not explicitly declared. Delegates to updateHotelPaymentGateway (default behavior).
-   * @fix_required Add explicit return type
+   * @contract_match YES
+   * @mismatch_details FIXED (2026-02-11): Response type now uses GatewayConfigData class from contracts. Inherits fixes from updateHotelPaymentGateway.
+   * @fix_applied Delegates to updateHotelPaymentGateway which now properly sends fees structure
    * @deep_verify yes
-   * @verified_date 2026-02-06
-   * @notes Wrapper around updateHotelPaymentGateway - uses hotel-level update as default
+   * @verified_date 2026-02-11
+   * @notes Wrapper around updateHotelPaymentGateway - uses hotel-level update as default. Benefits from contract unification.
    */
   @Put('gateways/:id')
   @ApiOperation({ summary: 'Update payment gateway configuration (general)' })
   @ApiParam({ name: 'id', description: 'Gateway ID' })
-  @ApiResponse({ status: 200, description: 'Gateway updated successfully', type: UpdateGatewayResponseDto })
+  @ApiResponse({ status: 200, description: 'Gateway updated successfully', type: GatewayConfigData })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.UPDATE)
   async updatePaymentGateway(
@@ -762,53 +768,54 @@ export class PaymentController {
    * @endpoint PUT /payment/gateways/bulk-update
    * @summary Bulk update multiple payment gateways
    *
-   * @swagger_request Body: { gatewayIds: string[], ...updates }
-   * @swagger_response Inline schema (200) - { success, message, data: { updatedCount, skippedCount, errors } }
+   * @swagger_request Body: { gatewayIds: string[], updates: BulkGatewayUpdateFields }
+   * @swagger_response BulkUpdateGatewayResponseData (200)
    *
    * @function_input bulkUpdateData: any, req: any
-   * @function_output Promise<any>
+   * @function_output Promise<BulkUpdateGatewayResponseData>
    *
    * @nats_pattern gateway.bulk-update
    * @nats_request BulkUpdatePaymentGatewayNatsRequest { tenantId, hotelId, gatewayIds, updates }
-   * @nats_response BulkUpdatePaymentGatewayNatsResponse
+   * @nats_response NatsResponse<BulkUpdateGatewayResponseData>
    *
-   * @contract_match NO
-   * @mismatch_details Body parameter uses 'any' type instead of proper DTO. Function return type not explicitly declared. Manual validation of gatewayIds array.
-   * @fix_required Create BulkUpdateGatewaysDto; Add explicit return type; Add proper validation decorators
+   * @contract_match PARTIAL
+   * @mismatch_details IMPROVED (2026-02-11): @ApiBody added with comprehensive schema. Response type now uses BulkUpdateGatewayResponseData class from contracts. Contracts unified with @ApiProperty. Body parameter still uses 'any' type (not ideal but functional).
+   * @fix_required Create BulkUpdateGatewaysDto class with proper validation decorators; Replace 'any' type with typed DTO
    * @deep_verify yes
-   * @verified_date 2026-02-06
+   * @verified_date 2026-02-11
+   * @notes Contract classes now unified - BulkUpdateGatewayResponseData used for both NATS and REST. @ApiBody ensures generated client can send request body correctly.
    */
   @Put('gateways/bulk-update')
   @ApiOperation({ summary: 'Bulk update payment gateways' })
-  @ApiResponse({
-    status: 200,
-    description: 'Gateways updated successfully',
+  @ApiBody({
     schema: {
       type: 'object',
+      required: ['gatewayIds', 'updates'],
       properties: {
-        success: { type: 'boolean' },
-        message: { type: 'string' },
-        data: {
+        tenantId: { type: 'string', description: 'Tenant ID (optional, defaults to user context)' },
+        hotelId: { type: 'string', description: 'Hotel ID (optional, defaults to user context)' },
+        gatewayIds: { type: 'array', items: { type: 'string' }, description: 'Array of gateway IDs to update' },
+        updates: {
           type: 'object',
+          description: 'Fields to update on each gateway',
           properties: {
-            updatedCount: { type: 'number' },
-            skippedCount: { type: 'number' },
-            errors: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  gatewayId: { type: 'string' },
-                  success: { type: 'boolean' },
-                  error: { type: 'string' },
-                  errorCode: { type: 'string' },
-                },
-              },
-            },
+            isActive: { type: 'boolean' },
+            merchantId: { type: 'string' },
+            apiKey: { type: 'string' },
+            secretKey: { type: 'string' },
+            webhookUrl: { type: 'string' },
+            currency: { type: 'string' },
+            paymentMethods: { type: 'array', items: { type: 'string' } },
+            configuration: { type: 'object' },
           },
         },
       },
     },
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Gateways updated successfully',
+    type: BulkUpdateGatewayResponseData,
   })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.UPDATE)

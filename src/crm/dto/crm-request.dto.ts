@@ -393,6 +393,11 @@ export class CreateLoyaltyCampaignDto {
   @IsOptional()
   @IsBoolean()
   isAutoApply?: boolean;
+
+  @ApiPropertyOptional({ description: 'Promotion code for the campaign' })
+  @IsOptional()
+  @IsString()
+  promotionCode?: string;
 }
 
 export class UpdateLoyaltyCampaignDto {

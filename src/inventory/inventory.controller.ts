@@ -25,10 +25,8 @@ import { CancelRoomDto } from './dto/cancel-room.dto';
 import { GetRoomStatusDto } from './dto/get-room-status.dto';
 import { CreateRoomDto, UpdateRoomDto, CreateRoomTypeDto, UpdateRoomTypeDto } from './dto/inventory-request.dto';
 import {
-  RoomListResponseDto,
   RoomDetailsResponseDto,
   CreateRoomResponseDto,
-  UpdateRoomResponseDto,
   DeleteRoomResponseDto,
   InventoryAvailableRoomsResponseDto,
   InventoryRoomAvailabilityResponseDto,
@@ -89,7 +87,7 @@ export class InventoryController {
   @ApiResponse({
     status: 200,
     description: 'Returns list of all rooms with pagination',
-    type: RoomListResponseDto,
+    type: FindAllRoomsResponse,
   })
   @Resource(CasbinResource.ROOM)
   @Action(CasbinAction.READ)

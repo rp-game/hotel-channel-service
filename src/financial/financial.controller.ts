@@ -46,9 +46,7 @@ import {
   MarkInvoiceAsPaidQueryDto,
 } from './dto/financial-query.dto';
 import {
-  InvoiceListResponseDto,
   FinancialStatsResponseDto,
-  InvoiceResponseDto,
   DeleteInvoiceSuccessDto,
   DeleteInvoiceResponseDto,
   SendInvoiceResponseDto,
@@ -64,6 +62,12 @@ import {
   DeleteServiceSuccessDto,
   DeleteServiceBookingSuccessDto,
 } from './dto/financial-response.dto';
+// Import contract classes directly for Swagger @ApiResponse decorators
+import {
+  GetPaymentInvoicesData,
+  InvoiceDataItem,
+  InvoiceItemData,
+} from '@hotel/contracts/payment';
 import {
   CreateFinancialInvoiceDto,
   UpdateInvoiceDto,
@@ -158,7 +162,7 @@ export class FinancialController {
    */
   @Post('invoices')
   @ApiOperation({ summary: 'Create a new invoice' })
-  @ApiResponse({ status: 201, description: 'Invoice created successfully', type: InvoiceResponseDto })
+  @ApiResponse({ status: 201, description: 'Invoice created successfully', type: InvoiceDataItem })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.CREATE)
   async createInvoice(@Body() invoiceData: CreateFinancialInvoiceDto, @Req() req: any) {
@@ -202,7 +206,18 @@ export class FinancialController {
    *
    * @contract_match YES
    * @deep_verify yes
-   * @verified_date 2026-02-06
+   * @verified_date 2026-02-11
+   * @last_fixed 2026-02-11
+   *
+   * @data_enrichment Backend enriches response with:
+   * - bookingCode: Fetched from booking service via NATS
+   * - guestEmail: Fetched from booking service via NATS
+   * - paidAmount: Calculated from COMPLETED transactions
+   * - remainingAmount: Calculated as (totalAmount - paidAmount)
+   *
+   * @date_fields_verified All Date fields converted to ISO string:
+   * - dueDate, issuedDate, issuedAt, paidAt, createdAt, updatedAt
+   *
    * @notes Supports filtering by status, booking, date range, pagination; requires invoice.read permission
    */
   @Get('invoices')
@@ -215,7 +230,7 @@ export class FinancialController {
   @ApiQuery({ name: 'endDate', required: false, description: 'End date for filtering' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page' })
-  @ApiResponse({ status: 200, description: 'List of invoices', type: InvoiceListResponseDto })
+  @ApiResponse({ status: 200, description: 'List of invoices', type: GetPaymentInvoicesData })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.READ)
   async getInvoices(@Query() query: GetInvoicesQueryDto, @Req() req: any) {
@@ -290,7 +305,19 @@ export class FinancialController {
    *
    * @contract_match YES
    * @deep_verify yes
-   * @verified_date 2026-02-06
+   * @verified_date 2026-02-11
+   * @last_fixed 2026-02-11
+   *
+   * @data_enrichment Backend enriches response with:
+   * - bookingCode: Fetched from booking service via NATS
+   * - guestEmail: Fetched from booking service via NATS
+   * - paidAmount: Calculated from COMPLETED transactions
+   * - remainingAmount: Calculated as (totalAmount - paidAmount)
+   * - items[]: Full invoice line items with calculations
+   *
+   * @date_fields_verified All Date fields converted to ISO string:
+   * - dueDate, issuedDate, issuedAt, paidAt, createdAt, updatedAt
+   *
    * @notes Retrieves single invoice with full details including items; requires invoice.read permission
    */
   @Get('invoices/:id')
@@ -298,7 +325,7 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Invoice ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'Invoice details', type: InvoiceResponseDto })
+  @ApiResponse({ status: 200, description: 'Invoice details', type: InvoiceDataItem })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.READ)
   async getInvoice(@Param('id', ParseUUIDPipe) id: string, @Query() query: BaseFinancialQueryDto, @Req() req: any) {
@@ -331,7 +358,7 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Invoice ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'Invoice updated successfully', type: InvoiceResponseDto })
+  @ApiResponse({ status: 200, description: 'Invoice updated successfully', type: InvoiceDataItem })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.UPDATE)
   async updateInvoice(
@@ -428,7 +455,7 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Invoice ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'Invoice status updated successfully', type: InvoiceResponseDto })
+  @ApiResponse({ status: 200, description: 'Invoice status updated successfully', type: InvoiceDataItem })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.UPDATE)
   async updateInvoiceStatus(
@@ -472,7 +499,7 @@ export class FinancialController {
   @ApiParam({ name: 'id', description: 'Invoice ID' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiResponse({ status: 200, description: 'Invoice marked as paid', type: InvoiceResponseDto })
+  @ApiResponse({ status: 200, description: 'Invoice marked as paid', type: InvoiceDataItem })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.UPDATE)
   async markInvoiceAsPaid(
@@ -612,7 +639,7 @@ export class FinancialController {
    */
   @Post('invoices/manual')
   @ApiOperation({ summary: 'Create a manual invoice' })
-  @ApiResponse({ status: 201, description: 'Manual invoice created successfully', type: InvoiceResponseDto })
+  @ApiResponse({ status: 201, description: 'Manual invoice created successfully', type: InvoiceDataItem })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.CREATE)
   async createManualInvoice(@Body() invoiceData: CreateFinancialInvoiceDto, @Req() req: any) {

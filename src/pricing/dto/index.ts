@@ -1,6 +1,16 @@
-// Rate Plan DTOs
-export * from './rate-plan-response.dto';
-export * from './rate-plan-request.dto';
+// Rate Plan DTOs - centralized in contracts
+export {
+  CreateRatePlanRequest as CreateRatePlanDto,
+  CreateRatePlanResponse as RatePlanResponseDto,
+  UpdateRatePlanDto,
+  UpdateRatePlanRequest,
+  CalculateRatePlanPriceResponse as CalculatePriceResponseDto,
+  ChannelRateMappingResponse as ChannelRateMappingResponseDto,
+  CreateChannelMappingDto,
+  ListRatePlansResponse as GetRatePlansResponseDto,
+  RatePlanTypeEnum,
+  DerivationTypeEnum,
+} from '@hotel/contracts/pricing';
 
 // Seasonal Adjustment DTOs
 export * from './seasonal-adjustment.dto';
@@ -8,8 +18,17 @@ export * from './seasonal-adjustment.dto';
 // Extra Person Charge DTOs
 export * from './extra-person-charge.dto';
 
-// Meal Plan Rate DTOs
-export * from './meal-plan-rate.dto';
+// Meal Plan Rate DTOs - centralized in contracts
+export {
+  FindAllMealPlanRatesResponse as GetMealPlanRatesResponseDto,
+  FindMealPlanRateByIdResponse as GetMealPlanRateResponseDto,
+  CreateMealPlanRateRequest as CreateMealPlanRateDto,
+  CreateMealPlanRateResponse,
+  UpdateMealPlanRateRequest as UpdateMealPlanRateDto,
+  UpdateMealPlanRateResponse,
+  DeleteMealPlanRateResponse,
+  MealPlanRate as MealPlanRateResponseDto,
+} from '@hotel/contracts/pricing';
 
 // LOS Discount DTOs
 export * from './los-discount.dto';

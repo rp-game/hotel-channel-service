@@ -520,9 +520,9 @@ export class BookingController {
    * @function_input id: string (from @Param), query: BookingByIdQueryDto (from @Query), req: any
    * @function_output Promise<BookingResponseTypes.GetBookingByIdResponseDto>
    *
-   * @nats_pattern booking.get_by_id
+   * @nats_pattern booking.find_one
    * @nats_request GetBookingByIdRequest { bookingId: id, tenantId, hotelId }
-   * @nats_response GetBookingByIdNatsResponse
+   * @nats_response GetBookingByIdNatsResponse (includes notes field)
    *
    * @contract_match YES
    * @deep_verify yes
@@ -570,6 +570,16 @@ export class BookingController {
    * @verified_date 2026-02-06
    * @notes Status validation ensures only valid enum values (PENDING, CONFIRMED, CHECKED_IN, CHECKED_OUT, COMPLETED, CANCELLED, NO_SHOW). Auto-injects tenantId, hotelId, updatedBy from req.user.
    */
+  @Put(':id')
+  @ApiOperation({ summary: 'Update booking' })
+  @ApiParam({ name: 'id', description: 'Booking ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Booking updated successfully',
+    type: BookingResponseTypes.BookingSimpleDto,
+  })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.UPDATE)
   async updateBooking(
     @Param('id') id: string,
     @Body() updateData: UpdateBookingDto,

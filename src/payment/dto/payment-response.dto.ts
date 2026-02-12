@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { GatewayConfigData } from '@hotel/contracts/payment/nats';
 
 export class PaymentBaseResponseDto {
   @ApiProperty({ description: 'Response status' })
@@ -343,54 +344,18 @@ export class PaymentStatsResponseDto {
   dailyStats: DailyPaymentStatsDto[];
 }
 
-export class PaymentGatewayDto {
-  @ApiProperty({ description: 'Gateway ID' })
-  id: string;
+// Payment Gateway DTOs - re-exported from contracts for unified schema
+export {
+  GatewayConfigData as PaymentGatewayDto,
+  ResolvedGatewayConfigData,
+  GatewayStatistics,
+  TestPaymentGatewayData,
+} from '@hotel/contracts/payment/nats';
 
-  @ApiProperty({ description: 'Gateway name' })
-  name: string;
-
-  @ApiProperty({ description: 'Gateway type' })
-  type: string;
-
-  @ApiProperty({ description: 'Is active' })
-  isActive: boolean;
-
-  @ApiProperty({ description: 'Supported currencies' })
-  supportedCurrencies: string[];
-
-  @ApiProperty({ description: 'Processing fee' })
-  processingFee: number;
-
-  @ApiProperty({ description: 'Configuration' })
-  configuration: Record<string, any>;
-}
-
-export class PaymentGatewayListResponseDtoWrapped extends PaymentBaseResponseDto {
-  @ApiProperty({ type: [PaymentGatewayDto], description: 'List of payment gateways' })
-  data: PaymentGatewayDto[];
-}
-
+// Wrapper for list response
 export class PaymentGatewayListResponseDto {
-  @ApiProperty({ type: [PaymentGatewayDto], description: 'List of payment gateways' })
-  data: PaymentGatewayDto[];
-}
-
-export class UpdateGatewayResponseDto extends PaymentBaseResponseDto {
-  @ApiProperty({ type: PaymentGatewayDto, description: 'Updated gateway data' })
-  data: PaymentGatewayDto;
-}
-
-export class TestGatewayResponseDto extends PaymentBaseResponseDto {
-  @ApiProperty({ description: 'Gateway test result' })
-  data: {
-    gatewayId: string;
-    testResult: 'SUCCESS' | 'FAILURE';
-    responseTime: number;
-    errorMessage?: string;
-    testedAt: string;
-    connectionStatus: 'CONNECTED' | 'DISCONNECTED';
-  };
+  @ApiProperty({ type: [GatewayConfigData], description: 'List of payment gateways' })
+  data: GatewayConfigData[];
 }
 
 export class PaymentSettingsResponseDto {
