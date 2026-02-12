@@ -944,31 +944,28 @@ export class PricingController {
    * @endpoint GET /pricing/room-type-base-rates
    * @summary Get all room type base rates
    *
-   * @swagger_verification PARTIAL - TYPE MISMATCH
-   * @swagger_match @ApiQuery decorators ✅ | @ApiResponse type MISMATCH ⚠️
-   * @swagger_decorators @ApiQuery tenantId, hotelId (lines 947-948) ✅ | @ApiResponse GetRoomTypeBaseRatesResponseDto (line 952) ⚠️ MISMATCH with function return type
+   * @swagger_verification YES
+   * @swagger_match @ApiQuery decorators ✅ | @ApiResponse type ✅
+   * @swagger_decorators @ApiQuery tenantId, hotelId ✅ | @ApiResponse FindAllRoomTypeBaseRatesResponse ✅
    * @swagger_request Query: tenantId, hotelId
-   * @swagger_response GetRoomTypeBaseRatesResponseDto (200) ⚠️ But function returns FindAllRoomTypeBaseRatesResponse
+   * @swagger_response FindAllRoomTypeBaseRatesResponse (200)
    *
    * @function_input tenantId: string (from @Query), hotelId: string (from @Query)
-   * @function_output Promise<FindAllRoomTypeBaseRatesResponse> ⚠️ (controller line 987 - MISMATCH with @ApiResponse type!)
+   * @function_output Promise<FindAllRoomTypeBaseRatesResponse> ✅
    *
-   * @nats_pattern pricing.room-type-base-rates.findAll (service line 650)
-   * @nats_request FindAllRoomTypeBaseRatesRequest = { tenantId, hotelId } (service line 650)
-   * @nats_response FindAllRoomTypeBaseRatesNatsResponse (service line 650)
-   * @nats_result_after_unwrap FindAllRoomTypeBaseRatesResponse (handleNatsResponse in controller line 989)
+   * @nats_pattern pricing.room-type-base-rates.findAll
+   * @nats_request FindAllRoomTypeBaseRatesRequest = { tenantId, hotelId }
+   * @nats_response FindAllRoomTypeBaseRatesNatsResponse
+   * @nats_result_after_unwrap FindAllRoomTypeBaseRatesResponse (handleNatsResponse in controller)
    *
    * @response_handling CORRECT - Service returns full NatsResponse, controller unwraps
    *
-   * @contract_match PARTIAL - TYPE MISMATCH
-   * @type_mismatch @ApiResponse type: GetRoomTypeBaseRatesResponseDto vs Function return: FindAllRoomTypeBaseRatesResponse
-   * @code_issues Type mismatch between Swagger documentation and actual function return type
-   * @fix_priority MEDIUM - Type inconsistency misleads API documentation
-   *
+   * @contract_match YES
    * @deep_verify yes
-   * @verified_date 2026-02-06
+   * @verified_date 2026-02-12
+   * @last_fixed 2026-02-12
    * @verified_by Claude Sonnet 4.5
-   * @notes @ApiResponse type doesn't match function signature return type
+   * @notes Aligned @ApiResponse type with contract type for consistency
    */
   @Get('room-type-base-rates')
   @ApiOperation({
@@ -980,7 +977,7 @@ export class PricingController {
   @ApiResponse({
     status: 200,
     description: 'Successfully retrieved room type base rates',
-    type: GetRoomTypeBaseRatesResponseDto,
+    type: FindAllRoomTypeBaseRatesResponse,
     schema: {
       example: {
         data: [
@@ -1024,30 +1021,28 @@ export class PricingController {
    * @endpoint PUT /pricing/room-type-base-rates/:roomTypeId
    * @summary Upsert room type base rate
    *
-   * @swagger_verification PARTIAL
-   * @swagger_match @ApiParam ✅ | @ApiQuery decorators ✅ | Missing @ApiBody ❌ | @ApiResponse type ✅
-   * @swagger_decorators @ApiParam roomTypeId (line 1027) ✅ | @ApiQuery tenantId, hotelId (lines 1028-1029) ✅ | @ApiResponse UpsertRoomTypeBaseRateResponseDto (line 1033) ✅ | Missing @ApiBody ❌
-   * @swagger_request Path: roomTypeId; Query: tenantId, hotelId; Body: UpsertRoomTypeBaseRateRequestDto (undocumented)
+   * @swagger_verification YES
+   * @swagger_match @ApiParam ✅ | @ApiQuery decorators ✅ | @ApiBody ✅ | @ApiResponse type ✅
+   * @swagger_decorators @ApiParam roomTypeId ✅ | @ApiQuery tenantId, hotelId ✅ | @ApiBody UpsertRoomTypeBaseRateRequestDto ✅ | @ApiResponse UpsertRoomTypeBaseRateResponseDto ✅
+   * @swagger_request Path: roomTypeId; Query: tenantId, hotelId; Body: UpsertRoomTypeBaseRateRequestDto
    * @swagger_response UpsertRoomTypeBaseRateResponseDto (200)
    *
    * @function_input roomTypeId: string (from @Param), tenantId/hotelId: string (from @Query), upsertDto: UpsertRoomTypeBaseRateRequestDto (from @Body)
-   * @function_output Promise<UpsertRoomTypeBaseRateResponseDto> ✅ (controller line 1056 - explicit type)
+   * @function_output Promise<UpsertRoomTypeBaseRateResponseDto> ✅ (controller - explicit type)
    *
-   * @nats_pattern pricing.room-type-base-rates.upsert (service line 672)
-   * @nats_request UpsertRoomTypeBaseRateRequest = { tenantId, hotelId, roomTypeId, ...upsertDto } (service lines 672-676)
-   * @nats_response UpsertRoomTypeBaseRateNatsResponse (service line 672)
-   * @nats_result_after_unwrap UpsertRoomTypeBaseRateResponse (handleNatsResponse in controller line 1063)
+   * @nats_pattern pricing.room-type-base-rates.upsert
+   * @nats_request UpsertRoomTypeBaseRateRequest = { tenantId, hotelId, roomTypeId, ...upsertDto }
+   * @nats_response UpsertRoomTypeBaseRateNatsResponse
+   * @nats_result_after_unwrap UpsertRoomTypeBaseRateResponse (handleNatsResponse in controller)
    *
    * @response_handling CORRECT - Service returns full NatsResponse, controller unwraps
    *
-   * @contract_match PARTIAL
-   * @code_issues Missing @ApiBody decorator
-   * @fix_priority MEDIUM - Missing Swagger documentation for request body
-   *
+   * @contract_match YES
    * @deep_verify yes
-   * @verified_date 2026-02-06
+   * @verified_date 2026-02-12
+   * @last_fixed 2026-02-12
    * @verified_by Claude Sonnet 4.5
-   * @notes Request body not documented; tenantId/hotelId from query params
+   * @notes Added @ApiBody decorator for complete Swagger documentation; tenantId/hotelId from query params
    */
   @Put('room-type-base-rates/:roomTypeId')
   @ApiOperation({
@@ -1057,6 +1052,7 @@ export class PricingController {
   @ApiParam({ name: 'roomTypeId', description: 'Room type ID' })
   @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiBody({ type: UpsertRoomTypeBaseRateRequestDto, description: 'Room type base rate data' })
   @ApiResponse({
     status: 200,
     description: 'Successfully upserted room type base rate',
