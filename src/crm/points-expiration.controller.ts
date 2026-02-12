@@ -24,44 +24,45 @@ import { NATS_SERVICE } from '../config/services';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Permissions } from '../casbin/decorators/permissions.decorator';
+import { NatsResponse } from '@hotel/contracts/common';
 import {
+  // Request types
+  ExpirationSettingsNatsRequest,
   GetPointsExpirationStatsNatsRequest,
-  GetPointsExpirationStatsNatsResponse,
   GetExpirationScheduleNatsRequest,
-  GetExpirationScheduleNatsResponse,
-  GetMemberSegmentStatsNatsRequest,
-  GetMemberSegmentStatsNatsResponse,
+  GetMemberSegmentsNatsRequest,
   GetRetentionOpportunitiesNatsRequest,
-  GetRetentionOpportunitiesNatsResponse,
   GetNotificationEffectivenessNatsRequest,
-  GetNotificationEffectivenessNatsResponse,
   GetExpirationRulesNatsRequest,
-  GetExpirationRulesNatsResponse,
   CreateExpirationRuleNatsRequest,
-  CreateExpirationRuleNatsResponse,
   GetExpirationSettingsNatsRequest,
-  GetExpirationSettingsNatsResponse,
   UpdateExpirationSettingsNatsRequest,
-  UpdateExpirationSettingsNatsResponse,
-  ProcessExpirationsNatsRequest,
-  ProcessExpirationsNatsResponse,
+  ProcessExpirationNatsRequest,
   GetBatchHistoryNatsRequest,
-  GetBatchHistoryNatsResponse,
-  ExtendPointsExpirationNatsRequest,
-  ExtendPointsExpirationNatsResponse,
+  ExtendExpirationNatsRequest,
   SendBatchNotificationsNatsRequest,
-  SendBatchNotificationsNatsResponse,
   GetMemberExpiringPointsNatsRequest,
-  GetMemberExpiringPointsNatsResponse,
   SendNotificationNatsRequest,
-  SendNotificationNatsResponse,
   GetNotificationHistoryNatsRequest,
-  GetNotificationHistoryNatsResponse,
-  DailyProcessingJobNatsRequest,
-  DailyProcessingJobNatsResponse,
-  NotificationRemindersJobNatsRequest,
-  NotificationRemindersJobNatsResponse,
-} from '@hotel/contracts/loyalty/nats';
+  DailyExpirationProcessingNatsRequest,
+  SendNotificationRemindersNatsRequest,
+  FindAllMembersExpiringPointsNatsRequest,
+  // Data types (unwrapped from NatsResponse)
+  PointsExpirationStatsDataNatsResponse,
+  ExpirationScheduleItem,
+  NotificationEffectivenessNatsResponse,
+  ExpirationRuleNatsResponse,
+  PointsExpirationBatchNatsResponse,
+  ExpirationBatchHistoryNatsResponse,
+  MemberExpiringPointsNatsResponse,
+  ExtendExpirationResultNatsResponse,
+  SendNotificationResultNatsResponse,
+  NotificationHistoryNatsResponse,
+  DailyProcessingResultNatsResponse,
+  SendRemindersResultNatsResponse,
+  FindAllMembersExpiringPointsData,
+  MemberWithExpiringPointsNatsResponse,
+} from '@hotel/contracts/crm/nats';
 import { ExpirationScheduleItemDto } from './dto/crm-response.dto';
 
 // DTOs
@@ -212,13 +213,15 @@ export class PointsExpirationController {
     @Inject(NATS_SERVICE) private readonly natsClient: ClientProxy,
   ) {}
 
-  private async sendRequest<T extends any = any, R extends any = any>(
+  private async sendRequest<TData>(
     pattern: string,
-    data: R,
-  ) {
+    data: unknown,
+  ): Promise<TData> {
     try {
-      const result = await firstValueFrom(this.natsClient.send<T, R>(pattern, data));
-      return handleNatsResponse(result as any, 'Service request failed', HttpStatus.BAD_REQUEST);
+      const result = await firstValueFrom(
+        this.natsClient.send<NatsResponse<TData>>(pattern, data),
+      );
+      return handleNatsResponse<TData>(result, 'Service request failed', HttpStatus.BAD_REQUEST);
     } catch (error) {
       console.error(`NATS request failed for pattern: ${pattern}`, error);
       throw error;
@@ -237,7 +240,7 @@ export class PointsExpirationController {
   @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
   async getPointsExpirationStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const payload: GetPointsExpirationStatsNatsRequest = { tenantId };
-    return this.sendRequest<GetPointsExpirationStatsNatsResponse>('crm.loyalty.points_expiration.stats', payload);
+    return this.sendRequest<PointsExpirationStatsDataNatsResponse>('crm.loyalty.points_expiration.stats', payload);
   }
 
   @Get('tenants/:tenantId/schedule')
@@ -252,7 +255,7 @@ export class PointsExpirationController {
   ) {
     const periods = periodDays ? periodDays.split(',').map(d => parseInt(d.trim())) : [30, 60, 90];
     const payload: GetExpirationScheduleNatsRequest = { tenantId, periodDays: periods };
-    return this.sendRequest<GetExpirationScheduleNatsResponse>('crm.loyalty.points_expiration.schedule', payload);
+    return this.sendRequest<ExpirationScheduleItem[]>('crm.loyalty.points_expiration.schedule', payload);
   }
 
   @Get('tenants/:tenantId/member-segments')
@@ -261,8 +264,8 @@ export class PointsExpirationController {
   @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
   @ApiResponse({ status: 200, description: 'Member segment statistics retrieved successfully' })
   async getMemberSegmentStats(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
-    const payload: GetMemberSegmentStatsNatsRequest = { tenantId };
-    return this.sendRequest<GetMemberSegmentStatsNatsResponse>('crm.loyalty.points_expiration.member_segments', payload);
+    const payload: GetMemberSegmentsNatsRequest = { tenantId };
+    return this.sendRequest<MemberExpiringPointsNatsResponse[]>('crm.loyalty.points_expiration.member_segments', payload);
   }
 
   @Get('tenants/:tenantId/retention-opportunities')
@@ -272,7 +275,7 @@ export class PointsExpirationController {
   @ApiResponse({ status: 200, description: 'Retention opportunities retrieved successfully' })
   async getRetentionOpportunities(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const payload: GetRetentionOpportunitiesNatsRequest = { tenantId };
-    return this.sendRequest<GetRetentionOpportunitiesNatsResponse>('crm.loyalty.points_expiration.retention_opportunities', payload);
+    return this.sendRequest<MemberExpiringPointsNatsResponse[]>('crm.loyalty.points_expiration.retention_opportunities', payload);
   }
 
   @Get('tenants/:tenantId/notification-effectiveness')
@@ -282,7 +285,7 @@ export class PointsExpirationController {
   @ApiResponse({ status: 200, description: 'Notification effectiveness analytics retrieved successfully' })
   async getNotificationEffectiveness(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const payload: GetNotificationEffectivenessNatsRequest = { tenantId };
-    return this.sendRequest<GetNotificationEffectivenessNatsResponse>('crm.loyalty.points_expiration.notification_effectiveness', payload);
+    return this.sendRequest<NotificationEffectivenessNatsResponse>('crm.loyalty.points_expiration.notification_effectiveness', payload);
   }
 
   // === Rules Management ===
@@ -294,7 +297,7 @@ export class PointsExpirationController {
   @ApiResponse({ status: 200, description: 'Expiration rules retrieved successfully' })
   async getExpirationRules(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const payload: GetExpirationRulesNatsRequest = { tenantId };
-    return this.sendRequest<GetExpirationRulesNatsResponse>('crm.loyalty.points_expiration.rules.get', payload);
+    return this.sendRequest<ExpirationRuleNatsResponse[]>('crm.loyalty.points_expiration.rules.get', payload);
   }
 
   @Post('tenants/:tenantId/rules')
@@ -309,14 +312,20 @@ export class PointsExpirationController {
     @Request() req: any,
   ) {
     const payload: CreateExpirationRuleNatsRequest = {
-      tenant_id: tenantId,
-      rule_name: ruleData.rule_name,
-      expiration_days: ruleData.expiration_days,
-      application_type: ruleData.application_type,
-      conditions: ruleData.extension_conditions,
-      is_active: ruleData.allow_extension,
+      tenantId: tenantId,
+      ruleName: ruleData.rule_name,
+      expirationDays: ruleData.expiration_days,
+      applicationType: ruleData.application_type,
+      appliesToTransactionType: ruleData.applies_to_transaction_type,
+      appliesToTier: ruleData.applies_to_tier,
+      appliesToCampaignId: ruleData.applies_to_campaign_id,
+      allowExtension: ruleData.allow_extension,
+      maxExtensions: ruleData.max_extensions,
+      extensionDays: ruleData.extension_days,
+      extensionConditions: ruleData.extension_conditions,
+      description: ruleData.description,
     };
-    return this.sendRequest<CreateExpirationRuleNatsResponse>('crm.loyalty.points_expiration.rules.create', payload);
+    return this.sendRequest<ExpirationRuleNatsResponse>('crm.loyalty.points_expiration.rules.create', payload);
   }
 
   // === Settings Management ===
@@ -328,7 +337,7 @@ export class PointsExpirationController {
   @ApiResponse({ status: 200, description: 'Expiration settings retrieved successfully' })
   async getExpirationSettings(@Param('tenantId', ParseUUIDPipe) tenantId: string) {
     const payload: GetExpirationSettingsNatsRequest = { tenantId };
-    return this.sendRequest<GetExpirationSettingsNatsResponse>('crm.loyalty.points_expiration.settings.get', payload);
+    return this.sendRequest<ExpirationSettingsNatsRequest>('crm.loyalty.points_expiration.settings.get', payload);
   }
 
   @Put('tenants/:tenantId/settings')
@@ -344,10 +353,12 @@ export class PointsExpirationController {
   ) {
     const payload: UpdateExpirationSettingsNatsRequest = {
       tenantId,
-      ...settingsData,
-      updated_by: req.user?.sub,
+      enableExpirationNotifications: settingsData.enable_notifications ?? false,
+      notificationChannels: settingsData.notification_schedule?.map((s: any) => s.channel) ?? [],
+      reminderDays: settingsData.notification_schedule?.map((s: any) => s.days_before) ?? [],
+      autoRenewalEnabled: settingsData.enable_auto_extension ?? false,
     };
-    return this.sendRequest<UpdateExpirationSettingsNatsResponse>('crm.loyalty.points_expiration.settings.update', payload);
+    return this.sendRequest<ExpirationSettingsNatsRequest>('crm.loyalty.points_expiration.settings.update', payload);
   }
 
   // === Processing and Batch Operations ===
@@ -363,12 +374,11 @@ export class PointsExpirationController {
     @Body() processData: ProcessExpirationsDto,
     @Request() req: any,
   ) {
-    const payload: ProcessExpirationsNatsRequest = {
-      tenant_id: tenantId,
+    const payload: ProcessExpirationNatsRequest = {
+      tenantId: tenantId,
       ...processData,
-      triggered_by: req.user?.sub,
     };
-    return this.sendRequest<ProcessExpirationsNatsResponse>('crm.loyalty.points_expiration.process', payload);
+    return this.sendRequest<{ processed: number; failed: number; pointsExpired: number; message: string }>('crm.loyalty.points_expiration.process', payload);
   }
 
   @Post('tenants/:tenantId/notifications/send-batch')
@@ -388,7 +398,7 @@ export class PointsExpirationController {
       tenantId,
       daysBefore: notificationData.daysBefore || 30,
     };
-    return this.sendRequest<SendBatchNotificationsNatsResponse>('crm.loyalty.points_expiration.notifications.send_batch', payload);
+    return this.sendRequest<PointsExpirationBatchNatsResponse>('crm.loyalty.points_expiration.notifications.send_batch', payload);
   }
 
   @Get('tenants/:tenantId/batches')
@@ -402,7 +412,7 @@ export class PointsExpirationController {
     @Query('limit', ParseIntPipe) limit: number = 10,
   ) {
     const payload: GetBatchHistoryNatsRequest = { tenantId, limit };
-    return this.sendRequest<GetBatchHistoryNatsResponse>('crm.loyalty.points_expiration.batch_history', payload);
+    return this.sendRequest<ExpirationBatchHistoryNatsResponse[]>('crm.loyalty.points_expiration.batch_history', payload);
   }
 
   // === Member-specific Operations ===
@@ -418,7 +428,7 @@ export class PointsExpirationController {
     @Param('memberId', ParseUUIDPipe) memberId: string,
   ) {
     const payload: GetMemberExpiringPointsNatsRequest = { tenantId, memberId };
-    return this.sendRequest<GetMemberExpiringPointsNatsResponse>('crm.loyalty.points_expiration.member.get', payload);
+    return this.sendRequest<MemberExpiringPointsNatsResponse[]>('crm.loyalty.points_expiration.member.get', payload);
   }
 
   @Patch('expiration/:expirationId/extend')
@@ -432,12 +442,13 @@ export class PointsExpirationController {
     @Body() extendData: ExtendPointsDto,
     @Request() req: any,
   ) {
-    const payload: ExtendPointsExpirationNatsRequest = {
-      expiration_id: expirationId,
-      extension_days: extendData.extension_days,
+    const payload: ExtendExpirationNatsRequest = {
+      tenantId: req.user?.tenantId,
+      expirationId: expirationId,
+      extensionDays: extendData.extension_days,
       reason: extendData.reason,
     };
-    return this.sendRequest<ExtendPointsExpirationNatsResponse>('crm.loyalty.points_expiration.extend', payload);
+    return this.sendRequest<ExtendExpirationResultNatsResponse>('crm.loyalty.points_expiration.extend', payload);
   }
 
   @Post('expiration/:expirationId/notify')
@@ -452,11 +463,12 @@ export class PointsExpirationController {
     @Request() req: any,
   ) {
     const payload: SendNotificationNatsRequest = {
-      expiration_id: expirationId,
-      ...notificationData,
-      tenant_id: req.user?.tenantId, // Get from JWT token
+      expirationId: expirationId,
+      tenantId: req.user?.tenantId, // Get from JWT token
+      notificationType: notificationData.notification_type,
+      daysBeforeExpiry: notificationData.days_before_expiry,
     };
-    return this.sendRequest<SendNotificationNatsResponse>('crm.loyalty.points_expiration.notifications.send', payload);
+    return this.sendRequest<SendNotificationResultNatsResponse>('crm.loyalty.points_expiration.notifications.send', payload);
   }
 
   @Get('tenants/:tenantId/notifications/history')
@@ -476,7 +488,7 @@ export class PointsExpirationController {
       memberId,
       limit,
     };
-    return this.sendRequest<GetNotificationHistoryNatsResponse>('crm.loyalty.points_expiration.notifications.history', payload);
+    return this.sendRequest<NotificationHistoryNatsResponse[]>('crm.loyalty.points_expiration.notifications.history', payload);
   }
 
   // === System/Admin Operations ===
@@ -491,11 +503,11 @@ export class PointsExpirationController {
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('processingDate') processingDate?: string,
   ) {
-    const payload: DailyProcessingJobNatsRequest = {
+    const payload: DailyExpirationProcessingNatsRequest = {
       tenantId,
       processingDate,
     };
-    return this.sendRequest<DailyProcessingJobNatsResponse>('crm.loyalty.points_expiration.job.daily_processing', payload);
+    return this.sendRequest<DailyProcessingResultNatsResponse>('crm.loyalty.points_expiration.job.daily_processing', payload);
   }
 
   @Post('tenants/:tenantId/jobs/notification-reminders')
@@ -509,10 +521,137 @@ export class PointsExpirationController {
     @Query('daysBefore') daysBefore?: string,
   ) {
     const days = daysBefore ? daysBefore.split(',').map(d => parseInt(d.trim())) : [30, 14, 7, 1];
-    const payload: NotificationRemindersJobNatsRequest = {
+    const payload: SendNotificationRemindersNatsRequest = {
       tenantId,
       daysBefore: days,
     };
-    return this.sendRequest<NotificationRemindersJobNatsResponse>('crm.loyalty.points_expiration.job.notification_reminders', payload);
+    return this.sendRequest<SendRemindersResultNatsResponse>('crm.loyalty.points_expiration.job.notification_reminders', payload);
+  }
+
+  /**
+   * @endpoint GET /crm/points-expiration/tenants/:tenantId/members
+   * @summary Find all members with expiring points
+   * @deep_verify YES ✅
+   * @contract_verified 2026-02-11 (DEEP VERIFICATION - FIXED)
+   *
+   * === SWAGGER VERIFICATION ===
+   * @swagger_match YES ✅ (FIXED)
+   * @ApiOperation ✅ | @ApiParam(tenantId) ✅ | @ApiQuery x5 ✅ | @ApiResponse (typed class) ✅
+   * ✅ Now uses FindAllMembersExpiringPointsData contract class
+   *
+   * === NATS CONTRACT CHAIN ===
+   * Pattern: crm.loyalty.points_expiration.members.find_all
+   * Handler: points-expiration-nats.controller.ts:864 ✅
+   * Request: FindAllMembersExpiringPointsNatsRequest ✅
+   * Response: NatsResponse<{ members, total, hasMore }>
+   * ⚠️ NO @deep_verify tag on this endpoint
+   *
+   * === SERVICE → REPOSITORY ===
+   * Service (606): findAllMembersWithExpiringPoints ✅ FIXED
+   * ✅ Return type: Promise<{ members: Array<{memberId, customerId, ...}>, total, hasMore }>
+   * ✅ Fully typed, matches MemberWithExpiringPointsNatsResponse contract
+   * Repository (445-532): SQL query verified ✅
+   *   Selects: memberId, customerId, customerName, customerEmail, customerPhone,
+   *            programName, memberTier, totalPoints, pointsToExpire, daysUntilExpiration,
+   *            expirationDate, memberStatus, lastActivityDate
+   *   ✅ Fields match MemberWithExpiringPointsNatsResponse contract
+   *
+   * === CONTRACT VERIFICATION ===
+   * Contract File: services/contracts/src/crm/nats/points-expiration.nats.ts
+   * Contract Match: ✅ FULL MATCH (FIXED)
+   *   ✅ Runtime data matches contract (repository SQL correct)
+   *   ✅ Service return type fully typed (no any[])
+   *   ✅ Gateway uses FindAllMembersExpiringPointsData class with @ApiProperty
+   *   ✅ Contract class used by both NATS and REST (unified)
+   *
+   * === FRONTEND USAGE ===
+   * ✅ THIS IS THE CORRECT ENDPOINT for PointsExpiration.tsx table data
+   * Current: Frontend uses CrmService.crmControllerGetPointsExpiration() ❌
+   * Should use: CrmPointsExpirationService.pointsExpirationControllerFindAllMembersWithExpiringPoints() ✅
+   * Generated client: CrmPointsExpirationService.ts:399
+   * Return type: { members?: Array<{...}>, total?, hasMore? } ✅
+   *
+   * === FIXES APPLIED (2026-02-11) ===
+   * ✅ 1. Added @deep_verify YES to this endpoint JSDoc
+   * ✅ 2. Service: Changed any[] → typed Array<{memberId, customerId, ...}>
+   * ✅ 3. Gateway: Changed inline schema → FindAllMembersExpiringPointsData class
+   * ✅ 4. Contract: Created FindAllMembersExpiringPointsData class with @ApiProperty
+   * ⚠️ 5. Frontend: Still needs to switch from wrong endpoint to this endpoint
+   *
+   * === REMAINING FRONTEND FIX ===
+   * File: frontend/src/pages/crm/PointsExpiration.tsx:250
+   * Current: CrmService.crmControllerGetPointsExpiration() ❌
+   * Should: CrmPointsExpirationService.pointsExpirationControllerFindAllMembersWithExpiringPoints() ✅
+   */
+  @Get('tenants/:tenantId/members')
+  @ApiOperation({
+    summary: 'Find all members with expiring points',
+    description: 'Returns a paginated list of all members who have points expiring soon, with customer details'
+  })
+  @ApiParam({
+    name: 'tenantId',
+    type: 'string',
+    format: 'uuid',
+    description: 'Tenant ID',
+  })
+  @ApiQuery({
+    name: 'programId',
+    type: 'string',
+    format: 'uuid',
+    required: false,
+    description: 'Filter by loyalty program ID',
+  })
+  @ApiQuery({
+    name: 'daysUntilExpiration',
+    type: 'number',
+    required: false,
+    description: 'Find members with points expiring within X days (default: 90)',
+  })
+  @ApiQuery({
+    name: 'minPointsExpiring',
+    type: 'number',
+    required: false,
+    description: 'Minimum points expiring to include in results',
+  })
+  @ApiQuery({
+    name: 'limit',
+    type: 'number',
+    required: false,
+    description: 'Number of results per page (default: 50)',
+  })
+  @ApiQuery({
+    name: 'offset',
+    type: 'number',
+    required: false,
+    description: 'Pagination offset (default: 0)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'List of members with expiring points retrieved successfully',
+    type: FindAllMembersExpiringPointsData,
+  })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden - Insufficient permissions' })
+  async findAllMembersWithExpiringPoints(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('programId') programId?: string,
+    @Query('daysUntilExpiration') daysUntilExpiration?: number,
+    @Query('minPointsExpiring') minPointsExpiring?: number,
+    @Query('limit') limit?: number,
+    @Query('offset') offset?: number,
+  ): Promise<FindAllMembersExpiringPointsData> {
+    const payload: FindAllMembersExpiringPointsNatsRequest = {
+      tenantId,
+      programId,
+      daysUntilExpiration,
+      minPointsExpiring,
+      limit,
+      offset,
+    };
+    return this.sendRequest<FindAllMembersExpiringPointsData>(
+      'crm.loyalty.points_expiration.members.find_all',
+      payload,
+    );
   }
 }

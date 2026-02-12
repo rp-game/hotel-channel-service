@@ -422,6 +422,13 @@ export class PaymentService {
         configuration: {
           environment: data.configuration?.environment,
           currencies: data.supportedCurrencies,
+          // Fee configuration
+          ...(data.feeConfiguration ? {
+            feePercentage: data.feeConfiguration.percentageFee,
+            fixedAmount: String(data.feeConfiguration.fixedFee || 0),
+            minimumFee: String(data.feeConfiguration.minimumFee || 0),
+            maximumFee: String(data.feeConfiguration.maximumFee || 0),
+          } : {}),
           // Spread configuration but exclude root-level fields to avoid duplication
           ...Object.fromEntries(
             Object.entries(data.configuration || {}).filter(
@@ -467,6 +474,13 @@ export class PaymentService {
         configuration: {
           environment: data.configuration?.environment,
           currencies: data.supportedCurrencies,
+          // Fee configuration
+          ...(data.feeConfiguration ? {
+            feePercentage: data.feeConfiguration.percentageFee,
+            fixedAmount: String(data.feeConfiguration.fixedFee || 0),
+            minimumFee: String(data.feeConfiguration.minimumFee || 0),
+            maximumFee: String(data.feeConfiguration.maximumFee || 0),
+          } : {}),
           // Spread configuration but exclude root-level fields to avoid duplication
           ...Object.fromEntries(
             Object.entries(data.configuration || {}).filter(
