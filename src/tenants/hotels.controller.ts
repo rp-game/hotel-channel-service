@@ -8,23 +8,23 @@ import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource } from '../casbin/interfaces/casbin.constants';
 import { CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
-import { HotelsService, Hotel, HotelWithRoomCount, HotelWithStats, Room } from './hotels.service';
+import { HotelsService } from './hotels.service';
+
+// Import contracts from shared packages
+import {
+  HotelDto,
+  HotelWithRoomCountDto,
+  HotelWithStatsDto,
+  RoomData,
+  UpdateHotelSettingsRequestDto,
+  HotelSettingsResponseDto,
+} from '@hotel/contracts/inventory';
+
 import {
   CreateHotelDto,
   UpdateHotelDto,
-  CreateHotelResponseDto,
-  UpdateHotelResponseDto,
-} from './dto/hotels.dto';
-import {
-  UpdateHotelSettingsRequestDto,
-  HotelSettingsResponseDto,
-} from '@hotel/contracts/inventory/rest';
-import {
-  HotelResponseDto,
-  HotelWithRoomCountDto,
-  HotelWithStatsDto,
-  RoomResponseDto,
-} from './dto/hotels-response.dto';
+} from '@hotel/contracts/tenants';
+
 import { HotelOperationSettingsResponseDto } from '../rooms/dto/rooms-response.dto';
 
 @ApiTags('hotels')
@@ -75,7 +75,7 @@ export class HotelsController {
     @Query('city') city?: string,
     @Query('country') country?: string,
     @Query('status') status?: string,
-  ): Promise<HotelWithRoomCount[]> {
+  ): Promise<HotelWithRoomCountDto[]> {
     const response = await firstValueFrom(
       this.hotelsService.findAll({ chainId, city, country, status })
     );
@@ -121,7 +121,7 @@ export class HotelsController {
   @ApiParam({ name: 'id', description: 'Hotel ID' })
   @ApiResponse({ status: 200, description: 'Return the hotel', type: HotelWithStatsDto })
   @ApiResponse({ status: 404, description: 'Hotel not found' })
-  async findOne(@Param('id') id: string): Promise<HotelWithStats> {
+  async findOne(@Param('id') id: string): Promise<HotelWithStatsDto> {
     const response = await this.hotelsService.findOne(id);
     const result = handleNatsResponse(
       response,
@@ -136,7 +136,7 @@ export class HotelsController {
    * @summary Create a new hotel
    *
    * @swagger_verification LAYER 1 - Swagger ↔ Controller
-   * @swagger_decorators @ApiResponse(201, type: HotelResponseDto), @ApiResponse(400)
+   * @swagger_decorators @ApiResponse(201, type: HotelDto), @ApiResponse(400)
    * @swagger_match PARTIAL - Missing @ApiBody decorator
    *
    * @function_input createHotelDto: CreateHotelDto
@@ -164,9 +164,10 @@ export class HotelsController {
   @Resource(CasbinResource.HOTEL)
   @Action(CasbinAction.CREATE)
   @ApiOperation({ summary: 'Create a new hotel' })
-  @ApiResponse({ status: 201, description: 'Hotel created successfully', type: HotelResponseDto })
+  @ApiBody({ type: CreateHotelDto })
+  @ApiResponse({ status: 201, description: 'Hotel created successfully', type: HotelDto })
   @ApiResponse({ status: 400, description: 'Bad request - Invalid data or tenant not found' })
-  async create(@Body() createHotelDto: CreateHotelDto): Promise<Hotel> {
+  async create(@Body() createHotelDto: CreateHotelDto): Promise<HotelDto> {
     const response = await this.hotelsService.create(createHotelDto);
 
     // Check errorType to determine HTTP status
@@ -186,7 +187,7 @@ export class HotelsController {
    * @summary Update a hotel (partial)
    *
    * @swagger_verification LAYER 1 - Swagger ↔ Controller
-   * @swagger_decorators @ApiParam(id), @ApiResponse(200, type: HotelResponseDto), @ApiResponse(404)
+   * @swagger_decorators @ApiParam(id), @ApiResponse(200, type: HotelDto), @ApiResponse(404)
    * @swagger_match PARTIAL - Missing @ApiBody decorator
    *
    * @function_input id: string, updateHotelDto: UpdateHotelDto
@@ -213,9 +214,10 @@ export class HotelsController {
   @Action(CasbinAction.UPDATE)
   @ApiOperation({ summary: 'Update a hotel (partial)' })
   @ApiParam({ name: 'id', description: 'Hotel ID' })
-  @ApiResponse({ status: 200, description: 'Hotel updated successfully', type: HotelResponseDto })
+  @ApiBody({ type: UpdateHotelDto })
+  @ApiResponse({ status: 200, description: 'Hotel updated successfully', type: HotelDto })
   @ApiResponse({ status: 404, description: 'Hotel not found' })
-  async update(@Param('id') id: string, @Body() updateHotelDto: UpdateHotelDto): Promise<Hotel> {
+  async update(@Param('id') id: string, @Body() updateHotelDto: UpdateHotelDto): Promise<HotelDto> {
     const response = await this.hotelsService.update(id, updateHotelDto);
     const result = handleNatsResponse(
       response,
@@ -230,7 +232,7 @@ export class HotelsController {
    * @summary Update a hotel (full)
    *
    * @swagger_verification LAYER 1 - Swagger ↔ Controller
-   * @swagger_decorators @ApiParam(id), @ApiResponse(200, type: HotelResponseDto), @ApiResponse(404)
+   * @swagger_decorators @ApiParam(id), @ApiResponse(200, type: HotelDto), @ApiResponse(404)
    * @swagger_match PARTIAL - Missing @ApiBody decorator
    *
    * @function_input id: string, updateHotelDto: UpdateHotelDto
@@ -258,9 +260,10 @@ export class HotelsController {
   @Action(CasbinAction.UPDATE)
   @ApiOperation({ summary: 'Update a hotel (full)' })
   @ApiParam({ name: 'id', description: 'Hotel ID' })
-  @ApiResponse({ status: 200, description: 'Hotel updated successfully', type: HotelResponseDto })
+  @ApiBody({ type: UpdateHotelDto })
+  @ApiResponse({ status: 200, description: 'Hotel updated successfully', type: HotelDto })
   @ApiResponse({ status: 404, description: 'Hotel not found' })
-  async updateFull(@Param('id') id: string, @Body() updateHotelDto: UpdateHotelDto): Promise<Hotel> {
+  async updateFull(@Param('id') id: string, @Body() updateHotelDto: UpdateHotelDto): Promise<HotelDto> {
     const response = await this.hotelsService.update(id, updateHotelDto);
     const result = handleNatsResponse(
       response,
@@ -360,7 +363,7 @@ export class HotelsController {
   async updateStatus(
     @Param('id') id: string,
     @Body() statusDto: { status: 'ACTIVE' | 'INACTIVE' | 'MAINTENANCE' | 'CLOSED' },
-  ): Promise<HotelWithStats> {
+  ): Promise<HotelWithStatsDto> {
     const response = await this.hotelsService.updateStatus(id, statusDto.status);
     return handleNatsResponse(
       response,
@@ -374,7 +377,7 @@ export class HotelsController {
    * @summary Get all rooms for a hotel
    *
    * @swagger_verification LAYER 1 - Swagger ↔ Controller
-   * @swagger_decorators @ApiParam(id), @ApiQuery(status, floor - both optional), @ApiResponse(200, type: [RoomResponseDto])
+   * @swagger_decorators @ApiParam(id), @ApiQuery(status, floor - both optional), @ApiResponse(200, type: [RoomData])
    * @swagger_match YES - All decorators present and correct
    *
    * @function_input hotelId: string, status?: string, floor?: number
@@ -403,12 +406,12 @@ export class HotelsController {
   @ApiParam({ name: 'id', description: 'Hotel ID' })
   @ApiQuery({ name: 'status', required: false, description: 'Filter by room status' })
   @ApiQuery({ name: 'floor', required: false, description: 'Filter by floor' })
-  @ApiResponse({ status: 200, description: 'Return hotel rooms', type: [RoomResponseDto] })
+  @ApiResponse({ status: 200, description: 'Return hotel rooms', type: [RoomData] })
   async getHotelRooms(
     @Param('id') hotelId: string,
     @Query('status') status?: string,
     @Query('floor') floor?: number
-  ): Promise<Room[]> {
+  ): Promise<RoomData[]> {
     const response = await this.hotelsService.getHotelRooms(hotelId, { status, floor });
     return handleNatsResponse(
       response,

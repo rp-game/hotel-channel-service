@@ -88,6 +88,12 @@ import {
   ChainSyncResponseDto,
   ChainChannelConfigurationDto,
   UpdateChainConfigurationDto,
+
+  // Provider REST DTOs
+  ValidateProviderConfigDto,
+  ValidationResponseDto,
+  TestConnectionRequestDto,
+  TestConnectionResponseDto,
 } from '@hotel/contracts/channel';
 
 import {
@@ -206,6 +212,7 @@ import {
   ListChainHotelsResponse,
   ChainSyncResult,
 } from '@hotel/contracts/channel/types';
+import { ProviderType } from '@hotel/contracts/channel/enums';
 
 @Injectable()
 export class ChannelManagementService {
@@ -252,6 +259,187 @@ export class ChannelManagementService {
     );
 
     return handleNatsResponse(response, 'Failed to create provider', HttpStatus.BAD_REQUEST) as any;
+  }
+
+  async validateProviderConfiguration(validateDto: ValidateProviderConfigDto): Promise<ValidationResponseDto> {
+    this.logger.log(`Validating provider configuration: ${validateDto.providerName}`);
+
+    const errors: string[] = [];
+    const warnings: string[] = [];
+
+    // Validate required fields
+    if (!validateDto.providerType) {
+      errors.push('Provider type is required');
+    }
+
+    if (!validateDto.providerName) {
+      errors.push('Provider name is required');
+    }
+
+    if (!validateDto.credentials) {
+      errors.push('Provider credentials are required');
+    }
+
+    // Validate endpoints if provided
+    if (validateDto.endpoints) {
+      if (!validateDto.endpoints.baseUrl) {
+        errors.push('Provider base URL is required in endpoints configuration');
+      } else {
+        // Validate URL format
+        try {
+          new URL(validateDto.endpoints.baseUrl);
+        } catch (error) {
+          errors.push('Invalid base URL format');
+        }
+      }
+    } else {
+      warnings.push('Provider endpoints configuration not provided - will use defaults');
+    }
+
+    // Validate provider-specific credential requirements
+    if (validateDto.credentials) {
+      switch (validateDto.providerType) {
+        case ProviderType.STAAH:
+          if (!validateDto.credentials.hotelCode || !validateDto.credentials.apiKey) {
+            errors.push('STAAH provider requires hotelCode and apiKey in credentials');
+          }
+          break;
+        case ProviderType.SITEMINDER:
+          if (!validateDto.credentials.propertyId || !validateDto.credentials.apiKey) {
+            errors.push('SiteMinder provider requires propertyId and apiKey in credentials');
+          }
+          break;
+        case ProviderType.RATEGAIN:
+          if (!validateDto.credentials.clientId || !validateDto.credentials.clientSecret) {
+            errors.push('RateGain provider requires clientId and clientSecret in credentials');
+          }
+          break;
+        case ProviderType.BEDS24:
+          if (!validateDto.credentials.propKey || !validateDto.credentials.apiKey) {
+            errors.push('Beds24 provider requires propKey and apiKey in credentials');
+          }
+          break;
+      }
+    }
+
+    // Validate settings if provided
+    if (validateDto.settings) {
+      if (validateDto.settings.syncFrequency &&
+          !['realtime', 'hourly', 'daily'].includes(validateDto.settings.syncFrequency)) {
+        warnings.push('Invalid sync frequency - must be realtime, hourly, or daily');
+      }
+    }
+
+    return {
+      valid: errors.length === 0,
+      errors,
+      warnings,
+      details: {
+        providerType: validateDto.providerType,
+        hasCredentials: !!validateDto.credentials,
+        hasEndpoints: !!validateDto.endpoints,
+        hasSettings: !!validateDto.settings
+      }
+    };
+  }
+
+  async testProviderConnectionBeforeCreation(testDto: TestConnectionRequestDto): Promise<TestConnectionResponseDto> {
+    this.logger.log(`Testing provider connection: ${testDto.providerType}`);
+
+    const testResults: any[] = [];
+    const startTime = Date.now();
+
+    // Test 1: Authentication credentials format validation
+    if (!testDto.testTypes || testDto.testTypes.includes('authentication')) {
+      const authTest = {
+        testType: 'authentication',
+        success: false,
+        message: '',
+        details: {}
+      };
+
+      try {
+        // Validate credentials structure based on provider type
+        switch (testDto.providerType) {
+          case ProviderType.STAAH:
+            if (testDto.credentials.hotelCode && testDto.credentials.apiKey) {
+              authTest.success = true;
+              authTest.message = 'STAAH credentials structure is valid';
+            } else {
+              authTest.message = 'Missing required STAAH credentials';
+            }
+            break;
+          case ProviderType.SITEMINDER:
+            if (testDto.credentials.propertyId && testDto.credentials.apiKey) {
+              authTest.success = true;
+              authTest.message = 'SiteMinder credentials structure is valid';
+            } else {
+              authTest.message = 'Missing required SiteMinder credentials';
+            }
+            break;
+          case ProviderType.RATEGAIN:
+            if (testDto.credentials.clientId && testDto.credentials.clientSecret) {
+              authTest.success = true;
+              authTest.message = 'RateGain credentials structure is valid';
+            } else {
+              authTest.message = 'Missing required RateGain credentials';
+            }
+            break;
+          case ProviderType.BEDS24:
+            if (testDto.credentials.propKey && testDto.credentials.apiKey) {
+              authTest.success = true;
+              authTest.message = 'Beds24 credentials structure is valid';
+            } else {
+              authTest.message = 'Missing required Beds24 credentials';
+            }
+            break;
+          default:
+            authTest.message = 'Unknown provider type';
+        }
+      } catch (error) {
+        authTest.message = `Credential validation failed: ${error.message}`;
+      }
+
+      testResults.push(authTest);
+    }
+
+    // Test 2: Connection endpoint validation
+    if (!testDto.testTypes || testDto.testTypes.includes('connection')) {
+      const connTest = {
+        testType: 'connection',
+        success: false,
+        message: '',
+        details: {}
+      };
+
+      try {
+        if (!testDto.endpoints || !testDto.endpoints.baseUrl) {
+          connTest.message = 'Base URL not provided';
+        } else {
+          // Validate URL format
+          const url = new URL(testDto.endpoints.baseUrl);
+          connTest.success = true;
+          connTest.message = `Base URL format is valid: ${url.protocol}//${url.host}`;
+          connTest.details = { protocol: url.protocol, host: url.host };
+        }
+      } catch (error) {
+        connTest.message = `Invalid base URL: ${error.message}`;
+      }
+
+      testResults.push(connTest);
+    }
+
+    const executionTimeMs = Date.now() - startTime;
+    const allSuccess = testResults.every(r => r.success);
+
+    return {
+      success: allSuccess,
+      message: allSuccess
+        ? 'All connection tests passed successfully'
+        : 'Some connection tests failed',
+      executionTimeMs,
+      testResults
+    };
   }
 
   async updateProvider(providerId: string, updateProviderDto: UpdateProviderConfigDto): Promise<ProviderConfigurationDto> {

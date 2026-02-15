@@ -1,15 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { 
-  IsString, 
-  IsEnum, 
-  IsOptional, 
-  IsArray, 
-  IsObject, 
+import {
+  IsString,
+  IsEnum,
+  IsOptional,
+  IsArray,
+  IsObject,
   IsNumber,
   IsUUID,
-  Min 
+  Min
 } from 'class-validator';
-import { CreateHotelDto } from './hotels.dto';
+import { CreateHotelDto } from '@hotel/contracts/tenants';
 
 export enum HotelChainStatus {
   ACTIVE = 'ACTIVE',

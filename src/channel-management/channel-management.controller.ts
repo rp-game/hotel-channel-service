@@ -137,6 +137,11 @@ import {
   TestOTAConnectionDto,
   OTAConnectionTestDto,
   OTACredentialsDto,
+  // Provider REST DTOs (for validation and testing before creation)
+  ValidateProviderConfigDto,
+  ValidationResponseDto,
+  TestConnectionRequestDto,
+  TestConnectionResponseDto,
 } from '@hotel/contracts/channel';
 
 @ApiTags('channel-management')
@@ -263,6 +268,78 @@ export class ChannelManagementController {
       createProviderDto.hotelId = req.user.hotelId;
     }
     return this.channelManagementService.createProvider(createProviderDto);
+  }
+
+  /**
+   * @endpoint POST /channel-management/providers/validate
+   * @summary Validate provider configuration without persisting
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiBody(ValidateProviderConfigDto), @ApiResponse(200, type: ValidationResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input validateDto: ValidateProviderConfigDto
+   * @function_output Promise<ValidationResponseDto>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ValidationResponseDto>
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-15
+   */
+  @Post('providers/validate')
+  @ApiOperation({
+    summary: 'Validate provider configuration without persisting',
+    description: 'Validates provider configuration structure and credentials format without saving to database'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Validation results',
+    type: ValidationResponseDto
+  })
+  @ApiBody({ type: ValidateProviderConfigDto })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.READ)
+  async validateProviderConfiguration(
+    @Body() validateDto: ValidateProviderConfigDto
+  ): Promise<ValidationResponseDto> {
+    return this.channelManagementService.validateProviderConfiguration(validateDto);
+  }
+
+  /**
+   * @endpoint POST /channel-management/providers/test-connection
+   * @summary Test provider connection without creating provider
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiBody(TestConnectionRequestDto), @ApiResponse(200, type: TestConnectionResponseDto)
+   * @swagger_match YES - All decorators present and correct
+   *
+   * @function_input testDto: TestConnectionRequestDto
+   * @function_output Promise<TestConnectionResponseDto>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<TestConnectionResponseDto>
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-15
+   */
+  @Post('providers/test-connection')
+  @ApiOperation({
+    summary: 'Test provider connection without creating provider',
+    description: 'Tests provider connection and credentials without persisting configuration'
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Connection test results',
+    type: TestConnectionResponseDto
+  })
+  @ApiBody({ type: TestConnectionRequestDto })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.READ)
+  async testProviderConnectionBeforeCreation(
+    @Body() testDto: TestConnectionRequestDto
+  ): Promise<TestConnectionResponseDto> {
+    return this.channelManagementService.testProviderConnectionBeforeCreation(testDto);
   }
 
   /**

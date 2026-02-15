@@ -10,7 +10,7 @@ import {
   UseGuards,
   HttpStatus
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBearerAuth, ApiQuery, ApiBody } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Resource } from '../casbin/decorators/resource.decorator';
@@ -18,12 +18,14 @@ import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource } from '../casbin/interfaces/casbin.constants';
 import { CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { TenantsService } from './tenants.service';
+// Import from contracts instead of local DTO
 import {
-  CreateTenantDto,
-  UpdateTenantDto,
-  UpdateTenantSettingsDto,
+  CreateTenantRequestDto,
+  UpdateTenantRequestDto,
+  DeleteTenantRequestDto,
   TenantResponseDto
-} from './dto/tenants-request.dto';
+} from '@hotel/contracts/user/nats';
+import { UpdateTenantSettingsDto } from './dto/tenants-request.dto';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { firstValueFrom } from 'rxjs';
 
@@ -75,7 +77,7 @@ export class TenantsController {
     @Query('city') city?: string,
     @Query('status') status?: string,
     @Query('type') type?: string,
-  ) {
+  ): Promise<TenantResponseDto[]> {
     const response = await firstValueFrom(this.tenantsService.getAllTenants({
       country,
       city,
@@ -153,10 +155,11 @@ export class TenantsController {
    */
   @Post()
   @ApiOperation({ summary: 'Create a new tenant' })
+  @ApiBody({ type: CreateTenantRequestDto })
   @ApiResponse({ status: 201, description: 'Tenant created successfully', type: TenantResponseDto })
   @Resource(CasbinResource.TENANT)
   @Action(CasbinAction.CREATE)
-  async createTenant(@Body() createTenantDto: CreateTenantDto) {
+  async createTenant(@Body() createTenantDto: CreateTenantRequestDto): Promise<TenantResponseDto> {
     const response = await firstValueFrom(this.tenantsService.createTenant(createTenantDto));
     return handleNatsResponse(response, 'Failed to create tenant', HttpStatus.BAD_REQUEST);
   }
@@ -191,15 +194,18 @@ export class TenantsController {
   @Patch(':id')
   @ApiOperation({ summary: 'Update a tenant (partial)' })
   @ApiParam({ name: 'id', description: 'Tenant ID' })
+  @ApiBody({ type: UpdateTenantRequestDto })
   @ApiResponse({ status: 200, description: 'Tenant updated successfully', type: TenantResponseDto })
   @ApiResponse({ status: 404, description: 'Tenant not found' })
   @Resource(CasbinResource.TENANT)
   @Action(CasbinAction.UPDATE)
   async updateTenant(
     @Param('id') id: string,
-    @Body() updateTenantDto: UpdateTenantDto,
-  ) {
-    const response = await firstValueFrom(this.tenantsService.updateTenant(id, updateTenantDto));
+    @Body() updateTenantDto: UpdateTenantRequestDto,
+  ): Promise<TenantResponseDto> {
+    // Merge id into DTO for NATS pattern
+    const requestDto: UpdateTenantRequestDto = { id, ...updateTenantDto };
+    const response = await firstValueFrom(this.tenantsService.updateTenant(requestDto));
     return handleNatsResponse(response, 'Failed to update tenant', HttpStatus.BAD_REQUEST);
   }
 
@@ -237,7 +243,7 @@ export class TenantsController {
   @ApiResponse({ status: 404, description: 'Tenant not found' })
   @Resource(CasbinResource.TENANT)
   @Action(CasbinAction.DELETE)
-  async deleteTenant(@Param('id') id: string) {
+  async deleteTenant(@Param('id') id: string): Promise<void> {
     const response = await firstValueFrom(this.tenantsService.deleteTenant(id));
     return handleNatsResponse(response, 'Failed to delete tenant', HttpStatus.BAD_REQUEST);
   }

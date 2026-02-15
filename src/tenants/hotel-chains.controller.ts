@@ -275,7 +275,8 @@ export class HotelChainsController {
    * @nats_response NatsResponse<Hotel[]>
    *
    * @contract_match YES
-   * @verified_date 2026-02-05
+   * @verified_date 2026-02-15
+   * @deep_verify YES - Contracts verified: Path/Query params → NATS → HotelListResponseDto
    * @notes Returns all hotels in chain with optional filters; wraps Hotel[] array in pagination format for frontend compatibility
    */
   @Get(':id/hotels')
@@ -320,7 +321,8 @@ export class HotelChainsController {
    * @nats_response NatsResponse<HotelDto>
    *
    * @contract_match YES
-   * @verified_date 2026-02-05
+   * @verified_date 2026-02-15
+   * @deep_verify YES - Contracts verified: CreateHotelDto → NATS → HotelDto
    * @notes Adds new hotel to chain; creates hotel with chain association; inherits chain brand standards
    */
   @Post(':id/hotels')
