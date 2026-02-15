@@ -147,91 +147,9 @@ export class UpdateHotelDto {
   analytics?: any;
 }
 
-// Hotel settings DTO
-export class HotelSettingsDto {
-  @ApiPropertyOptional({ description: 'Check-in time' })
-  @IsOptional()
-  @IsString()
-  checkInTime?: string;
-
-  @ApiPropertyOptional({ description: 'Check-out time' })
-  @IsOptional()
-  @IsString()
-  checkOutTime?: string;
-
-  @ApiPropertyOptional({ description: 'Default currency' })
-  @IsOptional()
-  @IsString()
-  currency?: string;
-
-  @ApiPropertyOptional({ description: 'Timezone' })
-  @IsOptional()
-  @IsString()
-  timezone?: string;
-
-  @ApiPropertyOptional({ description: 'Language setting' })
-  @IsOptional()
-  @IsString()
-  language?: string;
-
-  @ApiPropertyOptional({ description: 'Late check-out allowed' })
-  @IsOptional()
-  @IsString()
-  lateCheckoutAllowed?: string;
-
-  @ApiPropertyOptional({ description: 'Early check-in allowed' })
-  @IsOptional()
-  @IsString()
-  earlyCheckinAllowed?: string;
-
-  @ApiPropertyOptional({ description: 'Cancellation policy' })
-  @IsOptional()
-  @IsString()
-  cancellationPolicy?: string;
-
-  @ApiPropertyOptional({ description: 'Pet policy' })
-  @IsOptional()
-  @IsString()
-  petPolicy?: string;
-
-  @ApiPropertyOptional({ description: 'Smoking policy' })
-  @IsOptional()
-  @IsString()
-  smokingPolicy?: string;
-
-  @ApiPropertyOptional({ description: 'WiFi availability' })
-  @IsOptional()
-  @IsString()
-  wifiAvailable?: string;
-
-  @ApiPropertyOptional({ description: 'Parking availability' })
-  @IsOptional()
-  @IsString()
-  parkingAvailable?: string;
-
-  @ApiPropertyOptional({ description: 'Additional amenities' })
-  @IsOptional()
-  @IsObject()
-  amenities?: Record<string, any>;
-
-  @ApiPropertyOptional({ description: 'Contact information' })
-  @IsOptional()
-  @IsObject()
-  contactInfo?: Record<string, any>;
-
-  @ApiPropertyOptional({ description: 'Business hours' })
-  @IsOptional()
-  @IsObject()
-  businessHours?: Record<string, any>;
-
-  @ApiPropertyOptional({ description: 'Operation settings for hourly bookings and booking modes' })
-  @IsOptional()
-  @IsObject()
-  operationSettings?: {
-    hourlyBooking?: boolean;
-    preferBookingMode?: 'hourly' | 'daily';
-  };
-}
+// ✅ HotelSettingsDto REMOVED - Use unified contracts from @hotel/contracts/inventory/rest
+// - UpdateHotelSettingsRequestDto for POST requests
+// - HotelSettingsResponseDto for GET/POST responses
 
 // Response DTOs
 export class HotelDto {

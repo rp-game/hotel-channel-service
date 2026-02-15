@@ -30,6 +30,11 @@ import {
   GetPromotionsNatsResponse,
   Promotion,
   GetPromotionsResponse,
+  CreatePromotionRequest,
+  UpdatePromotionRequest,
+  ValidatePromotionRequest,
+  ValidatePromotionResponse,
+  DeletePromotionResponse,
   // Room Type Base Rates contracts
   FindAllRoomTypeBaseRatesRequest,
   FindAllRoomTypeBaseRatesNatsResponse,
@@ -123,66 +128,11 @@ export interface GetPromotionsQuery {
   limit?: number;
 }
 
+// Local interfaces removed - using centralized contracts from @hotel/contracts/pricing
+
 interface GetPromotionByIdQuery {
   id: string;
   tenantId: string;
-}
-
-interface CreatePromotionRequest {
-  tenantId: string;
-  hotelId: string;
-  name: string;
-  code: string;
-  description?: string;
-  discountType: 'percentage' | 'fixed' | 'nights';
-  discountValue: number;
-  startDate: string;
-  endDate: string;
-  minNights?: number;
-  maxNights?: number;
-  applicableRoomTypes?: string[];
-  isActive?: boolean;
-}
-
-interface UpdatePromotionRequest {
-  tenantId: string;
-  name?: string;
-  description?: string;
-  discountType?: 'percentage' | 'fixed' | 'nights';
-  discountValue?: number;
-  startDate?: string;
-  endDate?: string;
-  isActive?: boolean;
-}
-
-interface ValidatePromotionRequest {
-  tenantId: string;
-  hotelId: string;
-  promotionCode: string;
-  roomTypeId: string;
-  checkIn: string;
-  checkOut: string;
-  totalAmount?: number;
-}
-
-export interface ValidatePromotionResponse {
-  isValid: boolean;
-  promotionId?: string;
-  promoCode: string;
-  discountType?: 'PERCENTAGE' | 'FIXED_AMOUNT';
-  discountValue?: number;
-  discountAmount?: number;
-  originalAmount: number;
-  finalAmount?: number;
-  currency: string;
-  restrictions?: {
-    minStay?: number;
-    minAmount?: number;
-    validDates?: string[];
-    applicableRoomTypes?: string[];
-  };
-  errorMessage?: string;
-  errorCode?: string;
 }
 
 // Rate related interfaces
@@ -460,7 +410,8 @@ export class PricingService {
   async updatePromotion(tenantId: string, id: string, updatePromotionDto: UpdatePromotionRequest): Promise<NatsResponse<Promotion>> {
     this.logger.log(`Updating promotion ${id} for tenant ${tenantId}`);
 
-    const requestData = { id, ...updatePromotionDto, tenantId };
+    // UpdatePromotionRequest already contains id and tenantId fields
+    const requestData = { ...updatePromotionDto, id, tenantId };
 
     try {
       const response = await firstValueFrom(

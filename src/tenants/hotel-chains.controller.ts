@@ -8,13 +8,17 @@ import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource } from '../casbin/interfaces/casbin.constants';
 import { CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { HotelChainsService } from './hotel-chains.service';
+import { BrandStandardsDto } from './dto/hotel-chains-request.dto';
+// Import from contracts (centralized)
 import {
   CreateHotelChainDto,
   UpdateHotelChainDto,
-  BrandStandardsDto,
-  HotelChainListResponseDto
-} from './dto/hotel-chains-request.dto';
-import { CreateHotelDto, HotelDto, HotelListResponseDto } from './dto/hotels.dto';
+  HotelChainResponseDto,
+  HotelChainListResponseDto,
+  CreateHotelDto,
+  HotelDto,
+  HotelListResponseDto,
+} from '@hotel/contracts/tenants';
 
 @ApiTags('hotel-chains')
 @ApiBearerAuth('JWT-auth')
@@ -38,7 +42,8 @@ export class HotelChainsController {
    * @nats_response NatsResponse<hotel chains array>
    *
    * @contract_match YES
-   * @verified_date 2026-02-05
+   * @verified_date 2026-02-15
+   * @deep_verify YES - Contracts verified: Query params → NATS → HotelChainListResponseDto
    * @notes Returns hotel chains with optional filters; PLATFORM_ADMIN sees all, CHAIN_OWNER sees only their chain (auto-filtered by tenantId)
    */
   @Get()
@@ -111,24 +116,26 @@ export class HotelChainsController {
    * @summary Create a new hotel chain
    *
    * @swagger_request CreateHotelChainDto
-   * @swagger_response Created hotel chain (201)
+   * @swagger_response HotelChainResponseDto (201)
    *
    * @function_input createHotelChainDto: CreateHotelChainDto (from @Body)
-   * @function_output Promise<created hotel chain>
+   * @function_output Promise<HotelChainResponseDto>
    *
    * @nats_pattern hotel-chains.create
    * @nats_request CreateHotelChainDto
-   * @nats_response NatsResponse<created hotel chain>
+   * @nats_response NatsResponse<HotelChainResponseDto>
    *
    * @contract_match YES
-   * @verified_date 2026-02-05
+   * @verified_date 2026-02-15
+   * @deep_verify YES - Contracts verified: CreateHotelChainDto → NATS → HotelChainResponseDto
    * @notes Creates new hotel chain with tenant; includes name, headquarters location, contact, brand standards
    */
   @Post()
   @Resource(CasbinResource.HOTEL_CHAIN)
   @Action(CasbinAction.CREATE)
   @ApiOperation({ summary: 'Create a new hotel chain' })
-  @ApiResponse({ status: 201, description: 'Hotel chain created successfully' })
+  @ApiBody({ type: CreateHotelChainDto })
+  @ApiResponse({ status: 201, description: 'Hotel chain created successfully', type: HotelChainResponseDto })
   async create(@Body() createHotelChainDto: CreateHotelChainDto) {
     const response = await this.hotelChainsService.create(createHotelChainDto);
     return response;
@@ -227,17 +234,18 @@ export class HotelChainsController {
    * @summary Delete a hotel chain
    *
    * @swagger_request Path param: id
-   * @swagger_response Success message (200, 404)
+   * @swagger_response Success object { success: boolean } (200, 404)
    *
    * @function_input id: string (from @Param)
-   * @function_output Promise<delete result>
+   * @function_output Promise<{ success: boolean }>
    *
    * @nats_pattern hotel-chains.delete
    * @nats_request { id }
-   * @nats_response NatsResponse<delete result>
+   * @nats_response NatsResponse<{ success: boolean }>
    *
    * @contract_match YES
-   * @verified_date 2026-02-05
+   * @verified_date 2026-02-15
+   * @deep_verify YES - Contracts verified: DELETE id → NATS → success response
    * @notes Deletes hotel chain; may cascade delete or orphan hotels based on business logic; requires DELETE permission
    */
   @Delete(':id')
@@ -245,7 +253,7 @@ export class HotelChainsController {
   @Action(CasbinAction.DELETE)
   @ApiOperation({ summary: 'Delete a hotel chain' })
   @ApiParam({ name: 'id', description: 'Hotel Chain ID' })
-  @ApiResponse({ status: 200, description: 'Hotel chain deleted successfully' })
+  @ApiResponse({ status: 200, description: 'Hotel chain deleted successfully', schema: { type: 'object', properties: { success: { type: 'boolean' } } } })
   @ApiResponse({ status: 404, description: 'Hotel chain not found' })
   async remove(@Param('id') id: string) {
     const response = await this.hotelChainsService.remove(id);

@@ -33,8 +33,16 @@ export {
 // LOS Discount DTOs
 export * from './los-discount.dto';
 
-// Channel Pricing Configuration DTOs
-export * from './channel-pricing-config.dto';
+// Channel Pricing Configuration DTOs - centralized in contracts
+export {
+  ChannelRateMapping as ChannelRateMappingWithConfigResponseDto,
+  ChannelPricingConfigDto,
+  UpdateChannelPricingConfigDto,
+  UpdateChannelPricingConfigRequest,
+  GetChannelRateMappingRequest,
+  GetChannelMappingsByRatePlanRequest,
+  ClearChannelPricingConfigRequest,
+} from '@hotel/contracts/pricing';
 
 // Existing pricing DTOs
 export * from './pricing-request.dto';

@@ -729,99 +729,21 @@ export class UpdateProviderConfigDto {
   @ApiPropertyOptional({ description: 'Hotel chain configuration' })
   chainConfiguration?: ChainConfigurationDto;
 }
+// ========================================
+// RE-EXPORTS FROM CONTRACTS (Centralized)
+// ========================================
+
 /**
- * Channel Provider DTO
- * Matches ChannelProvider entity structure from channel-service
- * This is the UNWRAPPED response from GET /api/channel-management/providers
- * (returned after handleNatsResponse extracts data from NatsResponse wrapper)
+ * Channel Provider DTO - Re-exported from contracts
+ * The old local ChannelProviderDto class has been removed.
+ * Now centralized in @hotel/contracts/channel as ChannelProvider class.
+ * Re-exported here as ChannelProviderDto for backward compatibility.
  */
-export class ChannelProviderDto {
-  @IsUUID()
-  @ApiProperty({ description: 'Provider ID', format: 'uuid' })
-  id: string;
+export { ChannelProvider as ChannelProviderDto } from '@hotel/contracts/channel';
 
-  @IsUUID()
-  @ApiProperty({ description: 'Tenant ID', format: 'uuid' })
-  tenantId: string;
-
-  @IsUUID()
-  @ApiProperty({ description: 'Hotel ID', format: 'uuid' })
-  hotelId: string;
-
-  @IsOptional()
-  @IsUUID()
-  @ApiPropertyOptional({ description: 'Chain ID for multi-hotel configurations', format: 'uuid' })
-  chainId?: string;
-
-  @IsEnum(ProviderType)
-  @ApiProperty({
-    description: 'Provider type',
-    enum: ProviderType
-  })
-  providerType: ProviderType;
-
-  @IsString()
-  @ApiProperty({ description: 'Provider name' })
-  name: string;
-
-  @IsOptional()
-  @IsString()
-  @ApiPropertyOptional({ description: 'Provider description' })
-  description?: string;
-
-  @ApiProperty({
-    description: 'Provider configuration object containing all settings',
-    type: 'object',
-    additionalProperties: true
-  })
-  configuration: Record<string, any>;
-
-  @IsOptional()
-  @ApiPropertyOptional({
-    description: 'Provider credentials (encrypted)',
-    type: 'object',
-    additionalProperties: true
-  })
-  credentials?: Record<string, any>;
-
-  @IsBoolean()
-  @ApiProperty({ description: 'Whether provider is active' })
-  isActive: boolean;
-
-  @IsBoolean()
-  @ApiProperty({ description: 'Whether provider is in sandbox/test mode' })
-  isSandbox: boolean;
-
-  @IsOptional()
-  @IsString()
-  @ApiPropertyOptional({ description: 'Last sync timestamp (ISO format)' })
-  lastSyncAt?: string;
-
-  @IsString()
-  @ApiProperty({ description: 'Current sync status' })
-  syncStatus: string;
-
-  @IsOptional()
-  @ApiPropertyOptional({
-    description: 'Sync error details if any',
-    type: 'object',
-    additionalProperties: true
-  })
-  syncErrors?: Record<string, any>;
-
-  @IsString()
-  @ApiProperty({ description: 'Creation timestamp (ISO format)' })
-  createdAt: string;
-
-  @IsString()
-  @ApiProperty({ description: 'Last update timestamp (ISO format)' })
-  updatedAt: string;
-
-  @IsOptional()
-  @ApiPropertyOptional({
-    description: 'OTA accounts mapped from configuration.ota_accounts',
-    type: 'object',
-    additionalProperties: true
-  })
-  otaAccounts?: Record<string, any>;
-}
+/**
+ * Delete Provider Response - Re-exported from contracts
+ * @deprecated Use DeleteProviderResponse from @hotel/contracts/channel instead
+ * Kept for backward compatibility
+ */
+export { DeleteProviderResponse } from '@hotel/contracts/channel';

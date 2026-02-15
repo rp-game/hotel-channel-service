@@ -7,36 +7,43 @@ import {
   Body,
   Param,
   Query,
+  Req,
   UseGuards,
   HttpStatus,
   HttpException,
   Inject
 } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBody } from '@nestjs/swagger';
 import { firstValueFrom } from 'rxjs';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard as CasbinGuard } from '../casbin/guards/casbin-authorization.guard';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
-import {
-  CreateSeasonalAdjustmentDto,
-  UpdateSeasonalAdjustmentDto,
-  SeasonalAdjustmentResponseDto,
-  GetSeasonalAdjustmentsResponseDto,
-  GetSeasonalAdjustmentResponseDto,
-} from './dto';
+
+// Import contract classes directly for Swagger metadata (NestJS requirement)
 import {
   FindAllSeasonalAdjustmentsRequest,
+  FindAllSeasonalAdjustmentsResponse,
   FindAllSeasonalAdjustmentsNatsResponse,
   FindSeasonalAdjustmentByIdRequest,
+  FindSeasonalAdjustmentByIdResponse,
   FindSeasonalAdjustmentByIdNatsResponse,
   CreateSeasonalAdjustmentRequest,
+  CreateSeasonalAdjustmentResponse,
   CreateSeasonalAdjustmentNatsResponse,
+  UpdateSeasonalAdjustmentDto,
   UpdateSeasonalAdjustmentRequest,
+  UpdateSeasonalAdjustmentResponse,
   UpdateSeasonalAdjustmentNatsResponse,
   DeleteSeasonalAdjustmentRequest,
+  DeleteSeasonalAdjustmentResponse,
   DeleteSeasonalAdjustmentNatsResponse,
-} from '@hotel/contracts/pricing';
+} from '@hotel/contracts/pricing/nats';
+
+// Import REST DTOs (these omit tenantId/hotelId which come from JWT)
+import {
+  CreateSeasonalAdjustmentDto,
+} from './dto';
 
 @ApiTags('Pricing - Seasonal Adjustments')
 @Controller('pricing/seasonal-adjustments')
@@ -66,6 +73,11 @@ export class SeasonalAdjustmentsController {
    * @verified_date 2026-02-05
    * @notes Returns seasonal pricing adjustments; optional room type filtering; includes season dates, adjustment type/value
    */
+  /**
+   * @deep_verify ✅
+   * @contract_match YES - uses contracts
+   * @nats_pattern pricing.seasonal-adjustments.findAll
+   */
   @Get()
   @ApiOperation({ summary: 'Get all seasonal adjustments for a hotel' })
   @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
@@ -74,7 +86,7 @@ export class SeasonalAdjustmentsController {
   @ApiResponse({
     status: 200,
     description: 'Seasonal adjustments retrieved successfully',
-    type: GetSeasonalAdjustmentsResponseDto,
+    type: FindAllSeasonalAdjustmentsResponse,
     schema: {
       example: {
         data: [
@@ -117,7 +129,7 @@ export class SeasonalAdjustmentsController {
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
     @Query('roomTypeId') roomTypeId?: string,
-  ): Promise<GetSeasonalAdjustmentsResponseDto> {
+  ): Promise<FindAllSeasonalAdjustmentsResponse> {
     this.logger.log(`Getting seasonal adjustments for hotel: ${hotelId}, roomType: ${roomTypeId || 'all'}`);
 
     if (!tenantId || !hotelId) {
@@ -128,7 +140,7 @@ export class SeasonalAdjustmentsController {
       this.pricingClient.send<FindAllSeasonalAdjustmentsNatsResponse, FindAllSeasonalAdjustmentsRequest>('pricing.seasonal-adjustments.findAll', { tenantId, hotelId, roomTypeId }),
     );
 
-    return handleNatsResponse(response, 'Failed to get seasonal adjustments', HttpStatus.INTERNAL_SERVER_ERROR) as any;
+    return handleNatsResponse(response, 'Failed to get seasonal adjustments', HttpStatus.INTERNAL_SERVER_ERROR) as FindAllSeasonalAdjustmentsResponse;
   }
 
   /**
@@ -149,12 +161,18 @@ export class SeasonalAdjustmentsController {
    * @verified_date 2026-02-05
    * @notes Creates seasonal adjustment config; includes season name, dates, adjustment type (PERCENTAGE/FIXED), value
    */
+  /**
+   * @deep_verify ✅
+   * @contract_match YES - uses contracts
+   * @nats_pattern pricing.seasonal-adjustments.create
+   */
   @Post()
   @ApiOperation({ summary: 'Create a new seasonal adjustment' })
+  @ApiBody({ type: CreateSeasonalAdjustmentDto, description: 'Seasonal adjustment creation data' })
   @ApiResponse({
     status: 201,
     description: 'Seasonal adjustment created successfully',
-    type: GetSeasonalAdjustmentResponseDto,
+    type: CreateSeasonalAdjustmentResponse,
     schema: {
       example: {
         data: {
@@ -172,18 +190,26 @@ export class SeasonalAdjustmentsController {
           createdAt: '2025-01-01T00:00:00.000Z',
           updatedAt: '2025-01-01T00:00:00.000Z',
         },
+        message: 'Seasonal adjustment created successfully',
       },
     },
   })
   @ApiResponse({ status: 400, description: 'Invalid input data or validation failed' })
-  async create(@Body() dto: CreateSeasonalAdjustmentDto): Promise<GetSeasonalAdjustmentResponseDto> {
+  async create(@Body() dto: CreateSeasonalAdjustmentDto, @Req() req: any): Promise<CreateSeasonalAdjustmentResponse> {
     this.logger.log(`Creating seasonal adjustment: ${dto.seasonName}`);
 
+    // Map REST DTO (no tenantId/hotelId) to NATS request (with tenantId/hotelId from JWT)
+    const natsRequest: CreateSeasonalAdjustmentRequest = {
+      ...dto,
+      tenantId: req.user.tenantId,
+      hotelId: req.user.hotelId,
+    };
+
     const response = await firstValueFrom(
-      this.pricingClient.send<CreateSeasonalAdjustmentNatsResponse, CreateSeasonalAdjustmentRequest>('pricing.seasonal-adjustments.create', dto),
+      this.pricingClient.send<CreateSeasonalAdjustmentNatsResponse, CreateSeasonalAdjustmentRequest>('pricing.seasonal-adjustments.create', natsRequest),
     );
 
-    return handleNatsResponse(response, 'Failed to create seasonal adjustment', HttpStatus.BAD_REQUEST) as any;
+    return handleNatsResponse(response, 'Failed to create seasonal adjustment', HttpStatus.BAD_REQUEST) as CreateSeasonalAdjustmentResponse;
   }
 
   /**
@@ -204,6 +230,11 @@ export class SeasonalAdjustmentsController {
    * @verified_date 2026-02-05
    * @notes Retrieves single seasonal adjustment configuration by ID
    */
+  /**
+   * @deep_verify ✅
+   * @contract_match YES - uses contracts
+   * @nats_pattern pricing.seasonal-adjustments.findById
+   */
   @Get(':id')
   @ApiOperation({ summary: 'Get seasonal adjustment by ID' })
   @ApiParam({ name: 'id', description: 'Seasonal adjustment ID' })
@@ -211,7 +242,7 @@ export class SeasonalAdjustmentsController {
   @ApiResponse({
     status: 200,
     description: 'Seasonal adjustment retrieved successfully',
-    type: GetSeasonalAdjustmentResponseDto,
+    type: FindSeasonalAdjustmentByIdResponse,
     schema: {
       example: {
         data: {
@@ -236,7 +267,7 @@ export class SeasonalAdjustmentsController {
   async findById(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
-  ): Promise<GetSeasonalAdjustmentResponseDto> {
+  ): Promise<FindSeasonalAdjustmentByIdResponse> {
     this.logger.log(`Getting seasonal adjustment: ${id}`);
 
     if (!tenantId) {
@@ -247,7 +278,7 @@ export class SeasonalAdjustmentsController {
       this.pricingClient.send<FindSeasonalAdjustmentByIdNatsResponse, FindSeasonalAdjustmentByIdRequest>('pricing.seasonal-adjustments.findById', { id, tenantId }),
     );
 
-    return handleNatsResponse(response, 'Failed to get seasonal adjustment', HttpStatus.NOT_FOUND) as any;
+    return handleNatsResponse(response, 'Failed to get seasonal adjustment', HttpStatus.NOT_FOUND) as FindSeasonalAdjustmentByIdResponse;
   }
 
   /**
@@ -268,14 +299,20 @@ export class SeasonalAdjustmentsController {
    * @verified_date 2026-02-05
    * @notes Updates seasonal adjustment configuration; partial update supported
    */
+  /**
+   * @deep_verify ✅
+   * @contract_match YES - uses contracts (wraps flat DTO into nested structure for NATS)
+   * @nats_pattern pricing.seasonal-adjustments.update
+   */
   @Put(':id')
   @ApiOperation({ summary: 'Update a seasonal adjustment' })
   @ApiParam({ name: 'id', description: 'Seasonal adjustment ID' })
   @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiBody({ type: UpdateSeasonalAdjustmentDto, description: 'Seasonal adjustment update data' })
   @ApiResponse({
     status: 200,
     description: 'Seasonal adjustment updated successfully',
-    type: GetSeasonalAdjustmentResponseDto,
+    type: UpdateSeasonalAdjustmentResponse,
     schema: {
       example: {
         data: {
@@ -293,6 +330,7 @@ export class SeasonalAdjustmentsController {
           createdAt: '2025-01-01T00:00:00.000Z',
           updatedAt: '2025-01-01T00:00:00.000Z',
         },
+        message: 'Seasonal adjustment updated successfully',
       },
     },
   })
@@ -302,18 +340,21 @@ export class SeasonalAdjustmentsController {
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
     @Body() dto: UpdateSeasonalAdjustmentDto,
-  ): Promise<GetSeasonalAdjustmentResponseDto> {
+  ): Promise<UpdateSeasonalAdjustmentResponse> {
     this.logger.log(`Updating seasonal adjustment: ${id}`);
 
     if (!tenantId) {
       throw new HttpException('tenantId is required', HttpStatus.BAD_REQUEST);
     }
 
+    // Wrap flat DTO into nested structure for NATS message
+    const natsRequest: UpdateSeasonalAdjustmentRequest = { id, tenantId, dto };
+
     const response = await firstValueFrom(
-      this.pricingClient.send<UpdateSeasonalAdjustmentNatsResponse, UpdateSeasonalAdjustmentRequest>('pricing.seasonal-adjustments.update', { id, tenantId, dto }),
+      this.pricingClient.send<UpdateSeasonalAdjustmentNatsResponse, UpdateSeasonalAdjustmentRequest>('pricing.seasonal-adjustments.update', natsRequest),
     );
 
-    return handleNatsResponse(response, 'Failed to update seasonal adjustment', HttpStatus.BAD_REQUEST) as any;
+    return handleNatsResponse(response, 'Failed to update seasonal adjustment', HttpStatus.BAD_REQUEST) as UpdateSeasonalAdjustmentResponse;
   }
 
   /**
@@ -334,6 +375,11 @@ export class SeasonalAdjustmentsController {
    * @verified_date 2026-02-05
    * @notes Deletes seasonal adjustment configuration; returns success message
    */
+  /**
+   * @deep_verify ✅
+   * @contract_match YES - uses contracts
+   * @nats_pattern pricing.seasonal-adjustments.delete
+   */
   @Delete(':id')
   @ApiOperation({ summary: 'Delete seasonal adjustment' })
   @ApiParam({ name: 'id', description: 'Seasonal adjustment ID' })
@@ -341,6 +387,7 @@ export class SeasonalAdjustmentsController {
   @ApiResponse({
     status: 200,
     description: 'Seasonal adjustment deleted successfully',
+    type: DeleteSeasonalAdjustmentResponse,
     schema: {
       example: {
         message: 'Seasonal adjustment deleted successfully',
@@ -351,7 +398,7 @@ export class SeasonalAdjustmentsController {
   async delete(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
-  ): Promise<{ message: string }> {
+  ): Promise<DeleteSeasonalAdjustmentResponse> {
     this.logger.log(`Deleting seasonal adjustment: ${id}`);
 
     if (!tenantId) {
@@ -362,8 +409,6 @@ export class SeasonalAdjustmentsController {
       this.pricingClient.send<DeleteSeasonalAdjustmentNatsResponse, DeleteSeasonalAdjustmentRequest>('pricing.seasonal-adjustments.delete', { id, tenantId }),
     );
 
-    handleNatsResponse(response, 'Failed to delete seasonal adjustment', HttpStatus.NOT_FOUND);
-
-    return { message: 'Seasonal adjustment deleted successfully' };
+    return handleNatsResponse(response, 'Failed to delete seasonal adjustment', HttpStatus.NOT_FOUND) as DeleteSeasonalAdjustmentResponse;
   }
 }

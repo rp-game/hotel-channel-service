@@ -4,12 +4,23 @@ import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import {
+  // Import contracts directly (centralized)
+  ChannelProvider,
+  DeleteProviderResponse,
+  RoomMapping,
+  RateMapping,
+  CreateRoomMappingRequest,
+  CreateRateMappingRequest,
+  UpdateRoomMappingRequest,
+  UpdateRateMappingRequest,
+  DeleteMappingResponse,
+} from '@hotel/contracts/channel';
+import {
   // Provider Configuration DTOs
   ProviderConfigurationDto,
   ProviderStatusDto,
   CreateProviderConfigDto,
   UpdateProviderConfigDto,
-  ChannelProviderDto,
 
   // Mapping DTOs
   RoomMappingDto,
@@ -20,22 +31,11 @@ import {
   UpdateRateMappingDto,
   GetMappingsQueryDto,
 
-  // Sync Operations DTOs
-  InventoryUpdateDto,
-  BulkInventoryUpdateDto,
-  RateUpdateDto,
-  SyncRequestDto,
-  SyncResponseDto,
-  SyncFromProviderDto,
-  SyncStatusDto,
-  PromotionSyncDto,
-
-  // Analytics DTOs
+  // Analytics DTOs (non-sync)
   ProviderPerformanceDto,
   AnalyticsDashboardDto,
   GetAnalyticsQueryDto,
   GetSyncHistoryQueryDto,
-  SyncHistoryListResponseDto,
   AlertDto,
   RealTimeMetricsDto,
 
@@ -60,14 +60,36 @@ import {
   OTAAccountConfigurationDto,
   OTAConnectionTestDto,
 
+  // Chain Management DTOs (moved to contracts import below)
+  // ChainChannelConfigurationDto,
+  // UpdateChainConfigurationDto,
+  // ApplyChainConfigDto,
+  // ChainHotelConfigurationDto,
+  // SyncChainConfigDto,
+  // ChainSyncResponseDto,
+} from './dto';
+
+// Import sync DTOs and chain DTOs directly from contracts
+import {
+  InventoryUpdateDto,
+  BulkInventoryUpdateDto,
+  RateUpdateDto,
+  SyncRequestDto,
+  SyncResponseDto,
+  SyncFromProviderDto,
+  SyncStatusDto,
+  PromotionSyncDto,
+  SyncHistoryListResponseDto,
+
   // Chain Management DTOs
-  ChainChannelConfigurationDto,
-  UpdateChainConfigurationDto,
   ApplyChainConfigDto,
   ChainHotelConfigurationDto,
   SyncChainConfigDto,
   ChainSyncResponseDto,
-} from './dto';
+  ChainChannelConfigurationDto,
+  UpdateChainConfigurationDto,
+} from '@hotel/contracts/channel';
+
 import {
   // Provider contracts
   ListProvidersNatsRequest,
@@ -203,7 +225,7 @@ export class ChannelManagementService {
   // Provider Configuration Management
   // =====================================
 
-  async getProviders(query: any): Promise<ChannelProviderDto[]> {
+  async getProviders(query: any): Promise<ChannelProvider[]> {
     this.logger.log(`Getting providers with query: ${JSON.stringify(query)}`);
 
     const response = await firstValueFrom(
@@ -215,32 +237,8 @@ export class ChannelManagementService {
 
     const providers = handleNatsResponse(response, 'Failed to get providers', HttpStatus.INTERNAL_SERVER_ERROR);
 
-    // Transform contracts ChannelProvider to DTO
-    return providers.map(provider => this.contractToDto(provider));
-  }
-
-  /**
-   * Transform contracts ChannelProvider to ChannelProviderDto
-   */
-  private contractToDto(contract: any): ChannelProviderDto {
-    const dto = new ChannelProviderDto();
-    dto.id = contract.id;
-    dto.tenantId = contract.tenantId;
-    dto.hotelId = contract.hotelId;
-    dto.chainId = contract.chainId;
-    dto.providerType = contract.providerType;
-    dto.name = contract.name;
-    dto.description = contract.description;
-    dto.configuration = contract.configuration;
-    dto.credentials = contract.credentials;
-    dto.isActive = contract.isActive;
-    dto.isSandbox = contract.isSandbox;
-    dto.lastSyncAt = contract.lastSyncAt instanceof Date ? contract.lastSyncAt.toISOString() : contract.lastSyncAt;
-    dto.syncStatus = contract.syncStatus;
-    dto.syncErrors = contract.syncErrors;
-    dto.createdAt = contract.createdAt instanceof Date ? contract.createdAt.toISOString() : contract.createdAt;
-    dto.updatedAt = contract.updatedAt instanceof Date ? contract.updatedAt.toISOString() : contract.updatedAt;
-    return dto;
+    // Return contracts directly (no transformation needed)
+    return providers;
   }
 
   async createProvider(createProviderDto: CreateProviderConfigDto): Promise<ProviderConfigurationDto> {
@@ -272,7 +270,7 @@ export class ChannelManagementService {
     return handleNatsResponse(response, 'Failed to update provider', HttpStatus.BAD_REQUEST) as any;
   }
 
-  async removeProvider(providerId: string): Promise<{ message: string }> {
+  async removeProvider(providerId: string): Promise<DeleteProviderResponse> {
     this.logger.log(`Removing provider: ${providerId}`);
 
     const response = await firstValueFrom(
@@ -282,7 +280,7 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to remove provider', HttpStatus.BAD_REQUEST) as any;
+    return handleNatsResponse(response, 'Failed to remove provider', HttpStatus.BAD_REQUEST);
   }
 
   async getProviderStatus(providerId: string): Promise<ProviderStatusDto> {
@@ -315,7 +313,7 @@ export class ChannelManagementService {
   // Room & Rate Mapping Management
   // =====================================
 
-  async getRoomMappings(query: GetMappingsQueryDto): Promise<RoomMappingDto[]> {
+  async getRoomMappings(query: GetMappingsQueryDto): Promise<RoomMapping[]> {
     this.logger.log(`Getting room mappings with query: ${JSON.stringify(query)}`);
 
     const response = await firstValueFrom(
@@ -325,10 +323,10 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to get room mappings', HttpStatus.INTERNAL_SERVER_ERROR) as RoomMappingDto[];
+    return handleNatsResponse(response, 'Failed to get room mappings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
-  async createRoomMapping(createMappingDto: CreateRoomMappingDto): Promise<RoomMappingDto> {
+  async createRoomMapping(createMappingDto: CreateRoomMappingRequest): Promise<RoomMapping> {
     this.logger.log(`Creating room mapping for room: ${createMappingDto.internalRoomId}`);
 
     const response = await firstValueFrom(
@@ -338,10 +336,10 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to create room mapping', HttpStatus.BAD_REQUEST) as RoomMappingDto;
+    return handleNatsResponse(response, 'Failed to create room mapping', HttpStatus.BAD_REQUEST);
   }
 
-  async getRoomMapping(mappingId: string): Promise<RoomMappingDto> {
+  async getRoomMapping(mappingId: string): Promise<RoomMapping | null> {
     this.logger.log(`Getting room mapping: ${mappingId}`);
 
     const response = await firstValueFrom(
@@ -351,10 +349,10 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to get room mapping', HttpStatus.NOT_FOUND) as RoomMappingDto;
+    return handleNatsResponse(response, 'Failed to get room mapping', HttpStatus.NOT_FOUND);
   }
 
-  async updateRoomMapping(mappingId: string, updateMappingDto: UpdateRoomMappingDto): Promise<RoomMappingDto> {
+  async updateRoomMapping(mappingId: string, updateMappingDto: UpdateRoomMappingRequest): Promise<RoomMapping | null> {
     this.logger.log(`Updating room mapping: ${mappingId}`);
 
     const response = await firstValueFrom(
@@ -367,10 +365,10 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to update room mapping', HttpStatus.BAD_REQUEST) as RoomMappingDto;
+    return handleNatsResponse(response, 'Failed to update room mapping', HttpStatus.BAD_REQUEST);
   }
 
-  async deleteRoomMapping(mappingId: string): Promise<{ message: string }> {
+  async deleteRoomMapping(mappingId: string): Promise<DeleteMappingResponse> {
     this.logger.log(`Deleting room mapping: ${mappingId}`);
 
     const response = await firstValueFrom(
@@ -380,10 +378,10 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to delete room mapping', HttpStatus.BAD_REQUEST) as { message: string };
+    return handleNatsResponse(response, 'Failed to delete room mapping', HttpStatus.BAD_REQUEST);
   }
 
-  async bulkCreateRoomMappings(createMappingDtos: CreateRoomMappingDto[]): Promise<RoomMappingDto[]> {
+  async bulkCreateRoomMappings(createMappingDtos: CreateRoomMappingRequest[]): Promise<RoomMapping[]> {
     this.logger.log(`Bulk creating ${createMappingDtos.length} room mappings`);
 
     const response = await firstValueFrom(
@@ -393,10 +391,10 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to bulk create room mappings', HttpStatus.BAD_REQUEST) as RoomMappingDto[];
+    return handleNatsResponse(response, 'Failed to bulk create room mappings', HttpStatus.BAD_REQUEST);
   }
 
-  async getRateMappings(query: GetMappingsQueryDto): Promise<RateMappingDto[]> {
+  async getRateMappings(query: GetMappingsQueryDto): Promise<RateMapping[]> {
     this.logger.log(`Getting rate mappings with query: ${JSON.stringify(query)}`);
 
     const response = await firstValueFrom(
@@ -406,10 +404,10 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to get rate mappings', HttpStatus.INTERNAL_SERVER_ERROR) as RateMappingDto[];
+    return handleNatsResponse(response, 'Failed to get rate mappings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
-  async createRateMapping(createMappingDto: CreateRateMappingDto): Promise<RateMappingDto> {
+  async createRateMapping(createMappingDto: CreateRateMappingDto): Promise<RateMapping> {
     this.logger.log(`Creating rate mapping for rate: ${createMappingDto.internalRateId}`);
 
     const response = await firstValueFrom(
@@ -419,10 +417,10 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to create rate mapping', HttpStatus.BAD_REQUEST) as RateMappingDto;
+    return handleNatsResponse(response, 'Failed to create rate mapping', HttpStatus.BAD_REQUEST);
   }
 
-  async updateRateMapping(mappingId: string, updateMappingDto: UpdateRateMappingDto): Promise<RateMappingDto> {
+  async updateRateMapping(mappingId: string, updateMappingDto: UpdateRateMappingDto): Promise<RateMapping | null> {
     this.logger.log(`Updating rate mapping: ${mappingId}`);
 
     const response = await firstValueFrom(
@@ -435,7 +433,7 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to update rate mapping', HttpStatus.BAD_REQUEST) as RateMappingDto;
+    return handleNatsResponse(response, 'Failed to update rate mapping', HttpStatus.BAD_REQUEST);
   }
 
   async deleteRateMapping(mappingId: string): Promise<{ message: string }> {
@@ -451,7 +449,7 @@ export class ChannelManagementService {
     return handleNatsResponse(response, 'Failed to delete rate mapping', HttpStatus.BAD_REQUEST) as { message: string };
   }
 
-  async getRateMapping(mappingId: string): Promise<RateMappingDto> {
+  async getRateMapping(mappingId: string): Promise<RateMapping | null> {
     this.logger.log(`Getting rate mapping: ${mappingId}`);
 
     const response = await firstValueFrom(
@@ -461,10 +459,10 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to get rate mapping', HttpStatus.NOT_FOUND) as RateMappingDto;
+    return handleNatsResponse(response, 'Failed to get rate mapping', HttpStatus.NOT_FOUND);
   }
 
-  async bulkCreateRateMappings(createMappingDtos: CreateRateMappingDto[]): Promise<RateMappingDto[]> {
+  async bulkCreateRateMappings(createMappingDtos: CreateRateMappingDto[]): Promise<RateMapping[]> {
     this.logger.log(`Bulk creating ${createMappingDtos.length} rate mappings`);
 
     const response = await firstValueFrom(
@@ -474,7 +472,7 @@ export class ChannelManagementService {
       )
     );
 
-    return handleNatsResponse(response, 'Failed to bulk create rate mappings', HttpStatus.BAD_REQUEST) as RateMappingDto[];
+    return handleNatsResponse(response, 'Failed to bulk create rate mappings', HttpStatus.BAD_REQUEST);
   }
 
   // =====================================
@@ -1013,24 +1011,13 @@ export class ChannelManagementService {
           'channel.chains.apply',
           {
             chainId,
-            hotelId: config.hotel_id,
             tenantId: tenantId || '',
-            overrideSettings: config.override_settings,
-            inheritSettings: config.inherit_settings?.length > 0
+            ...config  // Pass through directly - field names now match
           }
         )
       );
-      const natsData = handleNatsResponse<ApplyChainResponse>(response);
-      return {
-        hotel_id: natsData.hotelId,
-        hotel_name: config.hotel_id,
-        inherits_from_chain: true,
-        inherited_settings: config.inherit_settings || [],
-        hotel_overrides: config.override_settings || {},
-        active_providers: [],
-        status: 'ACTIVE',
-        last_chain_sync: natsData.appliedAt
-      };
+      const natsData = handleNatsResponse<ChainHotelConfigurationDto>(response);
+      return natsData;  // Return directly - already correct type
     } catch (error) {
       this.logger.error('Failed to apply chain to hotel', error);
       throw new HttpException('Failed to apply chain to hotel', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -1078,8 +1065,7 @@ export class ChannelManagementService {
           {
             chainId,
             tenantId: tenantId || '',
-            hotelIds: config.hotel_ids,
-            dryRun: config.force_override
+            ...config  // Pass through directly - field names now match
           }
         )
       );

@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards, HttpStatus } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
@@ -8,19 +8,29 @@ import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource } from '../casbin/interfaces/casbin.constants';
 import { CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { Public } from '../auth/decorators/public.decorator';
-import { CreateUserDto, UpdateUserDto, CreateUserStaffDto } from './dto/users-request.dto';
-import {
-  CreateUserResponseDto,
-  UpdateUserResponseDto,
-  GetUserResponseDto,
-  UserListResponseDto,
-  CreateStaffResponseDto,
-  StaffResponseDto,
-  StaffListResponseDto,
-  DeleteUserResponseDto
-} from './dto/users-response.dto';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { firstValueFrom } from 'rxjs';
+
+// ============================================================================
+// IMPORT FROM CONTRACTS - Single Source of Truth
+// ============================================================================
+import {
+  CreateUserDto,
+  UpdateUserDto,
+  UserDto,
+  UserListResponseDto,
+  CreateUserResponseDto,
+  UpdateUserResponseDto,
+  DeleteUserResponseDto,
+  UserStatsResponseDto,
+  // Staff DTOs - migrated to contracts 2026-02-13
+  CreateStaffDto,
+  UpdateStaffStatusDto,
+  StaffDto,
+  StaffListResponseDto,
+  CreateStaffResponseDto,
+  StaffResponseDto
+} from '@hotel/contracts/user/rest';
 
 @ApiTags('users')
 @ApiBearerAuth('JWT-auth')
@@ -58,7 +68,7 @@ export class UsersController {
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.LIST)
-  @ApiResponse({ status: 200, description: 'Return staff members' })
+  @ApiResponse({ status: 200, description: 'Return staff members', type: StaffListResponseDto })
   async getStaff(
     @Query('hotelId') hotelId?: string,
     @Query('roles') roles?: string,
@@ -96,7 +106,7 @@ export class UsersController {
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.LIST)
-  @ApiResponse({ status: 200, description: 'Return all users' })
+  @ApiResponse({ status: 200, description: 'Return all users', type: UserListResponseDto })
   async findAll(
     @Query('tenantId') tenantId?: string,
     @Query('page') page?: number,
@@ -255,7 +265,7 @@ export class UsersController {
   @ApiQuery({ name: 'hotelId', required: false, description: 'Filter by hotel ID' })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.READ)
-  @ApiResponse({ status: 200, description: 'Return user statistics' })
+  @ApiResponse({ status: 200, description: 'Return user statistics', type: UserStatsResponseDto })
   async getUserStats(
     @Query('tenantId') tenantId?: string,
     @Query('hotelId') hotelId?: string
@@ -420,10 +430,11 @@ export class UsersController {
    */
   @Post('staff')
   @ApiOperation({ summary: 'Create a new staff member' })
+  @ApiBody({ type: CreateStaffDto })
   @Resource(CasbinResource.STAFF)
   @Action(CasbinAction.CREATE)
   @ApiResponse({ status: 201, description: 'Staff member created successfully', type: CreateStaffResponseDto })
-  async createStaff(@Body() createStaffDto: CreateUserStaffDto) {
+  async createStaff(@Body() createStaffDto: CreateStaffDto) {
     return this.usersService.createStaff(createStaffDto);
   }
 
@@ -480,14 +491,15 @@ export class UsersController {
   @Patch('staff/:id/status')
   @ApiOperation({ summary: 'Update staff status' })
   @ApiParam({ name: 'id', description: 'Staff ID' })
+  @ApiBody({ type: UpdateStaffStatusDto })
   @Resource(CasbinResource.STAFF)
   @Action(CasbinAction.UPDATE)
   @ApiResponse({ status: 200, description: 'Staff status updated successfully', type: StaffResponseDto })
   async updateStaffStatus(
     @Param('id') id: string,
-    @Body() body: { status: string }
+    @Body() updateStatusDto: UpdateStaffStatusDto
   ) {
-    return this.usersService.updateStaffStatus({ id, status: body.status });
+    return this.usersService.updateStaffStatus({ id, status: updateStatusDto.status });
   }
 
   /**

@@ -4,8 +4,17 @@ import { ClientProxy } from '@nestjs/microservices';
 import { Observable, firstValueFrom } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { NATS_SERVICE } from '../config/services';
-import { CreateUserDto } from './dto/users-request.dto';
-import { UserDto } from './dto/users-response.dto';
+
+// ============================================================================
+// IMPORT FROM CONTRACTS - Single Source of Truth
+// ============================================================================
+import {
+  CreateUserDto,
+  UpdateUserDto,
+  UserDto,
+  UserListResponseDto,
+  UserStatsResponseDto
+} from '@hotel/contracts/user/rest';
 
 // Types from user-service
 export { NatsResponse } from '@hotel/contracts/common';

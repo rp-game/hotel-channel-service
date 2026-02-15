@@ -2,11 +2,18 @@ import { Injectable, Inject, Logger } from '@nestjs/common';
 import type { NatsResponse } from '@hotel/contracts/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
-import { CreateHotelDto } from './dto/hotels.dto';
+import { handleNatsResponse } from '../common/utils/nats-response.util';
+import {
+  HotelDto,
+  HotelWithStatsDto,
+  FindHotelsByChainRequestDto,
+  FindHotelsByChainNatsResponse
+} from '@hotel/contracts/inventory';
 import {
   UpdateHotelChainNatsRequest,
   UpdateHotelChainNatsResponse
 } from '@hotel/contracts/user/nats';
+import { CreateHotelDto } from '@hotel/contracts/tenants';
 
 // Response Types
 export { NatsResponse } from '@hotel/contracts/common';
@@ -19,19 +26,6 @@ export interface HotelChain {
   hotelCount?: number;
   countries?: string[];
   cities?: string[];
-}
-
-export interface Hotel {
-  id: string;
-  name: string;
-  chainId?: string;
-  tenantId?: string;
-  city: string;
-  country: string;
-  address: string;
-  email?: string;
-  phone?: string;
-  roomCount?: number;
 }
 
 export interface Tenant {
@@ -170,8 +164,8 @@ export class HotelChainsService {
             return {
               ...chain,
               hotelCount: hotels?.length || 0,
-              countries: [...new Set(hotels?.map((h: Hotel) => h.country))],
-              cities: [...new Set(hotels?.map((h: Hotel) => h.city))]
+              countries: [...new Set(hotels?.map((h: HotelDto) => h.country))],
+              cities: [...new Set(hotels?.map((h: HotelDto) => h.city))]
             };
           } catch (error) {
             this.logger.warn(`Failed to enrich chain ${chain.id}:`, error);
@@ -298,15 +292,22 @@ export class HotelChainsService {
     }
   }
 
-  async getChainHotels(chainId: string, filters: any = {}) {
+  async getChainHotels(chainId: string, filters: { city?: string; country?: string; status?: string } = {}): Promise<HotelWithStatsDto[]> {
     try {
       this.logger.log(`Fetching hotels for chain ${chainId} with filters:`, filters);
 
-      const hotels = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<Hotel[]>, { chainId: string; [key: string]: any }>('hotels.findByChain', { chainId, ...filters })
+      const request: FindHotelsByChainRequestDto = {
+        chainId,
+        city: filters.city,
+        country: filters.country,
+        status: filters.status
+      };
+
+      const response = await firstValueFrom(
+        this.inventoryClient.send<FindHotelsByChainNatsResponse, FindHotelsByChainRequestDto>('hotels.findByChain', request)
       );
 
-      return hotels?.data || [];
+      return handleNatsResponse<HotelWithStatsDto[]>(response, 'Failed to fetch hotels for chain');
     } catch (error) {
       this.logger.error(`Failed to fetch hotels for chain ${chainId}:`, error);
       throw error;
@@ -327,7 +328,7 @@ export class HotelChainsService {
       };
 
       const hotel = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<Hotel>, CreateHotelDto>('hotels.create', hotelData)
+        this.inventoryClient.send<NatsResponse<HotelDto>, CreateHotelDto>('hotels.create', hotelData)
       );
 
       if (!hotel?.data?.id) {
@@ -356,7 +357,7 @@ export class HotelChainsService {
         if (tenant?.data?.id) {
           // Update hotel with tenant ID
           await firstValueFrom(
-            this.inventoryClient.send<NatsResponse<Hotel>, { id: string; tenantId: string }>('hotels.update', {
+            this.inventoryClient.send<NatsResponse<HotelDto>, { id: string; tenantId: string }>('hotels.update', {
               id: hotel.data.id,
               tenantId: tenant.data.id
             })
@@ -391,7 +392,7 @@ export class HotelChainsService {
 
       // Update hotel to remove chain reference
       const hotel = await firstValueFrom(
-        this.inventoryClient.send<NatsResponse<Hotel>, { id: string; chainId: null }>('hotels.update', {
+        this.inventoryClient.send<NatsResponse<HotelDto>, { id: string; chainId: null }>('hotels.update', {
           id: hotelId,
           chainId: null
         })
@@ -754,17 +755,17 @@ export class HotelChainsService {
 
       let fixed = 0;
       let failed = 0;
-      const orphanedHotels: Hotel[] = [];
+      const orphanedHotels: HotelDto[] = [];
 
       // Get all hotels from all chains and find orphaned ones
       for (const chain of chains) {
         try {
           const hotelsResponse = await firstValueFrom(
-            this.inventoryClient.send<NatsResponse<Hotel[]>, { chainId: string }>('hotels.findByChain', { chainId: chain.id })
+            this.inventoryClient.send<NatsResponse<HotelDto[]>, { chainId: string }>('hotels.findByChain', { chainId: chain.id })
           );
 
           const chainHotels = hotelsResponse?.data || [];
-          const orphans = chainHotels.filter((h: Hotel) => !h.tenantId);
+          const orphans = chainHotels.filter((h: HotelDto) => !h.tenantId);
           orphanedHotels.push(...orphans);
         } catch (error) {
           this.logger.warn(`Failed to get hotels for chain ${chain.id}:`, error);
@@ -801,7 +802,7 @@ export class HotelChainsService {
           if (tenant?.data?.id) {
             // Update hotel with tenant ID
             await firstValueFrom(
-              this.inventoryClient.send<NatsResponse<Hotel>, { id: string; tenantId: string }>('hotels.update', {
+              this.inventoryClient.send<NatsResponse<HotelDto>, { id: string; tenantId: string }>('hotels.update', {
                 id: hotel.id,
                 tenantId: tenant.data.id
               })

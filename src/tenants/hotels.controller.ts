@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuards, HttpStatus, HttpException } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 import { firstValueFrom } from 'rxjs';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
@@ -12,10 +12,13 @@ import { HotelsService, Hotel, HotelWithRoomCount, HotelWithStats, Room } from '
 import {
   CreateHotelDto,
   UpdateHotelDto,
-  HotelSettingsDto,
   CreateHotelResponseDto,
   UpdateHotelResponseDto,
 } from './dto/hotels.dto';
+import {
+  UpdateHotelSettingsRequestDto,
+  HotelSettingsResponseDto,
+} from '@hotel/contracts/inventory/rest';
 import {
   HotelResponseDto,
   HotelWithRoomCountDto,
@@ -497,15 +500,20 @@ export class HotelsController {
   @Post(':id/settings')
   @Resource(CasbinResource.HOTEL)
   @Action(CasbinAction.UPDATE)
-  @ApiOperation({ summary: 'Update hotel operational settings' })
+  @ApiOperation({ summary: 'Update hotel settings (basic info and operation settings)' })
   @ApiParam({ name: 'id', description: 'Hotel ID' })
-  @ApiResponse({ status: 200, description: 'Hotel settings updated successfully' })
+  @ApiBody({ type: UpdateHotelSettingsRequestDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Hotel settings updated successfully',
+    type: HotelSettingsResponseDto
+  })
   @ApiResponse({ status: 400, description: 'Invalid settings' })
   async updateSettings(
     @Param('id') id: string,
-    @Body() settingsDto: HotelSettingsDto
-  ): Promise<any> {
-    const response = await this.hotelsService.updateSettings(id, settingsDto);
+    @Body() updateDto: UpdateHotelSettingsRequestDto
+  ): Promise<HotelSettingsResponseDto> {
+    const response = await this.hotelsService.updateSettings(id, updateDto);
     return handleNatsResponse(
       response,
       'Failed to update hotel settings',
@@ -544,15 +552,15 @@ export class HotelsController {
   @Get(':id/settings')
   @Resource(CasbinResource.HOTEL)
   @Action(CasbinAction.READ)
-  @ApiOperation({ summary: 'Get hotel operational settings' })
+  @ApiOperation({ summary: 'Get hotel settings (includes basic info and operation settings)' })
   @ApiParam({ name: 'id', description: 'Hotel ID' })
   @ApiResponse({
     status: 200,
-    description: 'Hotel operational settings retrieved successfully',
-    type: HotelOperationSettingsResponseDto
+    description: 'Hotel settings retrieved successfully',
+    type: HotelSettingsResponseDto
   })
   @ApiResponse({ status: 404, description: 'Hotel not found' })
-  async getSettings(@Param('id') id: string): Promise<HotelOperationSettingsResponseDto> {
+  async getSettings(@Param('id') id: string): Promise<HotelSettingsResponseDto> {
     const response = await this.hotelsService.getSettings(id);
     return handleNatsResponse(
       response,

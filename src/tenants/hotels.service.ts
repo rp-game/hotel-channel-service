@@ -20,6 +20,10 @@ import {
   RoomData,
   HotelSettingsUpdatedNatsResponse,
 } from '@hotel/contracts/inventory/nats';
+import {
+  UpdateHotelSettingsRequestDto,
+  HotelSettingsResponseDto,
+} from '@hotel/contracts/inventory/rest';
 
 // Response Types
 export { NatsResponse } from '@hotel/contracts/common';
@@ -297,32 +301,23 @@ export class HotelsService {
     }
   }
 
-  async updateSettings(hotelId: string, settings: any): Promise<NatsResponse<any>> {
+  async updateSettings(
+    hotelId: string,
+    updateData: UpdateHotelSettingsRequestDto
+  ): Promise<NatsResponse<HotelSettingsResponseDto>> {
     try {
-      this.logger.log(`Updating settings for hotel ${hotelId}:`, settings);
+      this.logger.log(`Updating settings for hotel ${hotelId}:`, updateData);
 
-      // Update hotel operation settings via inventory service
+      // Update hotel settings (basic info and operation settings) via inventory service
       const result = await firstValueFrom(
-        this.inventoryClient.send<HotelSettingsUpdatedNatsResponse, { hotelId: string; settings: any }>(
+        this.inventoryClient.send<NatsResponse<HotelSettingsResponseDto>, { hotelId: string; updateData: UpdateHotelSettingsRequestDto }>(
           'hotels.settings.updated',
-          { hotelId, settings },
+          { hotelId, updateData },
         ),
       );
 
-      // If update successful, wrap settings in success response
-      if (result?.success) {
-        return {
-          success: true,
-          data: settings,
-          message: result.message
-        };
-      }
-
-      // Return error response from NATS
-      return result || {
-        success: false,
-        data: undefined
-      };
+      // Return result from inventory service (contains updated hotel object)
+      return result;
     } catch (error) {
       this.logger.error(`Failed to update settings for hotel ${hotelId}:`, error);
       return {
@@ -332,27 +327,28 @@ export class HotelsService {
     }
   }
 
-  async getSettings(hotelId: string): Promise<NatsResponse<any>> {
+  async getSettings(hotelId: string): Promise<NatsResponse<HotelSettingsResponseDto>> {
     try {
       this.logger.log(`Fetching settings for hotel ${hotelId}`);
 
-      // Get the hotel and return its operation settings
+      // Get the full hotel object (includes basic info and operation settings)
       const hotel = await firstValueFrom(
         this.inventoryClient.send<FindOneHotelNatsResponse, { id: string }>('hotels.findOne', { id: hotelId }),
       );
 
       // If hotel not found, return error response
       if (!hotel?.success || !hotel?.data) {
-        return hotel || {
+        return {
           success: false,
           data: undefined
-        };
+        } as NatsResponse<HotelSettingsResponseDto>;
       }
 
-      // Extract and wrap operation settings
+      // ✅ FIX: Return FULL hotel object (not just operationSettings)
+      // This allows frontend to access name, address, city, contactEmail, contactPhone
       return {
         success: true,
-        data: hotel.data.operationSettings || null
+        data: hotel.data as HotelSettingsResponseDto
       };
     } catch (error) {
       this.logger.error(`Failed to fetch settings for hotel ${hotelId}:`, error);

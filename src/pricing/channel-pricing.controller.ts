@@ -10,15 +10,16 @@ import {
   HttpStatus,
   HttpException,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBody } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard as CasbinGuard } from '../casbin/guards/casbin-authorization.guard';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { PricingService } from './pricing.service';
+// Import directly from contracts (single source of truth)
 import {
   UpdateChannelPricingConfigDto,
-  ChannelRateMappingWithConfigResponseDto,
-} from './dto/channel-pricing-config.dto';
+  ChannelRateMapping,
+} from '@hotel/contracts/pricing';
 
 @ApiTags('Pricing - Channel Pricing Configuration')
 @Controller('pricing/channel-pricing')
@@ -53,7 +54,7 @@ export class ChannelPricingController {
   @ApiResponse({
     status: 200,
     description: 'Channel rate mapping retrieved successfully',
-    type: ChannelRateMappingWithConfigResponseDto,
+    type: ChannelRateMapping,
     schema: {
       example: {
         id: '550e8400-e29b-41d4-a716-446655440096',
@@ -78,7 +79,7 @@ export class ChannelPricingController {
   async getMapping(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
-  ): Promise<ChannelRateMappingWithConfigResponseDto> {
+  ): Promise<ChannelRateMapping> {
     this.logger.log(`Getting channel rate mapping: ${id}`);
 
     if (!tenantId) {
@@ -97,7 +98,7 @@ export class ChannelPricingController {
    * @swagger_response Array of ChannelRateMappingWithConfigResponseDto (200, 400)
    *
    * @function_input ratePlanId: string (from @Param), tenantId: string (from @Query)
-   * @function_output Promise<ChannelRateMappingWithConfigResponseDto[]>
+   * @function_output Promise<ChannelRateMapping[]>
    *
    * @nats_pattern pricing.channelMappings.getByRatePlan
    * @nats_request { tenantId, ratePlanId }
@@ -114,7 +115,7 @@ export class ChannelPricingController {
   @ApiResponse({
     status: 200,
     description: 'Channel mappings retrieved successfully',
-    type: [ChannelRateMappingWithConfigResponseDto],
+    type: [ChannelRateMapping],
     schema: {
       example: [
         {
@@ -149,7 +150,7 @@ export class ChannelPricingController {
   async getMappingsByRatePlan(
     @Param('ratePlanId') ratePlanId: string,
     @Query('tenantId') tenantId: string,
-  ): Promise<ChannelRateMappingWithConfigResponseDto[]> {
+  ): Promise<ChannelRateMapping[]> {
     this.logger.log(`Getting channel mappings for rate plan: ${ratePlanId}`);
 
     if (!tenantId) {
@@ -182,10 +183,11 @@ export class ChannelPricingController {
   @ApiOperation({ summary: 'Update channel pricing configuration' })
   @ApiParam({ name: 'id', description: 'Channel rate mapping ID' })
   @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiBody({ type: UpdateChannelPricingConfigDto })
   @ApiResponse({
     status: 200,
     description: 'Channel pricing configuration updated successfully',
-    type: ChannelRateMappingWithConfigResponseDto,
+    type: ChannelRateMapping,
     schema: {
       example: {
         id: '550e8400-e29b-41d4-a716-446655440096',
@@ -212,7 +214,7 @@ export class ChannelPricingController {
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
     @Body() dto: UpdateChannelPricingConfigDto,
-  ): Promise<ChannelRateMappingWithConfigResponseDto> {
+  ): Promise<ChannelRateMapping> {
     this.logger.log(`Updating channel pricing config for mapping: ${id}`);
 
     if (!tenantId) {
@@ -269,7 +271,7 @@ export class ChannelPricingController {
   async clearConfig(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
-  ): Promise<{ data: ChannelRateMappingWithConfigResponseDto; message: string }> {
+  ): Promise<{ data: ChannelRateMapping; message: string }> {
     this.logger.log(`Clearing channel pricing config for mapping: ${id}`);
 
     if (!tenantId) {

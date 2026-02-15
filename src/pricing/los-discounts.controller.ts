@@ -30,9 +30,9 @@ import {
 
 // Import DTO aliases for backward compatibility
 import {
-  CreateLosDiscountDto,
-  UpdateLosDiscountDto,
-} from './dto/los-discount.dto';
+  CreateLosDiscountRequest as CreateLosDiscountDto,
+  UpdateLosDiscountRequest as UpdateLosDiscountDto,
+} from '@hotel/contracts/pricing';
 
 @ApiTags('Pricing - LOS Discounts')
 @Controller('pricing/los-discounts')

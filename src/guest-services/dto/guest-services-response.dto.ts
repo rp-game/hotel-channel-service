@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ServiceBookingNatsResponse, ServiceBookingListDataDto } from '@hotel/contracts/crm';
 
 export class GuestServicesBaseResponseDto {
   @ApiProperty({ description: 'Response status' })
@@ -426,81 +427,8 @@ export class UpdateBookingServiceResponseDto {
   data: BookingServiceDto;
 }
 
-export class ServiceBookingDto {
-  @ApiProperty({ description: 'Booking ID' })
-  id: string;
-
-  @ApiProperty({ description: 'Tenant ID' })
-  tenantId: string;
-
-  @ApiProperty({ description: 'Hotel ID' })
-  hotelId: string;
-
-  @ApiProperty({ description: 'Service ID' })
-  serviceId: string;
-
-  @ApiProperty({ description: 'Service name' })
-  serviceName?: string;
-
-  @ApiProperty({ description: 'Guest ID' })
-  guestId?: string;
-
-  @ApiProperty({ description: 'Guest name' })
-  guestName?: string;
-
-  @ApiProperty({ description: 'Room ID' })
-  roomId?: string;
-
-  @ApiProperty({ description: 'Room number' })
-  roomNumber?: string;
-
-  @ApiProperty({ description: 'Booking ID reference' })
-  bookingId?: string;
-
-  @ApiProperty({ description: 'Booking date and time' })
-  bookingDateTime: string;
-
-  @ApiProperty({ description: 'Number of guests' })
-  numberOfGuests?: number;
-
-  @ApiProperty({ description: 'Status' })
-  status: 'PENDING' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
-
-  @ApiProperty({ description: 'Total price' })
-  totalPrice?: number;
-
-  @ApiProperty({ description: 'Special requests' })
-  specialRequests?: string;
-
-  @ApiProperty({ description: 'Estimated cost' })
-  estimatedCost?: number;
-
-  @ApiProperty({ description: 'Actual cost' })
-  actualCost?: number;
-
-  @ApiProperty({ description: 'Created at' })
-  createdAt: string;
-
-  @ApiProperty({ description: 'Updated at' })
-  updatedAt: string;
-}
-
-export class ServiceBookingListDataDto {
-  @ApiProperty({ type: [ServiceBookingDto], description: 'List of service bookings' })
-  data: ServiceBookingDto[];
-
-  @ApiProperty({ description: 'Total count' })
-  total: number;
-
-  @ApiProperty({ description: 'Current page number' })
-  page: number;
-
-  @ApiProperty({ description: 'Items per page' })
-  limit: number;
-
-  @ApiProperty({ description: 'Total pages' })
-  totalPages: number;
-}
+// REMOVED: ServiceBookingDto - using ServiceBookingNatsResponse from contracts
+// REMOVED: ServiceBookingListDataDto - using ServiceBookingListDataDto from contracts
 
 export class DeleteServiceBookingResponseDto {
   @ApiProperty({ description: 'Success status' })
@@ -702,7 +630,7 @@ export class ServiceBookingByIdResponseDto {
   @ApiProperty({ description: 'Response message' })
   message?: string;
 
-  @ApiProperty({ type: ServiceBookingDto, description: 'Service booking details' })
-  data: ServiceBookingDto;
+  @ApiProperty({ type: ServiceBookingNatsResponse, description: 'Service booking details' })
+  data: ServiceBookingNatsResponse;
 }
 

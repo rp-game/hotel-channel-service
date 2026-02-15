@@ -28,14 +28,25 @@ import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource, CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { ChannelManagementService } from './channel-management.service';
 import {
-  // Provider Configuration DTOs
+  // Import contracts directly (centralized)
+  ChannelProvider,
+  DeleteProviderResponse,
+  RoomMapping,
+  RateMapping,
+  CreateRoomMappingRequest,
+  CreateRateMappingRequest,
+  UpdateRoomMappingRequest,
+  UpdateRateMappingRequest,
+  DeleteMappingResponse,
+} from '@hotel/contracts/channel';
+import {
+  // Provider Configuration DTOs (keep for backward compatibility)
   ProviderConfigurationDto,
   ProviderStatusDto,
   CreateProviderConfigDto,
   UpdateProviderConfigDto,
-  ChannelProviderDto,
 
-  // Mapping DTOs
+  // Mapping DTOs (re-exported from contracts for backward compatibility)
   RoomMappingDto,
   RateMappingDto,
   CreateRoomMappingDto,
@@ -43,26 +54,14 @@ import {
   UpdateRoomMappingDto,
   UpdateRateMappingDto,
   GetMappingsQueryDto,
-  MappingListResponseDto,
 
-  // Sync Operations DTOs
-  InventoryUpdateDto,
-  BulkInventoryUpdateDto,
-  RateUpdateDto,
-  SyncRequestDto,
-  SyncResponseDto,
-  SyncFromProviderDto,
-  SyncStatusDto,
-  PromotionSyncDto,
-
-  // Analytics DTOs
-  ProviderPerformanceDto,
-  AnalyticsDashboardDto,
-  GetAnalyticsQueryDto,
-  GetSyncHistoryQueryDto,
-  SyncHistoryListResponseDto,
-  AlertDto,
-  RealTimeMetricsDto,
+  // Analytics DTOs moved to contracts (imported directly below)
+  // ProviderPerformanceDto,
+  // AnalyticsDashboardDto,
+  // GetAnalyticsQueryDto,
+  // GetSyncHistoryQueryDto,
+  // AlertDto,
+  // RealTimeMetricsDto,
 
   // Error Recovery DTOs
   SyncErrorDto,
@@ -83,20 +82,62 @@ import {
   GetProviderComparisonQueryDto,
   LoadBalancingConfigDto,
 
-  // OTA Management DTOs
+  // OTA Management DTOs (moved to direct import from contracts below)
+  // OTAAccountConfigurationDto,
+  // ConfigureOTAAccountDto,
+  // TestOTAConnectionDto,
+  // OTAConnectionTestDto,
+
+  // Chain Management DTOs (moved to contracts below)
+  // ChainChannelConfigurationDto,
+  // UpdateChainConfigurationDto,
+  // ApplyChainConfigDto,
+  // ChainHotelConfigurationDto,
+  // SyncChainConfigDto,
+  // ChainSyncResponseDto
+} from './dto';
+
+// Import DTOs directly from contracts (required for Swagger @ApiProperty to work)
+import {
+  ApplyChainConfigDto,
+  ChainHotelConfigurationDto,
+  SyncChainConfigDto,
+  ChainSyncResponseDto,
+  ChainChannelConfigurationDto,
+  UpdateChainConfigurationDto,
+} from '@hotel/contracts/channel';
+import {
+  // Sync Request DTOs
+  InventoryUpdateDto,
+  BulkInventoryUpdateDto,
+  RateUpdateDto,
+  SyncRequestDto,
+  SyncFromProviderDto,
+  PromotionSyncDto,
+  // Sync Response DTOs
+  SyncResponseDto,
+  SyncStatusDto,
+  SyncHistoryDto,
+  SyncHistoryListResponseDto,
+  // Analytics Request DTOs
+  GetAnalyticsQueryDto,
+  GetSyncHistoryQueryDto,
+  // Analytics Response DTOs
+  AnalyticsDashboardDto,
+  RealTimeMetricsDto,
+  AlertDto,
+  ProviderPerformanceDto,
+  // Analytics Nested DTOs (required for Swagger schema generation)
+  RealTimeMetricsSummary,
+  ChartDataDto,
+  ProviderStatusSummary,
+  // OTA Management DTOs (centralized in contracts)
   OTAAccountConfigurationDto,
   ConfigureOTAAccountDto,
   TestOTAConnectionDto,
   OTAConnectionTestDto,
-
-  // Chain Management DTOs
-  ChainChannelConfigurationDto,
-  UpdateChainConfigurationDto,
-  ApplyChainConfigDto,
-  ChainHotelConfigurationDto,
-  SyncChainConfigDto,
-  ChainSyncResponseDto
-} from './dto';
+  OTACredentialsDto,
+} from '@hotel/contracts/channel';
 
 @ApiTags('channel-management')
 @ApiBearerAuth()
@@ -145,7 +186,7 @@ export class ChannelManagementController {
   @ApiResponse({
     status: 200,
     description: 'Returns list of configured providers (unwrapped array of provider entities)',
-    type: [ChannelProviderDto]
+    type: [ChannelProvider]
   })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Filter by tenant ID' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Filter by hotel ID' })
@@ -159,7 +200,7 @@ export class ChannelManagementController {
     @Query('providerType') providerType?: string,
     @Query('status') status?: string,
     @Req() req?: any
-  ): Promise<ChannelProviderDto[]> {
+  ): Promise<ChannelProvider[]> {
     const query = {
       tenantId: tenantId || req.user?.tenantId,
       hotelId: hotelId || req.user?.hotelId,
@@ -306,13 +347,17 @@ export class ChannelManagementController {
     summary: 'Remove provider configuration',
     description: 'Remove a CMS provider configuration (this will stop all sync operations)'
   })
-  @ApiResponse({ status: 200, description: 'Provider removed successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Provider removed successfully',
+    type: DeleteProviderResponse
+  })
   @ApiParam({ name: 'providerId', description: 'Provider ID' })
   @Resource(CasbinResource.CHANNEL_MANAGEMENT)
   @Action(CasbinAction.DELETE)
   async removeProvider(
     @Param('providerId', ParseUUIDPipe) providerId: string
-  ): Promise<{ message: string }> {
+  ): Promise<DeleteProviderResponse> {
     return this.channelManagementService.removeProvider(providerId);
   }
 
@@ -446,7 +491,7 @@ export class ChannelManagementController {
   @ApiResponse({
     status: 200,
     description: 'Returns room mappings',
-    type: [RoomMappingDto]
+    type: [RoomMapping]
   })
   @ApiQuery({ name: 'providerId', required: false, description: 'Filter by provider ID' })
   @ApiQuery({ name: 'roomId', required: false, description: 'Filter by room ID' })
@@ -459,7 +504,7 @@ export class ChannelManagementController {
   async getRoomMappings(
     @Query() query: GetMappingsQueryDto,
     @Req() req: any
-  ): Promise<RoomMappingDto[]> {
+  ): Promise<RoomMapping[]> {
     const mappingQuery = {
       ...query,
       tenantId: query.tenantId || req.user?.tenantId,
@@ -505,15 +550,15 @@ export class ChannelManagementController {
   @ApiResponse({
     status: 201,
     description: 'Room mapping created successfully',
-    type: RoomMappingDto
+    type: RoomMapping
   })
-  @ApiBody({ type: CreateRoomMappingDto })
+  @ApiBody({ type: CreateRoomMappingRequest })
   @Resource(CasbinResource.CHANNEL_MANAGEMENT)
   @Action(CasbinAction.CREATE)
   async createRoomMapping(
-    @Body() createMappingDto: CreateRoomMappingDto,
+    @Body() createMappingDto: CreateRoomMappingRequest,
     @Req() req: any
-  ): Promise<RoomMappingDto> {
+  ): Promise<RoomMapping> {
     if (!createMappingDto.tenantId && req.user?.tenantId) {
       createMappingDto.tenantId = req.user.tenantId;
     }
@@ -558,14 +603,14 @@ export class ChannelManagementController {
   @ApiResponse({
     status: 200,
     description: 'Returns room mapping',
-    type: RoomMappingDto
+    type: RoomMapping
   })
   @ApiParam({ name: 'mappingId', description: 'Room mapping ID' })
   @Resource(CasbinResource.CHANNEL_MANAGEMENT)
   @Action(CasbinAction.READ)
   async getRoomMapping(
     @Param('mappingId', ParseUUIDPipe) mappingId: string
-  ): Promise<RoomMappingDto> {
+  ): Promise<RoomMapping | null> {
     return this.channelManagementService.getRoomMapping(mappingId);
   }
 
@@ -604,16 +649,16 @@ export class ChannelManagementController {
   @ApiResponse({
     status: 200,
     description: 'Room mapping updated successfully',
-    type: RoomMappingDto
+    type: RoomMapping
   })
   @ApiParam({ name: 'mappingId', description: 'Room mapping ID' })
-  @ApiBody({ type: UpdateRoomMappingDto })
+  @ApiBody({ type: UpdateRoomMappingRequest })
   @Resource(CasbinResource.CHANNEL_MANAGEMENT)
   @Action(CasbinAction.UPDATE)
   async updateRoomMapping(
     @Param('mappingId', ParseUUIDPipe) mappingId: string,
-    @Body() updateMappingDto: UpdateRoomMappingDto
-  ): Promise<RoomMappingDto> {
+    @Body() updateMappingDto: UpdateRoomMappingRequest
+  ): Promise<RoomMapping | null> {
     return this.channelManagementService.updateRoomMapping(mappingId, updateMappingDto);
   }
 
@@ -654,15 +699,15 @@ export class ChannelManagementController {
   @ApiResponse({
     status: 201,
     description: 'Room mappings created successfully',
-    type: [RoomMappingDto]
+    type: [RoomMapping]
   })
-  @ApiBody({ type: [CreateRoomMappingDto] })
+  @ApiBody({ type: [CreateRoomMappingRequest] })
   @Resource(CasbinResource.CHANNEL_MANAGEMENT)
   @Action(CasbinAction.CREATE)
   async bulkCreateRoomMappings(
-    @Body() createMappingDtos: CreateRoomMappingDto[],
+    @Body() createMappingDtos: CreateRoomMappingRequest[],
     @Req() req: any
-  ): Promise<RoomMappingDto[]> {
+  ): Promise<RoomMapping[]> {
     // Inject tenantId/hotelId from JWT if not provided
     const mappingsWithContext = createMappingDtos.map(dto => ({
       ...dto,
@@ -709,19 +754,14 @@ export class ChannelManagementController {
   @ApiResponse({
     status: 200,
     description: 'Room mapping deleted successfully',
-    schema: {
-      type: 'object',
-      properties: {
-        message: { type: 'string' }
-      }
-    }
+    type: DeleteMappingResponse
   })
   @ApiParam({ name: 'mappingId', description: 'Room mapping ID' })
   @Resource(CasbinResource.CHANNEL_MANAGEMENT)
   @Action(CasbinAction.DELETE)
   async deleteRoomMapping(
     @Param('mappingId', ParseUUIDPipe) mappingId: string
-  ): Promise<{ message: string }> {
+  ): Promise<DeleteMappingResponse> {
     return this.channelManagementService.deleteRoomMapping(mappingId);
   }
 
@@ -730,11 +770,11 @@ export class ChannelManagementController {
    * @summary Get rate mappings for providers
    *
    * @swagger_verification LAYER 1 - Swagger ↔ Controller
-   * @swagger_decorators @ApiQuery(providerId, rateId, tenantId, hotelId, page, limit - all optional), @ApiResponse(200, type: [RateMappingDto])
+   * @swagger_decorators @ApiQuery(providerId, rateId, tenantId, hotelId, page, limit - all optional), @ApiResponse(200, type: [RateMapping])
    * @swagger_match YES - All decorators present and correct
    *
    * @function_input query: GetMappingsQueryDto, req: any
-   * @function_output Promise<RateMappingDto[]>
+   * @function_output Promise<RateMapping[]>
    *
    * @nats_verification LAYER 2 - Controller ↔ NATS (service line 404)
    * @nats_pattern inventory.rate_mappings.get
@@ -742,17 +782,17 @@ export class ChannelManagementController {
    * @nats_response GetRateMappingsNatsResponse
    *
    * @type_safety LAYER 3 - Type Safety
-   * @has_explicit_return_type YES - Promise<RateMappingDto[]>
+   * @has_explicit_return_type YES - Promise<RateMapping[]>
    * @uses_handleNatsResponse YES (service line 409)
-   * @code_issues Service casts return to 'as RateMappingDto[]' (service line 409) - type cast
+   * @code_issues NONE - Using centralized RateMapping class
    *
-   * @contract_match PARTIAL
-   * @mismatch_details Service uses type cast 'as RateMappingDto[]'
+   * @contract_match YES
+   * @mismatch_details NONE - Fully centralized
    * @context_autofill tenantId/hotelId from JWT if not in query (lines 764-767)
    * @notes Supports pagination via page/limit query params
    *
    * @deep_verify yes
-   * @verified_date 2026-02-06
+   * @verified_date 2026-02-14
    */
   @Get('rate-mappings')
   @ApiOperation({
@@ -762,7 +802,7 @@ export class ChannelManagementController {
   @ApiResponse({
     status: 200,
     description: 'Returns rate mappings',
-    type: [RateMappingDto]
+    type: [RateMapping]
   })
   @ApiQuery({ name: 'providerId', required: false, description: 'Filter by provider ID' })
   @ApiQuery({ name: 'rateId', required: false, description: 'Filter by rate plan ID' })
@@ -775,7 +815,7 @@ export class ChannelManagementController {
   async getRateMappings(
     @Query() query: GetMappingsQueryDto,
     @Req() req: any
-  ): Promise<RateMappingDto[]> {
+  ): Promise<RateMapping[]> {
     const mappingQuery = {
       ...query,
       tenantId: query.tenantId || req.user?.tenantId,
@@ -789,11 +829,11 @@ export class ChannelManagementController {
    * @summary Get rate mapping by ID
    *
    * @swagger_verification LAYER 1 - Swagger ↔ Controller
-   * @swagger_decorators @ApiParam(mappingId), @ApiResponse(200, type: RateMappingDto)
+   * @swagger_decorators @ApiParam(mappingId), @ApiResponse(200, type: RateMapping)
    * @swagger_match YES - All decorators present and correct
    *
    * @function_input mappingId: string (validated with ParseUUIDPipe)
-   * @function_output Promise<RateMappingDto>
+   * @function_output Promise<RateMapping | null>
    *
    * @nats_verification LAYER 2 - Controller ↔ NATS (service line 459)
    * @nats_pattern inventory.rate_mapping.get
@@ -801,15 +841,15 @@ export class ChannelManagementController {
    * @nats_response GetRateMappingNatsResponse
    *
    * @type_safety LAYER 3 - Type Safety
-   * @has_explicit_return_type YES - Promise<RateMappingDto>
+   * @has_explicit_return_type YES - Promise<RateMapping | null>
    * @uses_handleNatsResponse YES (service line 464)
-   * @code_issues Service casts return to 'as RateMappingDto' (service line 464) - type cast
+   * @code_issues NONE - Using centralized RateMapping class
    *
-   * @contract_match PARTIAL
-   * @mismatch_details Service uses type cast 'as RateMappingDto'
+   * @contract_match YES
+   * @mismatch_details NONE - Fully centralized
    *
    * @deep_verify yes
-   * @verified_date 2026-02-06
+   * @verified_date 2026-02-14
    */
   @Get('rate-mappings/:mappingId')
   @ApiOperation({
@@ -819,14 +859,14 @@ export class ChannelManagementController {
   @ApiResponse({
     status: 200,
     description: 'Returns rate mapping',
-    type: RateMappingDto
+    type: RateMapping
   })
   @ApiParam({ name: 'mappingId', description: 'Rate mapping ID' })
   @Resource(CasbinResource.CHANNEL_MANAGEMENT)
   @Action(CasbinAction.READ)
   async getRateMapping(
     @Param('mappingId', ParseUUIDPipe) mappingId: string
-  ): Promise<RateMappingDto> {
+  ): Promise<RateMapping | null> {
     return this.channelManagementService.getRateMapping(mappingId);
   }
 
@@ -867,7 +907,7 @@ export class ChannelManagementController {
   @ApiResponse({
     status: 201,
     description: 'Rate mapping created successfully',
-    type: RateMappingDto
+    type: RateMapping
   })
   @ApiBody({ type: CreateRateMappingDto })
   @Resource(CasbinResource.CHANNEL_MANAGEMENT)
@@ -875,7 +915,7 @@ export class ChannelManagementController {
   async createRateMapping(
     @Body() createMappingDto: CreateRateMappingDto,
     @Req() req: any
-  ): Promise<RateMappingDto> {
+  ): Promise<RateMapping> {
     if (!createMappingDto.tenantId && req.user?.tenantId) {
       createMappingDto.tenantId = req.user.tenantId;
     }
@@ -890,11 +930,11 @@ export class ChannelManagementController {
    * @summary Update rate mapping
    *
    * @swagger_verification LAYER 1 - Swagger ↔ Controller
-   * @swagger_decorators @ApiParam(mappingId), @ApiBody(UpdateRateMappingDto), @ApiResponse(200, type: RateMappingDto)
+   * @swagger_decorators @ApiParam(mappingId), @ApiBody(UpdateRateMappingDto), @ApiResponse(200, type: RateMapping)
    * @swagger_match YES - All decorators present and correct
    *
    * @function_input mappingId: string (validated with ParseUUIDPipe), updateMappingDto: UpdateRateMappingDto
-   * @function_output Promise<RateMappingDto>
+   * @function_output Promise<RateMapping | null>
    *
    * @nats_verification LAYER 2 - Controller ↔ NATS (service line 430)
    * @nats_pattern inventory.rate_mapping.update
@@ -902,15 +942,15 @@ export class ChannelManagementController {
    * @nats_response UpdateRateMappingNatsResponse
    *
    * @type_safety LAYER 3 - Type Safety
-   * @has_explicit_return_type YES - Promise<RateMappingDto>
+   * @has_explicit_return_type YES - Promise<RateMapping | null>
    * @uses_handleNatsResponse YES (service line 438)
-   * @code_issues Service casts return to 'as RateMappingDto' (service line 438) - type cast
+   * @code_issues NONE - Using centralized RateMapping class
    *
-   * @contract_match PARTIAL
-   * @mismatch_details Service uses type cast 'as RateMappingDto'
+   * @contract_match YES
+   * @mismatch_details NONE - Fully centralized
    *
    * @deep_verify yes
-   * @verified_date 2026-02-06
+   * @verified_date 2026-02-14
    */
   @Put('rate-mappings/:mappingId')
   @ApiOperation({
@@ -920,7 +960,7 @@ export class ChannelManagementController {
   @ApiResponse({
     status: 200,
     description: 'Rate mapping updated successfully',
-    type: RateMappingDto
+    type: RateMapping
   })
   @ApiParam({ name: 'mappingId', description: 'Rate mapping ID' })
   @ApiBody({ type: UpdateRateMappingDto })
@@ -929,7 +969,7 @@ export class ChannelManagementController {
   async updateRateMapping(
     @Param('mappingId', ParseUUIDPipe) mappingId: string,
     @Body() updateMappingDto: UpdateRateMappingDto
-  ): Promise<RateMappingDto> {
+  ): Promise<RateMapping | null> {
     return this.channelManagementService.updateRateMapping(mappingId, updateMappingDto);
   }
 
@@ -970,7 +1010,7 @@ export class ChannelManagementController {
   @ApiResponse({
     status: 201,
     description: 'Rate mappings created successfully',
-    type: [RateMappingDto]
+    type: [RateMapping]
   })
   @ApiBody({ type: [CreateRateMappingDto] })
   @Resource(CasbinResource.CHANNEL_MANAGEMENT)
@@ -978,7 +1018,7 @@ export class ChannelManagementController {
   async bulkCreateRateMappings(
     @Body() createMappingDtos: CreateRateMappingDto[],
     @Req() req: any
-  ): Promise<RateMappingDto[]> {
+  ): Promise<RateMapping[]> {
     // Inject tenantId/hotelId from JWT if not provided
     const mappingsWithContext = createMappingDtos.map(dto => ({
       ...dto,
@@ -1893,23 +1933,25 @@ export class ChannelManagementController {
    * @function_input query: GetSyncHistoryQueryDto, req: any
    * @function_output Promise<SyncHistoryListResponseDto>
    *
-   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 878)
+   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 706)
    * @nats_pattern inventory.sync_history.get
    * @nats_request historyQuery (with tenantId/hotelId from context)
    * @nats_response GetSyncHistoryNatsResponse
+   * @nats_handler inventory-sync-nats.controller.ts line 596 - Maps CMSSyncHistory to SyncHistoryDto
    *
    * @type_safety LAYER 3 - Type Safety
    * @has_explicit_return_type YES - Promise<SyncHistoryListResponseDto>
-   * @uses_handleNatsResponse YES (service line 883)
-   * @code_issues Service casts return to 'as SyncHistoryListResponseDto' (service line 883) - type cast
+   * @uses_handleNatsResponse YES (service line 706-717)
+   * @code_issues FIXED - Removed all type casts, proper entity→DTO mapping
    *
-   * @contract_match PARTIAL
-   * @mismatch_details Service uses type cast 'as SyncHistoryListResponseDto'
-   * @context_autofill tenantId/hotelId from JWT if not in query (lines 1906-1909)
+   * @contract_match YES
+   * @contract_location @hotel/contracts/channel/types (SyncHistoryDto, SyncHistoryListResponseDto)
+   * @contracts_centralized YES - Classes with @ApiProperty decorators
+   * @context_autofill tenantId/hotelId from JWT if not in query
    * @notes Supports pagination via page/limit query params
    *
    * @deep_verify yes
-   * @verified_date 2026-02-06
+   * @verified_date 2026-02-14
    */
   @Get('sync-history')
   @ApiOperation({

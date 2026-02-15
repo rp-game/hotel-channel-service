@@ -19,7 +19,13 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBody, ApiParam, ApiQuery, ApiBea
 import { GuestServicesService } from './guest-services.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { TenantGuard } from '../auth/guards/tenant.guard';
-import { ServiceBookingStatsData, CreateServiceBookingDto } from '@hotel/contracts/crm';
+import {
+  ServiceBookingStatsData,
+  CreateServiceBookingDto,
+  FindAllServiceBookingsNatsRequest,
+  ServiceBookingListDataDto,
+  ServiceBookingNatsResponse,
+} from '@hotel/contracts/crm';
 import {
   BookingServiceNatsResponse,
   CreateServiceNatsRequest,
@@ -31,7 +37,7 @@ import {
 import {
   GetAmenityRequestsQueryDto,
   GetServicesQueryDto,
-  GetServiceBookingsQueryDto,
+  // GetServiceBookingsQueryDto, // REMOVED: Using contract FindAllServiceBookingsNatsRequest instead
   GetServiceStatsQueryDto,
   GetServiceByIdParamsDto,
   GetServiceByIdQueryDto,
@@ -95,8 +101,8 @@ import {
   DeleteServiceBookingResponseDto,
   DeleteGuestServiceResponseDto,
   ServiceStatsDataDto,
-  ServiceBookingDto,
-  ServiceBookingListDataDto,
+  // ServiceBookingDto, // REMOVED: Using contract ServiceBookingNatsResponse instead
+  // ServiceBookingListDataDto, // REMOVED: Using contract ServiceBookingListDataDto instead
   PreferencesSuggestionsResponseDto
 } from './dto/guest-services-response.dto';
 
@@ -1574,10 +1580,10 @@ export class GuestServicesController {
    * @swagger_decorators
    *   - @Post('booking-services') - line 1580
    *   - @ApiOperation({ summary: 'Create a new booking service' }) - line 1581
-   *   - @ApiResponse({ status: 201, type: ServiceBookingDto }) - line 1582
+   *   - @ApiResponse({ status: 201, type: ServiceBookingNatsResponse }) - line 1582
    *   - @ApiResponse({ status: 400 }) - line 1583
    * @swagger_input @Body() createDto: CreateBookingServiceDto - line 1584
-   * @swagger_output NO explicit return type (should be Promise<ServiceBookingDto>)
+   * @swagger_output NO explicit return type (should be Promise<ServiceBookingNatsResponse>)
    * @swagger_match PARTIAL - Missing @ApiBody decorator, missing explicit return type
    *
    * @nats_verification LAYER 2 - Controller ↔ NATS
@@ -1592,14 +1598,14 @@ export class GuestServicesController {
    *
    * @type_safety LAYER 3 - Type Safety
    * @function_signature async createBookingService(@Body() createDto: CreateBookingServiceDto) - line 1584
-   * @explicit_return_type NO - Missing (should be Promise<ServiceBookingDto>)
+   * @explicit_return_type NO - Missing (should be Promise<ServiceBookingNatsResponse>)
    * @response_handler handleNatsResponse(response, ...) - line 1587
    * @type_safety_match PARTIAL - Missing explicit return type
    *
    * @contract_match PARTIAL
    * @contract_issues
    *   1. Missing @ApiBody decorator for createDto parameter
-   *   2. CRITICAL: NO explicit return type (should be Promise<ServiceBookingDto>)
+   *   2. CRITICAL: NO explicit return type (should be Promise<ServiceBookingNatsResponse>)
    *   3. WRONG NATS pattern (was crm.bookingService.create, actual is services.create)
    *   4. Service returns Observable, controller converts with firstValueFrom
    *
@@ -2206,23 +2212,21 @@ export class GuestServicesController {
       }
     }
   })
-  async getServiceBookings(@Query() query: GetServiceBookingsQueryDto): Promise<ServiceBookingListDataDto> {
+  /**
+   * @endpoint GET /guest-services/bookings
+   * @summary Get service bookings
+   * @deep_verify yes
+   * @verified_date 2026-02-15
+   * @contract_match YES - Uses FindAllServiceBookingsNatsRequest and ServiceBookingListDataDto from contracts
+   */
+  async getServiceBookings(
+    @Query() query: FindAllServiceBookingsNatsRequest
+  ): Promise<ServiceBookingListDataDto> {
     this.logger.log(`Getting service bookings with filters: ${JSON.stringify(query)}`);
     const response = await this.guestServicesService.getServiceBookings(query);
-    const result = handleNatsResponse(response, 'Failed to get service bookings', HttpStatus.INTERNAL_SERVER_ERROR);
-    // Convert Date objects to strings for proper serialization
-    const serializedData = Array.isArray(result) ? result.map(booking => ({
-      ...booking,
-      createdAt: booking.createdAt instanceof Date ? booking.createdAt.toISOString() : booking.createdAt,
-      updatedAt: booking.updatedAt instanceof Date ? booking.updatedAt.toISOString() : booking.updatedAt,
-    })) : [];
-    return {
-      data: serializedData,
-      total: serializedData.length,
-      page: query.page || 1,
-      limit: query.limit || 100,
-      totalPages: Math.ceil(serializedData.length / (query.limit || 100))
-    };
+    // FIXED: NATS handler now returns ServiceBookingListDataDto (paginated structure)
+    // No need to build pagination manually - just unwrap NATS response
+    return handleNatsResponse(response, 'Failed to get service bookings', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   /**
@@ -2349,7 +2353,7 @@ export class GuestServicesController {
    * @swagger_decorators
    *   - @Get('bookings/:id') - line 2354
    *   - @ApiOperation({ summary }) - line 2355
-   *   - @ApiResponse({ status: 200, type: ServiceBookingDto }) - line 2356
+   *   - @ApiResponse({ status: 200, type: ServiceBookingNatsResponse }) - line 2356
    *   - @ApiResponse({ status: 404 }) - line 2357
    *   - @ApiResponse({ status: 400 }) - line 2358
    * @swagger_input
@@ -2394,7 +2398,7 @@ export class GuestServicesController {
    */
   @Get('bookings/:id')
   @ApiOperation({ summary: 'Get service booking by ID' })
-  @ApiResponse({ status: 200, description: 'Service booking retrieved successfully', type: ServiceBookingDto })
+  @ApiResponse({ status: 200, description: 'Service booking retrieved successfully', type: ServiceBookingNatsResponse })
   @ApiResponse({ status: 404, description: 'Service booking not found' })
   @ApiResponse({ status: 400, description: 'Bad request - invalid parameters' })
   async getServiceBookingById(
@@ -2403,15 +2407,8 @@ export class GuestServicesController {
   ): Promise<ServiceBookingByIdResponseDto> {
     this.logger.log(`Getting service booking ${paramsDto.id} for tenant: ${queryDto.tenantId}, hotel: ${queryDto.hotelId}`);
     const response = await this.guestServicesService.getServiceBookingById(paramsDto.id, queryDto.tenantId, queryDto.hotelId);
-    const rawData = handleNatsResponse(response, 'Service booking not found', HttpStatus.NOT_FOUND);
-    
-    // Convert Date objects to strings for proper serialization
-    const data = {
-      ...rawData,
-      createdAt: rawData.createdAt instanceof Date ? rawData.createdAt.toISOString() : rawData.createdAt,
-      updatedAt: rawData.updatedAt instanceof Date ? rawData.updatedAt.toISOString() : rawData.updatedAt,
-    };
-    
+    const data = handleNatsResponse(response, 'Service booking not found', HttpStatus.NOT_FOUND);
+
     return {
       success: true,
       message: 'Service booking retrieved successfully',
@@ -2428,12 +2425,12 @@ export class GuestServicesController {
    *   - @Post('bookings') - line 2432
    *   - @ApiOperation({ summary, description }) - lines 2433-2436 ✅
    *   - @ApiBody({ type, description }) - lines 2437-2440 ✅
-   *   - @ApiResponse({ status: 201, type: ServiceBookingDto }) - lines 2441-2445 ✅
+   *   - @ApiResponse({ status: 201, type: ServiceBookingNatsResponse }) - lines 2441-2445 ✅
    *   - @ApiResponse({ status: 400, schema }) - lines 2446-2457 ✅
    *   - @ApiResponse({ status: 409 - Conflict, schema }) - lines 2458-2469 ✅
    *   - @ApiResponse({ status: 500, schema }) - lines 2470-2481 ✅
    * @swagger_input @Body() createDto: CreateGuestServiceBookingDto - line 2483 ✅
-   * @swagger_output Promise<ServiceBookingDto> - line 2484 ✅
+   * @swagger_output Promise<ServiceBookingNatsResponse> - line 2484 ✅
    * @swagger_match YES - EXCELLENT: All decorators, @ApiBody, 409 Conflict response
    *
    * @nats_verification LAYER 2 - Controller ↔ NATS - COMPLEX TRANSFORMATIONS
@@ -2451,8 +2448,8 @@ export class GuestServicesController {
    * @nats_match YES - Correct pattern verified, but note complex transformations
    *
    * @type_safety LAYER 3 - Type Safety
-   * @function_signature async createServiceBooking(@Body() createDto: CreateGuestServiceBookingDto): Promise<ServiceBookingDto> - lines 2482-2484 ✅
-   * @explicit_return_type YES - Promise<ServiceBookingDto> ✅
+   * @function_signature async createServiceBooking(@Body() createDto: CreateGuestServiceBookingDto): Promise<ServiceBookingNatsResponse> - lines 2482-2484 ✅
+   * @explicit_return_type YES - Promise<ServiceBookingNatsResponse> ✅
    * @response_handler handleNatsResponse(...) - line 2497, then Date conversion
    * @error_handling COMPREHENSIVE (lines 2507-2529):
    *   - Try-catch wrapper
@@ -2488,7 +2485,7 @@ export class GuestServicesController {
   @ApiResponse({
     status: 201,
     description: 'Service booking created successfully',
-    type: ServiceBookingDto
+    type: ServiceBookingNatsResponse
   })
   @ApiResponse({
     status: 400,
@@ -2528,7 +2525,7 @@ export class GuestServicesController {
   })
   async createServiceBooking(
     @Body() createDto: CreateServiceBookingDto
-  ): Promise<ServiceBookingDto> {
+  ): Promise<ServiceBookingNatsResponse> {
     try {
       this.logger.log(`Creating service booking for tenant: ${createDto.tenantId}, hotel: ${createDto.hotelId}, service: ${createDto.serviceId}`);
       
@@ -2542,15 +2539,10 @@ export class GuestServicesController {
 
       const response = await this.guestServicesService.createServiceBooking(createDto);
       const result = handleNatsResponse(response, 'Failed to create service booking', HttpStatus.BAD_REQUEST);
-      
+
       this.logger.log(`Service booking created successfully with ID: ${result.id}`);
-      
-      // Convert Date objects to strings for proper serialization
-      return {
-        ...result,
-        createdAt: result.createdAt instanceof Date ? result.createdAt.toISOString() : result.createdAt,
-        updatedAt: result.updatedAt instanceof Date ? result.updatedAt.toISOString() : result.updatedAt,
-      };
+
+      return result;
     } catch (error) {
       this.logger.error(`Service booking creation failed: ${error.message}`, error.stack);
       
@@ -2594,7 +2586,7 @@ export class GuestServicesController {
    *   - @ApiResponse({ status: 409, schema }) - lines 2642-2653 ✅
    *   - @ApiResponse({ status: 500, schema }) - lines 2654-2665 ✅
    * @swagger_input id, tenantId, hotelId, updateData - lines 2667-2670 ✅
-   * @swagger_output Promise<ServiceBookingDto> - line 2671 ✅
+   * @swagger_output Promise<ServiceBookingNatsResponse> - line 2671 ✅
    * @swagger_match YES - EXCELLENT: All decorators, comprehensive schemas for all status codes
    *
    * @nats_verification LAYER 2 - Controller ↔ NATS
@@ -2607,8 +2599,8 @@ export class GuestServicesController {
    * @nats_match YES - Correct pattern verified
    *
    * @type_safety LAYER 3 - Type Safety
-   * @function_signature async updateServiceBooking(...): Promise<ServiceBookingDto> - lines 2666-2671 ✅
-   * @explicit_return_type YES - Promise<ServiceBookingDto> ✅
+   * @function_signature async updateServiceBooking(...): Promise<ServiceBookingNatsResponse> - lines 2666-2671 ✅
+   * @explicit_return_type YES - Promise<ServiceBookingNatsResponse> ✅
    * @input_validation COMPREHENSIVE (lines 2673-2690):
    *   - Required parameters check (id, tenantId, hotelId)
    *   - Update fields validation (at least one field required)
@@ -2661,7 +2653,7 @@ export class GuestServicesController {
   @ApiResponse({
     status: 200,
     description: 'Service booking updated successfully',
-    type: ServiceBookingDto
+    type: ServiceBookingNatsResponse
   })
   @ApiResponse({
     status: 400,
@@ -2716,7 +2708,7 @@ export class GuestServicesController {
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
     @Body() updateData: UpdateBookingServiceDto,
-  ): Promise<ServiceBookingDto> {
+  ): Promise<ServiceBookingNatsResponse> {
     try {
       // Input validation
       if (!id || !tenantId || !hotelId) {
@@ -2742,15 +2734,10 @@ export class GuestServicesController {
       
       const response = await this.guestServicesService.updateServiceBooking(id, tenantId, hotelId, updateData);
       const result = handleNatsResponse(response, 'Failed to update service booking', HttpStatus.BAD_REQUEST);
-      
+
       this.logger.log(`Service booking ${id} updated successfully`);
-      
-      // Convert Date objects to strings for proper serialization
-      return {
-        ...result,
-        createdAt: result.createdAt instanceof Date ? result.createdAt.toISOString() : result.createdAt,
-        updatedAt: result.updatedAt instanceof Date ? result.updatedAt.toISOString() : result.updatedAt,
-      };
+
+      return result;
     } catch (error) {
       this.logger.error(`Service booking update failed for ID ${id}: ${error.message}`, error.stack);
       
@@ -2839,7 +2826,7 @@ export class GuestServicesController {
   @ApiResponse({
     status: 200,
     description: 'Service booking status updated successfully',
-    type: ServiceBookingDto
+    type: ServiceBookingNatsResponse
   })
   @ApiResponse({
     status: 400,
@@ -2894,7 +2881,7 @@ export class GuestServicesController {
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
     @Body() body: { status: string },
-  ): Promise<ServiceBookingDto> {
+  ): Promise<ServiceBookingNatsResponse> {
     try {
       // Input validation
       if (!id || !tenantId || !hotelId) {
@@ -2916,18 +2903,13 @@ export class GuestServicesController {
       }
 
       this.logger.log(`Updating service booking ${id} status to ${body.status} for tenant: ${tenantId}, hotel: ${hotelId}`);
-      
+
       const response = await this.guestServicesService.updateServiceBookingStatus(id, tenantId, hotelId, body.status);
-      const rawResult = handleNatsResponse(response, 'Failed to update service booking status', HttpStatus.BAD_REQUEST);
-      
+      const result = handleNatsResponse(response, 'Failed to update service booking status', HttpStatus.BAD_REQUEST);
+
       this.logger.log(`Service booking ${id} status updated successfully to ${body.status}`);
-      
-      // Convert Date objects to strings for proper serialization
-      return {
-        ...rawResult,
-        createdAt: rawResult.createdAt instanceof Date ? rawResult.createdAt.toISOString() : rawResult.createdAt,
-        updatedAt: rawResult.updatedAt instanceof Date ? rawResult.updatedAt.toISOString() : rawResult.updatedAt,
-      };
+
+      return result;
     } catch (error) {
       this.logger.error(`Service booking status update failed for ID ${id}: ${error.message}`, error.stack);
       
@@ -3016,7 +2998,7 @@ export class GuestServicesController {
   @ApiResponse({
     status: 200,
     description: 'Service booking cancelled successfully',
-    type: ServiceBookingDto
+    type: ServiceBookingNatsResponse
   })
   @ApiResponse({
     status: 400,
@@ -3071,7 +3053,7 @@ export class GuestServicesController {
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
     @Body() body: { reason?: string },
-  ): Promise<ServiceBookingDto> {
+  ): Promise<ServiceBookingNatsResponse> {
     try {
       // Input validation
       if (!id || !tenantId || !hotelId) {
@@ -3092,18 +3074,13 @@ export class GuestServicesController {
       }
 
       this.logger.log(`Cancelling service booking ${id} for tenant: ${tenantId}, hotel: ${hotelId}${body.reason ? `, reason: ${body.reason}` : ''}`);
-      
+
       const response = await this.guestServicesService.cancelServiceBooking(id, tenantId, hotelId, body.reason);
-      const rawResult = handleNatsResponse(response, 'Failed to cancel service booking', HttpStatus.BAD_REQUEST);
-      
+      const result = handleNatsResponse(response, 'Failed to cancel service booking', HttpStatus.BAD_REQUEST);
+
       this.logger.log(`Service booking ${id} cancelled successfully`);
-      
-      // Convert Date objects to strings for proper serialization
-      return {
-        ...rawResult,
-        createdAt: rawResult.createdAt instanceof Date ? rawResult.createdAt.toISOString() : rawResult.createdAt,
-        updatedAt: rawResult.updatedAt instanceof Date ? rawResult.updatedAt.toISOString() : rawResult.updatedAt,
-      };
+
+      return result;
     } catch (error) {
       this.logger.error(`Service booking cancellation failed for ID ${id}: ${error.message}`, error.stack);
       

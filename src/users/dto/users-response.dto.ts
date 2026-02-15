@@ -1,60 +1,39 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-// Base user data interface
-export class UserDto {
-  @ApiProperty({ description: 'User ID' })
-  id: string;
+/**
+ * ============================================================================
+ * LOCAL DTOs - MIGRATION IN PROGRESS
+ * ============================================================================
+ * NOTE: User-related DTOs have been moved to @hotel/contracts
+ * Import from '@hotel/contracts/user/rest' instead
+ *
+ * Keeping only staff-specific DTOs here temporarily
+ * TODO: Move staff DTOs to contracts as well
+ * ============================================================================
+ */
 
-  @ApiProperty({ description: 'User first name' })
-  firstName: string;
+// Re-export from contracts for backward compatibility
+export {
+  UserDto,
+  UserListResponseDto,
+  CreateUserResponseDto,
+  UpdateUserResponseDto,
+  DeleteUserResponseDto,
+  UserStatsResponseDto
+} from '@hotel/contracts/user/rest';
 
-  @ApiProperty({ description: 'User last name' })
-  lastName: string;
+// ============================================================================
+// STAFF-SPECIFIC DTOs (Keep local for now)
+// ============================================================================
 
-  @ApiProperty({ description: 'User email address' })
-  email: string;
-
-  @ApiPropertyOptional({ description: 'User phone number' })
-  phone?: string;
-
-  @ApiProperty({ description: 'User role' })
-  role: string;
-
-  @ApiPropertyOptional({ description: 'Tenant ID' })
-  tenantId?: string;
-
-  @ApiPropertyOptional({ description: 'Hotel ID' })
-  hotelId?: string;
-
-  @ApiPropertyOptional({ description: 'User avatar URL' })
-  avatarUrl?: string;
-
-  @ApiPropertyOptional({ description: 'User language preference' })
-  language?: string;
-
-  @ApiPropertyOptional({ description: 'User timezone' })
-  timezone?: string;
-
-  @ApiProperty({ description: 'User is active' })
-  isActive: boolean;
-
-  @ApiProperty({ description: 'User created date' })
-  createdAt: string;
-
-  @ApiProperty({ description: 'User updated date' })
-  updatedAt: string;
-}
+// Import UserDto type for extension
+import { UserDto } from '@hotel/contracts/user/rest';
 
 // Staff data interface
+// NOTE: position and employeeId are already in UserDto, so we don't redeclare them
 export class StaffDto extends UserDto {
-  @ApiProperty({ description: 'Staff position/job title' })
-  position: string;
-
   @ApiProperty({ description: 'Department' })
   department: string;
-
-  @ApiPropertyOptional({ description: 'Staff employee ID' })
-  employeeId?: string;
 
   @ApiPropertyOptional({ description: 'Hire date' })
   hireDate?: string;
@@ -69,55 +48,13 @@ export class StaffDto extends UserDto {
   supervisorId?: string;
 }
 
-// Create user response
-export class CreateUserResponseDto {
-  @ApiProperty({ description: 'Success status' })
-  success: boolean;
-
-  @ApiProperty({ description: 'Status message' })
-  message: string;
-
-  @ApiProperty({ description: 'Created user data', type: UserDto })
-  data: UserDto;
-}
-
-// Update user response
-export class UpdateUserResponseDto {
-  @ApiProperty({ description: 'Success status' })
-  success: boolean;
-
-  @ApiProperty({ description: 'Status message' })
-  message: string;
-
-  @ApiProperty({ description: 'Updated user data', type: UserDto })
-  data: UserDto;
-}
-
-// Get user response
+// Get user response (not in contracts yet)
 export class GetUserResponseDto {
   @ApiProperty({ description: 'Success status' })
   success: boolean;
 
   @ApiProperty({ description: 'User data', type: UserDto })
   data: UserDto;
-}
-
-// User list response
-export class UserListResponseDto {
-  @ApiProperty({ description: 'Success status' })
-  success: boolean;
-
-  @ApiProperty({ description: 'List of users', type: [UserDto] })
-  data: UserDto[];
-
-  @ApiProperty({ description: 'Total count of users' })
-  total: number;
-
-  @ApiProperty({ description: 'Current page number' })
-  page: number;
-
-  @ApiProperty({ description: 'Items per page' })
-  limit: number;
 }
 
 // Create staff response
@@ -157,13 +94,4 @@ export class StaffListResponseDto {
 
   @ApiProperty({ description: 'Items per page' })
   limit: number;
-}
-
-// Delete user response
-export class DeleteUserResponseDto {
-  @ApiProperty({ description: 'Success status' })
-  success: boolean;
-
-  @ApiProperty({ description: 'Status message' })
-  message: string;
 }

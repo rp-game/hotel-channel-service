@@ -48,8 +48,8 @@ import { Permissions } from '../casbin/decorators/permissions.decorator';
 // Import proper DTOs
 import { FindAllLoyaltyTiersDto } from '@hotel/contracts/crm/nats';
 import {
-  CreateCustomerDto,
-  UpdateCustomerDto,
+  // CreateCustomerDto removed - use CreateCustomerNatsRequest from contracts
+  // UpdateCustomerDto removed - use UpdateCustomerNatsRequest from contracts
   CreateInteractionDto,
   UpdateInteractionDto,
   CreateLoyaltyProgramDto,
@@ -75,8 +75,8 @@ import {
 
 // Import new Request DTOs
 import {
-  CreateEmailCampaignDto,
-  CreateSMSCampaignDto,
+  // CreateEmailCampaignDto, // REMOVED: Using CreateEmailCampaignDto from contracts
+  // CreateSMSCampaignDto, // REMOVED: Using CreateSMSCampaignDto from contracts
   CreateAutomationRuleDto,
   CreateCustomerSegmentDto,
   UpdateCustomerSegmentDto,
@@ -217,12 +217,16 @@ import {
   SaveCustomerPreferenceNatsResponse,
   GetCustomerInteractionsNatsRequest,
   GetCustomerInteractionsNatsResponse,
+  // Interactions Response Types
+  CustomerInteractionNatsResponse,
   // Guest Preferences Request Types
   FindGuestPreferencesNatsRequest,
   FindGuestPreferencesNatsResponse,
   SaveGuestPreferencesNatsRequest,
   SaveGuestPreferencesNatsResponse,
   GuestPreferenceNatsData,
+  // Segmentation Response Types
+  CustomerSegmentNatsResponse,
   // Loyalty Analytics Request Types
   GetLoyaltyAnalyticsNatsRequest,
   GetLoyaltyAnalyticsNatsResponse,
@@ -249,6 +253,27 @@ import {
   GetRecentTierChangesNatsResponse,
   GetMembersNearAdvancementNatsRequest,
   GetMembersNearAdvancementNatsResponse,
+  // Marketing Stats Request/Response Types
+  GetMarketingStatsNatsRequest,
+  GetMarketingStatsNatsResponse,
+  MarketingStatsNatsResponse,
+  // Email Marketing Request/Response Types
+  FindAllEmailCampaignsNatsRequest,
+  FindAllEmailCampaignsNatsResponse,
+  EmailCampaignsListResponseDto,
+  EmailCampaignNatsResponse,
+  CreateEmailCampaignDto,
+  // SMS Marketing Request/Response Types
+  FindAllSmsCampaignsNatsRequest,
+  FindAllSmsCampaignsNatsResponse,
+  SMSCampaignsListResponseDto,
+  SmsCampaignNatsResponse,
+  CreateSMSCampaignDto,
+  // Marketing Automation Request/Response Types
+  FindAllAutomationRulesNatsRequest,
+  FindAllAutomationRulesNatsResponse,
+  AutomationRulesListResponseDto,
+  MarketingAutomationNatsResponse,
   // Feedback Request/Response Types
   FindAllFeedbackNatsRequest,
   FindAllFeedbackNatsResponse,
@@ -278,10 +303,10 @@ import {
   LoyaltyMembersListResponseDto,
   LoyaltyMemberDto,
   LoyaltyTransactionsListResponseDto,
-  MarketingStatsDto,
-  EmailCampaignsListResponseDto,
-  SMSCampaignsListResponseDto,
-  AutomationRulesListResponseDto,
+  // MarketingStatsDto, // REMOVED: Using MarketingStatsNatsResponse from contracts
+  // EmailCampaignsListResponseDto, // REMOVED: Using EmailCampaignsListResponseDto from contracts
+  // SMSCampaignsListResponseDto, // REMOVED: Using SMSCampaignsListResponseDto from contracts
+  // AutomationRulesListResponseDto, // REMOVED: Using AutomationRulesListResponseDto from contracts
   FeedbackStatsDto,
   FeedbackListResponseDto,
   CustomerFeedbackDto,
@@ -300,18 +325,19 @@ import {
   PointsExpirationStatsDto,
   PointsExpirationBatchDto,
   PointsExpirationNotificationResponseDto,
-  InteractionDto,
-  LoyaltyProgramDto,
-  LoyaltyTierDto,
-  CustomerDto,
-  LoyaltyTransactionDto,
-  EmailCampaignDto,
-  SMSCampaignDto,
-  AutomationRuleDto,
-  CustomerSegmentDto,
-  LoyaltyCampaignDto,
-  GuestPreferencesDto,
-  MessageResponseDto,
+  // Local DTOs removed - use contracts instead:
+  // InteractionDto → CustomerInteractionNatsResponse
+  // LoyaltyProgramDto → LoyaltyProgramNatsResponse
+  // LoyaltyTierDto → LoyaltyTierNatsResponse
+  // LoyaltyTransactionDto → LoyaltyTransactionNatsResponse
+  // EmailCampaignDto → EmailCampaignNatsResponse
+  // SMSCampaignDto → SmsCampaignNatsResponse
+  // AutomationRuleDto → MarketingAutomationNatsResponse
+  // CustomerSegmentDto → CustomerSegmentNatsResponse
+  // LoyaltyCampaignDto → LoyaltyCampaignNatsResponse
+  // GuestPreferencesDto → GuestPreferenceNatsData
+  // CustomerDto → CustomerNatsResponse
+  MessageResponseDto, // Keep - generic REST response, not a NATS contract
 } from './dto/crm-response.dto';
 
 // Import analytics DTOs
@@ -495,7 +521,7 @@ export class CrmController implements OnModuleInit {
    * @verified_date 2026-02-08
    *
    * @code_issues FIXED
-   * - ❌ Was: Type mismatch - LoyaltyTiersListResponseDto (with LoyaltyTierDto[]) vs actual NATS response (SerializedLoyaltyTier[])
+   * - ❌ Was: Type mismatch - LoyaltyTiersListResponseDto (with LoyaltyTierNatsResponse[]) vs actual NATS response (SerializedLoyaltyTier[])
    * - ✅ Now: Using FindAllLoyaltyTiersDto from contracts with LoyaltyTierNatsResponse[]
    * - ✅ Single source of truth: contracts class used for both REST and NATS
    *
@@ -1187,14 +1213,14 @@ export class CrmController implements OnModuleInit {
    * @summary Create a new interaction
    *
    * @swagger_request Path param: tenantId (UUID), Body: CreateInteractionDto
-   * @swagger_response InteractionDto (201, 400)
+   * @swagger_response CustomerInteractionNatsResponse (201, 400)
    *
    * @function_input tenantId: string (from @Param), createInteractionDto: CreateInteractionDto (from @Body)
-   * @function_output Promise<InteractionDto>
+   * @function_output Promise<CustomerInteractionNatsResponse>
    *
    * @nats_pattern crm.interaction.create
    * @nats_request CreateInteractionDto
-   * @nats_response NatsResponse<InteractionDto>
+   * @nats_response NatsResponse<CustomerInteractionNatsResponse>
    *
    * @contract_match YES
    * @deep_verify yes
@@ -1206,14 +1232,14 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Create a new interaction' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiBody({ type: CreateInteractionDto, description: 'Interaction details' })
-  @ApiResponse({ status: 201, description: 'Interaction created successfully.', type: InteractionDto })
+  @ApiResponse({ status: 201, description: 'Interaction created successfully.', type: CustomerInteractionNatsResponse })
   async createInteraction(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createInteractionDto: CreateInteractionDto,
-  ): Promise<InteractionDto> {
+  ): Promise<CustomerInteractionNatsResponse> {
     if (createInteractionDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<InteractionDto>, CreateInteractionDto>(
+      this.client.send<NatsResponse<CustomerInteractionNatsResponse>, CreateInteractionDto>(
         'crm.interaction.create',
         createInteractionDto,
       ),
@@ -1263,14 +1289,14 @@ export class CrmController implements OnModuleInit {
    * @summary Get an interaction by ID
    *
    * @swagger_request Path params: tenantId (UUID), interactionId (UUID)
-   * @swagger_response InteractionDto (200, 404)
+   * @swagger_response CustomerInteractionNatsResponse (200, 404)
    *
    * @function_input tenantId: string, interactionId: string (from @Param)
-   * @function_output Promise<InteractionDto>
+   * @function_output Promise<CustomerInteractionNatsResponse>
    *
    * @nats_pattern crm.interaction.findOne
    * @nats_request { tenantId, interactionId }
-   * @nats_response NatsResponse<InteractionDto>
+   * @nats_response NatsResponse<CustomerInteractionNatsResponse>
    *
    * @contract_match YES
    * @deep_verify yes
@@ -1282,13 +1308,13 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Get an interaction by ID' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiParam({ name: 'interactionId', description: 'Interaction ID (UUID)', type: String })
-  @ApiResponse({ status: 200, description: 'Interaction details.', type: InteractionDto })
+  @ApiResponse({ status: 200, description: 'Interaction details.', type: CustomerInteractionNatsResponse })
   async findOneInteraction(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('interactionId', ParseUUIDPipe) interactionId: string,
-  ): Promise<InteractionDto> {
+  ): Promise<CustomerInteractionNatsResponse> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<InteractionDto>, { tenantId: string; interactionId: string }>(
+      this.client.send<NatsResponse<CustomerInteractionNatsResponse>, { tenantId: string; interactionId: string }>(
         'crm.interaction.findOne',
         {
           tenantId,
@@ -1304,14 +1330,14 @@ export class CrmController implements OnModuleInit {
    * @summary Update an interaction
    *
    * @swagger_request Path params: tenantId (UUID), interactionId (UUID), Body: UpdateInteractionDto
-   * @swagger_response InteractionDto (200, 400)
+   * @swagger_response CustomerInteractionNatsResponse (200, 400)
    *
    * @function_input tenantId: string, interactionId: string (from @Param), updateInteractionDto: UpdateInteractionDto (from @Body)
-   * @function_output Promise<InteractionDto>
+   * @function_output Promise<CustomerInteractionNatsResponse>
    *
    * @nats_pattern crm.interaction.update
    * @nats_request { interactionId, tenantId, updateDto }
-   * @nats_response NatsResponse<InteractionDto>
+   * @nats_response NatsResponse<CustomerInteractionNatsResponse>
    *
    * @contract_match YES
    * @deep_verify yes
@@ -1324,17 +1350,17 @@ export class CrmController implements OnModuleInit {
   @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiParam({ name: 'interactionId', description: 'Interaction ID (UUID)', type: String })
   @ApiBody({ type: UpdateInteractionDto, description: 'Interaction update data' })
-  @ApiResponse({ status: 200, description: 'Interaction updated successfully.', type: InteractionDto })
+  @ApiResponse({ status: 200, description: 'Interaction updated successfully.', type: CustomerInteractionNatsResponse })
   async updateInteraction(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('interactionId', ParseUUIDPipe) interactionId: string,
     @Body() updateInteractionDto: UpdateInteractionDto,
-  ): Promise<InteractionDto> {
+  ): Promise<CustomerInteractionNatsResponse> {
     if (updateInteractionDto.tenantId && updateInteractionDto.tenantId !== tenantId)
       throw new BadRequestException('Tenant ID mismatch');
     const result = await firstValueFrom(
       this.client.send<
-        NatsResponse<InteractionDto>,
+        NatsResponse<CustomerInteractionNatsResponse>,
         { interactionId: string; tenantId: string; updateDto: UpdateInteractionDto }
       >('crm.interaction.update', { interactionId, tenantId, updateDto: updateInteractionDto }),
     );
@@ -1386,7 +1412,7 @@ export class CrmController implements OnModuleInit {
    * @summary Create a loyalty program
    *
    * @swagger_request Path param: tenantId (UUID), Body: CreateLoyaltyProgramDto
-   * @swagger_response LoyaltyProgramDto (201, 400, 401, 403)
+   * @swagger_response LoyaltyProgramNatsResponse (201, 400, 401, 403)
    *
    * @function_input tenantId: string (from @Param), createDto: CreateLoyaltyProgramDto (from @Body), req: any
    * @function_output Promise<LoyaltyProgramNatsResponse>
@@ -1423,7 +1449,7 @@ export class CrmController implements OnModuleInit {
   @ApiBody({ type: CreateLoyaltyProgramDto })
   @ApiCreatedResponse({
     description: 'Loyalty program created successfully',
-    type: LoyaltyProgramDto
+    type: LoyaltyProgramNatsResponse
   })
   @ApiBadRequestResponse({ description: 'Bad request - invalid input or duplicate program name' })
   @ApiUnauthorizedResponse({ description: 'Unauthorized' })
@@ -1584,7 +1610,7 @@ export class CrmController implements OnModuleInit {
    * @summary Get a loyalty program by ID
    *
    * @swagger_request Path params: tenantId (UUID), programId (UUID)
-   * @swagger_response LoyaltyProgramDto (200, 401, 403, 404)
+   * @swagger_response LoyaltyProgramNatsResponse (200, 401, 403, 404)
    *
    * @function_input tenantId: string, programId: string (from @Param)
    * @function_output Promise<LoyaltyProgramNatsResponse>
@@ -1620,7 +1646,7 @@ export class CrmController implements OnModuleInit {
   @ApiParam({ name: 'programId', description: 'Loyalty program ID' })
   @ApiOkResponse({
     description: 'Loyalty program details retrieved successfully',
-    type: LoyaltyProgramDto
+    type: LoyaltyProgramNatsResponse
   })
   @ApiNotFoundResponse({ description: 'Loyalty program not found' })
   @ApiUnauthorizedResponse({ description: 'Unauthorized' })
@@ -1643,7 +1669,7 @@ export class CrmController implements OnModuleInit {
    * @summary Update a loyalty program
    *
    * @swagger_request Path params: tenantId (UUID), programId (UUID), Body: UpdateLoyaltyProgramDto
-   * @swagger_response LoyaltyProgramDto (200, 400, 401, 403, 404)
+   * @swagger_response LoyaltyProgramNatsResponse (200, 400, 401, 403, 404)
    *
    * @function_input tenantId: string, programId: string (from @Param), updateDto: UpdateLoyaltyProgramDto (from @Body)
    * @function_output Promise<LoyaltyProgramNatsResponse>
@@ -1681,7 +1707,7 @@ export class CrmController implements OnModuleInit {
   @ApiBody({ type: UpdateLoyaltyProgramDto })
   @ApiOkResponse({
     description: 'Loyalty program updated successfully',
-    type: LoyaltyProgramDto
+    type: LoyaltyProgramNatsResponse
   })
   @ApiBadRequestResponse({ description: 'Bad request - invalid input' })
   @ApiNotFoundResponse({ description: 'Loyalty program not found' })
@@ -2210,7 +2236,7 @@ export class CrmController implements OnModuleInit {
     // Try to find existing customer by email
     try {
       const existingCustomerResult = await firstValueFrom(
-        this.client.send<NatsResponse<CustomerDto>, { tenantId: string; email: string }>('crm.customer.findByEmail', {
+        this.client.send<NatsResponse<CustomerNatsResponse>, { tenantId: string; email: string }>('crm.customer.findByEmail', {
           tenantId,
           email: customerEmail,
         }),
@@ -2237,7 +2263,7 @@ export class CrmController implements OnModuleInit {
     firstName?: string,
     lastName?: string,
   ): Promise<string> {
-    const createCustomerDto: CreateCustomerDto = {
+    const createCustomerDto: CreateCustomerNatsRequest = {
       tenantId,
       firstName: firstName || 'Guest',
       lastName: lastName || 'User',
@@ -2245,7 +2271,7 @@ export class CrmController implements OnModuleInit {
     };
 
     const customerResult = await firstValueFrom(
-      this.client.send<NatsResponse<CustomerDto>, CreateCustomerDto>('crm.customer.create', createCustomerDto),
+      this.client.send<NatsResponse<CustomerNatsResponse>, CreateCustomerNatsRequest>('crm.customer.create', createCustomerDto),
     );
 
     const newCustomer = handleNatsResponse(customerResult, 'Error creating customer', HttpStatus.BAD_REQUEST);
@@ -2849,7 +2875,7 @@ export class CrmController implements OnModuleInit {
    * @summary Create a loyalty transaction
    *
    * @swagger_request Path param: tenantId (UUID), Body: CreateLoyaltyTransactionDto
-   * @swagger_response LoyaltyTransactionDto (201, 400)
+   * @swagger_response LoyaltyTransactionNatsResponse (201, 400)
    *
    * @function_input tenantId: string (from @Param), createDto: CreateLoyaltyTransactionDto (from @Body)
    * @function_output Promise<LoyaltyTransactionNatsResponse>
@@ -2891,7 +2917,7 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Create a loyalty transaction' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiBody({ type: CreateLoyaltyTransactionDto })
-  @ApiResponse({ status: 201, description: 'Loyalty transaction created successfully.', type: LoyaltyTransactionDto })
+  @ApiResponse({ status: 201, description: 'Loyalty transaction created successfully.', type: LoyaltyTransactionNatsResponse })
   @ApiResponse({ status: 400, description: 'Bad Request.' })
   async createLoyaltyTransaction(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
@@ -3002,7 +3028,7 @@ export class CrmController implements OnModuleInit {
    * @swagger_match YES - All decorators present and correct
    * @swagger_decorators @ApiOperation ✅, @ApiParam (tenantId, transactionId) ✅, @ApiResponse with type ✅
    * @swagger_request Path params: tenantId (UUID), transactionId (UUID)
-   * @swagger_response LoyaltyTransactionDto (200, 404)
+   * @swagger_response LoyaltyTransactionNatsResponse (200, 404)
    *
    * @function_input tenantId: string, transactionId: string (from @Param)
    * @function_output Promise<LoyaltyTransactionNatsResponse> ✅
@@ -3021,7 +3047,7 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Get a specific loyalty transaction by ID' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiParam({ name: 'transactionId', description: 'Loyalty Transaction ID', type: String })
-  @ApiResponse({ status: 200, description: 'Loyalty transaction details.', type: LoyaltyTransactionDto })
+  @ApiResponse({ status: 200, description: 'Loyalty transaction details.', type: LoyaltyTransactionNatsResponse })
   @ApiResponse({ status: 404, description: 'Loyalty transaction not found.' })
   async findOneLoyaltyTransaction(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
@@ -3158,14 +3184,14 @@ export class CrmController implements OnModuleInit {
    * @summary Get marketing statistics with optional date filtering
    *
    * @swagger_request Path param: tenantId (UUID), Query params: startDate?, endDate?, campaignType?, includeHistorical?
-   * @swagger_response MarketingStatsDto (200)
+   * @swagger_response MarketingStatsNatsResponse (200) ✅ Updated to use contract
    *
    * @function_input tenantId: string (from @Param), startDate?: string, endDate?: string, campaignType?: 'email' | 'sms' | 'all', includeHistorical?: boolean (from @Query)
-   * @function_output Promise<any> (returns handleNatsResponse result)
+   * @function_output Promise<MarketingStatsNatsResponse> ✅ Updated to use contract
    *
    * @nats_pattern crm.marketing.stats
-   * @nats_request { tenantId, startDate?, endDate?, campaignType?, includeHistorical? }
-   * @nats_response NatsResponse<MarketingStatsDto>
+   * @nats_request GetMarketingStatsNatsRequest { tenantId, startDate?, endDate?, campaignType?, includeHistorical? } ✅ Updated to use contract
+   * @nats_response GetMarketingStatsNatsResponse (NatsResponse<MarketingStatsNatsResponse>) ✅ Updated to use contract
    *
    * @contract_match YES
    * @deep_verify yes
@@ -3176,7 +3202,7 @@ export class CrmController implements OnModuleInit {
   @Permissions('crm.marketing.read_stats')
   @ApiOperation({ summary: 'Get marketing statistics with optional date filtering' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
-  @ApiResponse({ status: 200, description: 'Marketing statistics.', type: MarketingStatsDto })
+  @ApiResponse({ status: 200, description: 'Marketing statistics.', type: MarketingStatsNatsResponse })
   @ApiQuery({ name: 'startDate', required: false, type: String, description: 'Start date for filtering (ISO string)' })
   @ApiQuery({ name: 'endDate', required: false, type: String, description: 'End date for filtering (ISO string)' })
   @ApiQuery({
@@ -3197,8 +3223,8 @@ export class CrmController implements OnModuleInit {
     @Query('endDate') endDate?: string,
     @Query('campaignType') campaignType?: 'email' | 'sms' | 'all',
     @Query('includeHistorical') includeHistorical?: boolean,
-  ): Promise<MarketingStatsDto> {
-    const queryParams = {
+  ): Promise<MarketingStatsNatsResponse> {
+    const queryParams: GetMarketingStatsNatsRequest = {
       tenantId,
       ...(startDate && { startDate }),
       ...(endDate && { endDate }),
@@ -3207,7 +3233,7 @@ export class CrmController implements OnModuleInit {
     };
 
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<MarketingStatsDto>, typeof queryParams>('crm.marketing.stats', queryParams),
+      this.client.send<GetMarketingStatsNatsResponse, GetMarketingStatsNatsRequest>('crm.marketing.stats', queryParams),
     );
     return handleNatsResponse(result, 'Error getting marketing statistics', HttpStatus.BAD_REQUEST);
   }
@@ -3271,14 +3297,14 @@ export class CrmController implements OnModuleInit {
    * @summary Create email campaign
    *
    * @swagger_request Path param: tenantId (UUID), Body: CreateEmailCampaignDto
-   * @swagger_response EmailCampaignDto (201)
+   * @swagger_response EmailCampaignNatsResponse (201)
    *
    * @function_input tenantId: string (from @Param), createDto: CreateEmailCampaignDto (from @Body)
-   * @function_output Promise<EmailCampaignDto>
+   * @function_output Promise<EmailCampaignNatsResponse>
    *
    * @nats_pattern crm.email_marketing.campaigns.create
    * @nats_request { tenantId, ...CreateEmailCampaignDto }
-   * @nats_response NatsResponse<EmailCampaignDto>
+   * @nats_response NatsResponse<EmailCampaignNatsResponse>
    *
    * @contract_match YES
    * @deep_verify yes
@@ -3291,18 +3317,18 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({
     status: 201,
     description: 'Email campaign created successfully',
-    type: EmailCampaignDto
+    type: EmailCampaignNatsResponse
   })
   async createEmailCampaign(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateEmailCampaignDto,
-  ): Promise<EmailCampaignDto> {
+  ): Promise<EmailCampaignNatsResponse> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<EmailCampaignDto>, { tenantId: string } & CreateEmailCampaignDto>(
+      this.client.send<NatsResponse<EmailCampaignNatsResponse>, CreateEmailCampaignDto>(
         'crm.email_marketing.campaigns.create',
         {
-          tenantId,
           ...createDto,
+          tenantId, // Override with path param
         },
       ),
     );
@@ -3349,16 +3375,17 @@ export class CrmController implements OnModuleInit {
     @Query('createdFrom') createdFrom?: string,
     @Query('createdTo') createdTo?: string,
   ): Promise<SMSCampaignsListResponseDto> {
+    const queryParams: FindAllSmsCampaignsNatsRequest = {
+      tenantId,
+      status,
+      createdFrom,
+      createdTo,
+    };
     const result = await firstValueFrom(
-      this.client.send<
-        NatsResponse<SMSCampaignsListResponseDto>,
-        { tenantId: string; status?: string; createdFrom?: string; createdTo?: string }
-      >('crm.sms_marketing.campaigns.findAll', {
-        tenantId,
-        status,
-        createdFrom,
-        createdTo,
-      }),
+      this.client.send<FindAllSmsCampaignsNatsResponse, FindAllSmsCampaignsNatsRequest>(
+        'crm.sms_marketing.campaigns.findAll',
+        queryParams,
+      ),
     );
     return handleNatsResponse(result, 'Error getting SMS campaigns', HttpStatus.BAD_REQUEST);
   }
@@ -3368,14 +3395,14 @@ export class CrmController implements OnModuleInit {
    * @summary Create SMS campaign
    *
    * @swagger_request Path param: tenantId (UUID), Body: CreateSMSCampaignDto
-   * @swagger_response SMSCampaignDto (201)
+   * @swagger_response SmsCampaignNatsResponse (201)
    *
    * @function_input tenantId: string (from @Param), createDto: CreateSMSCampaignDto (from @Body)
-   * @function_output Promise<SMSCampaignDto>
+   * @function_output Promise<SmsCampaignNatsResponse>
    *
    * @nats_pattern crm.sms_marketing.campaigns.create
    * @nats_request { tenantId, ...CreateSMSCampaignDto }
-   * @nats_response NatsResponse<SMSCampaignDto>
+   * @nats_response NatsResponse<SmsCampaignNatsResponse>
    *
    * @contract_match YES
    * @deep_verify yes
@@ -3388,18 +3415,18 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({
     status: 201,
     description: 'SMS campaign created successfully',
-    type: SMSCampaignDto
+    type: SmsCampaignNatsResponse
   })
   async createSmsCampaign(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateSMSCampaignDto,
-  ): Promise<SMSCampaignDto> {
+  ): Promise<SmsCampaignNatsResponse> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<SMSCampaignDto>, { tenantId: string } & CreateSMSCampaignDto>(
+      this.client.send<NatsResponse<SmsCampaignNatsResponse>, CreateSMSCampaignDto>(
         'crm.sms_marketing.campaigns.create',
         {
-          tenantId,
           ...createDto,
+          tenantId, // Override with path param
         },
       ),
     );
@@ -3438,12 +3465,13 @@ export class CrmController implements OnModuleInit {
     type: AutomationRulesListResponseDto
   })
   async getAutomationRules(@Param('tenantId', ParseUUIDPipe) tenantId: string): Promise<AutomationRulesListResponseDto> {
+    const queryParams: FindAllAutomationRulesNatsRequest = {
+      tenantId,
+    };
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<AutomationRulesListResponseDto>, { tenantId: string }>(
+      this.client.send<FindAllAutomationRulesNatsResponse, FindAllAutomationRulesNatsRequest>(
         'crm.marketing.automation.findAll',
-        {
-          tenantId,
-        },
+        queryParams,
       ),
     );
     return handleNatsResponse(result, 'Error getting automation rules', HttpStatus.BAD_REQUEST);
@@ -3454,14 +3482,14 @@ export class CrmController implements OnModuleInit {
    * @summary Create automation rule
    *
    * @swagger_request Path param: tenantId (UUID), Body: CreateAutomationRuleDto
-   * @swagger_response AutomationRuleDto (201)
+   * @swagger_response MarketingAutomationNatsResponse (201)
    *
    * @function_input tenantId: string (from @Param), createDto: CreateAutomationRuleDto (from @Body)
-   * @function_output Promise<AutomationRuleDto>
+   * @function_output Promise<MarketingAutomationNatsResponse>
    *
    * @nats_pattern crm.marketing.automation.create
    * @nats_request { tenantId, ...CreateAutomationRuleDto }
-   * @nats_response NatsResponse<AutomationRuleDto>
+   * @nats_response NatsResponse<MarketingAutomationNatsResponse>
    *
    * @contract_match YES
    * @deep_verify yes
@@ -3474,14 +3502,14 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({
     status: 201,
     description: 'Automation rule created successfully',
-    type: AutomationRuleDto
+    type: MarketingAutomationNatsResponse
   })
   async createAutomationRule(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateAutomationRuleDto,
-  ): Promise<AutomationRuleDto> {
+  ): Promise<MarketingAutomationNatsResponse> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<AutomationRuleDto>, { tenantId: string } & CreateAutomationRuleDto>(
+      this.client.send<NatsResponse<MarketingAutomationNatsResponse>, { tenantId: string } & CreateAutomationRuleDto>(
         'crm.marketing.automation.create',
         {
           tenantId,
@@ -3838,14 +3866,14 @@ export class CrmController implements OnModuleInit {
    * @summary Create customer segment
    *
    * @swagger_request Path param: tenantId (UUID), Body: CreateCustomerSegmentDto
-   * @swagger_response CustomerSegmentDto (201)
+   * @swagger_response CustomerSegmentNatsResponse (201)
    *
    * @function_input tenantId: string (from @Param), createDto: CreateCustomerSegmentDto (from @Body)
-   * @function_output Promise<CustomerSegmentDto>
+   * @function_output Promise<CustomerSegmentNatsResponse>
    *
    * @nats_pattern crm.segmentation.segments.create
    * @nats_request { tenantId, ...CreateCustomerSegmentDto }
-   * @nats_response NatsResponse<CustomerSegmentDto>
+   * @nats_response NatsResponse<CustomerSegmentNatsResponse>
    *
    * @contract_match YES
    * @deep_verify yes
@@ -3860,14 +3888,14 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({
     status: 201,
     description: 'Segment created',
-    type: CustomerSegmentDto
+    type: CustomerSegmentNatsResponse
   })
   async createCustomerSegment(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateCustomerSegmentDto,
-  ): Promise<CustomerSegmentDto> {
+  ): Promise<CustomerSegmentNatsResponse> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<CustomerSegmentDto>, { tenantId: string } & CreateCustomerSegmentDto>(
+      this.client.send<NatsResponse<CustomerSegmentNatsResponse>, { tenantId: string } & CreateCustomerSegmentDto>(
         'crm.segmentation.segments.create',
         {
           tenantId,
@@ -3883,14 +3911,14 @@ export class CrmController implements OnModuleInit {
    * @summary Update customer segment
    *
    * @swagger_request Path params: tenantId (UUID), segmentId (UUID), Body: UpdateCustomerSegmentDto
-   * @swagger_response CustomerSegmentDto (200)
+   * @swagger_response CustomerSegmentNatsResponse (200)
    *
    * @function_input tenantId: string, segmentId: string (from @Param), updateDto: UpdateCustomerSegmentDto (from @Body)
-   * @function_output Promise<CustomerSegmentDto>
+   * @function_output Promise<CustomerSegmentNatsResponse>
    *
    * @nats_pattern crm.segmentation.segments.update
    * @nats_request { tenantId, segmentId, ...UpdateCustomerSegmentDto }
-   * @nats_response NatsResponse<CustomerSegmentDto>
+   * @nats_response NatsResponse<CustomerSegmentNatsResponse>
    *
    * @contract_match YES
    * @deep_verify yes
@@ -3906,16 +3934,16 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({
     status: 200,
     description: 'Segment updated',
-    type: CustomerSegmentDto
+    type: CustomerSegmentNatsResponse
   })
   async updateCustomerSegment(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('segmentId', ParseUUIDPipe) segmentId: string,
     @Body() updateDto: UpdateCustomerSegmentDto,
-  ): Promise<CustomerSegmentDto> {
+  ): Promise<CustomerSegmentNatsResponse> {
     const result = await firstValueFrom(
       this.client.send<
-        NatsResponse<CustomerSegmentDto>,
+        NatsResponse<CustomerSegmentNatsResponse>,
         { tenantId: string; segmentId: string } & UpdateCustomerSegmentDto
       >('crm.segmentation.segments.update', {
         tenantId,
@@ -4621,7 +4649,7 @@ export class CrmController implements OnModuleInit {
    * @deep_verify yes
    * @verified_date 2026-02-11
    * @last_fixed 2026-02-11
-   * @contract_fix Added missing fields to LoyaltyCampaignDto: programId, isAutoApply, promotionCode, tracking (CampaignTrackingDto)
+   * @contract_fix Added missing fields to LoyaltyCampaignNatsResponse: programId, isAutoApply, promotionCode, tracking (CampaignTrackingDto)
    * @notes Lists loyalty campaigns with status filter (DRAFT, SCHEDULED, ACTIVE, PAUSED, COMPLETED, ENDED, CANCELLED), paginated, requires crm.loyalty.list_campaigns permission
    */
   @Get('loyalty-campaigns')
@@ -4805,14 +4833,14 @@ export class CrmController implements OnModuleInit {
    * @summary Create loyalty campaign
    *
    * @swagger_request Path param: tenantId (UUID), Body: CreateLoyaltyCampaignDto
-   * @swagger_response LoyaltyCampaignDto (201, 400, 401)
+   * @swagger_response LoyaltyCampaignNatsResponse (201, 400, 401)
    *
    * @function_input tenantId: string (from @Param), createDto: CreateLoyaltyCampaignDto (from @Body), req: any (from @Req for userId)
-   * @function_output Promise<LoyaltyCampaignDto>
+   * @function_output Promise<LoyaltyCampaignNatsResponse>
    *
    * @nats_pattern crm.loyalty.campaigns.create
    * @nats_request CreateCampaignNatsRequest { tenantId, userId, programId, name, description, campaignType, startDate, endDate, rules, conditions, isAutoApply }
-   * @nats_response CreateCampaignNatsResponse (NatsResponse with LoyaltyCampaignDto)
+   * @nats_response CreateCampaignNatsResponse (NatsResponse with LoyaltyCampaignNatsResponse)
    *
    * @contract_match YES
    * @deep_verify yes
@@ -4830,7 +4858,7 @@ export class CrmController implements OnModuleInit {
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateLoyaltyCampaignDto,
     @Req() req: any,
-  ): Promise<LoyaltyCampaignDto> {
+  ): Promise<LoyaltyCampaignNatsResponse> {
     if (!req.user?.sub) {
       throw new BadRequestException('User ID not found in authentication token');
     }
@@ -4952,14 +4980,14 @@ export class CrmController implements OnModuleInit {
    * @summary Get loyalty campaign by ID
    *
    * @swagger_request Path params: tenantId (UUID), campaignId (UUID)
-   * @swagger_response LoyaltyCampaignDto (200, 400, 401, 404)
+   * @swagger_response LoyaltyCampaignNatsResponse (200, 400, 401, 404)
    *
    * @function_input tenantId: string, campaignId: string (from @Param)
-   * @function_output Promise<LoyaltyCampaignDto>
+   * @function_output Promise<LoyaltyCampaignNatsResponse>
    *
    * @nats_pattern crm.loyalty.campaigns.findById
    * @nats_request { tenantId, campaignId }
-   * @nats_response NatsResponse<LoyaltyCampaignDto>
+   * @nats_response NatsResponse<LoyaltyCampaignNatsResponse>
    *
    * @contract_match YES
    * @deep_verify yes
@@ -4977,9 +5005,9 @@ export class CrmController implements OnModuleInit {
   async getLoyaltyCampaignById(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('campaignId', ParseUUIDPipe) campaignId: string,
-  ): Promise<LoyaltyCampaignDto> {
+  ): Promise<LoyaltyCampaignNatsResponse> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyCampaignDto>, { tenantId: string; campaignId: string }>(
+      this.client.send<NatsResponse<LoyaltyCampaignNatsResponse>, { tenantId: string; campaignId: string }>(
         'crm.loyalty.campaigns.findById',
         {
           tenantId,
@@ -4995,14 +5023,14 @@ export class CrmController implements OnModuleInit {
    * @summary Update loyalty campaign
    *
    * @swagger_request Path params: tenantId (UUID), campaignId (UUID), Body: UpdateLoyaltyCampaignDto
-   * @swagger_response LoyaltyCampaignDto (200, 400, 401, 404)
+   * @swagger_response LoyaltyCampaignNatsResponse (200, 400, 401, 404)
    *
    * @function_input tenantId: string, campaignId: string (from @Param), updateDto: UpdateLoyaltyCampaignDto (from @Body), req: any (from @Req for userId)
-   * @function_output Promise<LoyaltyCampaignDto>
+   * @function_output Promise<LoyaltyCampaignNatsResponse>
    *
    * @nats_pattern crm.loyalty.campaigns.update
    * @nats_request UpdateCampaignNatsRequest { tenantId, campaignId, userId, ...updateDto fields }
-   * @nats_response UpdateCampaignNatsResponse (NatsResponse with LoyaltyCampaignDto)
+   * @nats_response UpdateCampaignNatsResponse (NatsResponse with LoyaltyCampaignNatsResponse)
    *
    * @contract_match YES
    * @deep_verify yes
@@ -5023,7 +5051,7 @@ export class CrmController implements OnModuleInit {
     @Param('campaignId', ParseUUIDPipe) campaignId: string,
     @Body() updateDto: UpdateLoyaltyCampaignDto,
     @Req() req: any,
-  ): Promise<LoyaltyCampaignDto> {
+  ): Promise<LoyaltyCampaignNatsResponse> {
     if (!req.user?.sub) {
       throw new BadRequestException('User ID not found in authentication token');
     }
@@ -5058,14 +5086,14 @@ export class CrmController implements OnModuleInit {
    * @summary Manage loyalty campaign status
    *
    * @swagger_request Path params: tenantId (UUID), campaignId (UUID), action ('start' | 'pause' | 'stop')
-   * @swagger_response LoyaltyCampaignDto (200, 400, 401, 404)
+   * @swagger_response LoyaltyCampaignNatsResponse (200, 400, 401, 404)
    *
    * @function_input tenantId: string, campaignId: string, action: 'start' | 'pause' | 'stop' (from @Param), request: any (from @Req for userId)
    * @function_output Promise<any> (returns handleNatsResponse result)
    *
    * @nats_pattern crm.loyalty.campaigns.manage_status
    * @nats_request UpdateCampaignStatusNatsRequest { tenantId, campaignId, status (mapped from action), userId }
-   * @nats_response UpdateCampaignStatusNatsResponse (NatsResponse with LoyaltyCampaignDto)
+   * @nats_response UpdateCampaignStatusNatsResponse (NatsResponse with LoyaltyCampaignNatsResponse)
    *
    * @contract_match YES
    * @deep_verify yes

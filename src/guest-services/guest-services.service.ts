@@ -8,6 +8,9 @@ import {
   GetServiceBookingStatsNatsRequest,
   GetServiceBookingStatsNatsResponse,
   CreateServiceBookingDto,
+  FindAllServiceBookingsNatsRequest,
+  FindAllServiceBookingsNatsResponse,
+  ServiceBookingNatsResponse,
 } from '@hotel/contracts/crm';
 import {
   // Amenity Request NATS contracts
@@ -157,28 +160,7 @@ export interface ServiceResponse {
   updatedAt: Date | string;
 }
 
-export interface ServiceBookingResponse {
-  id: string;
-  tenantId: string;
-  hotelId: string;
-  serviceId: string;
-  serviceName?: string;
-  guestId?: string;
-  guestName?: string;
-  roomId?: string;
-  roomNumber?: string;
-  bookingId?: string;
-  bookingDateTime: string;
-  numberOfGuests?: number;
-  status: 'PENDING' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
-  totalPrice?: number;
-  specialRequests?: string;
-  requestedDate?: Date | string;
-  estimatedCost?: number;
-  actualCost?: number;
-  createdAt: Date | string;
-  updatedAt: Date | string;
-}
+// REMOVED: ServiceBookingNatsResponse local interface - now using ServiceBookingNatsResponse from contracts
 
 // Specific response types for different services
 export interface AmenityRequest {
@@ -757,11 +739,15 @@ export class GuestServicesService {
   }
 
   // Service Booking methods
-  async getServiceBookings(query: FindServiceBookingsDto) {
+  /**
+   * Get Service Bookings
+   * @contract_match YES - Uses FindAllServiceBookingsNatsRequest and FindAllServiceBookingsNatsResponse
+   */
+  async getServiceBookings(query: FindAllServiceBookingsNatsRequest): Promise<FindAllServiceBookingsNatsResponse> {
     try {
       this.logger.log(`Fetching service bookings with query: ${JSON.stringify(query)}`);
       return await firstValueFrom(
-        this.crmClient.send<NatsResponse<ServiceBookingResponse[]>, FindServiceBookingsDto>(
+        this.crmClient.send<FindAllServiceBookingsNatsResponse, FindAllServiceBookingsNatsRequest>(
           'guest_services.bookings.find_all',
           query,
         ),
@@ -776,7 +762,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Fetching service booking ${id} for tenant ${tenantId}`);
       return await firstValueFrom(
-        this.crmClient.send<NatsResponse<ServiceBookingResponse>, { id: string; tenantId: string; hotelId: string }>(
+        this.crmClient.send<NatsResponse<ServiceBookingNatsResponse>, { id: string; tenantId: string; hotelId: string }>(
           'guest_services.bookings.find_one',
           { id, tenantId, hotelId },
         ),
@@ -787,14 +773,14 @@ export class GuestServicesService {
     }
   }
 
-  async createServiceBooking(createDto: CreateServiceBookingDto): Promise<NatsResponse<ServiceBookingResponse>> {
+  async createServiceBooking(createDto: CreateServiceBookingDto): Promise<NatsResponse<ServiceBookingNatsResponse>> {
     try {
       this.logger.log(`Creating service booking for tenant ${createDto.tenantId}, hotel ${createDto.hotelId}, service ${createDto.serviceId}`);
       this.logger.debug(`Service booking details: guestId=${createDto.guestId}, bookingDateTime=${createDto.bookingDateTime}, numberOfGuests=${createDto.numberOfGuests}`);
 
       // No transformation needed - standardized DTO is used across all layers
       return await firstValueFrom(
-        this.crmClient.send<NatsResponse<ServiceBookingResponse>, CreateServiceBookingDto>(
+        this.crmClient.send<NatsResponse<ServiceBookingNatsResponse>, CreateServiceBookingDto>(
           'guest_services.bookings.create',
           createDto,
         ),
@@ -810,7 +796,7 @@ export class GuestServicesService {
       this.logger.log(`Updating service booking ${id} for tenant ${tenantId}`);
       return await firstValueFrom(
         this.crmClient.send<
-          NatsResponse<ServiceBookingResponse>,
+          NatsResponse<ServiceBookingNatsResponse>,
           { id: string; tenantId: string; hotelId: string; updateData: UpdateServiceBookingDto }
         >('guest_services.bookings.update', { id, tenantId, hotelId, updateData }),
       );
@@ -825,7 +811,7 @@ export class GuestServicesService {
       this.logger.log(`Updating service booking ${id} status to ${status}`);
       return await firstValueFrom(
         this.crmClient.send<
-          NatsResponse<ServiceBookingResponse>,
+          NatsResponse<ServiceBookingNatsResponse>,
           { id: string; tenantId: string; hotelId: string; status: string }
         >('guest_services.bookings.update_status', { id, tenantId, hotelId, status }),
       );
@@ -843,7 +829,7 @@ export class GuestServicesService {
       this.logger.log(`Cancelling service booking ${id}`);
       return await firstValueFrom(
         this.crmClient.send<
-          NatsResponse<ServiceBookingResponse>,
+          NatsResponse<ServiceBookingNatsResponse>,
           { id: string; tenantId: string; hotelId: string; reason?: string }
         >('guest_services.bookings.cancel', { id, tenantId, hotelId, reason }),
       );
@@ -857,7 +843,7 @@ export class GuestServicesService {
     try {
       this.logger.log(`Deleting service booking ${id} for tenant ${tenantId}`);
       return await firstValueFrom(
-        this.crmClient.send<NatsResponse<ServiceBookingResponse>, { id: string; tenantId: string; hotelId: string }>(
+        this.crmClient.send<NatsResponse<ServiceBookingNatsResponse>, { id: string; tenantId: string; hotelId: string }>(
           'guest_services.bookings.cancel',
           { id, tenantId, hotelId },
         ),
