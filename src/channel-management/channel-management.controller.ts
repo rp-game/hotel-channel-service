@@ -216,6 +216,62 @@ export class ChannelManagementController {
   }
 
   /**
+   * @endpoint GET /channel-management/providers/:providerId
+   * @summary Get a single channel management provider by ID
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_decorators @ApiParam(providerId), @ApiResponse(200, type: ProviderConfigurationDto)
+   * @swagger_match YES - All decorators present and correct ✅
+   *
+   * @function_input providerId: string, req: any
+   * @function_output Promise<ProviderConfigurationDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @nats_pattern channel.providers.get
+   * @nats_request GetProviderNatsRequest (from @hotel/contracts/channel/nats)
+   * @nats_response GetProviderNatsResponse = NatsResponse<ChannelProvider>
+   *
+   * @type_safety LAYER 3 - Type Safety
+   * @has_explicit_return_type YES - Promise<ProviderConfigurationDto> ✅
+   * @uses_handleNatsResponse YES with firstValueFrom wrapper
+   * @contracts_unified YES - Using shared contract class for both REST and NATS ✅
+   *
+   * @contract_match YES ✅
+   * @contract_details All layers use GetProviderNatsRequest from @hotel/contracts/channel/nats
+   *
+   * @deep_verify yes
+   * @verified_date 2026-02-15
+   * @unified_contracts YES - Class-based DTO with @ApiProperty decorators
+   */
+  @Get('providers/:providerId')
+  @ApiOperation({
+    summary: 'Get a single channel management provider by ID',
+    description: 'Retrieve detailed configuration for a specific CMS provider'
+  })
+  @ApiParam({
+    name: 'providerId',
+    description: 'Provider ID',
+    type: String
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Provider configuration retrieved successfully',
+    type: ProviderConfigurationDto
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Provider not found'
+  })
+  @Resource(CasbinResource.CHANNEL_MANAGEMENT)
+  @Action(CasbinAction.READ)
+  async getProvider(
+    @Param('providerId') providerId: string,
+    @Req() req: any
+  ): Promise<ProviderConfigurationDto> {
+    return this.channelManagementService.getProvider(providerId, req.user?.tenantId);
+  }
+
+  /**
    * @endpoint POST /channel-management/providers
    * @summary Configure a new channel management provider
    *

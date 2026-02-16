@@ -196,7 +196,7 @@ export class BehaviorAnalysisDto {
 }
 
 // Customer Segments DTOs
-export class CustomerSegmentDto {
+export class CustomerAnalyticsSegmentDto {
   @ApiProperty({
     description: 'Segment name',
     example: 'High-Value Frequent',
@@ -447,9 +447,9 @@ export class CustomerAnalyticsResponseDto {
 
   @ApiProperty({
     description: 'Customer segments',
-    type: [CustomerSegmentDto],
+    type: [CustomerAnalyticsSegmentDto],
   })
-  customerSegments: CustomerSegmentDto[];
+  customerSegments: CustomerAnalyticsSegmentDto[];
 
   @ApiProperty({
     description: 'Top customers list (up to 50)',

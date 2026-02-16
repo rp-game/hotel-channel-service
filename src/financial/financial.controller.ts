@@ -13,6 +13,7 @@ import {
   ParseUUIDPipe,
   HttpCode,
   HttpStatus,
+  HttpException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { FinancialService } from './financial.service';
@@ -49,16 +50,8 @@ import {
   FinancialStatsResponseDto,
   DeleteInvoiceSuccessDto,
   DeleteInvoiceResponseDto,
-  SendInvoiceResponseDto,
   CreateServiceResponseDto,
-  ServiceListResponseDto,
-  ServiceCategoriesResponseDto,
-  FinancialServiceStatsResponseDto,
-  ServiceDashboardResponseDto,
-  AdditionalServiceResponseDto,
   CreateFinancialServiceBookingResponseDto,
-  FinancialServiceBookingListResponseDto,
-  ServiceBookingResponseDto,
   DeleteServiceSuccessDto,
   DeleteServiceBookingSuccessDto,
 } from './dto/financial-response.dto';
@@ -71,10 +64,10 @@ import {
 import {
   CreateFinancialInvoiceDto,
   UpdateInvoiceDto,
-  CreateServiceDto,
-  UpdateServiceDto,
-  CreateFinancialServiceBookingDto,
-  UpdateServiceBookingDto,
+  CreateServiceRequestDto,
+  UpdateServiceRequestDto,
+  CreateServiceBookingRequestDto,
+  UpdateServiceBookingRequestDto,
 } from './dto/financial-request.dto';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 // Invoice contracts from payment module (re-exported by financial for convenience)
@@ -89,6 +82,7 @@ import {
   UpdateInvoiceStatusNatsResponse,
   SendInvoiceNatsRequest,
   SendInvoiceNatsResponse,
+  SendInvoiceData,
   DownloadInvoicePdfNatsRequest as GetInvoicePdfNatsRequest,
   DownloadInvoicePdfNatsResponse as GetInvoicePdfNatsResponse,
   GetPaymentStatsNatsRequest as GetFinancialStatsNatsRequest,
@@ -96,34 +90,48 @@ import {
 } from '@hotel/contracts/payment';
 // Additional service contracts from financial module
 import {
-  CreateAdditionalServiceNatsRequest,
+  // Additional Services
+  CreateAdditionalServiceDto,
   CreateAdditionalServiceNatsResponse,
-  GetAdditionalServicesNatsRequest,
-  GetAdditionalServicesNatsResponse,
-  GetAdditionalServiceNatsRequest,
-  GetAdditionalServiceNatsResponse,
-  UpdateAdditionalServiceNatsRequest,
+  FindAllAdditionalServicesRequestDto,
+  FindAllAdditionalServicesNatsResponse,
+  FindOneAdditionalServiceRequestDto,
+  FindOneAdditionalServiceNatsResponse,
+  UpdateAdditionalServiceDto,
+  UpdateAdditionalServiceRequestDto,
   UpdateAdditionalServiceNatsResponse,
-  DeleteAdditionalServiceNatsRequest,
+  DeleteAdditionalServiceRequestDto,
   DeleteAdditionalServiceNatsResponse,
-  GetAdditionalServiceCategoriesNatsRequest,
-  GetAdditionalServiceCategoriesNatsResponse,
-  GetAdditionalServiceStatsNatsRequest,
-  GetAdditionalServiceStatsNatsResponse,
-  GetAdditionalServiceDashboardNatsRequest,
-  GetAdditionalServiceDashboardNatsResponse,
-  CreateAdditionalServiceBookingNatsRequest,
-  CreateAdditionalServiceBookingNatsResponse,
-  GetAdditionalServiceBookingsNatsRequest,
-  GetAdditionalServiceBookingsNatsResponse,
-  GetAdditionalServiceBookingNatsRequest,
-  GetAdditionalServiceBookingNatsResponse,
-  UpdateAdditionalServiceBookingNatsRequest,
-  UpdateAdditionalServiceBookingNatsResponse,
-  DeleteAdditionalServiceBookingNatsRequest,
-  DeleteAdditionalServiceBookingNatsResponse,
-  CancelAdditionalServiceBookingNatsRequest,
-  CancelAdditionalServiceBookingNatsResponse,
+  AdditionalServiceResponseDto,
+  ServiceListResponseDto,
+  GetServiceCategoriesRequestDto,
+  GetServiceCategoriesNatsResponse,
+  ServiceCategoriesResponseDto,
+  GetServiceStatsRequestDto,
+  GetServiceStatsNatsResponse,
+  GetServiceDashboardRequestDto,
+  GetServiceDashboardNatsResponse,
+  ServiceDashboardResponseDto,
+  // Service Bookings
+  CreateFinancialServiceBookingDto,
+  CreateFinancialServiceBookingNatsResponse,
+  FindAllServiceBookingsRequestDto,
+  FindAllFinancialServiceBookingsNatsResponse,
+  FindOneServiceBookingRequestDto,
+  FindOneFinancialServiceBookingNatsResponse,
+  UpdateFinancialServiceBookingDto,
+  UpdateFinancialServiceBookingRequestDto,
+  UpdateFinancialServiceBookingNatsResponse,
+  DeleteServiceBookingRequestDto,
+  DeleteFinancialServiceBookingNatsResponse,
+  ServiceBookingResponseDto,
+  FinancialServiceBookingListResponseDto,
+  FinancialServiceStatsResponseDto,
+  // Enums
+  FinancialServiceType,
+  FinancialServiceCategory,
+  PricingType,
+  FinancialServiceBookingStatus,
 } from '@hotel/contracts/financial';
 
 @ApiTags('Financial')
@@ -538,7 +546,7 @@ export class FinancialController {
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
   @ApiQuery({ name: 'email', required: false, description: 'Email address to send to (optional, uses guest email if not provided)' })
-  @ApiResponse({ status: 200, description: 'Invoice sent successfully', type: SendInvoiceResponseDto })
+  @ApiResponse({ status: 200, description: 'Invoice sent successfully', type: SendInvoiceData })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.UPDATE)
   async sendInvoice(
@@ -677,11 +685,11 @@ export class FinancialController {
    * @swagger_request CreateServiceDto
    * @swagger_response CreateServiceResponseDto (201, 400)
    *
-   * @function_input serviceData: CreateServiceDto (from @Body), req: any
+   * @function_input serviceData: CreateServiceRequestDto (from @Body), req: any
    * @function_output Promise<any>
    *
    * @nats_pattern additional-services.service.create
-   * @nats_request CreateAdditionalServiceNatsRequest { tenantId, hotelId, name, description?, category, price, currency, duration?, isActive }
+   * @nats_request CreateAdditionalServiceDto { tenantId, hotelId, name, description?, category, price, currency, duration?, isActive }
    * @nats_response NatsResponse<CreateAdditionalServiceNatsResponse>
    *
    * @contract_match YES
@@ -694,29 +702,36 @@ export class FinancialController {
   @ApiResponse({ status: 201, description: 'Service created successfully', type: CreateServiceResponseDto })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.CREATE)
-  async createAdditionalService(@Body() serviceData: CreateServiceDto, @Req() req: any) {
+  async createAdditionalService(@Body() serviceData: CreateServiceRequestDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, serviceData);
 
-    // Map category from DTO enum to AdditionalServiceCategory enum
-    const categoryMapping: Record<string, string> = {
-      spa: 'SPA_WELLNESS',
-      restaurant: 'FOOD_BEVERAGE',
-      transport: 'TRANSPORTATION',
-      laundry: 'LAUNDRY_CLEANING',
-      tour: 'ENTERTAINMENT',
-      other: 'OTHER',
+    // Map category from DTO enum to FinancialServiceCategory enum
+    const categoryMapping: Record<string, FinancialServiceCategory> = {
+      spa: FinancialServiceCategory.FACILITY,
+      restaurant: FinancialServiceCategory.FACILITY,
+      transport: FinancialServiceCategory.EXTERNAL,
+      laundry: FinancialServiceCategory.ROOM_SERVICE,
+      tour: FinancialServiceCategory.EXTERNAL,
+      other: FinancialServiceCategory.AMENITY,
     };
 
-    // Map DTO to CreateAdditionalServiceNatsRequest
-    const serviceRequest: CreateAdditionalServiceNatsRequest = {
+    // Generate service code from name
+    const serviceCode = serviceData.serviceName
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+
+    // Map DTO to CreateAdditionalServiceDto
+    const serviceRequest: CreateAdditionalServiceDto = {
       tenantId,
       hotelId,
       name: serviceData.serviceName,
+      code: serviceCode,
       description: serviceData.description,
-      category: categoryMapping[serviceData.category] as any,
-      price: serviceData.basePrice,
-      currency: 'VND',
-      duration: serviceData.durationMinutes,
+      serviceType: FinancialServiceType.OTHER, // Default service type
+      category: categoryMapping[serviceData.category],
+      basePrice: serviceData.basePrice,
+      pricingType: serviceData.unit === 'per_hour' ? PricingType.HOURLY : serviceData.unit === 'flat_rate' ? PricingType.FIXED : PricingType.FIXED,
       isActive: serviceData.isActive ?? true,
     };
 
@@ -735,7 +750,7 @@ export class FinancialController {
    * @function_output Promise<any>
    *
    * @nats_pattern additional-services.service.findAll
-   * @nats_request GetAdditionalServicesNatsRequest { tenantId, hotelId, category?, isActive?, page?, limit? }
+   * @nats_request FindAllAdditionalServicesRequestDto { tenantId, hotelId, category?, isActive?, page?, limit? }
    * @nats_response NatsResponse<GetAdditionalServicesNatsResponse>
    *
    * @contract_match YES
@@ -756,7 +771,7 @@ export class FinancialController {
   @Action(CasbinAction.READ)
   async getAdditionalServices(@Query() query: GetAdditionalServicesQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const servicesRequest: GetAdditionalServicesNatsRequest = {
+    const servicesRequest: FindAllAdditionalServicesRequestDto = {
       tenantId,
       hotelId,
       category: query.category as any,
@@ -779,8 +794,8 @@ export class FinancialController {
    * @function_output Promise<any>
    *
    * @nats_pattern additional-services.service.categories
-   * @nats_request GetAdditionalServiceCategoriesNatsRequest { tenantId }
-   * @nats_response NatsResponse<GetAdditionalServiceCategoriesNatsResponse>
+   * @nats_request GetServiceCategoriesRequestDto { tenantId }
+   * @nats_response NatsResponse<GetServiceCategoriesNatsResponse>
    *
    * @contract_match YES
    * @deep_verify yes
@@ -796,7 +811,7 @@ export class FinancialController {
   @Action(CasbinAction.READ)
   async getServiceCategories(@Query() query: BaseFinancialQueryDto, @Req() req: any) {
     const { tenantId } = this.getTenantAndHotelId(req, query);
-    const categoriesRequest: GetAdditionalServiceCategoriesNatsRequest = {
+    const categoriesRequest: GetServiceCategoriesRequestDto = {
       tenantId,
     };
     const response = await this.financialService.getServiceCategories(categoriesRequest);
@@ -814,8 +829,8 @@ export class FinancialController {
    * @function_output Promise<any>
    *
    * @nats_pattern additional-services.service.stats
-   * @nats_request GetAdditionalServiceStatsNatsRequest { tenantId, hotelId }
-   * @nats_response NatsResponse<GetAdditionalServiceStatsNatsResponse>
+   * @nats_request GetServiceStatsRequestDto { tenantId, hotelId }
+   * @nats_response NatsResponse<GetServiceStatsNatsResponse>
    *
    * @contract_match YES
    * @deep_verify yes
@@ -831,7 +846,7 @@ export class FinancialController {
   @Action(CasbinAction.READ)
   async getAdditionalServicesStats(@Query() query: GetAdditionalServicesStatsQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const statsRequest: GetAdditionalServiceStatsNatsRequest = {
+    const statsRequest: GetServiceStatsRequestDto = {
       tenantId,
       hotelId,
     };
@@ -850,8 +865,8 @@ export class FinancialController {
    * @function_output Promise<any>
    *
    * @nats_pattern additional-services.service.dashboard
-   * @nats_request GetAdditionalServiceDashboardNatsRequest { tenantId, hotelId }
-   * @nats_response NatsResponse<GetAdditionalServiceDashboardNatsResponse>
+   * @nats_request GetServiceDashboardRequestDto { tenantId, hotelId }
+   * @nats_response NatsResponse<GetServiceDashboardNatsResponse>
    *
    * @contract_match YES
    * @deep_verify yes
@@ -867,7 +882,7 @@ export class FinancialController {
   @Action(CasbinAction.READ)
   async getAdditionalServicesDashboard(@Query() query: GetAdditionalServicesDashboardQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const dashboardRequest: GetAdditionalServiceDashboardNatsRequest = {
+    const dashboardRequest: GetServiceDashboardRequestDto = {
       tenantId,
       hotelId,
     };
@@ -890,7 +905,7 @@ export class FinancialController {
    * @function_output Promise<any>
    *
    * @nats_pattern additional-services.service.findOne
-   * @nats_request GetAdditionalServiceNatsRequest { id, tenantId, hotelId }
+   * @nats_request FindOneAdditionalServiceRequestDto { id, tenantId, hotelId }
    * @nats_response NatsResponse<GetAdditionalServiceNatsResponse>
    *
    * @contract_match YES
@@ -912,7 +927,7 @@ export class FinancialController {
     @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const serviceRequest: GetAdditionalServiceNatsRequest = {
+    const serviceRequest: FindOneAdditionalServiceRequestDto = {
       id,
       tenantId,
       hotelId,
@@ -928,11 +943,11 @@ export class FinancialController {
    * @swagger_request Path param: id (UUID, required); Query params: tenantId?, hotelId?; Body: UpdateServiceDto
    * @swagger_response AdditionalServiceResponseDto (200, 400)
    *
-   * @function_input id: string (from @Param), serviceData: UpdateServiceDto (from @Body), query: BaseFinancialQueryDto (from @Query), req: any
+   * @function_input id: string (from @Param), serviceData: UpdateServiceRequestDto (from @Body), query: BaseFinancialQueryDto (from @Query), req: any
    * @function_output Promise<any>
    *
    * @nats_pattern additional-services.service.update
-   * @nats_request UpdateAdditionalServiceNatsRequest { id, tenantId, hotelId, name?, description?, category?, price?, duration?, isActive? }
+   * @nats_request UpdateAdditionalServiceDto { id, tenantId, hotelId, name?, description?, category?, price?, duration?, isActive? }
    * @nats_response NatsResponse<UpdateAdditionalServiceNatsResponse>
    *
    * @contract_match YES
@@ -950,7 +965,7 @@ export class FinancialController {
   @Action(CasbinAction.UPDATE)
   async updateAdditionalService(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() serviceData: UpdateServiceDto,
+    @Body() serviceData: UpdateServiceRequestDto,
     @Query() query: BaseFinancialQueryDto,
     @Req() req: any,
   ) {
@@ -966,16 +981,15 @@ export class FinancialController {
       other: 'OTHER',
     };
 
-    // Map DTO fields to UpdateAdditionalServiceNatsRequest format
-    const updateServiceRequest: UpdateAdditionalServiceNatsRequest = {
+    // Map DTO fields to UpdateAdditionalServiceRequestDto format
+    const updateServiceRequest: UpdateAdditionalServiceRequestDto = {
       id,
       tenantId,
       hotelId,
       ...(serviceData.serviceName && { name: serviceData.serviceName }),
       ...(serviceData.description && { description: serviceData.description }),
       ...(serviceData.category && { category: categoryMapping[serviceData.category] as any }),
-      ...(serviceData.basePrice !== undefined && { price: serviceData.basePrice }),
-      ...(serviceData.durationMinutes !== undefined && { duration: serviceData.durationMinutes }),
+      ...(serviceData.basePrice !== undefined && { basePrice: serviceData.basePrice }),
       ...(serviceData.isActive !== undefined && { isActive: serviceData.isActive }),
     };
 
@@ -994,7 +1008,7 @@ export class FinancialController {
    * @function_output Promise<any>
    *
    * @nats_pattern additional-services.service.remove
-   * @nats_request DeleteAdditionalServiceNatsRequest { id, tenantId, hotelId }
+   * @nats_request DeleteAdditionalServiceRequestDto { id, tenantId, hotelId }
    * @nats_response NatsResponse<DeleteAdditionalServiceNatsResponse>
    *
    * @contract_match YES
@@ -1017,7 +1031,7 @@ export class FinancialController {
     @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const deleteServiceRequest: DeleteAdditionalServiceNatsRequest = {
+    const deleteServiceRequest: DeleteAdditionalServiceRequestDto = {
       id,
       tenantId,
       hotelId,
@@ -1035,11 +1049,11 @@ export class FinancialController {
    * @swagger_request CreateFinancialServiceBookingDto
    * @swagger_response CreateFinancialServiceBookingResponseDto (201, 400)
    *
-   * @function_input bookingData: CreateFinancialServiceBookingDto (from @Body), req: any
+   * @function_input bookingData: CreateServiceBookingRequestDto (from @Body), req: any
    * @function_output Promise<any>
    *
    * @nats_pattern additional-services.booking.create
-   * @nats_request CreateAdditionalServiceBookingNatsRequest { tenantId, hotelId, serviceId, customerId?, bookingId?, quantity, unitPrice, totalPrice, requestedDate, serviceTime?, specialRequests?, status }
+   * @nats_request CreateFinancialServiceBookingDto { tenantId, hotelId, serviceId, customerId?, bookingId?, quantity, unitPrice, totalPrice, requestedDate, serviceTime?, specialRequests?, status }
    * @nats_response NatsResponse<CreateAdditionalServiceBookingNatsResponse>
    *
    * @contract_match YES
@@ -1056,23 +1070,31 @@ export class FinancialController {
   })
   @Resource(CasbinResource.ADDITIONAL_SERVICE)
   @Action(CasbinAction.CREATE)
-  async createServiceBooking(@Body() bookingData: CreateFinancialServiceBookingDto, @Req() req: any) {
+  async createServiceBooking(@Body() bookingData: CreateServiceBookingRequestDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, bookingData);
 
-    // Map DTO to CreateAdditionalServiceBookingNatsRequest format
-    const bookingRequest: CreateAdditionalServiceBookingNatsRequest = {
+    // Fetch customer details from CRM service
+    const customer = await this.financialService.getCustomerDetails(tenantId, bookingData.customerId);
+
+    if (!customer) {
+      throw new HttpException('Customer not found', HttpStatus.NOT_FOUND);
+    }
+
+    // Map DTO to CreateFinancialServiceBookingDto format
+    const bookingRequest: CreateFinancialServiceBookingDto = {
       tenantId,
       hotelId,
       serviceId: bookingData.serviceId,
-      customerId: bookingData.customerId,
+      customerName: customer.fullName || `${customer.firstName} ${customer.lastName}`,
+      customerEmail: customer.email || '',
+      customerPhone: customer.phoneNumber,
       bookingId: bookingData.bookingId,
+      serviceDate: bookingData.serviceDate,
       quantity: bookingData.participantCount,
       unitPrice: bookingData.totalPrice || 0,
-      totalPrice: bookingData.totalPrice || 0,
-      requestedDate: bookingData.serviceDate,
-      serviceTime: bookingData.serviceTime,
-      specialRequests: bookingData.specialRequests,
-      status: (bookingData.status as 'pending' | 'confirmed' | 'cancelled' | 'completed') || 'pending',
+      totalAmount: bookingData.totalPrice || 0,
+      notes: bookingData.specialRequests,
+      status: (bookingData.status as FinancialServiceBookingStatus) || FinancialServiceBookingStatus.PENDING,
     };
 
     const response = await this.financialService.createServiceBooking(bookingRequest);
@@ -1090,7 +1112,7 @@ export class FinancialController {
    * @function_output Promise<any>
    *
    * @nats_pattern additional-services.booking.findAll
-   * @nats_request GetAdditionalServiceBookingsNatsRequest { tenantId, hotelId, serviceId?, status?, serviceDateFrom?, serviceDateTo?, page?, limit? }
+   * @nats_request FindAllServiceBookingsRequestDto { tenantId, hotelId, serviceId?, status?, serviceDateFrom?, serviceDateTo?, page?, limit? }
    * @nats_response NatsResponse<GetAdditionalServiceBookingsNatsResponse>
    *
    * @contract_match YES
@@ -1113,13 +1135,13 @@ export class FinancialController {
   @Action(CasbinAction.READ)
   async getServiceBookings(@Query() query: GetServiceBookingsQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const bookingsRequest: GetAdditionalServiceBookingsNatsRequest = {
+    const bookingsRequest: FindAllServiceBookingsRequestDto = {
       tenantId,
       hotelId,
       serviceId: query.serviceId,
-      status: query.status as 'pending' | 'confirmed' | 'completed' | 'cancelled' | undefined,
-      serviceDateFrom: query.startDate,
-      serviceDateTo: query.endDate,
+      status: query.status as FinancialServiceBookingStatus | undefined,
+      dateFrom: query.startDate,
+      dateTo: query.endDate,
       page: query.page,
       limit: query.limit,
     };
@@ -1138,7 +1160,7 @@ export class FinancialController {
    * @function_output Promise<any>
    *
    * @nats_pattern additional-services.booking.findOne
-   * @nats_request GetAdditionalServiceBookingNatsRequest { id, tenantId, hotelId }
+   * @nats_request FindOneServiceBookingRequestDto { id, tenantId, hotelId }
    * @nats_response NatsResponse<GetAdditionalServiceBookingNatsResponse>
    *
    * @contract_match YES
@@ -1160,7 +1182,7 @@ export class FinancialController {
     @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const bookingRequest: GetAdditionalServiceBookingNatsRequest = {
+    const bookingRequest: FindOneServiceBookingRequestDto = {
       id,
       tenantId,
       hotelId,
@@ -1176,11 +1198,11 @@ export class FinancialController {
    * @swagger_request Path param: id (UUID, required); Query params: tenantId?, hotelId?; Body: UpdateServiceBookingDto
    * @swagger_response ServiceBookingResponseDto (200, 400)
    *
-   * @function_input id: string (from @Param), bookingData: UpdateServiceBookingDto (from @Body), query: BaseFinancialQueryDto (from @Query), req: any
+   * @function_input id: string (from @Param), bookingData: UpdateServiceBookingRequestDto (from @Body), query: BaseFinancialQueryDto (from @Query), req: any
    * @function_output Promise<any>
    *
    * @nats_pattern additional-services.booking.update
-   * @nats_request UpdateAdditionalServiceBookingNatsRequest { id, tenantId, hotelId, quantity?, unitPrice?, totalPrice?, requestedDate?, serviceTime?, specialRequests?, status? }
+   * @nats_request UpdateFinancialServiceBookingDto { id, tenantId, hotelId, quantity?, unitPrice?, totalPrice?, requestedDate?, serviceTime?, specialRequests?, status? }
    * @nats_response NatsResponse<UpdateAdditionalServiceBookingNatsResponse>
    *
    * @contract_match YES
@@ -1198,23 +1220,22 @@ export class FinancialController {
   @Action(CasbinAction.UPDATE)
   async updateServiceBooking(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() bookingData: UpdateServiceBookingDto,
+    @Body() bookingData: UpdateServiceBookingRequestDto,
     @Query() query: BaseFinancialQueryDto,
     @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, { ...query, ...bookingData });
 
-    // Map DTO fields to UpdateAdditionalServiceBookingNatsRequest format
-    const updateBookingRequest: UpdateAdditionalServiceBookingNatsRequest = {
+    // Map DTO fields to UpdateFinancialServiceBookingRequestDto format
+    const updateBookingRequest: UpdateFinancialServiceBookingRequestDto = {
       id,
       tenantId,
       hotelId,
       ...(bookingData.participantCount !== undefined && { quantity: bookingData.participantCount }),
-      ...(bookingData.totalPrice !== undefined && { unitPrice: bookingData.totalPrice, totalPrice: bookingData.totalPrice }),
-      ...(bookingData.serviceDate && { requestedDate: bookingData.serviceDate }),
-      ...(bookingData.serviceTime && { serviceTime: bookingData.serviceTime }),
-      ...(bookingData.specialRequests && { specialRequests: bookingData.specialRequests }),
-      ...(bookingData.status && { status: bookingData.status as 'pending' | 'confirmed' | 'cancelled' | 'completed' }),
+      ...(bookingData.totalPrice !== undefined && { unitPrice: bookingData.totalPrice, totalAmount: bookingData.totalPrice }),
+      ...(bookingData.serviceDate && { serviceDate: bookingData.serviceDate }),
+      ...(bookingData.specialRequests && { notes: bookingData.specialRequests }),
+      ...(bookingData.status && { status: bookingData.status as FinancialServiceBookingStatus }),
     };
 
     const response = await this.financialService.updateServiceBooking(updateBookingRequest);
@@ -1232,7 +1253,7 @@ export class FinancialController {
    * @function_output Promise<any>
    *
    * @nats_pattern additional-services.booking.remove
-   * @nats_request DeleteAdditionalServiceBookingNatsRequest { id, tenantId, hotelId }
+   * @nats_request DeleteServiceBookingRequestDto { id, tenantId, hotelId }
    * @nats_response NatsResponse<DeleteAdditionalServiceBookingNatsResponse>
    *
    * @contract_match YES
@@ -1255,7 +1276,7 @@ export class FinancialController {
     @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const deleteBookingRequest: DeleteAdditionalServiceBookingNatsRequest = {
+    const deleteBookingRequest: DeleteServiceBookingRequestDto = {
       id,
       tenantId,
       hotelId,

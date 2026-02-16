@@ -181,81 +181,15 @@ export class RespondToFeedbackDto {
 }
 
 // Segmentation DTOs
-export class CreateCustomerSegmentDto {
-  @ApiProperty({ description: 'Segment name' })
-  @IsString()
-  name: string;
+// REMOVED: Local DTO - now using CreateSegmentNatsRequest from contracts
+// Re-export for backward compatibility
+// Note: Excludes tenantId and userId as those come from route params and auth
+export { CreateSegmentNatsRequest as CreateCustomerSegmentDto } from '@hotel/contracts/crm/nats';
 
-  @ApiPropertyOptional({ description: 'Segment description' })
-  @IsOptional()
-  @IsString()
-  description?: string;
-
-  @ApiProperty({ description: 'Segmentation criteria' })
-  @IsObject()
-  criteria: any;
-
-  @ApiPropertyOptional({ description: 'Whether the segment is active', default: true })
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
-
-  @ApiPropertyOptional({ description: 'Auto-update flag' })
-  @IsOptional()
-  @IsBoolean()
-  autoUpdate?: boolean;
-
-  @ApiPropertyOptional({ description: 'Update frequency in hours' })
-  @IsOptional()
-  @IsNumber()
-  @Min(1)
-  updateFrequencyHours?: number;
-
-  @ApiPropertyOptional({ description: 'Tags for segment', type: [String] })
-  @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  tags?: string[];
-}
-
-export class UpdateCustomerSegmentDto {
-  @ApiPropertyOptional({ description: 'Segment name' })
-  @IsOptional()
-  @IsString()
-  name?: string;
-
-  @ApiPropertyOptional({ description: 'Segment description' })
-  @IsOptional()
-  @IsString()
-  description?: string;
-
-  @ApiPropertyOptional({ description: 'Segmentation criteria' })
-  @IsOptional()
-  @IsObject()
-  criteria?: any;
-
-  @ApiPropertyOptional({ description: 'Whether the segment is active' })
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
-
-  @ApiPropertyOptional({ description: 'Auto-update flag' })
-  @IsOptional()
-  @IsBoolean()
-  autoUpdate?: boolean;
-
-  @ApiPropertyOptional({ description: 'Update frequency in hours' })
-  @IsOptional()
-  @IsNumber()
-  @Min(1)
-  updateFrequencyHours?: number;
-
-  @ApiPropertyOptional({ description: 'Tags for segment', type: [String] })
-  @IsOptional()
-  @IsArray()
-  @IsString({ each: true })
-  tags?: string[];
-}
+// REMOVED: Local DTO - now using UpdateSegmentNatsRequest from contracts
+// Re-export for backward compatibility
+// Note: Excludes tenantId, segmentId, and userId as those come from route params and auth
+export { UpdateSegmentNatsRequest as UpdateCustomerSegmentDto } from '@hotel/contracts/crm/nats';
 
 // Campaign Rules DTO
 export class CampaignRulesDto {

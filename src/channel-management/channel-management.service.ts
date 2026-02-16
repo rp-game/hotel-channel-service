@@ -100,6 +100,8 @@ import {
   // Provider contracts
   ListProvidersNatsRequest,
   ListProvidersNatsResponse,
+  GetProviderNatsRequest,
+  GetProviderNatsResponse,
   CreateProviderNatsRequest,
   CreateProviderNatsResponse,
   UpdateProviderNatsRequest,
@@ -246,6 +248,25 @@ export class ChannelManagementService {
 
     // Return contracts directly (no transformation needed)
     return providers;
+  }
+
+  async getProvider(providerId: string, tenantId?: string): Promise<ProviderConfigurationDto> {
+    this.logger.log(`Getting provider: ${providerId}`);
+
+    const request: GetProviderNatsRequest = new GetProviderNatsRequest();
+    request.providerId = providerId;
+    if (tenantId) {
+      request.tenantId = tenantId;
+    }
+
+    const response = await firstValueFrom(
+      this.channelServiceClient.send<GetProviderNatsResponse, GetProviderNatsRequest>(
+        'channel.providers.get',
+        request
+      )
+    );
+
+    return handleNatsResponse(response, 'Failed to get provider', HttpStatus.NOT_FOUND) as any;
   }
 
   async createProvider(createProviderDto: CreateProviderConfigDto): Promise<ProviderConfigurationDto> {

@@ -3,6 +3,12 @@ import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { NATS_SERVICE } from '../config/services';
 import { natsMessageError, natsMessageSuccess, NatsResponse } from '../common/utils/nats-response.util';
+// CRM contracts
+import {
+  FindOneCustomerNatsRequest,
+  FindOneCustomerNatsResponse,
+  CustomerNatsResponse,
+} from '@hotel/contracts/crm';
 // Invoice contracts from payment module
 import {
   PaymentCreateInvoiceNatsRequest as CreateInvoiceNatsRequest,
@@ -27,36 +33,38 @@ import {
 
 // Additional services and booking contracts from financial module
 import {
-  CreateAdditionalServiceNatsRequest,
+  // Additional Services
+  CreateAdditionalServiceDto,
   CreateAdditionalServiceNatsResponse,
-  GetAdditionalServicesNatsRequest,
-  GetAdditionalServicesNatsResponse,
-  GetAdditionalServiceNatsRequest,
-  GetAdditionalServiceNatsResponse,
-  UpdateAdditionalServiceNatsRequest,
+  FindAllAdditionalServicesRequestDto,
+  FindAllAdditionalServicesNatsResponse,
+  FindOneAdditionalServiceRequestDto,
+  FindOneAdditionalServiceNatsResponse,
+  UpdateAdditionalServiceDto,
+  UpdateAdditionalServiceRequestDto,
   UpdateAdditionalServiceNatsResponse,
-  DeleteAdditionalServiceNatsRequest,
+  DeleteAdditionalServiceRequestDto,
   DeleteAdditionalServiceNatsResponse,
-  GetAdditionalServiceCategoriesNatsRequest,
-  GetAdditionalServiceCategoriesNatsResponse,
-  GetAdditionalServiceStatsNatsRequest,
-  GetAdditionalServiceStatsNatsResponse,
-  GetAdditionalServiceDashboardNatsRequest,
-  GetAdditionalServiceDashboardNatsResponse,
-  CreateAdditionalServiceBookingNatsRequest,
-  CreateAdditionalServiceBookingNatsResponse,
-  GetAdditionalServiceBookingsNatsRequest,
-  GetAdditionalServiceBookingsNatsResponse,
-  GetAdditionalServiceBookingNatsRequest,
-  GetAdditionalServiceBookingNatsResponse,
-  UpdateAdditionalServiceBookingNatsRequest,
-  UpdateAdditionalServiceBookingNatsResponse,
-  DeleteAdditionalServiceBookingNatsRequest,
-  DeleteAdditionalServiceBookingNatsResponse,
-  CancelAdditionalServiceBookingNatsRequest,
-  CancelAdditionalServiceBookingNatsResponse,
-  AdditionalServiceData,
-  AdditionalServiceBookingData,
+  GetServiceCategoriesRequestDto,
+  GetServiceCategoriesNatsResponse,
+  GetServiceStatsRequestDto,
+  GetServiceStatsNatsResponse,
+  GetServiceDashboardRequestDto,
+  GetServiceDashboardNatsResponse,
+  // Service Bookings
+  CreateFinancialServiceBookingDto,
+  CreateFinancialServiceBookingNatsResponse,
+  FindAllServiceBookingsRequestDto,
+  FindAllFinancialServiceBookingsNatsResponse,
+  FindOneServiceBookingRequestDto,
+  FindOneFinancialServiceBookingNatsResponse,
+  UpdateFinancialServiceBookingDto,
+  UpdateFinancialServiceBookingRequestDto,
+  UpdateFinancialServiceBookingNatsResponse,
+  DeleteServiceBookingRequestDto,
+  DeleteFinancialServiceBookingNatsResponse,
+  AdditionalServiceResponseDto,
+  ServiceBookingResponseDto,
 } from '@hotel/contracts/financial';
 
 export interface FinancialInvoice {
@@ -309,24 +317,24 @@ export class FinancialService {
   }
 
   // Additional services operations
-  async createAdditionalService(params: CreateAdditionalServiceNatsRequest): Promise<CreateAdditionalServiceNatsResponse> {
+  async createAdditionalService(params: CreateAdditionalServiceDto): Promise<CreateAdditionalServiceNatsResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<CreateAdditionalServiceNatsResponse, CreateAdditionalServiceNatsRequest>(
+        this.natsClient.send<CreateAdditionalServiceNatsResponse, CreateAdditionalServiceDto>(
           'additional-services.service.create',
           params,
         ),
       );
-      return response || natsMessageError<AdditionalServiceData>('No response', 'No response from financial service');
+      return response || natsMessageError<AdditionalServiceResponseDto>('No response', 'No response from financial service');
     } catch (error) {
-      return natsMessageError<AdditionalServiceData>(error, 'Failed to create additional service');
+      return natsMessageError<AdditionalServiceResponseDto>(error, 'Failed to create additional service');
     }
   }
 
-  async getAdditionalServices(params: GetAdditionalServicesNatsRequest): Promise<GetAdditionalServicesNatsResponse> {
+  async getAdditionalServices(params: FindAllAdditionalServicesRequestDto): Promise<FindAllAdditionalServicesNatsResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<GetAdditionalServicesNatsResponse, GetAdditionalServicesNatsRequest>(
+        this.natsClient.send<FindAllAdditionalServicesNatsResponse, FindAllAdditionalServicesRequestDto>(
           'additional-services.service.findAll',
           params,
         ),
@@ -338,40 +346,40 @@ export class FinancialService {
     }
   }
 
-  async getAdditionalService(params: GetAdditionalServiceNatsRequest): Promise<GetAdditionalServiceNatsResponse> {
+  async getAdditionalService(params: FindOneAdditionalServiceRequestDto): Promise<FindOneAdditionalServiceNatsResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<GetAdditionalServiceNatsResponse, GetAdditionalServiceNatsRequest>(
+        this.natsClient.send<FindOneAdditionalServiceNatsResponse, FindOneAdditionalServiceRequestDto>(
           'additional-services.service.findOne',
           params,
         ),
       );
       
-      return response || natsMessageError<AdditionalServiceData>('No response', 'No response from additional services');
+      return response || natsMessageError<AdditionalServiceResponseDto>('No response', 'No response from additional services');
     } catch (error) {
-      return natsMessageError<AdditionalServiceData>(error, 'Failed to get additional service');
+      return natsMessageError<AdditionalServiceResponseDto>(error, 'Failed to get additional service');
     }
   }
 
-  async updateAdditionalService(params: UpdateAdditionalServiceNatsRequest): Promise<UpdateAdditionalServiceNatsResponse> {
+  async updateAdditionalService(params: UpdateAdditionalServiceRequestDto): Promise<UpdateAdditionalServiceNatsResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<UpdateAdditionalServiceNatsResponse, UpdateAdditionalServiceNatsRequest>(
+        this.natsClient.send<UpdateAdditionalServiceNatsResponse, UpdateAdditionalServiceRequestDto>(
           'additional-services.service.update',
           params,
         ),
       );
       
-      return response || natsMessageError<AdditionalServiceData>('No response', 'No response from additional services');
+      return response || natsMessageError<AdditionalServiceResponseDto>('No response', 'No response from additional services');
     } catch (error) {
-      return natsMessageError<AdditionalServiceData>(error, 'Failed to update additional service');
+      return natsMessageError<AdditionalServiceResponseDto>(error, 'Failed to update additional service');
     }
   }
 
-  async deleteAdditionalService(params: DeleteAdditionalServiceNatsRequest): Promise<DeleteAdditionalServiceNatsResponse> {
+  async deleteAdditionalService(params: DeleteAdditionalServiceRequestDto): Promise<DeleteAdditionalServiceNatsResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<DeleteAdditionalServiceNatsResponse, DeleteAdditionalServiceNatsRequest>(
+        this.natsClient.send<DeleteAdditionalServiceNatsResponse, DeleteAdditionalServiceRequestDto>(
           'additional-services.service.remove',
           params,
         ),
@@ -383,10 +391,10 @@ export class FinancialService {
     }
   }
 
-  async getServiceCategories(params: GetAdditionalServiceCategoriesNatsRequest): Promise<GetAdditionalServiceCategoriesNatsResponse> {
+  async getServiceCategories(params: GetServiceCategoriesRequestDto): Promise<GetServiceCategoriesNatsResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<GetAdditionalServiceCategoriesNatsResponse, GetAdditionalServiceCategoriesNatsRequest>(
+        this.natsClient.send<GetServiceCategoriesNatsResponse, GetServiceCategoriesRequestDto>(
           'additional-services.service.categories',
           params,
         ),
@@ -397,26 +405,46 @@ export class FinancialService {
     }
   }
 
-  // Service booking operations
-  async createServiceBooking(params: CreateAdditionalServiceBookingNatsRequest): Promise<CreateAdditionalServiceBookingNatsResponse> {
+  // Helper method to fetch customer details from CRM
+  async getCustomerDetails(tenantId: string, customerId: string): Promise<CustomerNatsResponse | null> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<CreateAdditionalServiceBookingNatsResponse, CreateAdditionalServiceBookingNatsRequest>(
+        this.natsClient.send<FindOneCustomerNatsResponse, FindOneCustomerNatsRequest>(
+          'crm.customer.findOne',
+          { tenantId, customerId },
+        ),
+      );
+
+      if (response?.success && response?.data) {
+        return response.data;
+      }
+      return null;
+    } catch (error) {
+      console.error('Failed to fetch customer details:', error);
+      return null;
+    }
+  }
+
+  // Service booking operations
+  async createServiceBooking(params: CreateFinancialServiceBookingDto): Promise<CreateFinancialServiceBookingNatsResponse> {
+    try {
+      const response = await firstValueFrom(
+        this.natsClient.send<CreateFinancialServiceBookingNatsResponse, CreateFinancialServiceBookingDto>(
           'additional-services.booking.create',
           params,
         ),
       );
       
-      return response || natsMessageError<AdditionalServiceBookingData>('No response', 'No response from additional services');
+      return response || natsMessageError<ServiceBookingResponseDto>('No response', 'No response from additional services');
     } catch (error) {
-      return natsMessageError<AdditionalServiceBookingData>(error, 'Failed to create service booking');
+      return natsMessageError<ServiceBookingResponseDto>(error, 'Failed to create service booking');
     }
   }
 
-  async getServiceBookings(params: GetAdditionalServiceBookingsNatsRequest): Promise<GetAdditionalServiceBookingsNatsResponse> {
+  async getServiceBookings(params: FindAllServiceBookingsRequestDto): Promise<FindAllFinancialServiceBookingsNatsResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<GetAdditionalServiceBookingsNatsResponse, GetAdditionalServiceBookingsNatsRequest>(
+        this.natsClient.send<FindAllFinancialServiceBookingsNatsResponse, FindAllServiceBookingsRequestDto>(
           'additional-services.booking.findAll',
           params,
         ),
@@ -428,40 +456,40 @@ export class FinancialService {
     }
   }
 
-  async getServiceBooking(params: GetAdditionalServiceBookingNatsRequest): Promise<GetAdditionalServiceBookingNatsResponse> {
+  async getServiceBooking(params: FindOneServiceBookingRequestDto): Promise<FindOneFinancialServiceBookingNatsResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<GetAdditionalServiceBookingNatsResponse, GetAdditionalServiceBookingNatsRequest>(
+        this.natsClient.send<FindOneFinancialServiceBookingNatsResponse, FindOneServiceBookingRequestDto>(
           'additional-services.booking.findOne',
           params,
         ),
       );
       
-      return response || natsMessageError<AdditionalServiceBookingData>('No response', 'No response from additional services');
+      return response || natsMessageError<ServiceBookingResponseDto>('No response', 'No response from additional services');
     } catch (error) {
-      return natsMessageError<AdditionalServiceBookingData>(error, 'Failed to get service booking');
+      return natsMessageError<ServiceBookingResponseDto>(error, 'Failed to get service booking');
     }
   }
 
-  async updateServiceBooking(params: UpdateAdditionalServiceBookingNatsRequest): Promise<UpdateAdditionalServiceBookingNatsResponse> {
+  async updateServiceBooking(params: UpdateFinancialServiceBookingRequestDto): Promise<UpdateFinancialServiceBookingNatsResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<UpdateAdditionalServiceBookingNatsResponse, UpdateAdditionalServiceBookingNatsRequest>(
+        this.natsClient.send<UpdateFinancialServiceBookingNatsResponse, UpdateFinancialServiceBookingRequestDto>(
           'additional-services.booking.update',
           params,
         ),
       );
       
-      return response || natsMessageError<AdditionalServiceBookingData>('No response', 'No response from additional services');
+      return response || natsMessageError<ServiceBookingResponseDto>('No response', 'No response from additional services');
     } catch (error) {
-      return natsMessageError<AdditionalServiceBookingData>(error, 'Failed to update service booking');
+      return natsMessageError<ServiceBookingResponseDto>(error, 'Failed to update service booking');
     }
   }
 
-  async deleteServiceBooking(params: DeleteAdditionalServiceBookingNatsRequest): Promise<DeleteAdditionalServiceBookingNatsResponse> {
+  async deleteServiceBooking(params: DeleteServiceBookingRequestDto): Promise<DeleteFinancialServiceBookingNatsResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<DeleteAdditionalServiceBookingNatsResponse, DeleteAdditionalServiceBookingNatsRequest>(
+        this.natsClient.send<DeleteFinancialServiceBookingNatsResponse, DeleteServiceBookingRequestDto>(
           'additional-services.booking.remove',
           params,
         ),
@@ -473,10 +501,10 @@ export class FinancialService {
     }
   }
 
-  async getAdditionalServicesStats(params: GetAdditionalServiceStatsNatsRequest): Promise<GetAdditionalServiceStatsNatsResponse> {
+  async getAdditionalServicesStats(params: GetServiceStatsRequestDto): Promise<GetServiceStatsNatsResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<GetAdditionalServiceStatsNatsResponse, GetAdditionalServiceStatsNatsRequest>(
+        this.natsClient.send<GetServiceStatsNatsResponse, GetServiceStatsRequestDto>(
           'additional-services.service.stats',
           params,
         ),
@@ -488,10 +516,10 @@ export class FinancialService {
     }
   }
 
-  async getAdditionalServicesDashboard(params: GetAdditionalServiceDashboardNatsRequest): Promise<GetAdditionalServiceDashboardNatsResponse> {
+  async getAdditionalServicesDashboard(params: GetServiceDashboardRequestDto): Promise<GetServiceDashboardNatsResponse> {
     try {
       const response = await firstValueFrom(
-        this.natsClient.send<GetAdditionalServiceDashboardNatsResponse, GetAdditionalServiceDashboardNatsRequest>(
+        this.natsClient.send<GetServiceDashboardNatsResponse, GetServiceDashboardRequestDto>(
           'additional-services.service.dashboard',
           params,
         ),

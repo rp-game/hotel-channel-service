@@ -8,13 +8,13 @@ import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource } from '../casbin/interfaces/casbin.constants';
 import { CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { HotelChainsService } from './hotel-chains.service';
-import { BrandStandardsDto } from './dto/hotel-chains-request.dto';
 // Import from contracts (centralized)
 import {
   CreateHotelChainDto,
   UpdateHotelChainDto,
   HotelChainResponseDto,
   HotelChainListResponseDto,
+  BrandStandardsDto,
   CreateHotelDto,
   HotelDto,
   HotelListResponseDto,

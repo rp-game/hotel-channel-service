@@ -149,7 +149,7 @@ export class UpdateInvoiceDto {
   updatedBy?: string;
 }
 
-export class CreateServiceDto {
+export class CreateServiceRequestDto {
   @ApiPropertyOptional({ description: 'Tenant ID' })
   @IsOptional()
   @IsUUID()
@@ -217,7 +217,7 @@ export class CreateServiceDto {
   createdBy?: string;
 }
 
-export class UpdateServiceDto {
+export class UpdateServiceRequestDto {
   @ApiPropertyOptional({ description: 'Tenant ID' })
   @IsOptional()
   @IsUUID()
@@ -284,7 +284,7 @@ export class UpdateServiceDto {
   updatedBy?: string;
 }
 
-export class CreateFinancialServiceBookingDto {
+export class CreateServiceBookingRequestDto {
   @ApiPropertyOptional({ description: 'Tenant ID' })
   @IsOptional()
   @IsUUID()
@@ -344,7 +344,7 @@ export class CreateFinancialServiceBookingDto {
   createdBy?: string;
 }
 
-export class UpdateServiceBookingDto {
+export class UpdateServiceBookingRequestDto {
   @ApiPropertyOptional({ description: 'Tenant ID' })
   @IsOptional()
   @IsUUID()

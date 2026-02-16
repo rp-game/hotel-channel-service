@@ -1339,143 +1339,25 @@ export class NPSResponsesListResponseDto {
 }
 
 // Segmentation DTOs
-export class CustomerSegmentationStatsDto {
-  @ApiProperty({ description: 'Total customer segments' })
-  totalSegments: number;
+// CustomerSegmentationStatsDto REMOVED - Use SegmentationStatsDto from @hotel/contracts/crm/nats
+// Re-export for backward compatibility
+export { SegmentationStatsDto as CustomerSegmentationStatsDto, SegmentPerformanceItemDto } from '@hotel/contracts/crm/nats';
 
-  @ApiProperty({ description: 'Active segments' })
-  activeSegments: number;
+// REMOVED: Local DTO - now using CustomerSegmentNatsResponse from contracts
+// Re-export for backward compatibility
+export { CustomerSegmentNatsResponse as CustomerSegmentDto } from '@hotel/contracts/crm/nats';
 
-  @ApiProperty({ description: 'Total segmented customers' })
-  totalSegmentedCustomers: number;
+// REMOVED: Local DTO - now using SegmentsNatsResponse from contracts
+// Re-export for backward compatibility
+export { SegmentsNatsResponse as CustomerSegmentsListResponseDto } from '@hotel/contracts/crm/nats';
 
-  @ApiProperty({ description: 'Average segment size' })
-  averageSegmentSize: number;
+// REMOVED: Local DTO - now using SegmentMembersNatsResponse from contracts
+// Re-export for backward compatibility
+export { SegmentMembersNatsResponse as SegmentMembersListResponseDto } from '@hotel/contracts/crm/nats';
 
-  @ApiProperty({ description: 'Segment performance metrics' })
-  segmentPerformance: any[];
-}
-
-export class CustomerSegmentDto {
-  @ApiProperty({ description: 'Segment ID' })
-  id: string;
-
-  @ApiProperty({ description: 'Tenant ID' })
-  tenantId: string;
-
-  @ApiProperty({ description: 'Segment name' })
-  name: string;
-
-  @ApiPropertyOptional({ description: 'Segment description' })
-  description?: string;
-
-  @ApiProperty({ enum: ['RFM', 'BEHAVIORAL', 'DEMOGRAPHIC', 'VALUE_BASED'], description: 'Type of segmentation' })
-  segmentType: string;
-
-  @ApiProperty({ enum: ['ACTIVE', 'INACTIVE', 'ARCHIVED'], description: 'Segment status' })
-  status: string;
-
-  @ApiPropertyOptional({ description: 'Segmentation criteria' })
-  criteria?: any;
-
-  @ApiPropertyOptional({ description: 'RFM segmentation rules' })
-  rfmRules?: {
-    recencyMin?: number;
-    recencyMax?: number;
-    frequencyMin?: number;
-    frequencyMax?: number;
-    monetaryMin?: number;
-    monetaryMax?: number;
-  };
-
-  @ApiPropertyOptional({ description: 'Behavioral segmentation rules' })
-  behavioralRules?: {
-    bookingFrequency?: string;
-    lastBookingDays?: number;
-    preferredSeasons?: string[];
-    roomPreferences?: string[];
-    servicePreferences?: string[];
-  };
-
-  @ApiPropertyOptional({ description: 'Demographic segmentation rules' })
-  demographicRules?: {
-    ageMin?: number;
-    ageMax?: number;
-    gender?: string;
-    nationality?: string[];
-    languagePreferences?: string[];
-  };
-
-  @ApiPropertyOptional({ description: 'Value-based segmentation rules' })
-  valueRules?: {
-    clvMin?: number;
-    clvMax?: number;
-    avgBookingValueMin?: number;
-    avgBookingValueMax?: number;
-    totalSpentMin?: number;
-    totalSpentMax?: number;
-  };
-
-  @ApiProperty({ description: 'Customer count in segment' })
-  customerCount: number;
-
-  @ApiPropertyOptional({ description: 'Last calculated timestamp' })
-  lastCalculatedAt?: Date;
-
-  @ApiProperty({ description: 'Whether to automatically update segment membership' })
-  autoUpdate: boolean;
-
-  @ApiPropertyOptional({ description: 'Update frequency for auto-updates' })
-  updateFrequency?: string;
-
-  @ApiPropertyOptional({ description: 'Created by user ID' })
-  createdBy?: string;
-
-  @ApiProperty({ description: 'Creation timestamp' })
-  createdAt: Date;
-
-  @ApiProperty({ description: 'Last update timestamp' })
-  updatedAt: Date;
-}
-
-export class CustomerSegmentsListResponseDto {
-  @ApiProperty({ description: 'List of customer segments', type: [CustomerSegmentDto] })
-  data: CustomerSegmentDto[];
-
-  @ApiProperty({ description: 'Total number of segments' })
-  total: number;
-
-  @ApiProperty({ description: 'Current page number' })
-  page: number;
-
-  @ApiProperty({ description: 'Number of items per page' })
-  limit: number;
-
-  // @ApiProperty({ description: 'Total number of pages' })
-  // totalPages: number;
-}
-
-export class SegmentMembersListResponseDto {
-  @ApiProperty({ description: 'List of segment members', type: [CustomerDto] })
-  data: CustomerDto[];
-
-  @ApiProperty({ description: 'Total number of members' })
-  total: number;
-
-  @ApiProperty({ description: 'Current page number' })
-  page: number;
-
-  @ApiProperty({ description: 'Number of items per page' })
-  limit: number;
-
-  // @ApiProperty({ description: 'Total number of pages' })
-  // totalPages: number;
-}
-
-export class MessageResponseDto {
-  @ApiProperty({ description: 'Response message' })
-  message: string;
-}
+// REMOVED: Local DTO - now using MessageResponseDto from contracts
+// Re-export for backward compatibility
+export { MessageResponseDto } from '@hotel/contracts/crm/nats';
 
 // Customer Relationship DTOs
 export class CustomerBookingsResponseDto {

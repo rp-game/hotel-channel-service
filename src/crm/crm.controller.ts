@@ -199,6 +199,7 @@ import {
   CampaignDashboardNatsResponse,
   CampaignTemplateNatsResponse,
   CampaignAnalyticsNatsResponse,
+  ApplyCampaignData,
   // Analytics Request Types
   GetCustomerAnalyticsNatsRequest,
   GetCustomerAnalyticsNatsResponse,
@@ -227,6 +228,10 @@ import {
   GuestPreferenceNatsData,
   // Segmentation Response Types
   CustomerSegmentNatsResponse,
+  SegmentationStatsDto,
+  SegmentPerformanceItemDto,
+  SegmentsNatsResponse,
+  SegmentMembersNatsResponse,
   // Loyalty Analytics Request Types
   GetLoyaltyAnalyticsNatsRequest,
   GetLoyaltyAnalyticsNatsResponse,
@@ -311,9 +316,9 @@ import {
   FeedbackListResponseDto,
   CustomerFeedbackDto,
   NPSResponsesListResponseDto,
-  CustomerSegmentationStatsDto,
-  CustomerSegmentsListResponseDto,
-  SegmentMembersListResponseDto,
+  // SegmentationStatsDto, // REMOVED: Using SegmentationStatsDto from contracts
+  // CustomerSegmentsListResponseDto, // REMOVED: Using SegmentsNatsResponse from contracts
+  // SegmentMembersListResponseDto, // REMOVED: Using SegmentMembersNatsResponse from contracts
   CustomerBookingsResponseDto,
   CustomerInteractionsResponseDto,
   CustomerAnalyticsDto,
@@ -3769,14 +3774,14 @@ export class CrmController implements OnModuleInit {
    * @summary Get segmentation statistics
    *
    * @swagger_request Path param: tenantId (UUID)
-   * @swagger_response CustomerSegmentationStatsDto (200)
+   * @swagger_response SegmentationStatsDto (200)
    *
    * @function_input tenantId: string (from @Param)
    * @function_output Promise<any> (returns handleNatsResponse result)
    *
    * @nats_pattern crm.segmentation.stats
    * @nats_request { tenantId }
-   * @nats_response NatsResponse<CustomerSegmentationStatsDto>
+   * @nats_response NatsResponse<SegmentationStatsDto>
    *
    * @contract_match YES
    * @deep_verify yes
@@ -3790,11 +3795,11 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({
     status: 200,
     description: 'Segmentation statistics',
-    type: CustomerSegmentationStatsDto
+    type: SegmentationStatsDto
   })
-  async getSegmentationStats(@Param('tenantId', ParseUUIDPipe) tenantId: string): Promise<CustomerSegmentationStatsDto> {
+  async getSegmentationStats(@Param('tenantId', ParseUUIDPipe) tenantId: string): Promise<SegmentationStatsDto> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<CustomerSegmentationStatsDto>, { tenantId: string }>('crm.segmentation.stats', {
+      this.client.send<NatsResponse<SegmentationStatsDto>, { tenantId: string }>('crm.segmentation.stats', {
         tenantId,
       }),
     );
@@ -3806,18 +3811,18 @@ export class CrmController implements OnModuleInit {
    * @summary List customer segments
    *
    * @swagger_request Path param: tenantId (UUID), Query params: type?, status?
-   * @swagger_response CustomerSegmentsListResponseDto (200)
+   * @swagger_response SegmentsNatsResponse (200)
    *
    * @function_input tenantId: string (from @Param), type?: string, status?: string (from @Query)
-   * @function_output Promise<CustomerSegmentsListResponseDto>
+   * @function_output Promise<SegmentsNatsResponse>
    *
    * @nats_pattern crm.segmentation.segments.findAll
-   * @nats_request { tenantId, type?, status? }
-   * @nats_response NatsResponse<CustomerSegmentsListResponseDto>
+   * @nats_request FindAllSegmentsNatsRequest
+   * @nats_response NatsResponse<SegmentsNatsResponse>
    *
    * @contract_match YES
    * @deep_verify yes
-   * @verified_date 2026-02-11
+   * @verified_date 2026-02-16
    * @notes Lists customer segments with optional type and status filters, requires crm.segmentation.list_segments permission
    *
    * === DEEP CONTRACT VERIFICATION ===
@@ -3826,11 +3831,12 @@ export class CrmController implements OnModuleInit {
    * @nats_pattern crm.segmentation.segments.findAll
    * @nats_request FindAllSegmentsNatsRequest
    * @nats_response NatsResponse<SegmentsNatsResponse>
-   * @handler_location services/crm-service/src/segmentation/segmentation.controller.ts:470-490
+   * @handler_location services/crm-service/src/segmentation/segmentation.controller.ts:handleFindAllSegments
    * @handler_verified YES
-   * @contract_location services/contracts/src/crm/nats/segmentation.nats.ts:130-141
-   * @frontend_usage frontend/src/pages/crm/CustomersAdvanced.tsx:384
-   * @type_safety FULL - All parameters (tenantId, type, status) verified across layers
+   * @contract_location services/contracts/src/crm/nats/segmentation.nats.ts:117-137
+   * @frontend_usage frontend/src/pages/crm/SegmentationDashboard.tsx:319-330
+   * @type_safety FULL - All layers use unified contract SegmentsNatsResponse
+   * @unified_contract YES - NATS handler, API Gateway, and Frontend all use contracts
    */
   @Get('customer-segments')
   @Permissions('crm.segmentation.list_segments')
@@ -3841,16 +3847,16 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({
     status: 200,
     description: 'List of customer segments',
-    type: CustomerSegmentsListResponseDto
+    type: SegmentsNatsResponse
   })
   async getCustomerSegments(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('type') type?: string,
     @Query('status') status?: string,
-  ): Promise<CustomerSegmentsListResponseDto> {
+  ): Promise<SegmentsNatsResponse> {
     const result = await firstValueFrom(
       this.client.send<
-        NatsResponse<CustomerSegmentsListResponseDto>,
+        NatsResponse<SegmentsNatsResponse>,
         { tenantId: string; type?: string; status?: string }
       >('crm.segmentation.segments.findAll', {
         tenantId,
@@ -3894,12 +3900,17 @@ export class CrmController implements OnModuleInit {
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateCustomerSegmentDto,
   ): Promise<CustomerSegmentNatsResponse> {
+    // Note: userId should come from auth context, using empty string as placeholder
+    // TODO: Extract userId from authenticated user context
+    const userId = ''; // Placeholder - should be from auth
+
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<CustomerSegmentNatsResponse>, { tenantId: string } & CreateCustomerSegmentDto>(
+      this.client.send<NatsResponse<CustomerSegmentNatsResponse>, CreateCustomerSegmentDto>(
         'crm.segmentation.segments.create',
         {
-          tenantId,
           ...createDto,
+          tenantId,
+          userId,
         },
       ),
     );
@@ -3941,15 +3952,20 @@ export class CrmController implements OnModuleInit {
     @Param('segmentId', ParseUUIDPipe) segmentId: string,
     @Body() updateDto: UpdateCustomerSegmentDto,
   ): Promise<CustomerSegmentNatsResponse> {
+    // Note: userId should come from auth context, using empty string as placeholder
+    // TODO: Extract userId from authenticated user context
+    const userId = ''; // Placeholder - should be from auth
+
     const result = await firstValueFrom(
-      this.client.send<
-        NatsResponse<CustomerSegmentNatsResponse>,
-        { tenantId: string; segmentId: string } & UpdateCustomerSegmentDto
-      >('crm.segmentation.segments.update', {
-        tenantId,
-        segmentId,
-        ...updateDto,
-      }),
+      this.client.send<NatsResponse<CustomerSegmentNatsResponse>, UpdateCustomerSegmentDto>(
+        'crm.segmentation.segments.update',
+        {
+          ...updateDto,
+          tenantId,
+          segmentId,
+          userId,
+        },
+      ),
     );
     return handleNatsResponse(result, 'Error updating customer segment', HttpStatus.BAD_REQUEST);
   }
@@ -3986,9 +4002,9 @@ export class CrmController implements OnModuleInit {
   async recalculateSegment(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('segmentId', ParseUUIDPipe) segmentId: string,
-  ) {
+  ): Promise<MessageResponseDto> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<{ message: string }>, { tenantId: string; segmentId: string }>(
+      this.client.send<NatsResponse<MessageResponseDto>, { tenantId: string; segmentId: string }>(
         'crm.segmentation.segments.recalculate',
         {
           tenantId,
@@ -4024,17 +4040,17 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({
     status: 200,
     description: 'Segment members',
-    type: SegmentMembersListResponseDto
+    type: SegmentMembersNatsResponse
   })
   async getSegmentMembers(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('segmentId', ParseUUIDPipe) segmentId: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
-  ) {
+  ): Promise<SegmentMembersNatsResponse> {
     const result = await firstValueFrom(
       this.client.send<
-        NatsResponse<SegmentMembersListResponseDto>,
+        NatsResponse<SegmentMembersNatsResponse>,
         { tenantId: string; segmentId: string; page?: number; limit?: number }
       >('crm.segmentation.segments.members', {
         tenantId,
@@ -4952,7 +4968,7 @@ export class CrmController implements OnModuleInit {
   @ApiOperation({ summary: 'Apply loyalty campaign to member' })
   @ApiParam({ name: 'campaignId', type: 'string', format: 'uuid', description: 'Campaign ID' })
   @ApiBody({ type: ApplyCampaignDto, description: 'Campaign application details' })
-  @ApiResponse({ status: 200, description: 'Campaign applied successfully', schema: { properties: { success: { type: 'boolean' }, pointsAwarded: { type: 'number' }, message: { type: 'string' } } } })
+  @ApiResponse({ status: 200, description: 'Campaign applied successfully', type: ApplyCampaignData })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'Campaign or member not found' })

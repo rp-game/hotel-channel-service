@@ -19,34 +19,17 @@ export {
   CreateUserResponseDto,
   UpdateUserResponseDto,
   DeleteUserResponseDto,
-  UserStatsResponseDto
+  UserStatsResponseDto,
+  StaffDto,
+  StaffListResponseDto,
 } from '@hotel/contracts/user/rest';
+
+// Import for use in local DTOs
+import { UserDto, StaffDto } from '@hotel/contracts/user/rest';
 
 // ============================================================================
 // STAFF-SPECIFIC DTOs (Keep local for now)
 // ============================================================================
-
-// Import UserDto type for extension
-import { UserDto } from '@hotel/contracts/user/rest';
-
-// Staff data interface
-// NOTE: position and employeeId are already in UserDto, so we don't redeclare them
-export class StaffDto extends UserDto {
-  @ApiProperty({ description: 'Department' })
-  department: string;
-
-  @ApiPropertyOptional({ description: 'Hire date' })
-  hireDate?: string;
-
-  @ApiPropertyOptional({ description: 'Staff permissions' })
-  permissions?: string[];
-
-  @ApiPropertyOptional({ description: 'Staff shift schedule' })
-  shiftSchedule?: string;
-
-  @ApiPropertyOptional({ description: 'Supervisor user ID' })
-  supervisorId?: string;
-}
 
 // Get user response (not in contracts yet)
 export class GetUserResponseDto {
@@ -78,20 +61,3 @@ export class StaffResponseDto {
   data: StaffDto;
 }
 
-// Staff list response
-export class StaffListResponseDto {
-  @ApiProperty({ description: 'Success status' })
-  success: boolean;
-
-  @ApiProperty({ description: 'List of staff members', type: [StaffDto] })
-  data: StaffDto[];
-
-  @ApiProperty({ description: 'Total count of staff' })
-  total: number;
-
-  @ApiProperty({ description: 'Current page number' })
-  page: number;
-
-  @ApiProperty({ description: 'Items per page' })
-  limit: number;
-}

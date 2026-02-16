@@ -663,20 +663,8 @@ export class StaffResponseDto {
   message?: string;
 }
 
-export class StaffListResponseDto {
-  @ApiProperty({ description: 'List of staff members', type: [StaffDto] })
-  data: StaffDto[];
-
-  @ApiProperty({ description: 'Total number of staff members' })
-  total: number;
-
-  @ApiProperty({ description: 'Current page number' })
-  page: number;
-
-  @ApiProperty({ description: 'Number of items per page' })
-  limit: number;
-
-}
+// Re-export from users module to avoid duplication
+export { StaffListResponseDto } from '../../users/dto/users-response.dto';
 
 // Task Assignment Response DTOs
 export class TaskAssignmentResponseDto {

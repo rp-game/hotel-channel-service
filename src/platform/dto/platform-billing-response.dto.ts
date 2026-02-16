@@ -1,4 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
+import {
+  RevenueStatsResponse,
+  RevenueStatsSummary,
+  RevenueDataPoint,
+  TopTenantItem
+} from '@hotel/contracts';
 
 export class PlatformBillingBaseResponseDto {
   @ApiProperty({ description: 'Response status' })
@@ -177,32 +183,6 @@ export class CreatePlatformPaymentResponseDto extends PlatformBillingBaseRespons
 }
 
 export class PlatformRevenueStatsResponseDto extends PlatformBillingBaseResponseDto {
-  @ApiProperty({ description: 'Platform revenue statistics' })
-  data: {
-    totalRevenue: number;
-    recurringRevenue: number;
-    oneTimeRevenue: number;
-    monthlyRecurringRevenue: number;
-    annualRecurringRevenue: number;
-    revenueGrowthRate: number;
-    averageRevenuePerUser: number;
-    lifetimeValue: number;
-    churnRate: number;
-    revenueByPeriod: Array<{
-      period: string;
-      revenue: number;
-      growth: number;
-    }>;
-    revenueByTenant: Array<{
-      tenantId: string;
-      tenantName: string;
-      revenue: number;
-      percentage: number;
-    }>;
-    revenueBySubscriptionPlan: Array<{
-      planName: string;
-      revenue: number;
-      subscribers: number;
-    }>;
-  };
+  @ApiProperty({ description: 'Platform revenue statistics', type: RevenueStatsResponse })
+  data: RevenueStatsResponse;
 }

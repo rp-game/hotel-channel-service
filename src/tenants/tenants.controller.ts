@@ -131,27 +131,29 @@ export class TenantsController {
    * @summary Create a new tenant
    *
    * @swagger_verification LAYER 1 - Swagger ↔ Controller
-   * @swagger_decorators @ApiResponse(201, type: TenantResponseDto)
-   * @swagger_match PARTIAL - Missing @ApiBody decorator
+   * @swagger_decorators @ApiBody(CreateTenantRequestDto), @ApiResponse(201, type: TenantResponseDto)
+   * @swagger_match YES - All decorators present and correct ✅
    *
-   * @function_input createTenantDto: CreateTenantDto
-   * @function_output Missing explicit return type (should be Promise<TenantResponseDto>)
+   * @function_input createTenantDto: CreateTenantRequestDto
+   * @function_output Promise<TenantResponseDto> ✅
    *
-   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 29)
+   * @nats_verification LAYER 2 - Controller ↔ NATS
    * @nats_pattern tenants.create
-   * @nats_request createTenantDto (entire DTO)
-   * @nats_response Observable<NatsResponse<any>>
+   * @nats_request CreateTenantRequestDto (from @hotel/contracts/user/nats)
+   * @nats_response Observable<NatsResponse<TenantResponseDto>>
    *
    * @type_safety LAYER 3 - Type Safety
-   * @has_explicit_return_type NO - Missing Promise<TenantResponseDto>
-   * @uses_handleNatsResponse YES (controller line 133) with firstValueFrom wrapper
-   * @response_transformation NO - Direct unwrap from NatsResponse
+   * @has_explicit_return_type YES - Promise<TenantResponseDto> ✅
+   * @uses_handleNatsResponse YES with firstValueFrom wrapper
+   * @response_transformation YES - NatsResponse<TenantResponseDto> → TenantResponseDto
+   * @contracts_unified YES - Using shared contract class for both REST and NATS ✅
    *
-   * @contract_match PARTIAL
-   * @mismatch_details 1) Missing @ApiBody decorator; 2) Missing explicit return type; 3) Service uses NatsResponse<any> instead of typed response
+   * @contract_match YES ✅
+   * @contract_details All layers use CreateTenantRequestDto from @hotel/contracts/user/nats
    *
    * @deep_verify yes
-   * @verified_date 2026-02-06
+   * @verified_date 2026-02-15
+   * @unified_contracts YES - Class-based DTO with @ApiProperty decorators
    */
   @Post()
   @ApiOperation({ summary: 'Create a new tenant' })
@@ -169,27 +171,29 @@ export class TenantsController {
    * @summary Update a tenant (partial)
    *
    * @swagger_verification LAYER 1 - Swagger ↔ Controller
-   * @swagger_decorators @ApiParam(id), @ApiResponse(200, type: TenantResponseDto), @ApiResponse(404)
-   * @swagger_match PARTIAL - Missing @ApiBody decorator
+   * @swagger_decorators @ApiParam(id), @ApiBody(UpdateTenantRequestDto), @ApiResponse(200, type: TenantResponseDto), @ApiResponse(404)
+   * @swagger_match YES - All decorators present and correct ✅
    *
-   * @function_input id: string, updateTenantDto: UpdateTenantDto
-   * @function_output Missing explicit return type (should be Promise<TenantResponseDto>)
+   * @function_input id: string, updateTenantDto: UpdateTenantRequestDto
+   * @function_output Promise<TenantResponseDto> ✅
    *
-   * @nats_verification LAYER 2 - Controller ↔ NATS (service line 33)
+   * @nats_verification LAYER 2 - Controller ↔ NATS
    * @nats_pattern tenants.update
-   * @nats_request { id, ...updateTenantDto }
-   * @nats_response Observable<NatsResponse<any>>
+   * @nats_request UpdateTenantRequestDto (from @hotel/contracts/user/nats)
+   * @nats_response Observable<NatsResponse<TenantResponseDto>>
    *
    * @type_safety LAYER 3 - Type Safety
-   * @has_explicit_return_type NO - Missing Promise<TenantResponseDto>
-   * @uses_handleNatsResponse YES (controller line 166) with firstValueFrom wrapper
-   * @response_transformation NO - Direct unwrap from NatsResponse
+   * @has_explicit_return_type YES - Promise<TenantResponseDto> ✅
+   * @uses_handleNatsResponse YES with firstValueFrom wrapper
+   * @response_transformation YES - NatsResponse<TenantResponseDto> → TenantResponseDto
+   * @contracts_unified YES - Using shared contract class for both REST and NATS ✅
    *
-   * @contract_match PARTIAL
-   * @mismatch_details 1) Missing @ApiBody decorator; 2) Missing explicit return type; 3) Service uses NatsResponse<any> instead of typed response
+   * @contract_match YES ✅
+   * @contract_details All layers use UpdateTenantRequestDto from @hotel/contracts/user/nats
    *
    * @deep_verify yes
-   * @verified_date 2026-02-06
+   * @verified_date 2026-02-15
+   * @unified_contracts YES - Class-based DTO with @ApiProperty decorators
    */
   @Patch(':id')
   @ApiOperation({ summary: 'Update a tenant (partial)' })
@@ -203,8 +207,8 @@ export class TenantsController {
     @Param('id') id: string,
     @Body() updateTenantDto: UpdateTenantRequestDto,
   ): Promise<TenantResponseDto> {
-    // Merge id into DTO for NATS pattern
-    const requestDto: UpdateTenantRequestDto = { id, ...updateTenantDto };
+    // Merge id from path parameter into DTO for NATS pattern
+    const requestDto: UpdateTenantRequestDto = { ...updateTenantDto, id };
     const response = await firstValueFrom(this.tenantsService.updateTenant(requestDto));
     return handleNatsResponse(response, 'Failed to update tenant', HttpStatus.BAD_REQUEST);
   }
