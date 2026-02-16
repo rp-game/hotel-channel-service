@@ -118,6 +118,7 @@ import {
   ExportJobData,
   ExportStatusData,
   ExportDownloadData,
+  UpdateCustomerStatsResponseData,
   UpdateStatsNatsResponse,
   RemoveCustomerNatsResponse,
   // Loyalty Members Request Types
@@ -291,7 +292,14 @@ import {
   FeedbackStatus,
   // Customer Stats Data
   CustomerStatsData,
+  // Interactions (for Swagger) - Note: CustomerInteractionNatsResponse already imported above
+  InteractionsListNatsResponse,
 } from '@hotel/contracts/crm/nats';
+import {
+  // Customer Bookings (for Swagger)
+  CustomerBookingsListNatsResponse,
+  CustomerBookingNatsResponse,
+} from '@hotel/contracts/booking/nats';
 import {
   FindAllTransactionsByProgramRequest,
   LoyaltyTransactionDto as ContractLoyaltyTransactionDto,
@@ -319,8 +327,8 @@ import {
   // SegmentationStatsDto, // REMOVED: Using SegmentationStatsDto from contracts
   // CustomerSegmentsListResponseDto, // REMOVED: Using SegmentsNatsResponse from contracts
   // SegmentMembersListResponseDto, // REMOVED: Using SegmentMembersNatsResponse from contracts
-  CustomerBookingsResponseDto,
-  CustomerInteractionsResponseDto,
+  // REMOVED: CustomerBookingsResponseDto → CustomerBookingsListNatsResponse (contracts)
+  // REMOVED: CustomerInteractionsResponseDto → InteractionsListNatsResponse (contracts)
   CustomerAnalyticsDto,
   LoyaltyAnalyticsDto,
   LoyaltyAnalyticsNatsResponseDto,
@@ -862,17 +870,7 @@ export class CrmController implements OnModuleInit {
   @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
   @ApiParam({ name: 'customerId', description: 'Customer ID (UUID)', type: String })
   @ApiBody({ type: UpdateCustomerStatsRequestDto, description: 'Statistics update data with audit reason' })
-  @ApiResponse({
-    status: 200,
-    description: 'Customer statistics updated successfully',
-    schema: {
-      type: 'object',
-      properties: {
-        success: { type: 'boolean' },
-        auditId: { type: 'string' },
-      },
-    },
-  })
+  @ApiResponse({ status: 200, description: 'Customer statistics updated successfully', type: UpdateCustomerStatsResponseData })
   @ApiResponse({ status: 400, description: 'Bad request - validation failed' })
   @ApiResponse({ status: 403, description: 'Forbidden - insufficient permissions' })
   @ApiResponse({ status: 404, description: 'Customer not found' })
@@ -881,7 +879,7 @@ export class CrmController implements OnModuleInit {
     @Param('customerId', ParseUUIDPipe) customerId: string,
     @Body() updateStatsDto: UpdateCustomerStatsRequestDto,
     @Req() request: any,
-  ): Promise<{ success: boolean; auditId: string }> {
+  ): Promise<UpdateCustomerStatsResponseData> {
     // Extract user context for audit logging
     const userId = request.user?.id || 'system';
     const userAgent = request.headers['user-agent'] || '';
@@ -889,7 +887,7 @@ export class CrmController implements OnModuleInit {
 
     const result = await firstValueFrom(
       this.client.send<
-        NatsResponse<{ success: boolean; auditId: string }>,
+        NatsResponse<UpdateCustomerStatsResponseData>,
         UpdateStatsNatsRequest
       >('crm.customer.updateStats', {
         tenantId,
@@ -4086,15 +4084,18 @@ export class CrmController implements OnModuleInit {
   @Get('customers/:customerId/bookings')
   @Permissions('crm.customer.read_bookings')
   @ApiOperation({ summary: 'Get customer bookings' })
+  @ApiResponse({ status: 200, description: 'Customer bookings retrieved successfully', type: CustomerBookingsListNatsResponse })
+  @ApiResponse({ status: 400, description: 'Bad Request - Invalid parameters' })
+  @ApiResponse({ status: 404, description: 'Customer not found' })
   async getCustomerBookings(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('customerId', ParseUUIDPipe) customerId: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
-  ) {
+  ): Promise<CustomerBookingsListNatsResponse> {
     const result = await firstValueFrom(
       this.client.send<
-        NatsResponse<CustomerBookingsResponseDto>,
+        NatsResponse<CustomerBookingsListNatsResponse>,
         { tenantId: string; customerId: string; page?: number; limit?: number }
       >('booking.customer.bookings', {
         tenantId,
@@ -4135,7 +4136,7 @@ export class CrmController implements OnModuleInit {
   @ApiResponse({
     status: 200,
     description: 'Customer interactions retrieved successfully.',
-    type: CustomerInteractionsResponseDto,
+    type: InteractionsListNatsResponse,
   })
   @ApiResponse({ status: 400, description: 'Bad Request - Invalid parameters' })
   @ApiResponse({ status: 404, description: 'Customer not found' })
@@ -4143,10 +4144,10 @@ export class CrmController implements OnModuleInit {
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('customerId', ParseUUIDPipe) customerId: string,
     @Query() query: GetCustomerInteractionsQueryDto,
-  ): Promise<CustomerInteractionsResponseDto> {
+  ): Promise<InteractionsListNatsResponse> {
     const result = await firstValueFrom(
       this.client.send<
-        NatsResponse<CustomerInteractionsResponseDto>,
+        NatsResponse<InteractionsListNatsResponse>,
         {
           tenantId: string;
           customerId: string;

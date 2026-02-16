@@ -1,5 +1,4 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { BookingDto } from '../../booking/dto/booking-response.dto';
 import { IsOptional, IsString, IsNumber, IsArray, ValidateNested, IsDateString, Matches, ArrayMaxSize, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
 import {
@@ -12,6 +11,11 @@ import {
   StatsMetadataNatsResponse,
   PointsExpirationBatchNatsResponse,
 } from '@hotel/contracts';
+import { CustomerInteractionNatsResponse, AttachmentNatsResponse } from '@hotel/contracts/crm/nats';
+
+// Type aliases for backward compatibility
+type InteractionDto = CustomerInteractionNatsResponse;
+type AttachmentDto = AttachmentNatsResponse;
 
 // Customer DTOs
 export class CustomerDto {
@@ -140,115 +144,11 @@ export class CustomersListResponseDto {
   // totalPages: number;
 }
 
-// Attachment DTO
-export class AttachmentDto {
-  @ApiProperty({ description: 'Attachment ID' })
-  id: string;
-
-  @ApiProperty({ description: 'Original filename' })
-  filename: string;
-
-  @ApiProperty({ description: 'File URL or path' })
-  url: string;
-
-  @ApiProperty({ description: 'File MIME type' })
-  mimeType: string;
-
-  @ApiProperty({ description: 'File size in bytes' })
-  size: number;
-
-  @ApiPropertyOptional({ description: 'File description' })
-  description?: string;
-
-  @ApiProperty({ description: 'Upload timestamp' })
-  uploadedAt: string;
-}
-
-// Enhanced Interaction DTO
-export class InteractionDto {
-  @ApiProperty({ description: 'Interaction ID' })
-  id: string;
-
-  @ApiProperty({ description: 'Tenant ID' })
-  tenantId: string;
-
-  @ApiProperty({ description: 'Hotel ID' })
-  hotelId: string;
-
-  @ApiProperty({ description: 'Customer ID' })
-  customerId: string;
-
-  @ApiProperty({ 
-    description: 'Interaction type',
-    enum: ['INQUIRY', 'COMPLAINT', 'COMPLIMENT', 'BOOKING', 'CANCELLATION', 'SUPPORT', 'FEEDBACK', 'FOLLOW_UP']
-  })
-  interactionType: string;
-
-  @ApiProperty({ 
-    description: 'Interaction channel',
-    enum: ['EMAIL', 'PHONE', 'IN_PERSON', 'WEBSITE', 'SOCIAL_MEDIA', 'CHAT', 'MOBILE_APP']
-  })
-  channel: string;
-
-  @ApiProperty({ description: 'Interaction date (ISO string)' })
-  interactionDate: string;
-
-  @ApiProperty({ description: 'Interaction subject' })
-  subject: string;
-
-  @ApiPropertyOptional({ description: 'Detailed notes about the interaction' })
-  notes?: string;
-
-  @ApiPropertyOptional({ description: 'Staff member ID who handled the interaction' })
-  staffId?: string;
-
-  @ApiPropertyOptional({ description: 'Staff member name' })
-  staffName?: string;
-
-  @ApiPropertyOptional({ 
-    description: 'Customer satisfaction rating (1-5 scale)',
-    minimum: 1,
-    maximum: 5
-  })
-  satisfactionRating?: number;
-
-  @ApiProperty({ description: 'Whether follow-up is required' })
-  followUpRequired: boolean;
-
-  @ApiPropertyOptional({ description: 'Follow-up date (ISO string)' })
-  followUpDate?: string;
-
-  @ApiProperty({ 
-    description: 'Resolution status',
-    enum: ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'],
-    default: 'OPEN'
-  })
-  resolutionStatus: string;
-
-  @ApiPropertyOptional({ description: 'Resolution notes' })
-  resolutionNotes?: string;
-
-  @ApiPropertyOptional({ description: 'Tags associated with the interaction', type: [String] })
-  tags?: string[];
-
-  @ApiPropertyOptional({ description: 'File attachments', type: [AttachmentDto] })
-  attachments?: AttachmentDto[];
-
-  @ApiProperty({ description: 'Creation timestamp (ISO string)' })
-  createdAt: string;
-
-  @ApiProperty({ description: 'Last update timestamp (ISO string)' })
-  updatedAt: string;
-
-  @ApiPropertyOptional({ description: 'Created by user ID' })
-  createdBy?: string;
-
-  @ApiPropertyOptional({ description: 'Updated by user ID' })
-  updatedBy?: string;
-}
+// NOTE: AttachmentDto and InteractionDto are now type aliases defined at top of file
+// pointing to AttachmentNatsResponse and CustomerInteractionNatsResponse from @hotel/contracts/crm/nats
 
 export class InteractionsListResponseDto {
-  @ApiProperty({ description: 'List of interactions', type: [InteractionDto] })
+  @ApiProperty({ description: 'List of interactions', type: [CustomerInteractionNatsResponse] })
   interactions: InteractionDto[];
 
   @ApiProperty({ description: 'Total number of interactions' })
@@ -1359,40 +1259,10 @@ export { SegmentMembersNatsResponse as SegmentMembersListResponseDto } from '@ho
 // Re-export for backward compatibility
 export { MessageResponseDto } from '@hotel/contracts/crm/nats';
 
-// Customer Relationship DTOs
-export class CustomerBookingsResponseDto {
-  @ApiProperty({ description: 'List of customer bookings', type: [BookingDto] })
-  data: BookingDto[];
-
-  @ApiProperty({ description: 'Total number of bookings' })
-  total: number;
-
-  @ApiProperty({ description: 'Current page number' })
-  page: number;
-
-  @ApiProperty({ description: 'Number of items per page' })
-  limit: number;
-
-  // @ApiProperty({ description: 'Total number of pages' })
-  // totalPages: number;
-}
-
-export class CustomerInteractionsResponseDto {
-  @ApiProperty({ description: 'List of customer interactions', type: [InteractionDto] })
-  data: InteractionDto[];
-
-  @ApiProperty({ description: 'Total number of interactions' })
-  total: number;
-
-  @ApiProperty({ description: 'Current page number' })
-  page: number;
-
-  @ApiProperty({ description: 'Number of items per page' })
-  limit: number;
-
-  // @ApiProperty({ description: 'Total number of pages' })
-  // totalPages: number;
-}
+// REMOVED: Local DTOs moved to contracts
+// Re-export for backward compatibility
+export { CustomerBookingsListNatsResponse as CustomerBookingsResponseDto } from '@hotel/contracts/booking/nats';
+export { InteractionsListNatsResponse as CustomerInteractionsResponseDto } from '@hotel/contracts/crm/nats';
 
 // Analytics DTOs
 export class CustomerAnalyticsDto {

@@ -2,14 +2,15 @@
 // Handles mapping between NATS service responses and API Gateway DTOs
 
 import { CleaningTask } from '../../shared-types/housekeeping';
-import { CleaningTaskDto, AssignedStaffDto } from '../dto/housekeeping-response.dto';
+import { AssignedStaffDto } from '../dto/housekeeping-response.dto';
+import { CleaningTaskNatsResponse } from '@hotel/contracts/housekeeping/nats';
 
 export class HousekeepingDataTransform {
   /**
    * Transform NATS CleaningTask response to API Gateway DTO
    */
-  static transformCleaningTask(task: CleaningTask, staffInfo?: any): CleaningTaskDto {
-    const dto = new CleaningTaskDto();
+  static transformCleaningTask(task: CleaningTask, staffInfo?: any): CleaningTaskNatsResponse {
+    const dto = new CleaningTaskNatsResponse();
 
     dto.id = task.id;
     dto.roomId = task.roomId;
@@ -49,7 +50,7 @@ export class HousekeepingDataTransform {
   /**
    * Transform array of CleaningTask objects
    */
-  static transformCleaningTaskList(tasks: CleaningTask[], staffInfoMap: Record<string, any> = {}): CleaningTaskDto[] {
+  static transformCleaningTaskList(tasks: CleaningTask[], staffInfoMap: Record<string, any> = {}): CleaningTaskNatsResponse[] {
     return tasks.map((task) => {
       const staffInfo = task.assignedToId ? staffInfoMap[task.assignedToId] : undefined;
       return this.transformCleaningTask(task, staffInfo);

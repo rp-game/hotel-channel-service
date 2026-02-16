@@ -80,6 +80,7 @@ import {
   DeleteNotificationNatsResponse,
   UploadTaskPhotosNatsRequest,
   UploadTaskPhotosNatsResponse,
+  PhotoDataDto,
   GetTaskPhotosNatsRequest,
   GetTaskPhotosNatsResponse,
   GetPhotoByIdNatsRequest,
@@ -126,9 +127,9 @@ import {
   GetHousekeepingTasksPayload,
   GetHousekeepingTasksNatsResponse,
   EnhancedCleaningTask,
-  GetPerformanceMetricsPayload,
+  GetPerformanceMetricsNatsRequest,
   GetPerformanceMetricsNatsResponse,
-  StaffPerformanceMetrics,
+  StaffPerformanceMetricsNatsResponse,
 } from '@hotel/contracts/housekeeping/nats';
 import { StaffDto, FindStaffByHotelPayload } from '@hotel/contracts/user/nats';
 import { AutomationSettingsDto } from '@hotel/contracts/housekeeping/rest';
@@ -1039,7 +1040,7 @@ export class HousekeepingService {
 
   async uploadTaskPhotos(
     taskId: string,
-    photos: TaskPhotoDto[],
+    photos: PhotoDataDto[],
     tenantId: string,
     hotelId: string,
   ): Promise<UploadTaskPhotosNatsResponse> {
@@ -1105,7 +1106,7 @@ export class HousekeepingService {
       photoId,
       updateData: {
         description: updateData.description,
-        category: updateData.category,
+        ...(updateData.category && { category: updateData.category as any }),
       },
       tenantId,
       hotelId,
@@ -1169,9 +1170,9 @@ export class HousekeepingService {
   ): Promise<GetPerformanceMetricsNatsResponse> {
     this.logger.log(`Getting performance metrics for tenant ${tenantId}, hotel ${hotelId} on ${date || 'today'}`);
     return await firstValueFrom(
-      this.housekeepingClient.send<GetPerformanceMetricsNatsResponse, GetPerformanceMetricsPayload>(
+      this.housekeepingClient.send<GetPerformanceMetricsNatsResponse, GetPerformanceMetricsNatsRequest>(
         'housekeeping.performance',
-        { tenantId, hotelId, date },
+        { tenantId, hotelId, startDate: date },
       ),
     );
   }

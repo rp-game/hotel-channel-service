@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsUUID, IsOptional, IsBoolean, IsDateString, IsEmail, IsEnum, IsArray, IsNumber, IsObject, Min, Max, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
-import { QualityStandardItem } from '@hotel/contracts/housekeeping/nats';
+import { QualityStandardItem, PhotoDataDto } from '@hotel/contracts/housekeeping/nats';
 
 // Base Request DTO for common fields
 export class BaseHousekeepingRequestDto {
@@ -130,9 +130,14 @@ export class ToggleAutomationRuleDto extends BaseHousekeepingRequestDto {
 
 // Task Photo Management DTOs
 export class UploadTaskPhotosDto extends BaseHousekeepingRequestDto {
-  @ApiProperty({ description: 'Array of photo data' })
+  @ApiProperty({
+    description: 'Array of photo data',
+    type: [PhotoDataDto]
+  })
   @IsArray()
-  photos: any[];
+  @ValidateNested({ each: true })
+  @Type(() => PhotoDataDto)
+  photos: PhotoDataDto[];
 }
 
 export class UpdateTaskPhotoDto extends BaseHousekeepingRequestDto {

@@ -6,6 +6,7 @@ import {
   LastRunTimesDto,
 } from '@hotel/contracts/housekeeping/rest';
 import { StaffDto } from '@hotel/contracts/user/nats';
+import { CleaningTaskNatsResponse } from '@hotel/contracts/housekeeping/nats';
 import {
   QualityStandard,
   QualityStandardItem,
@@ -107,73 +108,17 @@ export class AssignedStaffDto {
   avatar?: string;
 }
 
-export class CleaningTaskDto {
-  @ApiProperty({ description: 'Task ID' })
-  id: string;
-
-  @ApiProperty({ description: 'Room ID' })
-  roomId: string;
-
-  @ApiPropertyOptional({ description: 'Room number' })
-  roomNumber?: string;
-
-  @ApiProperty({ description: 'Task type', enum: ['CLEANING', 'MAINTENANCE', 'INSPECTION', 'DEEP_CLEAN'] })
-  taskType: CleaningTaskType;
-
-  @ApiProperty({ description: 'Task status', enum: ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] })
-  status: CleaningTaskStatus;
-
-  @ApiProperty({ description: 'Task priority', enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] })
-  priority: CleaningTaskPriority;
-
-  @ApiProperty({ description: 'Task description' })
-  description: string;
-
-  @ApiPropertyOptional({ description: 'Task completion notes' })
-  notes?: string;
-
-  @ApiProperty({ description: 'Estimated duration in minutes' })
-  estimatedDuration: number;
-
-  @ApiProperty({ description: 'Scheduled start time (ISO datetime)' })
-  scheduledFor: string;
-
-  @ApiPropertyOptional({ description: 'Assigned staff ID' })
-  assignedToId?: string;
-
-  @ApiPropertyOptional({ description: 'Assigned staff details', type: AssignedStaffDto })
-  assignedStaff?: AssignedStaffDto;
-
-  @ApiProperty({ description: 'Creation timestamp (ISO datetime)' })
-  createdAt: string;
-
-  @ApiProperty({ description: 'Last update timestamp (ISO datetime)' })
-  updatedAt: string;
-
-  @ApiPropertyOptional({ description: 'Completion timestamp (ISO datetime)' })
-  completedAt?: string;
-
-  @ApiPropertyOptional({ description: 'Actual duration in minutes' })
-  actualDuration?: number;
-}
-
-export class CleaningTasksListResponseDto {
-  @ApiProperty({ description: 'List of cleaning tasks', type: [CleaningTaskDto] })
-  data: CleaningTaskDto[];
-
-  @ApiProperty({ description: 'Total number of tasks' })
-  total: number;
-
-  @ApiProperty({ description: 'Current page number' })
-  page: number;
-
-  @ApiProperty({ description: 'Number of items per page' })
-  limit: number;
-}
+/**
+ * DEPRECATED: CleaningTaskDto removed - use CleaningTaskNatsResponse from @hotel/contracts/housekeeping/nats
+ * DEPRECATED: CleaningTasksListResponseDto removed - use CleaningTasksListNatsResponse from @hotel/contracts/housekeeping/nats
+ *
+ * These types are now centralized in contracts for unified usage across NATS and REST layers.
+ * Import from: @hotel/contracts/housekeeping/nats/cleaning-tasks.nats.ts
+ */
 
 export class CleaningTaskResponseDto {
-  @ApiProperty({ description: 'Cleaning task details', type: CleaningTaskDto })
-  task: CleaningTaskDto;
+  @ApiProperty({ description: 'Cleaning task details', type: CleaningTaskNatsResponse })
+  task: CleaningTaskNatsResponse;
 
   @ApiPropertyOptional({ description: 'Success message' })
   message?: string;
@@ -303,40 +248,12 @@ export class AutomationStatisticsDto {
 }
 
 // Performance Metrics DTOs
-export class PerformanceMetricsDto {
-  @ApiProperty({ description: 'Staff ID' })
-  staffId: string;
-
-  @ApiProperty({ description: 'Staff name' })
-  staffName: string;
-
-  @ApiProperty({ description: 'Metrics period start' })
-  periodStart: string;
-
-  @ApiProperty({ description: 'Metrics period end' })
-  periodEnd: string;
-
-  @ApiProperty({ description: 'Tasks completed count' })
-  tasksCompleted: number;
-
-  @ApiProperty({ description: 'Average task completion time' })
-  averageCompletionTime: number;
-
-  @ApiProperty({ description: 'Average quality score' })
-  averageQualityScore: number;
-
-  @ApiProperty({ description: 'Productivity score' })
-  productivityScore: number;
-
-  @ApiProperty({ description: 'Efficiency score' })
-  efficiencyScore: number;
-
-  @ApiPropertyOptional({ description: 'Task type performance breakdown' })
-  taskTypePerformance?: any;
-
-  @ApiPropertyOptional({ description: 'Daily performance trends' })
-  dailyTrends?: any[];
-}
+/**
+ * DEPRECATED: PerformanceMetricsDto removed - use StaffPerformanceMetricsNatsResponse from @hotel/contracts/housekeeping/nats
+ *
+ * This type is now centralized in contracts for unified usage across NATS and REST layers.
+ * Import from: @hotel/contracts/housekeeping/nats/cleaning-tasks-extended.nats.ts
+ */
 
 // Quality Standards DTOs - Re-declare with decorators for OpenAPI generation
 export class QualityStandardItemDto {
@@ -704,16 +621,13 @@ export class TaskPhotoResponseDto {
   message?: string;
 }
 
-export class TaskPhotosResponseDto {
-  @ApiProperty({ description: 'Upload results' })
-  success: boolean;
-
-  @ApiProperty({ description: 'Uploaded photos', type: [TaskPhotoDto] })
-  photos: TaskPhotoDto[];
-
-  @ApiPropertyOptional({ description: 'Upload message' })
-  message?: string;
-}
+/**
+ * DEPRECATED: TaskPhotosResponseDto removed - use UploadPhotosMessageNatsResponse from @hotel/contracts/housekeeping/nats
+ *
+ * This type is now centralized in contracts for unified usage across NATS and REST layers.
+ * Import from: @hotel/contracts/housekeeping/nats/task-photos.nats.ts
+ * Note: The actual NATS contract returns { message: string }, not { success, photos, message }
+ */
 
 export class TaskPhotosListResponseDto {
   @ApiProperty({ description: 'List of task photos', type: [TaskPhotoDto] })

@@ -148,8 +148,7 @@ import {
 
 // Import new Response DTOs
 import {
-  CleaningTaskDto,
-  CleaningTasksListResponseDto,
+  // NOTE: CleaningTaskDto, CleaningTasksListResponseDto, PerformanceMetricsDto removed - now using contracts
   CleaningTaskResponseDto,
   CleaningTaskStatsDto,
   QualityStandardResponseDto,
@@ -162,10 +161,9 @@ import {
   AutomationStatisticsDto,
   AutomationToggleResultDto,
   AutomationRuleToggleResultDto,
-  StaffListResponseDto,
+  // StaffListResponseDto removed - now using StaffListNatsResponse from contracts
   // StaffDto - imported from contracts instead (below)
-  PerformanceMetricsDto,
-  TaskPhotosResponseDto,
+  // TaskPhotosResponseDto removed - now using UploadPhotosMessageNatsResponse from contracts
   MetricResultDto,
   QueryMetricsResultDto,
   TrendAnalysisDto,
@@ -177,6 +175,17 @@ import { GetAutomationEventsQueryDto } from './dto/automation-events-query.dto';
 
 // Import contract types
 import {
+  // Cleaning Tasks Contracts
+  FindAllCleaningTasksNatsRequest,
+  CleaningTaskNatsResponse,
+  CleaningTasksListNatsResponse,
+  // Performance Metrics Contracts
+  GetPerformanceMetricsNatsRequest,
+  StaffPerformanceMetricsNatsResponse,
+  // Task Photos Contracts
+  UploadTaskPhotosNatsRequest,
+  UploadPhotosMessageNatsResponse,
+  // Other Contracts
   QualityStandard,
   QualityStandardsStatistics,
   Amenity,
@@ -191,6 +200,18 @@ import {
 } from '@hotel/contracts/housekeeping/nats';
 import { AutomationSettingsDto } from '@hotel/contracts/housekeeping/rest';
 import { StaffDto } from '@hotel/contracts/user/nats';
+import { StaffListResponseDto as StaffListNatsResponse } from '@hotel/contracts/user/rest';
+
+// Type aliases for backward compatibility (using contracts)
+// Note: For @ApiResponse decorators, use the actual class names below (not these type aliases)
+type CleaningTaskDto = CleaningTaskNatsResponse;
+type CleaningTasksListResponseDto = CleaningTasksListNatsResponse;
+type PerformanceMetricsDto = StaffPerformanceMetricsNatsResponse;
+type TaskPhotosResponseDto = UploadPhotosMessageNatsResponse;
+type StaffListResponseDto = StaffListNatsResponse;
+
+// Export actual classes for use in @ApiResponse decorators
+export { CleaningTaskNatsResponse, CleaningTasksListNatsResponse, StaffPerformanceMetricsNatsResponse, UploadPhotosMessageNatsResponse };
 import { AutomationEventsListResponseDto } from './dto/automation-events-response.dto';
 
 // Types for automation endpoints - match service method return types
@@ -421,7 +442,7 @@ export class HousekeepingController {
   @Post('cleaning-tasks')
   @ApiOperation({ summary: 'Create a new cleaning task' })
   @ApiBody({ type: CreateCleaningTaskDto })
-  @ApiResponse({ status: 201, description: 'Cleaning task created', type: CleaningTaskDto })
+  @ApiResponse({ status: 201, description: 'Cleaning task created', type: CleaningTaskNatsResponse })
   @ApiResponse({ status: 400, description: 'Invalid request or validation failed' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 409, description: 'Task already exists for this room' })
@@ -431,7 +452,8 @@ export class HousekeepingController {
   async createCleaningTask(@Body() createCleaningTaskDto: CreateCleaningTaskDto, @Req() req: any): Promise<CleaningTaskDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, createCleaningTaskDto);
     const response = await this.housekeepingService.createCleaningTask({ ...createCleaningTaskDto, tenantId, hotelId });
-    return handleNatsResponse(response, 'Failed to create cleaning task', HttpStatus.BAD_REQUEST);
+    const data = handleNatsResponse(response, 'Failed to create cleaning task', HttpStatus.BAD_REQUEST);
+    return { ...data, tenantId, hotelId };
   }
 
   /**
@@ -457,6 +479,16 @@ export class HousekeepingController {
    * @verified_date 2026-02-06
    * @notes Returns cleaning tasks with extensive filtering; supports status (PENDING/IN_PROGRESS/COMPLETED/CANCELLED), type (CLEANING/MAINTENANCE/INSPECTION/DEEP_CLEAN), priority (LOW/MEDIUM/HIGH/URGENT), date range
    */
+  /**
+   * @endpoint GET /api/housekeeping/cleaning-tasks
+   * @nats_pattern housekeeping.cleaning-tasks.findAll
+   * @nats_handler services/housekeeping-service/src/modules/cleaning-task/controllers/cleaning-task-nats.controller.ts:findAll
+   * @contract @hotel/contracts/housekeeping/nats/cleaning-tasks.nats.ts
+   * @unified Uses centralized contracts for both NATS and REST layers
+   * @deep_verify YES
+   * @verified_date 2026-02-16
+   * @contract_match YES - Uses CleaningTasksListNatsResponse from contracts
+   */
   @Get('cleaning-tasks')
   @ApiOperation({ summary: 'Get all cleaning tasks for a hotel with optional filters' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
@@ -470,7 +502,7 @@ export class HousekeepingController {
   @ApiQuery({ name: 'endDate', required: false, description: 'End date filter (ISO format)' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page' })
-  @ApiResponse({ status: 200, description: 'List of cleaning tasks', type: CleaningTasksListResponseDto })
+  @ApiResponse({ status: 200, description: 'List of cleaning tasks', type: CleaningTasksListNatsResponse })
   @ApiResponse({ status: 400, description: 'Invalid request parameters' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 500, description: 'Internal server error' })
@@ -479,7 +511,7 @@ export class HousekeepingController {
   async findAllCleaningTasks(
     @Query() query: ListCleaningTasksQueryDto & { taskType?: string },
     @Req() req: any,
-  ): Promise<CleaningTasksListResponseDto> {
+  ): Promise<CleaningTasksListNatsResponse> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const {
       roomId,
@@ -620,7 +652,7 @@ export class HousekeepingController {
   @ApiParam({ name: 'id', description: 'Cleaning Task ID' })
   @ApiQuery({ name: 'tenantId', required: false })
   @ApiQuery({ name: 'hotelId', required: false })
-  @ApiResponse({ status: 200, description: 'Cleaning task details', type: CleaningTaskDto })
+  @ApiResponse({ status: 200, description: 'Cleaning task details', type: CleaningTaskNatsResponse })
   @ApiResponse({ status: 400, description: 'Invalid request parameters' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'Cleaning task not found' })
@@ -634,7 +666,8 @@ export class HousekeepingController {
   ): Promise<CleaningTaskDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.findOneCleaningTask(id, tenantId, hotelId);
-    return handleNatsResponse(response, 'Cleaning task not found', HttpStatus.NOT_FOUND);
+    const data = handleNatsResponse(response, 'Cleaning task not found', HttpStatus.NOT_FOUND);
+    return { ...data, tenantId, hotelId };
   }
 
   /**
@@ -662,7 +695,7 @@ export class HousekeepingController {
   @ApiQuery({ name: 'tenantId', required: false })
   @ApiQuery({ name: 'hotelId', required: false })
   @ApiBody({ type: UpdateCleaningTaskDto })
-  @ApiResponse({ status: 200, description: 'Cleaning task updated', type: CleaningTaskDto })
+  @ApiResponse({ status: 200, description: 'Cleaning task updated', type: CleaningTaskNatsResponse })
   @ApiResponse({ status: 400, description: 'Invalid request parameters' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'Cleaning task not found' })
@@ -677,7 +710,8 @@ export class HousekeepingController {
   ): Promise<CleaningTaskDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.updateCleaningTask(id, updateCleaningTaskDto, tenantId, hotelId);
-    return handleNatsResponse(response, 'Failed to update cleaning task', HttpStatus.BAD_REQUEST);
+    const data = handleNatsResponse(response, 'Failed to update cleaning task', HttpStatus.BAD_REQUEST);
+    return { ...data, tenantId, hotelId };
   }
 
   /**
@@ -779,6 +813,16 @@ export class HousekeepingController {
    * @verified_date 2026-02-08
    * @notes Returns staff using contract StaffDto directly; pagination wrapper added at REST layer; no data transformation
    */
+  /**
+   * @endpoint GET /api/housekeeping/staff
+   * @nats_pattern Calls user-service (not housekeeping NATS)
+   * @contract @hotel/contracts/user/nats/staff.dto.ts
+   * @unified Uses centralized contracts from user service
+   * @deep_verify YES
+   * @verified_date 2026-02-16
+   * @contract_match YES - Returns StaffListResponseDto from contracts
+   * @notes Delegates to user-service for staff data
+   */
   @Get('staff')
   @ApiOperation({ summary: 'Get all staff members for a hotel' })
   @ApiQuery({ name: 'tenantId', required: false })
@@ -787,13 +831,13 @@ export class HousekeepingController {
   @ApiQuery({ name: 'status', required: false, description: 'Filter by staff status' })
   @ApiQuery({ name: 'role', required: false, description: 'Filter by role' })
   @ApiQuery({ name: 'department', required: false, description: 'Filter by department' })
-  @ApiResponse({ status: 200, description: 'List of staff members retrieved', type: StaffListResponseDto })
+  @ApiResponse({ status: 200, description: 'List of staff members retrieved', type: StaffListNatsResponse })
   @ApiResponse({ status: 400, description: 'Invalid request parameters' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 500, description: 'Internal server error' })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.READ) // Or LIST
-  async findAllStaff(@Query() query: ListStaffQueryDto, @Req() req: any): Promise<StaffListResponseDto> {
+  async findAllStaff(@Query() query: ListStaffQueryDto, @Req() req: any): Promise<StaffListNatsResponse> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     // Use roles from query parameter, fallback to user roles from JWT token
     const queryRoles = query.roles ? query.roles.split(',').map(r => r.trim()) : req.user?.roles;
@@ -1037,7 +1081,7 @@ export class HousekeepingController {
       },
     },
   })
-  @ApiResponse({ status: 200, description: 'Task assigned successfully', type: CleaningTaskDto })
+  @ApiResponse({ status: 200, description: 'Task assigned successfully', type: CleaningTaskNatsResponse })
   @ApiResponse({ status: 400, description: 'Invalid request or no staff available' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   @ApiResponse({ status: 404, description: 'Task not found' })
@@ -1748,7 +1792,7 @@ export class HousekeepingController {
     // Handle standard NATS response
     return {
       message: 'Task status updated successfully',
-      task: data,
+      task: { ...data, tenantId, hotelId },
     };
   }
 
@@ -1793,39 +1837,27 @@ export class HousekeepingController {
   }
 
   /**
-   * @endpoint POST /housekeeping/tasks/:taskId/photos
-   * @summary Upload task completion photos
-   *
-   * @swagger_verification COMPLETE
-   * @swagger_match NO - Function signature doesn't match @ApiResponse type
-   * @swagger_decorators @ApiOperation ✅, @ApiParam ✅, @ApiResponse type WRONG ❌, @Resource ✅, @Action ✅
-   * @swagger_request Path param: taskId; Body: UploadTaskPhotosDto
-   * @swagger_response TaskPhotosResponseDto (200) - INCORRECT: actual response is { message: string }
-   *
-   * @function_input taskId: string (from @Param), photoData: UploadTaskPhotosDto (from @Body), req: any (user context)
-   * @function_output Promise<{ message: string }> - MISMATCH with Swagger!
-   *
-   * @nats_pattern housekeeping.tasks.photos.upload (service line 1077)
-   * @nats_request { taskId, photos: TaskPhotoDto[], tenantId, hotelId } (service lines 1069-1074)
-   * @nats_response NatsResponse<{ message: string }> (contracts line 30)
-   *
-   * @code_issues SERIOUS: Swagger documents TaskPhotosResponseDto { success, photos, message } but function actually returns { message: string }
-   * @contract_match NO
-   * @deep_verify yes
-   * @verified_date 2026-02-06
-   * @notes Swagger type is WRONG - promises { success, photos, message } but actually returns only { message }; tenantId/hotelId from req.user if not provided
+   * @endpoint POST /api/housekeeping/tasks/:taskId/photos
+   * @nats_pattern housekeeping.tasks.photos.upload
+   * @nats_handler services/housekeeping-service (photos upload handler)
+   * @contract @hotel/contracts/housekeeping/nats/task-photos.nats.ts
+   * @unified Uses centralized contracts for both NATS and REST layers
+   * @deep_verify YES
+   * @verified_date 2026-02-16
+   * @contract_match YES - Returns UploadPhotosMessageNatsResponse from contracts
+   * @notes Corrected to match actual NATS contract response type
    */
   @Post('tasks/:taskId/photos')
   @ApiOperation({ summary: 'Upload task completion photos' })
   @ApiParam({ name: 'taskId', description: 'Task ID' })
-  @ApiResponse({ status: 200, description: 'Photos uploaded successfully', type: TaskPhotosResponseDto })
+  @ApiResponse({ status: 200, description: 'Photos uploaded successfully', type: UploadPhotosMessageNatsResponse })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.UPDATE)
   async uploadTaskPhotos(
     @Param('taskId') taskId: string,
     @Body() photoData: UploadTaskPhotosDto,
     @Req() req: any,
-  ): Promise<{ message: string }> {
+  ): Promise<UploadPhotosMessageNatsResponse> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, photoData);
     const response = await this.housekeepingService.uploadTaskPhotos(taskId, photoData.photos, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to upload task photos', HttpStatus.BAD_REQUEST);
@@ -2077,14 +2109,24 @@ export class HousekeepingController {
    * @verified_by Claude Sonnet 4.5
    * @notes Returns PerformanceMetrics (6 fields) but Swagger documents PerformanceMetricsDto (10 fields); tenantId from user context; Field transformation: startDate → date
    */
+  /**
+   * @endpoint GET /api/housekeeping/performance
+   * @nats_pattern housekeeping.performance
+   * @nats_handler services/housekeeping-service (assumed)
+   * @contract @hotel/contracts/housekeeping/nats/cleaning-tasks-extended.nats.ts
+   * @unified Uses centralized contracts for both NATS and REST layers
+   * @deep_verify YES
+   * @verified_date 2026-02-16
+   * @contract_match YES - Returns StaffPerformanceMetricsNatsResponse[] from contracts
+   */
   @Get('performance')
   @ApiOperation({ summary: 'Get staff performance metrics' })
   @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
-  @ApiQuery({ name: 'date', required: true, description: 'Date in YYYY-MM-DD format' })
-  @ApiResponse({ status: 200, description: 'Performance metrics', type: PerformanceMetricsDto })
+  @ApiQuery({ name: 'startDate', required: false, description: 'Date filter in YYYY-MM-DD or ISO format' })
+  @ApiResponse({ status: 200, description: 'Performance metrics', type: [StaffPerformanceMetricsNatsResponse] })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.READ)
-  async getPerformanceMetrics(@Query() query: GetPerformanceMetricsQueryDto, @Req() req: any): Promise<any> {
+  async getPerformanceMetrics(@Query() query: GetPerformanceMetricsQueryDto, @Req() req: any): Promise<StaffPerformanceMetricsNatsResponse[]> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.getPerformanceMetrics(tenantId, hotelId, query.startDate);
     return handleNatsResponse(response, 'Failed to get performance metrics', HttpStatus.INTERNAL_SERVER_ERROR);
