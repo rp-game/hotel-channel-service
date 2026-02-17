@@ -586,43 +586,6 @@ export class DeleteServiceResponseDto {
   message: string;
 }
 
-export class ServiceBookingStatsDataDto {
-  @ApiProperty({ description: 'Total number of bookings' })
-  totalBookings: number;
-
-  @ApiProperty({ description: 'Number of confirmed bookings' })
-  confirmedBookings: number;
-
-  @ApiProperty({ description: 'Number of completed bookings' })
-  completedBookings: number;
-
-  @ApiProperty({ description: 'Number of cancelled bookings' })
-  cancelledBookings: number;
-
-  @ApiProperty({ description: 'Total revenue from bookings' })
-  totalRevenue: number;
-
-  @ApiProperty({ description: 'Average rating' })
-  averageRating: number;
-
-  @ApiProperty({ description: 'Bookings by status' })
-  bookingsByStatus: any[];
-
-  @ApiProperty({ description: 'Bookings by service' })
-  bookingsByService: any[];
-}
-
-export class ServiceBookingStatsResponseDto {
-  @ApiProperty({ description: 'Success status' })
-  success: boolean;
-
-  @ApiProperty({ description: 'Response message' })
-  message?: string;
-
-  @ApiProperty({ type: ServiceBookingStatsDataDto, description: 'Booking statistics data' })
-  data: ServiceBookingStatsDataDto;
-}
-
 export class ServiceBookingByIdResponseDto {
   @ApiProperty({ description: 'Success status' })
   success: boolean;

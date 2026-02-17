@@ -176,7 +176,7 @@ export class PlatformDashboardService {
       // Build tenant info
       const tenant = {
         id: tenantId,
-        name: tenantMetrics?.tenantName || tenantSubscription?.tenantName || 'Unknown Tenant',
+        name: tenantMetrics?.tenantName || tenantSubscription?.tenant?.name || 'Unknown Tenant',
         status: tenantSubscription?.status || 'unknown',
         subscription: tenantSubscription
       };

@@ -427,7 +427,7 @@ export class InventoryController {
    * @summary Get room status by date
    *
    * @swagger_request Query params: GetRoomStatusDto (date, tenantId?, hotelId?)
-   * @swagger_response RoomStatusByDateDto (200)
+   * @swagger_response RoomStatusByDateResponse (200) - from @hotel/contracts/inventory/nats
    *
    * @function_input query: GetRoomStatusDto (from @Query), req (user context)
    * @function_output Promise<RoomStatusByDateResponse>

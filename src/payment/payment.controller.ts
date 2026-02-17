@@ -49,10 +49,10 @@ import {
   PaymentInvoiceDetailsResponseDto,
   SendInvoiceResponseDto,
   UpdateInvoiceStatusResponseDto,
-  PaymentTransactionListResponseDto,
-  RetryTransactionResponseDto,
-  ProcessRefundResponseDto,
-  PaymentStatsResponseDto,
+  // PaymentTransactionListResponseDto, // Moved to contracts: GetTransactionsDataNatsResponse
+  // RetryTransactionResponseDto, // Moved to contracts: RetryTransactionDataNatsResponse
+  // ProcessRefundResponseDto, // Moved to contracts: RefundTransactionDataNatsResponse
+  // PaymentStatsResponseDto, // Moved to contracts: PaymentStatsDataNatsResponse
   PaymentGatewayListResponseDto,
   PaymentSettingsResponseDto,
   UpdateSettingsResponseDto,
@@ -65,6 +65,22 @@ import {
   GatewayConfigData,
   TestPaymentGatewayData,
   BulkUpdateGatewayResponseData,
+  BulkUpdatePaymentGatewayNatsRequest,
+  BulkGatewayUpdateFields,
+  // Transaction contracts
+  PaymentTransactionNatsResponse,
+  GetTransactionsNatsRequest,
+  GetTransactionsDataNatsResponse,
+  RetryTransactionDataNatsResponse,
+  RefundTransactionDataNatsResponse,
+  // Stats contracts
+  PaymentStatsDataNatsResponse,
+  // OnePay contracts
+  VerifyOnePayPaymentRequest,
+  VerifyOnePayPaymentResponse,
+  GetOnePayPaymentStatusData,
+  CreateOnePayPaymentRequest,
+  CreateOnePayPaymentResponse,
 } from '@hotel/contracts/payment/nats';
 
 @ApiTags('Payment')
@@ -357,10 +373,10 @@ export class PaymentController {
   @ApiQuery({ name: 'dateTo', required: false })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
-  @ApiResponse({ status: 200, description: 'List of transactions', type: PaymentTransactionListResponseDto })
+  @ApiResponse({ status: 200, description: 'List of transactions', type: GetTransactionsDataNatsResponse })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  async getTransactions(@Query() query: GetTransactionsQueryDto, @Req() req: any) {
+  async getTransactions(@Query() query: GetTransactionsQueryDto, @Req() req: any): Promise<GetTransactionsDataNatsResponse> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.paymentService.getTransactions({ ...query, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to get transactions', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -389,14 +405,14 @@ export class PaymentController {
   @Post('transactions/:id/retry')
   @ApiOperation({ summary: 'Retry failed payment transaction' })
   @ApiParam({ name: 'id', description: 'Transaction ID' })
-  @ApiResponse({ status: 200, description: 'Transaction retry initiated', type: RetryTransactionResponseDto })
+  @ApiResponse({ status: 200, description: 'Transaction retry initiated', type: RetryTransactionDataNatsResponse })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.UPDATE)
   async retryTransaction(
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: GetTransactionQueryDto,
     @Req() req: any,
-  ) {
+  ): Promise<RetryTransactionDataNatsResponse> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.paymentService.retryTransaction(id, { ...query, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to retry transaction', HttpStatus.BAD_REQUEST);
@@ -426,7 +442,7 @@ export class PaymentController {
   @ApiOperation({ summary: 'Process payment refund' })
   @ApiParam({ name: 'id', description: 'Transaction ID' })
   @ApiBody({ type: RefundTransactionDto })
-  @ApiResponse({ status: 200, description: 'Refund processed', type: ProcessRefundResponseDto })
+  @ApiResponse({ status: 200, description: 'Refund processed', type: RefundTransactionDataNatsResponse })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.UPDATE)
   async refundTransaction(
@@ -434,7 +450,7 @@ export class PaymentController {
     @Body() refundData: RefundTransactionDto,
     @Query() query: GetTransactionQueryDto,
     @Req() req: any,
-  ) {
+  ): Promise<RefundTransactionDataNatsResponse> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.paymentService.refundTransaction(
       id,
@@ -470,10 +486,10 @@ export class PaymentController {
   @ApiQuery({ name: 'hotelId', required: false })
   @ApiQuery({ name: 'dateFrom', required: false })
   @ApiQuery({ name: 'dateTo', required: false })
-  @ApiResponse({ status: 200, description: 'Payment statistics', type: PaymentStatsResponseDto })
+  @ApiResponse({ status: 200, description: 'Payment statistics', type: PaymentStatsDataNatsResponse })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  async getPaymentStats(@Query() query: GetPaymentStatsQueryDto, @Req() req: any) {
+  async getPaymentStats(@Query() query: GetPaymentStatsQueryDto, @Req() req: any): Promise<PaymentStatsDataNatsResponse> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.paymentService.getPaymentStats({ ...query, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to get payment stats', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -787,31 +803,7 @@ export class PaymentController {
    */
   @Put('gateways/bulk-update')
   @ApiOperation({ summary: 'Bulk update payment gateways' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      required: ['gatewayIds', 'updates'],
-      properties: {
-        tenantId: { type: 'string', description: 'Tenant ID (optional, defaults to user context)' },
-        hotelId: { type: 'string', description: 'Hotel ID (optional, defaults to user context)' },
-        gatewayIds: { type: 'array', items: { type: 'string' }, description: 'Array of gateway IDs to update' },
-        updates: {
-          type: 'object',
-          description: 'Fields to update on each gateway',
-          properties: {
-            isActive: { type: 'boolean' },
-            merchantId: { type: 'string' },
-            apiKey: { type: 'string' },
-            secretKey: { type: 'string' },
-            webhookUrl: { type: 'string' },
-            currency: { type: 'string' },
-            paymentMethods: { type: 'array', items: { type: 'string' } },
-            configuration: { type: 'object' },
-          },
-        },
-      },
-    },
-  })
+  @ApiBody({ type: BulkUpdatePaymentGatewayNatsRequest })
   @ApiResponse({
     status: 200,
     description: 'Gateways updated successfully',
@@ -820,7 +812,7 @@ export class PaymentController {
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.UPDATE)
   async bulkUpdatePaymentGateways(
-    @Body() bulkUpdateData: any,
+    @Body() bulkUpdateData: BulkUpdatePaymentGatewayNatsRequest,
     @Req() req: any,
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, bulkUpdateData);
@@ -840,7 +832,7 @@ export class PaymentController {
       tenantId,
       hotelId,
       gatewayIds,
-      updates,
+      updates as BulkGatewayUpdateFields,
     );
 
     return handleNatsResponse(response, 'Failed to bulk update payment gateways', HttpStatus.BAD_REQUEST);
@@ -939,48 +931,11 @@ export class PaymentController {
    */
   @Post('onepay/create')
   @ApiOperation({ summary: 'Create OnePay payment link and get redirect URL' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        bookingId: { type: 'string', format: 'uuid', description: 'Booking ID' },
-        amount: { type: 'number', description: 'Payment amount in VND' },
-        currency: { type: 'string', default: 'VND', description: 'Currency code' },
-        customerInfo: {
-          type: 'object',
-          properties: {
-            email: { type: 'string', description: 'Customer email (required)' },
-            name: { type: 'string', description: 'Customer name (required)' },
-            phone: { type: 'string', description: 'Customer phone (optional)' },
-          },
-        },
-        orderInfo: { type: 'string', description: 'Order/Invoice description' },
-        returnUrl: { type: 'string', description: 'URL to redirect after payment' },
-      },
-      required: ['amount', 'customerInfo', 'orderInfo', 'returnUrl'],
-    },
-  })
-  @ApiResponse({
-    status: 201,
-    description: 'OnePay payment link created',
-    schema: {
-      type: 'object',
-      properties: {
-        success: { type: 'boolean' },
-        data: {
-          type: 'object',
-          properties: {
-            paymentId: { type: 'string' },
-            paymentUrl: { type: 'string' },
-            expiresAt: { type: 'string' },
-          },
-        },
-      },
-    },
-  })
+  @ApiBody({ type: CreateOnePayPaymentRequest })
+  @ApiResponse({ status: 201, description: 'OnePay payment link created', type: CreateOnePayPaymentResponse })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.CREATE)
-  async createOnePayPayment(@Body() paymentData: any, @Req() req: any) {
+  async createOnePayPayment(@Body() paymentData: CreateOnePayPaymentRequest, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, paymentData);
     const chainId = req.user?.chainId;
 
@@ -1021,40 +976,11 @@ export class PaymentController {
    */
   @Post('onepay/verify')
   @ApiOperation({ summary: 'Verify OnePay payment callback' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        paymentId: { type: 'string', description: 'Payment ID to verify' },
-        gatewayParams: {
-          type: 'object',
-          description: 'VPC parameters from OnePay callback',
-          additionalProperties: { type: 'string' },
-        },
-      },
-      required: ['paymentId', 'gatewayParams'],
-    },
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Payment verified',
-    schema: {
-      type: 'object',
-      properties: {
-        paymentId: { type: 'string' },
-        status: { type: 'string', enum: ['COMPLETED', 'FAILED'] },
-        transactionId: { type: 'string' },
-        amount: { type: 'number' },
-        gatewayTransactionId: { type: 'string' },
-        card: { type: 'string' },
-        authCode: { type: 'string' },
-        verifiedAt: { type: 'string' },
-      },
-    },
-  })
+  @ApiBody({ type: VerifyOnePayPaymentRequest })
+  @ApiResponse({ status: 200, description: 'Payment verified', type: VerifyOnePayPaymentResponse })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
-  async verifyOnePayPayment(@Body() verifyData: any, @Req() req: any) {
+  async verifyOnePayPayment(@Body() verifyData: VerifyOnePayPaymentRequest, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, verifyData);
 
     const response = await this.paymentService.verifyOnePayPayment({
@@ -1240,28 +1166,7 @@ export class PaymentController {
   @Get('onepay/payment/:paymentId/status')
   @ApiOperation({ summary: 'Get OnePay payment status by ID (for polling)' })
   @ApiParam({ name: 'paymentId', description: 'Payment ID' })
-  @ApiResponse({
-    status: 200,
-    description: 'Payment status retrieved',
-    schema: {
-      type: 'object',
-      properties: {
-        success: { type: 'boolean' },
-        data: {
-          type: 'object',
-          properties: {
-            paymentId: { type: 'string' },
-            status: { type: 'string', enum: ['PENDING', 'COMPLETED', 'FAILED'] },
-            amount: { type: 'number' },
-            currency: { type: 'string' },
-            bookingId: { type: 'string' },
-            paidAt: { type: 'string' },
-            transactionId: { type: 'string' },
-          },
-        },
-      },
-    },
-  })
+  @ApiResponse({ status: 200, description: 'Payment status retrieved', type: GetOnePayPaymentStatusData })
   @Resource(CasbinResource.PAYMENT)
   @Action(CasbinAction.READ)
   async getOnePayPaymentStatus(

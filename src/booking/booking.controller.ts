@@ -1312,7 +1312,7 @@ export class BookingController {
    */
   @Post('smart-create')
   @ApiOperation({ summary: 'Create smart booking with AI optimization' })
-  @ApiBody({ description: 'Smart booking data' })
+  @ApiBody({ type: CreateBookingDto, description: 'Smart booking data' })
   @ApiResponse({ status: 201, description: 'Smart booking created successfully', type: BookingResponseTypes.CreateBookingResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CREATE)
@@ -1323,7 +1323,7 @@ export class BookingController {
     if (!bookingData.hotelId && req.user?.hotelId) {
       bookingData.hotelId = req.user.hotelId;
     }
-    if (!bookingData.bookingDetails.createdBy && req.user?.id) {
+    if (bookingData.bookingDetails && !bookingData.bookingDetails.createdBy && req.user?.id) {
       bookingData.bookingDetails.createdBy = req.user.id;
     }
     const response = await firstValueFrom(this.bookingService.createSmartBooking(bookingData));

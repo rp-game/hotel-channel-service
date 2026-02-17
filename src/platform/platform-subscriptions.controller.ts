@@ -14,6 +14,13 @@ import {
   CreatePlanTemplateDto,
   UpdatePlanTemplateDto
 } from './dto/platform-subscriptions-request.dto';
+import {
+  SubscriptionResponseDto,
+  SubscriptionListResponseDto,
+  PlanTemplateResponseDto,
+  SubscriptionAnalyticsDto,
+  RevenueAnalyticsDto,
+} from '@hotel/contracts/user/nats';
 
 @ApiTags('Platform Subscriptions')
 @ApiBearerAuth()
@@ -44,8 +51,8 @@ export class PlatformSubscriptionsController {
    */
   @Get()
   @ApiOperation({ summary: 'Get all subscriptions with filtering' })
-  @ApiResponse({ status: 200, description: 'Subscriptions retrieved successfully' })
-  async getSubscriptions(@Query() query: GetSubscriptionsQueryDto) {
+  @ApiResponse({ status: 200, description: 'Subscriptions retrieved successfully', type: () => SubscriptionListResponseDto })
+  async getSubscriptions(@Query() query: GetSubscriptionsQueryDto): Promise<SubscriptionListResponseDto | SubscriptionResponseDto[]> {
     return this.subscriptionsService.getSubscriptions(query);
   }
 
@@ -71,8 +78,8 @@ export class PlatformSubscriptionsController {
    */
   @Get(':id')
   @ApiOperation({ summary: 'Get subscription by ID' })
-  @ApiResponse({ status: 200, description: 'Subscription retrieved successfully' })
-  async getSubscriptionById(@Param('id') id: string) {
+  @ApiResponse({ status: 200, description: 'Subscription retrieved successfully', type: () => SubscriptionResponseDto })
+  async getSubscriptionById(@Param('id') id: string): Promise<SubscriptionResponseDto> {
     return this.subscriptionsService.getSubscriptionById(id);
   }
 
@@ -98,8 +105,8 @@ export class PlatformSubscriptionsController {
    */
   @Post()
   @ApiOperation({ summary: 'Create a new subscription' })
-  @ApiResponse({ status: 201, description: 'Subscription created successfully' })
-  async createSubscription(@Body() createSubscriptionDto: CreatePlatformSubscriptionDto) {
+  @ApiResponse({ status: 201, description: 'Subscription created successfully', type: () => SubscriptionResponseDto })
+  async createSubscription(@Body() createSubscriptionDto: CreatePlatformSubscriptionDto): Promise<SubscriptionResponseDto> {
     return this.subscriptionsService.createSubscription(createSubscriptionDto);
   }
 
@@ -125,8 +132,8 @@ export class PlatformSubscriptionsController {
    */
   @Put(':id')
   @ApiOperation({ summary: 'Update subscription' })
-  @ApiResponse({ status: 200, description: 'Subscription updated successfully' })
-  async updateSubscription(@Param('id') id: string, @Body() updateSubscriptionDto: UpdatePlatformSubscriptionDto) {
+  @ApiResponse({ status: 200, description: 'Subscription updated successfully', type: () => SubscriptionResponseDto })
+  async updateSubscription(@Param('id') id: string, @Body() updateSubscriptionDto: UpdatePlatformSubscriptionDto): Promise<SubscriptionResponseDto> {
     return this.subscriptionsService.updateSubscription(id, updateSubscriptionDto);
   }
 
@@ -152,8 +159,8 @@ export class PlatformSubscriptionsController {
    */
   @Delete(':id')
   @ApiOperation({ summary: 'Cancel subscription' })
-  @ApiResponse({ status: 200, description: 'Subscription cancelled successfully' })
-  async cancelSubscription(@Param('id') id: string) {
+  @ApiResponse({ status: 200, description: 'Subscription cancelled successfully', type: () => SubscriptionResponseDto })
+  async cancelSubscription(@Param('id') id: string): Promise<SubscriptionResponseDto> {
     return this.subscriptionsService.cancelSubscription(id);
   }
 
@@ -179,8 +186,8 @@ export class PlatformSubscriptionsController {
    */
   @Post(':id/change-plan')
   @ApiOperation({ summary: 'Change subscription plan' })
-  @ApiResponse({ status: 200, description: 'Plan changed successfully' })
-  async changeSubscriptionPlan(@Param('id') id: string, @Body() changePlanDto: ChangeSubscriptionPlanDto) {
+  @ApiResponse({ status: 200, description: 'Plan changed successfully', type: () => SubscriptionResponseDto })
+  async changeSubscriptionPlan(@Param('id') id: string, @Body() changePlanDto: ChangeSubscriptionPlanDto): Promise<SubscriptionResponseDto> {
     return this.subscriptionsService.changeSubscriptionPlan(id, changePlanDto);
   }
 
@@ -206,8 +213,8 @@ export class PlatformSubscriptionsController {
    */
   @Get('plan-templates')
   @ApiOperation({ summary: 'Get all plan templates' })
-  @ApiResponse({ status: 200, description: 'Plan templates retrieved successfully' })
-  async getPlanTemplates(@Query('status') status?: string) {
+  @ApiResponse({ status: 200, description: 'Plan templates retrieved successfully', type: [PlanTemplateResponseDto] })
+  async getPlanTemplates(@Query('status') status?: string): Promise<PlanTemplateResponseDto[]> {
     return this.subscriptionsService.getPlanTemplates(status);
   }
 
@@ -233,8 +240,8 @@ export class PlatformSubscriptionsController {
    */
   @Get('plan-templates/:id')
   @ApiOperation({ summary: 'Get plan template by ID' })
-  @ApiResponse({ status: 200, description: 'Plan template retrieved successfully' })
-  async getPlanTemplateById(@Param('id') id: string) {
+  @ApiResponse({ status: 200, description: 'Plan template retrieved successfully', type: () => PlanTemplateResponseDto })
+  async getPlanTemplateById(@Param('id') id: string): Promise<PlanTemplateResponseDto> {
     return this.subscriptionsService.getPlanTemplateById(id);
   }
 
@@ -260,8 +267,8 @@ export class PlatformSubscriptionsController {
    */
   @Post('plan-templates')
   @ApiOperation({ summary: 'Create a new plan template' })
-  @ApiResponse({ status: 201, description: 'Plan template created successfully' })
-  async createPlanTemplate(@Body() createPlanTemplateDto: CreatePlanTemplateDto) {
+  @ApiResponse({ status: 201, description: 'Plan template created successfully', type: () => PlanTemplateResponseDto })
+  async createPlanTemplate(@Body() createPlanTemplateDto: CreatePlanTemplateDto): Promise<PlanTemplateResponseDto> {
     return this.subscriptionsService.createPlanTemplate(createPlanTemplateDto);
   }
 
@@ -287,8 +294,8 @@ export class PlatformSubscriptionsController {
    */
   @Put('plan-templates/:id')
   @ApiOperation({ summary: 'Update plan template' })
-  @ApiResponse({ status: 200, description: 'Plan template updated successfully' })
-  async updatePlanTemplate(@Param('id') id: string, @Body() updatePlanTemplateDto: UpdatePlanTemplateDto) {
+  @ApiResponse({ status: 200, description: 'Plan template updated successfully', type: () => PlanTemplateResponseDto })
+  async updatePlanTemplate(@Param('id') id: string, @Body() updatePlanTemplateDto: UpdatePlanTemplateDto): Promise<PlanTemplateResponseDto> {
     return this.subscriptionsService.updatePlanTemplate(id, updatePlanTemplateDto);
   }
 
@@ -315,7 +322,7 @@ export class PlatformSubscriptionsController {
   @Delete('plan-templates/:id')
   @ApiOperation({ summary: 'Archive plan template' })
   @ApiResponse({ status: 200, description: 'Plan template archived successfully' })
-  async archivePlanTemplate(@Param('id') id: string) {
+  async archivePlanTemplate(@Param('id') id: string): Promise<void> {
     return this.subscriptionsService.archivePlanTemplate(id);
   }
 
@@ -341,8 +348,8 @@ export class PlatformSubscriptionsController {
    */
   @Get('analytics/overview')
   @ApiOperation({ summary: 'Get subscription analytics overview' })
-  @ApiResponse({ status: 200, description: 'Analytics retrieved successfully' })
-  async getSubscriptionAnalytics() {
+  @ApiResponse({ status: 200, description: 'Analytics retrieved successfully', type: () => SubscriptionAnalyticsDto })
+  async getSubscriptionAnalytics(): Promise<SubscriptionAnalyticsDto> {
     return this.subscriptionsService.getSubscriptionAnalytics();
   }
 
@@ -368,8 +375,8 @@ export class PlatformSubscriptionsController {
    */
   @Get('analytics/revenue')
   @ApiOperation({ summary: 'Get subscription revenue analytics' })
-  @ApiResponse({ status: 200, description: 'Revenue analytics retrieved successfully' })
-  async getRevenueAnalytics(@Query() query: GetRevenueAnalyticsQueryDto) {
+  @ApiResponse({ status: 200, description: 'Revenue analytics retrieved successfully', type: () => RevenueAnalyticsDto })
+  async getRevenueAnalytics(@Query() query: GetRevenueAnalyticsQueryDto): Promise<RevenueAnalyticsDto> {
     return this.subscriptionsService.getRevenueAnalytics(query);
   }
 
@@ -395,8 +402,8 @@ export class PlatformSubscriptionsController {
    */
   @Get('tenant/:tenantId')
   @ApiOperation({ summary: 'Get subscription for specific tenant' })
-  @ApiResponse({ status: 200, description: 'Tenant subscription retrieved successfully' })
-  async getTenantSubscription(@Param('tenantId') tenantId: string) {
+  @ApiResponse({ status: 200, description: 'Tenant subscription retrieved successfully', type: () => SubscriptionResponseDto })
+  async getTenantSubscription(@Param('tenantId') tenantId: string): Promise<SubscriptionResponseDto> {
     return this.subscriptionsService.getTenantSubscription(tenantId);
   }
 }

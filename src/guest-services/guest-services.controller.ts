@@ -94,7 +94,6 @@ import {
   GetServiceByIdResponseDto,
   UpdateServiceResponseDto,
   DeleteServiceResponseDto,
-  ServiceBookingStatsDataDto,
   ServiceBookingByIdResponseDto,
   AmenityRequestDto,
   SpecialRequestCategoriesResponseDto,
@@ -2241,7 +2240,7 @@ export class GuestServicesController {
    *   - @ApiQuery('hotelId', optional) - lines 2251-2257 ✅
    *   - @ApiQuery('startDate', optional, date format) - lines 2258-2264 ✅
    *   - @ApiQuery('endDate', optional, date format) - lines 2265-2271 ✅
-   *   - @ApiResponse({ status: 200, type: ServiceBookingStatsDataDto }) - lines 2272-2276 ✅
+   *   - @ApiResponse({ status: 200, type: ServiceBookingStatsData }) - lines 2272-2276 ✅
    *   - @ApiResponse({ status: 400 }) - lines 2277-2280 ✅
    *   - @ApiResponse({ status: 500 }) - lines 2281-2284 ✅
    * @swagger_input @Query() query: GetServiceBookingStatsQueryDto - line 2286 ✅
@@ -2316,7 +2315,7 @@ export class GuestServicesController {
   @ApiResponse({
     status: 200,
     description: 'Booking statistics retrieved successfully',
-    type: ServiceBookingStatsDataDto,
+    type: ServiceBookingStatsData,
   })
   @ApiResponse({
     status: 400,

@@ -3,6 +3,8 @@ import {
   HotelOperationSettingsDto,
   TimelineEvent,
   RoomTimelineItem,
+  UnassignedBookingItemDto,
+  GetUnassignedBookingsResponseDto,
 } from '@hotel/contracts';
 
 export class RoomsBaseResponseDto {
@@ -768,40 +770,8 @@ export class AutoAssignmentResponseDataDto {
  * Unassigned Booking Item DTO
  * Represents a single unassigned booking
  */
-export class UnassignedBookingItemDto {
-  @ApiProperty({ description: 'Booking ID', format: 'uuid' })
-  bookingId: string;
-
-  @ApiProperty({ description: 'Guest name' })
-  guestName: string;
-
-  @ApiProperty({ description: 'Room type name' })
-  roomType: string;
-
-  @ApiProperty({ description: 'Room type ID', format: 'uuid' })
-  roomTypeId: string;
-
-  @ApiProperty({ description: 'Check-in date/time (ISO format)' })
-  checkIn: string | Date;
-
-  @ApiProperty({ description: 'Check-out date/time (ISO format)' })
-  checkOut: string | Date;
-
-  @ApiProperty({ description: 'Duration of stay in days' })
-  duration: number;
-
-  @ApiProperty({ description: 'Number of guests' })
-  guestCount: number;
-
-  @ApiPropertyOptional({ description: 'Special requests from the guest' })
-  specialRequests?: string;
-
-  @ApiProperty({ description: 'Assignment status (e.g., UNASSIGNED, PENDING, CANCELLED)' })
-  assignmentStatus: string;
-
-  @ApiProperty({ description: 'Type of booking (e.g., DIRECT, ONLINE, AGENCY, etc.)' })
-  bookingType: string;
-}
+// UnassignedBookingItemDto is now imported from @hotel/contracts
+// No longer defining local type - using centralized type from contracts
 
 /**
  * Hotel Operation Settings DTO
@@ -873,39 +843,66 @@ export class CleaningConfigResponseDto {
  */
 export class OptimizedAssignmentResponseDto {
   @ApiProperty({
-    description: 'Recommended room assignments',
-    type: 'array',
-    items: {
-      type: 'object',
-      properties: {
-        bookingId: { type: 'string' },
-        recommendedRoomId: { type: 'string' },
-        score: { type: 'number' },
-        reasons: { type: 'array', items: { type: 'string' } }
-      }
-    }
+    description: 'Hotel ID',
+    example: 'hotel-123'
   })
-  recommendations: {
-    bookingId: string;
-    recommendedRoomId: string;
-    score: number;
-    reasons: string[];
-  }[];
+  hotelId: string;
 
   @ApiProperty({
-    description: 'Assignment optimization summary',
-    type: 'object',
-    properties: {
-      totalBookings: { type: 'number' },
-      optimizedAssignments: { type: 'number' },
-      improvementPercentage: { type: 'number' }
-    }
+    description: 'Check-in and check-out dates'
   })
-  summary: {
-    totalBookings: number;
-    optimizedAssignments: number;
-    improvementPercentage: number;
+  period: {
+    checkIn: string;
+    checkOut: string;
   };
+
+  @ApiProperty({
+    description: 'Guest requirements'
+  })
+  guestRequirements: {
+    guestCount: number;
+    guestPreferences?: string[];
+  };
+
+  @ApiProperty({
+    description: 'Top suggested rooms for the guest',
+    type: 'array'
+  })
+  suggestions: Array<{
+    roomId: string;
+    roomNumber: string;
+    roomType: string;
+    score: number;
+    reasons: string[];
+    price: number;
+    features: Record<string, any>;
+    capacity: number;
+  }>;
+
+  @ApiProperty({
+    description: 'Alternative room options'
+  })
+  alternatives: Array<{
+    roomId: string;
+    roomNumber: string;
+    roomType: string;
+    score: number;
+    reasons: string[];
+    price: number;
+    features: Record<string, any>;
+    capacity: number;
+  }>;
+
+  @ApiProperty({
+    description: 'Room booking conflicts during the period'
+  })
+  conflicts: any[];
+
+  @ApiProperty({
+    description: 'Total number of available rooms',
+    example: 10
+  })
+  totalAvailable: number;
 }
 
 /**

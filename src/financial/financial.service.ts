@@ -28,7 +28,7 @@ import {
   GetPaymentStatsNatsResponse as GetFinancialStatsNatsResponse,
   CreateInvoiceData,
   GetPaymentInvoicesData,
-  PaymentStatsData,
+  PaymentStatsDataNatsResponse,
 } from '@hotel/contracts/payment';
 
 // Additional services and booking contracts from financial module
@@ -310,9 +310,9 @@ export class FinancialService {
           params,
         ),
       );
-      return response || natsMessageError<PaymentStatsData>('No response', 'No response from financial service');
+      return response || natsMessageError<PaymentStatsDataNatsResponse>('No response', 'No response from financial service');
     } catch (error) {
-      return natsMessageError<PaymentStatsData>(error, 'Failed to get financial stats');
+      return natsMessageError<PaymentStatsDataNatsResponse>(error, 'Failed to get financial stats');
     }
   }
 

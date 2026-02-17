@@ -168,7 +168,10 @@ import {
   GetSyncErrorsNatsResponse,
   GetMappingErrorsNatsRequest,
   GetMappingErrorsNatsResponse,
-  // TODO: Create ResolveErrorNatsRequest and ResolveErrorNatsResponse contracts
+  ResolveErrorNatsRequest,
+  ResolveErrorNatsResponse,
+  RetryFailedOperationsNatsRequest,
+  RetryFailedOperationsNatsResponse,
 
   // Analytics & A/B Testing contracts
   GetAnalyticsDashboardNatsRequest,
@@ -177,6 +180,8 @@ import {
   GetRealTimeMetricsNatsResponse,
   ListAlertsNatsRequest,
   ListAlertsNatsResponse,
+  AcknowledgeAlertNatsRequest,
+  AcknowledgeAlertNatsResponse,
   CreateABTestNatsRequest,
   CreateABTestNatsResponse,
   ListABTestsNatsRequest,
@@ -954,7 +959,7 @@ export class ChannelManagementService {
     this.logger.log(`Acknowledging alert: ${alertId}`);
 
     const response = await firstValueFrom(
-      this.channelServiceClient.send<any, any>(
+      this.channelServiceClient.send<AcknowledgeAlertNatsResponse, AcknowledgeAlertNatsRequest>(
         'channel.alerts.acknowledge',
         { alertId }
       )
@@ -971,7 +976,7 @@ export class ChannelManagementService {
     this.logger.log(`Retrying ${retryDto.syncIds.length} failed operations`);
 
     const response = await firstValueFrom(
-      this.channelServiceClient.send<any, any>(
+      this.channelServiceClient.send<RetryFailedOperationsNatsResponse, RetryFailedOperationsNatsRequest>(
         'channel.recovery.retry',
         retryDto
       )
@@ -1009,11 +1014,10 @@ export class ChannelManagementService {
   async resolveError(resolveErrorDto: ResolveErrorDto): Promise<ErrorResolutionResponseDto> {
     this.logger.log(`Resolving error: ${resolveErrorDto.errorId} with action: ${resolveErrorDto.action}`);
 
-    // TODO: Create ResolveErrorNatsRequest and ResolveErrorNatsResponse contracts
     const response = await firstValueFrom(
-      this.channelServiceClient.send<any, any>(
+      this.channelServiceClient.send<ResolveErrorNatsResponse, ResolveErrorNatsRequest>(
         'channel.errors.resolve',
-        resolveErrorDto
+        resolveErrorDto as ResolveErrorNatsRequest
       )
     );
 

@@ -1,6 +1,18 @@
 import { Injectable, Logger, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom, timeout, catchError, throwError } from 'rxjs';
+import {
+  CreateSubscriptionPayload,
+  UpdateSubscriptionPayload,
+  ChangePlanPayload,
+  CancelSubscriptionPayload,
+  ListSubscriptionsPayload,
+  SubscriptionResponseDto,
+  SubscriptionListResponseDto,
+  PlanTemplateResponseDto,
+  SubscriptionAnalyticsDto,
+  RevenueAnalyticsDto,
+} from '@hotel/contracts/user/nats';
 
 // NATS Response type
 interface NatsResponse<T = any> {
@@ -10,52 +22,6 @@ interface NatsResponse<T = any> {
     vi: string;
     en: string;
   };
-}
-
-// Billing/Subscription DTOs matching user service billing handlers
-interface SubscriptionDto {
-  id: string;
-  tenantId: string;
-  planId: string;
-  status: 'ACTIVE' | 'INACTIVE' | 'CANCELLED' | 'PENDING';
-  currentPeriodStart: Date;
-  currentPeriodEnd: Date;
-  amount: number;
-  currency: string;
-}
-
-interface CreateSubscriptionDto {
-  tenantId: string;
-  planId: string;
-  paymentMethodId?: string;
-  trialPeriodDays?: number;
-}
-
-interface UpdateSubscriptionDto {
-  planId?: string;
-  paymentMethodId?: string;
-  status?: string;
-}
-
-interface PlanTemplateDto {
-  id: string;
-  name: string;
-  description: string;
-  price: number;
-  currency: string;
-  billingPeriod: string;
-  features: string[];
-  isActive: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-interface SubscriptionQueryDto {
-  tenantId?: string;
-  status?: string;
-  planId?: string;
-  page?: number;
-  limit?: number;
 }
 
 @Injectable()
@@ -71,10 +37,15 @@ export class PlatformSubscriptionsService {
     return throwError(() => error);
   }
 
-  async getSubscriptions(query: SubscriptionQueryDto) {
+  async getSubscriptions(query: ListSubscriptionsPayload): Promise<SubscriptionListResponseDto | SubscriptionResponseDto[]> {
     try {
       const response = await firstValueFrom(
-        this.userClient.send<NatsResponse<SubscriptionDto[]>, SubscriptionQueryDto>('billing.subscription.list', query).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.userClient
+          .send<NatsResponse<SubscriptionListResponseDto | SubscriptionResponseDto[]>, ListSubscriptionsPayload>(
+            'billing.subscription.list',
+            query
+          )
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -83,10 +54,15 @@ export class PlatformSubscriptionsService {
     }
   }
 
-  async getSubscriptionById(id: string) {
+  async getSubscriptionById(id: string): Promise<SubscriptionResponseDto> {
     try {
       const response = await firstValueFrom(
-        this.userClient.send<any, any>('billing.subscription.get', { id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.userClient
+          .send<NatsResponse<SubscriptionResponseDto>, { id: string }>(
+            'billing.subscription.get',
+            { id }
+          )
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -95,10 +71,15 @@ export class PlatformSubscriptionsService {
     }
   }
 
-  async createSubscription(createSubscriptionDto: any) {
+  async createSubscription(createSubscriptionDto: CreateSubscriptionPayload): Promise<SubscriptionResponseDto> {
     try {
       const response = await firstValueFrom(
-        this.userClient.send<any, any>('billing.subscription.create', createSubscriptionDto).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.userClient
+          .send<NatsResponse<SubscriptionResponseDto>, CreateSubscriptionPayload>(
+            'billing.subscription.create',
+            createSubscriptionDto
+          )
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -107,10 +88,16 @@ export class PlatformSubscriptionsService {
     }
   }
 
-  async updateSubscription(id: string, updateSubscriptionDto: any) {
+  async updateSubscription(id: string, updateSubscriptionDto: Omit<UpdateSubscriptionPayload, 'subscriptionId'>): Promise<SubscriptionResponseDto> {
     try {
+      const payload: UpdateSubscriptionPayload = { subscriptionId: id, ...updateSubscriptionDto };
       const response = await firstValueFrom(
-        this.userClient.send<any, any>('billing.subscription.update', { id, ...updateSubscriptionDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.userClient
+          .send<NatsResponse<SubscriptionResponseDto>, UpdateSubscriptionPayload>(
+            'billing.subscription.update',
+            payload
+          )
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -119,10 +106,16 @@ export class PlatformSubscriptionsService {
     }
   }
 
-  async cancelSubscription(id: string) {
+  async cancelSubscription(id: string): Promise<SubscriptionResponseDto> {
     try {
+      const payload: CancelSubscriptionPayload = { subscriptionId: id };
       const response = await firstValueFrom(
-        this.userClient.send<any, any>('billing.subscription.cancel', { id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.userClient
+          .send<NatsResponse<SubscriptionResponseDto>, CancelSubscriptionPayload>(
+            'billing.subscription.cancel',
+            payload
+          )
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -131,10 +124,16 @@ export class PlatformSubscriptionsService {
     }
   }
 
-  async changeSubscriptionPlan(id: string, changePlanDto: any) {
+  async changeSubscriptionPlan(id: string, changePlanDto: Omit<ChangePlanPayload, 'subscriptionId'>): Promise<SubscriptionResponseDto> {
     try {
+      const payload: ChangePlanPayload = { subscriptionId: id, ...changePlanDto };
       const response = await firstValueFrom(
-        this.userClient.send<NatsResponse<SubscriptionDto>, any>('platform.subscriptions.change-plan', { id, ...changePlanDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.userClient
+          .send<NatsResponse<SubscriptionResponseDto>, ChangePlanPayload>(
+            'platform.subscriptions.change-plan',
+            payload
+          )
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -143,11 +142,16 @@ export class PlatformSubscriptionsService {
     }
   }
 
-  async getPlanTemplates(status?: string) {
+  async getPlanTemplates(status?: string): Promise<PlanTemplateResponseDto[]> {
     try {
       const params = status ? { status } : {};
       const response = await firstValueFrom(
-        this.userClient.send<NatsResponse<PlanTemplateDto[]>, any>('platform.plan-templates.list', params).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.userClient
+          .send<NatsResponse<PlanTemplateResponseDto[]>, object>(
+            'platform.plan-templates.list',
+            params
+          )
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -156,10 +160,15 @@ export class PlatformSubscriptionsService {
     }
   }
 
-  async getPlanTemplateById(id: string) {
+  async getPlanTemplateById(id: string): Promise<PlanTemplateResponseDto> {
     try {
       const response = await firstValueFrom(
-        this.userClient.send<NatsResponse<PlanTemplateDto>, any>('platform.plan-templates.findOne', { id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.userClient
+          .send<NatsResponse<PlanTemplateResponseDto>, { id: string }>(
+            'platform.plan-templates.findOne',
+            { id }
+          )
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -168,10 +177,15 @@ export class PlatformSubscriptionsService {
     }
   }
 
-  async createPlanTemplate(createPlanTemplateDto: any) {
+  async createPlanTemplate(createPlanTemplateDto: object): Promise<PlanTemplateResponseDto> {
     try {
       const response = await firstValueFrom(
-        this.userClient.send<NatsResponse<PlanTemplateDto>, any>('platform.plan-templates.create', createPlanTemplateDto).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.userClient
+          .send<NatsResponse<PlanTemplateResponseDto>, object>(
+            'platform.plan-templates.create',
+            createPlanTemplateDto
+          )
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -180,10 +194,15 @@ export class PlatformSubscriptionsService {
     }
   }
 
-  async updatePlanTemplate(id: string, updatePlanTemplateDto: any) {
+  async updatePlanTemplate(id: string, updatePlanTemplateDto: object): Promise<PlanTemplateResponseDto> {
     try {
       const response = await firstValueFrom(
-        this.userClient.send<NatsResponse<PlanTemplateDto>, any>('platform.plan-templates.update', { id, ...updatePlanTemplateDto }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.userClient
+          .send<NatsResponse<PlanTemplateResponseDto>, object>(
+            'platform.plan-templates.update',
+            { id, ...updatePlanTemplateDto }
+          )
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -192,10 +211,15 @@ export class PlatformSubscriptionsService {
     }
   }
 
-  async archivePlanTemplate(id: string) {
+  async archivePlanTemplate(id: string): Promise<void> {
     try {
       const response = await firstValueFrom(
-        this.userClient.send<NatsResponse<any>, any>('platform.plan-templates.archive', { id }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.userClient
+          .send<NatsResponse<void>, { id: string }>(
+            'platform.plan-templates.archive',
+            { id }
+          )
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -204,10 +228,15 @@ export class PlatformSubscriptionsService {
     }
   }
 
-  async getSubscriptionAnalytics() {
+  async getSubscriptionAnalytics(): Promise<SubscriptionAnalyticsDto> {
     try {
       const response = await firstValueFrom(
-        this.userClient.send<NatsResponse<any>, any>('platform.subscriptions.analytics.overview', {}).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.userClient
+          .send<NatsResponse<SubscriptionAnalyticsDto>, object>(
+            'platform.subscriptions.analytics.overview',
+            {}
+          )
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -216,10 +245,15 @@ export class PlatformSubscriptionsService {
     }
   }
 
-  async getRevenueAnalytics(query: any) {
+  async getRevenueAnalytics(query: { startDate?: string; endDate?: string; groupBy?: string }): Promise<RevenueAnalyticsDto> {
     try {
       const response = await firstValueFrom(
-        this.userClient.send<NatsResponse<any>, any>('platform.subscriptions.analytics.revenue', query).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.userClient
+          .send<NatsResponse<RevenueAnalyticsDto>, object>(
+            'platform.subscriptions.analytics.revenue',
+            query
+          )
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {
@@ -228,10 +262,15 @@ export class PlatformSubscriptionsService {
     }
   }
 
-  async getTenantSubscription(tenantId: string) {
+  async getTenantSubscription(tenantId: string): Promise<SubscriptionResponseDto> {
     try {
       const response = await firstValueFrom(
-        this.userClient.send<NatsResponse<SubscriptionDto>, any>('platform.subscriptions.tenant.get', { tenantId }).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.userClient
+          .send<NatsResponse<SubscriptionResponseDto>, { tenantId: string }>(
+            'platform.subscriptions.tenant.get',
+            { tenantId }
+          )
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
       return response.data;
     } catch (error) {

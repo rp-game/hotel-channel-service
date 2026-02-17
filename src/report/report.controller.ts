@@ -35,14 +35,23 @@ import {
 import {
   OccupancyReportResponseDto,
   RevenueReportResponseDto,
-  BookingReportResponseDto,
   GuestReportResponseDto,
   FinancialReportResponseDto,
   HousekeepingReportResponseDto,
-  InventoryReportResponseDto,
   StaffPerformanceReportResponseDto,
-  CustomReportResponseDto
 } from './dto/report-response.dto';
+// Direct imports from contracts for @ApiResponse (NestJS Swagger needs direct imports for @ApiProperty metadata)
+import {
+  RevenueReportNatsResponse,
+  OccupancyReportNatsResponse,
+  GuestAnalyticsReportNatsResponse,
+  FinancialReportNatsResponse,
+  PerformanceReportNatsResponse,
+  HousekeepingReportNatsResponse,
+  ExportReportNatsResponse,
+  DashboardReportNatsResponse,
+  ComparativeReportNatsResponse,
+} from '@hotel/contracts/report/nats';
 
 @ApiTags('Reports')
 @ApiBearerAuth()
@@ -93,7 +102,7 @@ export class ReportController {
   @ApiQuery({ name: 'dateFrom', required: false, description: 'Start date (YYYY-MM-DD)' })
   @ApiQuery({ name: 'dateTo', required: false, description: 'End date (YYYY-MM-DD)' })
   @ApiQuery({ name: 'period', required: false, description: 'Report period (daily, weekly, monthly, yearly)' })
-  @ApiResponse({ status: 200, description: 'Revenue report data', type: RevenueReportResponseDto })
+  @ApiResponse({ status: 200, description: 'Revenue report data', type: RevenueReportNatsResponse })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
   async getRevenueReport(@Query() query: GetRevenueReportQueryDto, @Req() req: any) {
@@ -138,7 +147,7 @@ export class ReportController {
   @ApiQuery({ name: 'dateFrom', required: false })
   @ApiQuery({ name: 'dateTo', required: false })
   @ApiQuery({ name: 'roomType', required: false, description: 'Filter by room type' })
-  @ApiResponse({ status: 200, description: 'Occupancy report data', type: OccupancyReportResponseDto })
+  @ApiResponse({ status: 200, description: 'Occupancy report data', type: OccupancyReportNatsResponse })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
   async getOccupancyReport(@Query() query: GetOccupancyReportQueryDto, @Req() req: any) {
@@ -183,7 +192,7 @@ export class ReportController {
   @ApiQuery({ name: 'dateFrom', required: false })
   @ApiQuery({ name: 'dateTo', required: false })
   @ApiQuery({ name: 'segment', required: false, description: 'Guest segment filter' })
-  @ApiResponse({ status: 200, description: 'Guest analytics data', type: GuestReportResponseDto })
+  @ApiResponse({ status: 200, description: 'Guest analytics data', type: GuestAnalyticsReportNatsResponse })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
   async getGuestAnalyticsReport(@Query() query: GetGuestAnalyticsReportQueryDto, @Req() req: any) {
@@ -228,7 +237,7 @@ export class ReportController {
   @ApiQuery({ name: 'dateFrom', required: false })
   @ApiQuery({ name: 'dateTo', required: false })
   @ApiQuery({ name: 'category', required: false, description: 'Financial category filter' })
-  @ApiResponse({ status: 200, description: 'Financial report data', type: FinancialReportResponseDto })
+  @ApiResponse({ status: 200, description: 'Financial report data', type: FinancialReportNatsResponse })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
   async getFinancialReport(@Query() query: GetFinancialReportQueryDto, @Req() req: any) {
@@ -273,7 +282,7 @@ export class ReportController {
   @ApiQuery({ name: 'dateFrom', required: false })
   @ApiQuery({ name: 'dateTo', required: false })
   @ApiQuery({ name: 'metric', required: false, description: 'Specific metric to focus on' })
-  @ApiResponse({ status: 200, description: 'Performance metrics data', type: StaffPerformanceReportResponseDto })
+  @ApiResponse({ status: 200, description: 'Performance metrics data', type: PerformanceReportNatsResponse })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
   async getPerformanceReport(@Query() query: GetPerformanceReportQueryDto, @Req() req: any) {
@@ -378,7 +387,7 @@ export class ReportController {
   @ApiQuery({ name: 'tenantId', required: false })
   @ApiQuery({ name: 'hotelId', required: false })
   @ApiQuery({ name: 'period', required: false, description: 'Period for dashboard data (today, week, month, year)' })
-  @ApiResponse({ status: 200, description: 'Dashboard summary data', type: CustomReportResponseDto })
+  @ApiResponse({ status: 200, description: 'Dashboard summary data', type: DashboardReportNatsResponse })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
   async getDashboardData(@Query() query: GetDashboardDataQueryDto, @Req() req: any) {
@@ -425,7 +434,7 @@ export class ReportController {
   @ApiQuery({ name: 'period1To', required: true, description: 'Period 1 end date' })
   @ApiQuery({ name: 'period2From', required: true, description: 'Period 2 start date' })
   @ApiQuery({ name: 'period2To', required: true, description: 'Period 2 end date' })
-  @ApiResponse({ status: 200, description: 'Comparative analysis data', type: CustomReportResponseDto })
+  @ApiResponse({ status: 200, description: 'Comparative analysis data', type: ComparativeReportNatsResponse })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
   async getComparativeReport(@Query() query: GetComparativeReportQueryDto, @Req() req: any) {

@@ -19,13 +19,18 @@ import {
   RoomBookingAvailability,
   CleaningConfig,
   ComprehensiveAnalyticsResponseDto,
-  AnalyticsComparisonResponseDto
+  AnalyticsComparisonResponseDto,
+  GetOptimizedRoomAssignmentRequest,
+  RoomSuggestionDto,
 } from '@hotel/contracts/inventory/nats';
 import {
   GetUnassignedBookingsNatsRequest,
   GetUnassignedBookingsNatsResponse,
-  UnassignedBookingItem
 } from '@hotel/contracts/booking/nats';
+import {
+  UnassignedBookingItemDto,
+  GetUnassignedBookingsResponseDto,
+} from '@hotel/contracts/booking/rest';
 import {
   RoomTimelineResponseDto,
   RoomTimelineDto,
@@ -36,7 +41,6 @@ import {
   RoomStatusOverviewResponseDto,
   RoomStatusOverviewDto,
   QuickBookingResponseDto,
-  OptimizedRoomAssignmentResponseDto,
   MaintenanceResponseDto,
   RoomAssignmentResponseDto,
   AutoAssignmentResponseDto,
@@ -50,11 +54,9 @@ import {
   UpdateRoomSettingsDto,
   RoomsAvailabilityResponseDto,
   AvailableRoomDto,
-  UnassignedBookingItemDto,
   // New DTOs added for missing Swagger documentation
   TimelineStatsResponseDto,
   CleaningConfigResponseDto,
-  OptimizedAssignmentResponseDto,
   RoomMaintenanceResponseDto,
   ScheduleMaintenanceResponseDto,
   OccupancyAnalyticsResponseDto,
@@ -63,7 +65,6 @@ import {
   UnassignRoomResponseDto,
 } from './dto/rooms-response.dto';
 import {
-  RoomAssignmentOptimizationDto,
   RoomMaintenanceDto,
   RoomAssignmentDto,
   AutoAssignmentDto,
@@ -539,14 +540,14 @@ export class RoomsController implements OnModuleInit {
    * @swagger_match YES - All decorators present
    * @swagger_decorators @ApiOperation ✅, @ApiQuery (roomId, hotelId, checkIn, checkOut) ✅, @ApiResponse with type ✅, @Permissions ✅
    * @swagger_request Query: roomId (UUID), hotelId (UUID), checkIn (ISO datetime), checkOut (ISO datetime)
-   * @swagger_response RoomsAvailabilityResponseDto (200)
+   * @swagger_response RoomBookingAvailability (200)
    *
    * @function_input roomId: string (ParseUUIDPipe), hotelId: string (ParseUUIDPipe), checkIn: string, checkOut: string
-   * @function_output Promise<RoomsAvailabilityResponseDto> ✅
+   * @function_output Promise<RoomBookingAvailability> ✅
    *
-   * @nats_pattern rooms.availability.check (service line 112)
+   * @nats_pattern rooms.availability.check
    * @nats_request CheckRoomAvailabilityTimelineRequest { roomId, hotelId, checkIn, checkOut }
-   * @nats_response Observable<CheckRoomAvailabilityTimelineNatsResponse> → unwrapped to RoomsAvailabilityResponseDto
+   * @nats_response Observable<CheckRoomAvailabilityTimelineNatsResponse> → unwrapped to RoomBookingAvailability
    *
    * @contract_match YES
    * @deep_verify yes
@@ -560,7 +561,7 @@ export class RoomsController implements OnModuleInit {
   @ApiResponse({
     status: 200,
     description: 'Successfully retrieved room availability information',
-    type: RoomsAvailabilityResponseDto
+    type: RoomBookingAvailability
   })
   @ApiQuery({ name: 'roomId', required: true })
   @ApiQuery({ name: 'hotelId', required: true })
@@ -669,15 +670,15 @@ export class RoomsController implements OnModuleInit {
    * @swagger_verification COMPLETE
    * @swagger_match PARTIAL - Inline schema instead of DTO reference; 'as any' cast
    * @swagger_decorators @ApiOperation ✅, @ApiBody (inline schema) ⚠️, @ApiResponse with type ✅, @Permissions ✅
-   * @swagger_request Body: RoomAssignmentOptimizationDto { hotelId?, checkIn, checkOut, guestCount, guestPreferences?, roomType? }
-   * @swagger_response OptimizedAssignmentResponseDto (200)
+   * @swagger_request Body: GetOptimizedRoomAssignmentRequest { hotelId, checkIn, checkOut, guestCount, guestPreferences?, roomType? }
+   * @swagger_response RoomSuggestionDto[] (200)
    *
-   * @function_input assignmentData: RoomAssignmentOptimizationDto, req (user context)
-   * @function_output Promise<OptimizedAssignmentResponseDto> ✅
+   * @function_input assignmentData: GetOptimizedRoomAssignmentRequest, req (user context)
+   * @function_output Promise<RoomSuggestionDto[]> ✅
    *
-   * @nats_pattern rooms.assignment.optimize (service line 135)
-   * @nats_request GetOptimizedRoomAssignmentRequest { hotelId, criteria: RoomAssignmentOptimizationDto }
-   * @nats_response Observable<GetOptimizedRoomAssignmentNatsResponse> → unwrapped to OptimizedAssignmentResponseDto
+   * @nats_pattern rooms.assignment.optimize
+   * @nats_request GetOptimizedRoomAssignmentRequest { hotelId, checkIn, checkOut, guestCount, guestPreferences?, roomType? }
+   * @nats_response Observable<GetOptimizedRoomAssignmentNatsResponse> → unwrapped to RoomSuggestionDto[]
    *
    * @field_transformation hotelId defaults to req.user.hotelId if not provided
    * @code_issues Uses 'as any' cast (line 602): criteria: assignmentData as any; @ApiBody uses inline schema instead of type reference
@@ -691,26 +692,11 @@ export class RoomsController implements OnModuleInit {
   @Post('assign/optimize')
   @Permissions('rooms.assignment.optimize')
   @ApiOperation({ summary: 'Get optimized room assignment suggestions' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        hotelId: { type: 'string', format: 'uuid' },
-        checkIn: { type: 'string', format: 'date-time' },
-        checkOut: { type: 'string', format: 'date-time' },
-        guestCount: { type: 'number' },
-        guestPreferences: { type: 'array', items: { type: 'string' } },
-        roomType: { type: 'string' },
-      },
-    },
-  })
-  @ApiResponse({ status: 200, description: 'Optimized room assignments retrieved successfully', type: OptimizedAssignmentResponseDto })
-  async getOptimizedRoomAssignment(@Body() assignmentData: RoomAssignmentOptimizationDto, @Request() req: any): Promise<OptimizedAssignmentResponseDto> {
+  @ApiBody({ type: GetOptimizedRoomAssignmentRequest })
+  @ApiResponse({ status: 200, description: 'Room suggestions retrieved successfully', type: [RoomSuggestionDto] })
+  async getOptimizedRoomAssignment(@Body() assignmentData: GetOptimizedRoomAssignmentRequest, @Request() req: any): Promise<RoomSuggestionDto[]> {
     const response = await firstValueFrom(
-      this.roomsService.getOptimizedRoomAssignment({
-        hotelId: assignmentData.hotelId || req.user?.hotelId,
-        criteria: assignmentData as any,
-      })
+      this.roomsService.getOptimizedRoomAssignment(assignmentData)
     );
     return handleNatsResponse(response, 'Failed to get optimized assignment', HttpStatus.INTERNAL_SERVER_ERROR);
   }
@@ -1281,7 +1267,7 @@ export class RoomsController implements OnModuleInit {
     @Query('hotelId', ParseUUIDPipe) hotelId: string,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
-  ): Promise<UnassignedBookingItem[]> {
+  ): Promise<UnassignedBookingItemDto[]> {
     const payload: GetUnassignedBookingsNatsRequest = {
       hotelId,
       startDate,

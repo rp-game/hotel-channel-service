@@ -179,7 +179,7 @@ export class CancellationResponseDto {
   bookingId: string;
 }
 
-// DTOs for GET /rooms/status endpoint (RoomStatusByDateResponse)
+// DTOs for GET /rooms/status endpoint — mirrors RoomStatusByDateResponse from contracts
 export class RoomStatusBreakdownDto {
   @ApiProperty({ description: 'Number of available rooms' })
   available: number;
@@ -215,10 +215,10 @@ export class RoomStatusByDateDto {
   @ApiProperty({ description: 'Total number of rooms' })
   totalRooms: number;
 
-  @ApiProperty({ description: 'Status breakdown', type: RoomStatusBreakdownDto })
+  @ApiProperty({ description: 'Status breakdown by category', type: RoomStatusBreakdownDto })
   statusBreakdown: RoomStatusBreakdownDto;
 
-  @ApiProperty({ description: 'List of rooms with their status', type: [RoomStatusRoomDto] })
+  @ApiProperty({ description: 'List of rooms with their current status', type: [RoomStatusRoomDto] })
   rooms: RoomStatusRoomDto[];
 }
 
