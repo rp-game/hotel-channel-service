@@ -113,6 +113,8 @@ import {
   // Customer Response Types
   CustomerNatsResponse,
   CustomersListData,
+  FindAdvancedCustomersNatsRequest,
+  AdvancedCustomersListData,
   RecalculateBookingStatsData,
   RecalculateAllBookingStatsData,
   ExportJobData,
@@ -731,6 +733,40 @@ export class CrmController implements OnModuleInit {
       ),
     );
     return handleNatsResponse(result, 'Error getting customers list', HttpStatus.BAD_REQUEST);
+  }
+
+  /**
+   * @endpoint GET /crm/tenants/:tenantId/customers/advanced
+   * @summary List all customers with enriched data (segment memberships, VIP status)
+   *
+   * @nats_pattern crm.customer.findAllAdvanced
+   * @nats_request FindAdvancedCustomersNatsRequest
+   * @nats_response NatsResponse<AdvancedCustomersListData>
+   *
+   * @contract_match YES
+   * @deep_verify yes
+   */
+  @Get('customers/advanced')
+  @Permissions('crm.customer.list')
+  @ApiOperation({ summary: 'List customers with enriched data (segments, VIP status)' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'nationality', required: false, type: String })
+  @ApiQuery({ name: 'membershipLevel', required: false, enum: ['BRONZE', 'SILVER', 'GOLD', 'PLATINUM'] })
+  @ApiResponse({ status: 200, description: 'Advanced customer list with segment memberships and VIP status.', type: AdvancedCustomersListData })
+  async findAdvancedCustomers(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query() query: ListCustomersQueryDto,
+  ): Promise<AdvancedCustomersListData> {
+    const result = await firstValueFrom(
+      this.client.send<NatsResponse<AdvancedCustomersListData>, FindAdvancedCustomersNatsRequest>(
+        'crm.customer.findAllAdvanced',
+        { tenantId, ...query },
+      ),
+    );
+    return handleNatsResponse(result, 'Error getting advanced customers list', HttpStatus.BAD_REQUEST);
   }
 
   /**

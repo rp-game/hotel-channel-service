@@ -130,7 +130,7 @@
           },
           "nationalIdType": {
             "type": "string",
-            "enum": ["PASSPORT", "NATIONAL_ID", "DRIVER_LICENSE"]
+            "enum": ["PASSPORT", "CITIZEN_ID", "DRIVING_LICENSE"]
           },
           "nationalIdNumber": {
             "type": "string",
