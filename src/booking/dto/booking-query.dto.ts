@@ -1,15 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsUUID, IsString, IsNumber, IsDateString, IsEnum, IsBoolean, IsNotEmpty, Min, Max, Matches, IsInt, IsIn, ValidateIf } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
-
-export enum BookingStatus {
-  PENDING = 'pending',
-  CONFIRMED = 'confirmed',
-  CHECKED_IN = 'checked_in',
-  CHECKED_OUT = 'checked_out',
-  CANCELLED = 'cancelled',
-  COMPLETED = 'completed',
-}
+import { BookingStatus } from '@hotel/contracts/booking';
+export { BookingStatus };
 
 export class FindBookingsQueryDto {
   @ApiPropertyOptional({ description: 'Tenant ID' })
@@ -22,15 +15,15 @@ export class FindBookingsQueryDto {
   @IsUUID()
   hotelId?: string;
 
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Booking status filter',
     enum: BookingStatus,
     enumName: 'BookingStatus',
-    example: 'confirmed'
+    example: BookingStatus.CONFIRMED,
   })
   @IsOptional()
-  @IsEnum(['pending', 'confirmed', 'checked_in', 'checked_out', 'cancelled', 'completed', 'PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED', 'COMPLETED'])
-  status?: string;
+  @IsEnum(BookingStatus)
+  status?: BookingStatus;
 
   @ApiPropertyOptional({ 
     description: 'Page number for pagination',
