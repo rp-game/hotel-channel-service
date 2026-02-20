@@ -1,7 +1,0 @@
-export enum CleaningTaskStatus {
-  PENDING = 'PENDING',
-  IN_PROGRESS = 'IN_PROGRESS',
-  COMPLETED = 'COMPLETED',
-  VERIFIED = 'VERIFIED',
-  REJECTED = 'REJECTED',
-}

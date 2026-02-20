@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { IsString, IsUUID, IsOptional, IsNumber, IsBoolean, IsEnum, IsArray, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { CreateRoomTypeRequest, UpdateRoomTypeRequest } from '@hotel/contracts/inventory/nats';
+import { RoomStatus } from '@hotel/contracts/inventory';
 
 export class CreateRoomDto {
   @ApiProperty({ description: 'Tenant ID' })
@@ -109,10 +110,10 @@ export class UpdateRoomDto {
   @Min(0)
   baseRate?: number;
 
-  @ApiPropertyOptional({ description: 'Room status' })
+  @ApiPropertyOptional({ description: 'Room status', enum: RoomStatus })
   @IsOptional()
-  @IsEnum(['AVAILABLE', 'OCCUPIED', 'CLEANING', 'MAINTENANCE', 'OUT_OF_ORDER', 'INACTIVE', 'BLOCKED'])
-  status?: string;
+  @IsEnum(RoomStatus)
+  status?: RoomStatus;
 
   @ApiPropertyOptional({ description: 'Room notes' })
   @IsOptional()

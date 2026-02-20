@@ -9,7 +9,6 @@ import { UpdateCleaningTaskDto } from './dtos/update-cleaning-task.dto';
 import { CreateHousekeepingStaffDto } from './dtos/create-staff.dto';
 import { UpdateTaskStatusDto } from './dtos/update-task-status.dto';
 import { HousekeepingDataTransform } from './utils/data-transform.util';
-import { NotificationTransformUtil } from './utils/notification-transform.util';
 import { CleaningTask, CleaningTaskType, CleaningTaskStatus, CleaningTaskPriority } from '../shared-types/housekeeping';
 import {
   AutomationStatusData,
@@ -130,8 +129,10 @@ import {
   GetPerformanceMetricsNatsRequest,
   GetPerformanceMetricsNatsResponse,
   StaffPerformanceMetricsNatsResponse,
+  PhotoCategory,
 } from '@hotel/contracts/housekeeping/nats';
 import { StaffDto, FindStaffByHotelPayload } from '@hotel/contracts/user/nats';
+import { StaffStatus } from '@hotel/contracts/user';
 import { AutomationSettingsDto } from '@hotel/contracts/housekeeping/rest';
 
 // DTOs are imported from @hotel/contracts/housekeeping/nats for NATS communication
@@ -291,12 +292,12 @@ export interface TimerFilters {
 export interface TaskPhotoDto {
   url: string;
   description?: string;
-  category?: 'BEFORE' | 'DURING' | 'AFTER' | 'ISSUE' | 'COMPLETED';
+  category?: PhotoCategory;
 }
 
 export interface UpdatePhotoDto {
   description?: string;
-  category?: 'BEFORE' | 'DURING' | 'AFTER' | 'ISSUE' | 'COMPLETED';
+  category?: PhotoCategory;
 }
 
 export interface ReviewPhotoDto {
@@ -711,7 +712,7 @@ export class HousekeepingService {
   }
 
   // Route staff requests to user service via NATS
-  async findAllStaffFromUserService(hotelId: string, userRoles?: string[], status?: string) {
+  async findAllStaffFromUserService(hotelId: string, userRoles?: string[], status?: StaffStatus) {
     try {
       this.logger.log(`Finding staff for hotelId: ${hotelId}, userRoles: ${JSON.stringify(userRoles)}, status: ${status}`);
 
@@ -721,7 +722,7 @@ export class HousekeepingService {
         requestPayload.roles = userRoles;
       }
       if (status) {
-        requestPayload.status = status as any; // Cast to match optional StaffStatus type
+        requestPayload.status = status;
       }
       this.logger.log(`Sending NATS request: ${JSON.stringify(requestPayload)}`);
 
@@ -964,10 +965,12 @@ export class HousekeepingService {
   }
 
   // Automation Events
-  getAutomationEvents(params: GetAutomationEventsNatsRequest): Observable<GetAutomationEventsNatsResponse> {
-    return this.housekeepingClient.send<GetAutomationEventsNatsResponse, GetAutomationEventsNatsRequest>(
-      'housekeeping.automation.events.findAll',
-      params,
+  async getAutomationEvents(params: GetAutomationEventsNatsRequest): Promise<GetAutomationEventsNatsResponse> {
+    return await firstValueFrom(
+      this.housekeepingClient.send<GetAutomationEventsNatsResponse, GetAutomationEventsNatsRequest>(
+        'housekeeping.automation.events.findAll',
+        params,
+      ),
     );
   }
 
@@ -1106,7 +1109,7 @@ export class HousekeepingService {
       photoId,
       updateData: {
         description: updateData.description,
-        ...(updateData.category && { category: updateData.category as any }),
+        ...(updateData.category && { category: updateData.category }),
       },
       tenantId,
       hotelId,
@@ -1651,28 +1654,12 @@ export class HousekeepingService {
       },
     };
 
-    const natsResponse = await firstValueFrom(
+    return await firstValueFrom(
       this.housekeepingClient.send<FindByRecipientNatsResponse, FindByRecipientNatsRequest>(
         'housekeeping.notifications.find-by-recipient',
         payload,
       ),
     );
-
-    // Transform NATS response to API Gateway format if needed
-    if (natsResponse?.success && natsResponse.data) {
-      const transformedResponse = NotificationTransformUtil.transformNotificationListResponse(
-        natsResponse.data,
-        filters.page || 1,
-        filters.limit || 10,
-      );
-
-      return {
-        success: true,
-        data: transformedResponse,
-      } as any;
-    }
-
-    return natsResponse;
   }
 
   async getUnreadNotificationCount(recipientId: string, tenantId: string, hotelId: string): Promise<GetUnreadCountNatsResponse> {

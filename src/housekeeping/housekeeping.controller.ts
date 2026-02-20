@@ -15,7 +15,7 @@ import {
 } from '@nestjs/common';
 import { ApiBody } from '@nestjs/swagger';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
-import { HousekeepingService } from './housekeeping.service';
+import { HousekeepingService, AutomationResult } from './housekeeping.service';
 import { firstValueFrom } from 'rxjs';
 import { CreateAmenityDto } from './dtos/create-amenity.dto';
 import { UpdateAmenityDto } from './dtos/update-amenity.dto';
@@ -1092,12 +1092,10 @@ export class HousekeepingController {
     @Param('taskId') taskId: string,
     @Body() assignmentData: { strategy?: 'best-match' | 'round-robin' | 'least-busy' },
     @Req() req: any,
-  ): Promise<CleaningTaskDto> {
+  ): Promise<AutomationResult> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, assignmentData);
     const response = await this.housekeepingService.autoAssignTask(taskId, tenantId, hotelId, assignmentData.strategy);
-    // autoAssignTask returns AutomationResult, but Swagger documents CleaningTaskDto
-    // The actual assignment may return task details, so cast to match Swagger contract
-    return handleNatsResponse(response, 'Failed to auto-assign task', HttpStatus.BAD_REQUEST) as any;
+    return handleNatsResponse(response, 'Failed to auto-assign task', HttpStatus.BAD_REQUEST);
   }
 
   /**
@@ -1637,13 +1635,12 @@ export class HousekeepingController {
    *
    * @nats_pattern housekeeping.automation.events.findAll
    * @nats_request { tenantId, hotelId, limit, page, eventType?, status? }
-   * @nats_response Observable<NatsResponse<GetAutomationEventsNatsResponse>> (NOTE: service returns Observable, not Promise!)
+   * @nats_response NatsResponse<GetAutomationEventsNatsResponse>
    *
-   * @contract_match PARTIAL
-   * @mismatch_details NATS pattern was 'housekeeping.automation.events' but actual is 'housekeeping.automation.events.findAll'; service method returns Observable instead of Promise (different from all other endpoints); controller uses type cast 'as any' (line 1312)
+   * @contract_match FULL
    * @deep_verify yes
-   * @verified_date 2026-02-05
-   * @notes Returns automation event history with pagination; optional filters for eventType and status; tenantId/hotelId from user context if not provided; default limit 10, page 1; service uses Observable pattern (anomaly compared to other endpoints using Promise)
+   * @verified_date 2026-02-20
+   * @notes Returns automation event history with pagination; optional filters for eventType and status; tenantId/hotelId from user context if not provided; default limit 10, page 1
    */
   @Get('automation/events')
   @ApiOperation({ summary: 'Get automation events history' })
@@ -1673,7 +1670,7 @@ export class HousekeepingController {
     };
 
     const response = await this.housekeepingService.getAutomationEvents(params);
-    return handleNatsResponse(response as any, 'Failed to get automation events', HttpStatus.INTERNAL_SERVER_ERROR);
+    return handleNatsResponse(response, 'Failed to get automation events', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   // Test endpoint - now controlled by Casbin
@@ -3178,7 +3175,7 @@ export class HousekeepingController {
     );
 
     return {
-      unreadCount: typeof count === 'number' ? count : (count as any)?.unreadCount || 0,
+      unreadCount: count || 0,
       recipientId,
     };
   }

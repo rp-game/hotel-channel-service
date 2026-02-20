@@ -38,6 +38,16 @@ import {
   BookingListResponseDto,
   CheckOutBookingNatsResponse,
   CheckOutBookingNatsRequest,
+  CheckInBookingData,
+  CheckInBookingNatsRequest,
+  RoomAssignmentHistoryData,
+  GetRoomAssignmentHistoryNatsRequest,
+  RoomAssignmentData,
+  ReassignRoomNatsRequest,
+  AddServiceResponseData,
+  AddServiceNatsRequest,
+  AddPaymentResponseData,
+  AddPaymentNatsRequest,
 } from '@hotel/contracts/booking';
 import { PricingService } from '../pricing/pricing.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -397,7 +407,7 @@ export class BookingController {
     }
 
     const response = await firstValueFrom(this.bookingService.getPendingCheckIns(query));
-    return handleNatsResponse(response, 'Failed to get pending check-ins', HttpStatus.INTERNAL_SERVER_ERROR) as any;
+    return handleNatsResponse(response, 'Failed to get pending check-ins', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   // Moved to ConflictsController - see /bookings/conflicts endpoints
@@ -730,7 +740,7 @@ export class BookingController {
   @ApiResponse({ status: 403, description: 'Insufficient permissions to check in booking' })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.CHECK_IN)
-  async checkInBooking(@Param('id') id: string, @Body() checkInData: CheckInBookingDto, @Req() req: any): Promise<Booking> {
+  async checkInBooking(@Param('id') id: string, @Body() checkInData: CheckInBookingDto, @Req() req: any): Promise<CheckInBookingData> {
     // Auto-inject metadata from token
     if (!checkInData.tenantId && req.user?.tenantId) {
       checkInData.tenantId = req.user.tenantId;
@@ -749,8 +759,8 @@ export class BookingController {
       throw new BadRequestException('tenantId, hotelId, and checkedInBy are required');
     }
 
-    const response = await firstValueFrom(this.bookingService.checkInBooking(id, checkInData as any));
-    return handleNatsResponse(response, 'Failed to check in booking', HttpStatus.BAD_REQUEST) as any;
+    const response = await firstValueFrom(this.bookingService.checkInBooking(id, checkInData as Omit<CheckInBookingNatsRequest, 'id'>));
+    return handleNatsResponse(response, 'Failed to check in booking', HttpStatus.BAD_REQUEST);
   }
 
   /**
@@ -862,7 +872,7 @@ export class BookingController {
     @Param('id') id: string,
     @Query() query: RoomAssignmentHistoryQueryDto,
     @Req() req: any,
-  ): Promise<BookingResponseTypes.RoomAssignmentHistoryResponseDto> {
+  ): Promise<RoomAssignmentHistoryData> {
     // Auto-inject tenantId from token if not provided
     if (!query.tenantId && req.user?.tenantId) {
       query.tenantId = req.user.tenantId;
@@ -877,8 +887,8 @@ export class BookingController {
       throw new BadRequestException('tenantId and hotelId are required');
     }
 
-    const response = await firstValueFrom(this.bookingService.getRoomAssignmentHistory(id, query as any));
-    return handleNatsResponse(response, 'Failed to get room assignment history', HttpStatus.INTERNAL_SERVER_ERROR) as any;
+    const response = await firstValueFrom(this.bookingService.getRoomAssignmentHistory(id, query as Omit<GetRoomAssignmentHistoryNatsRequest, 'bookingId'>));
+    return handleNatsResponse(response, 'Failed to get room assignment history', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   /**
@@ -921,7 +931,7 @@ export class BookingController {
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
-  async reassignRoom(@Body() reassignData: RoomReassignDto, @Req() req: any): Promise<BookingResponseTypes.RoomAssignmentDto> {
+  async reassignRoom(@Body() reassignData: RoomReassignDto, @Req() req: any): Promise<RoomAssignmentData> {
     // Auto-inject metadata from token if not provided
     if (!reassignData.tenantId && req.user?.tenantId) {
       reassignData.tenantId = req.user.tenantId;
@@ -940,8 +950,8 @@ export class BookingController {
       throw new BadRequestException('tenantId, hotelId, and assignedBy are required');
     }
 
-    const response = await firstValueFrom(this.bookingService.reassignRoom(reassignData as any));
-    return handleNatsResponse(response, 'Failed to reassign room', HttpStatus.BAD_REQUEST) as any;
+    const response = await firstValueFrom(this.bookingService.reassignRoom(reassignData as Omit<ReassignRoomNatsRequest, 'tenantId' | 'hotelId'>));
+    return handleNatsResponse(response, 'Failed to reassign room', HttpStatus.BAD_REQUEST);
   }
 
   /**
@@ -971,7 +981,7 @@ export class BookingController {
   @ApiResponse({ status: 200, description: 'Service added to booking successfully', type: BookingResponseTypes.BookingSimpleDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
-  async addBookingService(@Param('id') id: string, @Body() serviceData: AddServiceDto, @Req() req: any): Promise<Booking> {
+  async addBookingService(@Param('id') id: string, @Body() serviceData: AddServiceDto, @Req() req: any): Promise<AddServiceResponseData['booking']> {
     // Auto-inject metadata from token
     if (!serviceData.tenantId && req.user?.tenantId) {
       serviceData.tenantId = req.user.tenantId;
@@ -990,9 +1000,9 @@ export class BookingController {
       throw new BadRequestException('tenantId, hotelId, and addedBy are required');
     }
 
-    const response = await firstValueFrom(this.bookingService.addService(id, serviceData as any));
-    const result = handleNatsResponse(response, 'Failed to add booking service', HttpStatus.BAD_REQUEST) as any;
-    return result?.booking || result;
+    const response = await firstValueFrom(this.bookingService.addService(id, serviceData as Omit<AddServiceNatsRequest, 'bookingId'>));
+    const result = handleNatsResponse(response, 'Failed to add booking service', HttpStatus.BAD_REQUEST);
+    return result.booking;
   }
 
   /**
@@ -1022,7 +1032,7 @@ export class BookingController {
   @ApiResponse({ status: 200, description: 'Payment added to booking successfully', type: BookingResponseTypes.BookingSimpleDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
-  async addBookingPayment(@Param('id') id: string, @Body() paymentData: AddPaymentDto, @Req() req: any): Promise<Booking> {
+  async addBookingPayment(@Param('id') id: string, @Body() paymentData: AddPaymentDto, @Req() req: any): Promise<AddPaymentResponseData['booking']> {
     // Auto-inject metadata from token
     if (!paymentData.tenantId && req.user?.tenantId) {
       paymentData.tenantId = req.user.tenantId;
@@ -1041,9 +1051,9 @@ export class BookingController {
       throw new BadRequestException('tenantId, hotelId, and addedBy are required');
     }
 
-    const response = await firstValueFrom(this.bookingService.addPayment(id, paymentData as any));
-    const result = handleNatsResponse(response, 'Failed to add booking payment', HttpStatus.BAD_REQUEST) as any;
-    return result?.booking || result;
+    const response = await firstValueFrom(this.bookingService.addPayment(id, paymentData as Omit<AddPaymentNatsRequest, 'bookingId'>));
+    const result = handleNatsResponse(response, 'Failed to add booking payment', HttpStatus.BAD_REQUEST);
+    return result.booking;
   }
 
   /**

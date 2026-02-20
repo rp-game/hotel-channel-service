@@ -1,26 +1,9 @@
 // Shared Type Definitions for Housekeeping System
 // Used across API Gateway, NATS Services, and Frontend
 
-export enum CleaningTaskType {
-  CLEANING = 'CLEANING',
-  MAINTENANCE = 'MAINTENANCE',
-  INSPECTION = 'INSPECTION',
-  DEEP_CLEAN = 'DEEP_CLEAN'
-}
+import { CleaningTaskStatus, CleaningTaskType, CleaningTaskPriority } from '@hotel/contracts/housekeeping';
 
-export enum CleaningTaskStatus {
-  PENDING = 'PENDING',
-  IN_PROGRESS = 'IN_PROGRESS',
-  COMPLETED = 'COMPLETED',
-  CANCELLED = 'CANCELLED'
-}
-
-export enum CleaningTaskPriority {
-  LOW = 'LOW',
-  MEDIUM = 'MEDIUM',
-  HIGH = 'HIGH',
-  URGENT = 'URGENT'
-}
+export { CleaningTaskStatus, CleaningTaskType, CleaningTaskPriority };
 
 // Base interfaces for cleaning task data
 export interface AssignedStaff {

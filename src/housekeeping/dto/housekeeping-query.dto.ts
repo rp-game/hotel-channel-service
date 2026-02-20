@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsUUID, IsString, IsNumber, IsDateString, IsEnum, Min, Max, IsBoolean, ValidateIf } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 import { FindStaffByHotelQueryDto } from '@hotel/contracts/user/rest';
+import { StaffStatus } from '@hotel/contracts/user';
 
 // Base Query DTO for common fields
 export class BaseHousekeepingQueryDto {
@@ -131,11 +132,11 @@ export class ListStaffQueryDto extends BaseHousekeepingQueryDto {
 
   @ApiPropertyOptional({
     description: 'Filter by staff status',
-    enum: ['ACTIVE', 'INACTIVE', 'ON_LEAVE']
+    enum: StaffStatus
   })
   @IsOptional()
-  @IsEnum(['ACTIVE', 'INACTIVE', 'ON_LEAVE'])
-  status?: string;
+  @IsEnum(StaffStatus)
+  status?: StaffStatus;
 
   @ApiPropertyOptional({ description: 'Filter by staff role', enum: ['HOUSEKEEPER', 'SUPERVISOR', 'MANAGER'] })
   @IsOptional()

@@ -15,8 +15,8 @@ export class NotificationTransformUtil {
       recipientId: notification.recipientId,
       title: notification.title,
       message: notification.message,
-      type: notification.type.toLowerCase() as any,
-      priority: notification.priority.toLowerCase() as any,
+      type: notification.type.toLowerCase() as 'info' | 'warning' | 'error' | 'success',
+      priority: notification.priority.toLowerCase() as 'low' | 'medium' | 'high' | 'urgent',
       isRead: notification.isRead,
       createdAt: typeof notification.createdAt === 'string'
         ? notification.createdAt
