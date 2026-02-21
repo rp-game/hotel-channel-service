@@ -2194,14 +2194,18 @@ export class HousekeepingController {
   @ApiResponse({ status: 201, description: 'Quality standard created successfully', type: QualityStandardResponseDto })
   @ApiResponse({ status: 400, description: 'Bad request - validation failed' })
   @ApiResponse({ status: 409, description: 'Active standard already exists for room type' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
   @ApiBody({ type: CreateQualityStandardDto })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.CREATE)
   async createQualityStandard(
     @Body() createData: CreateQualityStandardDto,
+    @Query('tenantId') tenantIdQuery: string,
+    @Query('hotelId') hotelIdQuery: string,
     @Req() req: any,
   ): Promise<QualityStandardResponseDto> {
-    const { tenantId, hotelId } = this.getTenantAndHotelId(req, createData);
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, { tenantId: tenantIdQuery, hotelId: hotelIdQuery });
 
     // Set default values and user context
     const dataWithDefaults = {
@@ -2263,7 +2267,7 @@ export class HousekeepingController {
   })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
-  @ApiQuery({ name: 'roomType', required: false, description: 'Filter by room type' })
+  @ApiQuery({ name: 'roomTypeId', required: false, description: 'Filter by room type ID (UUID from inventory)' })
   @ApiQuery({ name: 'isActive', required: false, type: Boolean, description: 'Filter by active status' })
   @ApiQuery({
     name: 'effectiveDate',
@@ -2275,7 +2279,12 @@ export class HousekeepingController {
   @Action(CasbinAction.READ)
   async getAllQualityStandards(@Query() query: GetAllQualityStandardsQueryDto, @Req() req: any): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getAllQualityStandards(tenantId, hotelId, query);
+    const response = await this.housekeepingService.getAllQualityStandards(tenantId, hotelId, {
+      roomTypeId: query.roomTypeId,
+      isActive: query.isActive,
+      page: query.page,
+      limit: query.limit,
+    });
     return handleNatsResponse(response, 'Failed to get quality standards', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -2313,10 +2322,15 @@ export class HousekeepingController {
   @Action(CasbinAction.READ)
   async getQualityStandardsStatistics(
     @Query() query: GetQualityStandardsStatisticsQueryDto,
+    @Query('tenantId') tenantIdQuery: string,
+    @Query('hotelId') hotelIdQuery: string,
     @Req() req: any,
   ): Promise<QualityStandardsStatisticsDto> {
-    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getQualityStandardsStatistics(tenantId, hotelId, query);
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, { tenantId: tenantIdQuery, hotelId: hotelIdQuery });
+    const response = await this.housekeepingService.getQualityStandardsStatistics(tenantId, hotelId, {
+      dateRange: query.startDate && query.endDate ? { startDate: query.startDate, endDate: query.endDate } : undefined,
+      roomTypeId: query.roomTypeId,
+    });
     return handleNatsResponse(response, 'Failed to get quality standards statistics', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
@@ -2340,22 +2354,22 @@ export class HousekeepingController {
    * @verified_date 2026-02-05
    * @notes Returns active quality standard for room type; returns 404 if no active standard found; tenantId/hotelId from user context if not provided; NEEDS FIX: add explicit return type and @ApiResponse type, align NATS pattern in docs
    */
-  @Get('quality-standards/room-type/:roomType/active')
+  @Get('quality-standards/room-type/:roomTypeId/active')
   @ApiOperation({ summary: 'Get active quality standard for specific room type' })
-  @ApiResponse({ status: 200, description: 'Active quality standard retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Active quality standard retrieved successfully', type: QualityStandardResponseDto })
   @ApiResponse({ status: 404, description: 'No active standard found for room type' })
-  @ApiParam({ name: 'roomType', description: 'Room type' })
+  @ApiParam({ name: 'roomTypeId', description: 'Room type ID (UUID from inventory service)' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.READ)
   async getActiveQualityStandardByRoomType(
-    @Param('roomType') roomType: string,
+    @Param('roomTypeId') roomTypeId: string,
     @Query() query: GetActiveQualityStandardByRoomTypeQueryDto,
     @Req() req: any,
   ): Promise<any> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.housekeepingService.getActiveQualityStandardByRoomType(roomType, tenantId, hotelId);
+    const response = await this.housekeepingService.getActiveQualityStandardByRoomType(roomTypeId, tenantId, hotelId);
     return handleNatsResponse(response, 'No active quality standard found for room type', HttpStatus.NOT_FOUND);
   }
 
@@ -2428,14 +2442,18 @@ export class HousekeepingController {
   @ApiResponse({ status: 400, description: 'Bad request - validation failed' })
   @ApiResponse({ status: 404, description: 'Quality standard not found' })
   @ApiParam({ name: 'id', description: 'Quality standard ID' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
   @Resource(CasbinResource.CLEANING_TASK)
   @Action(CasbinAction.UPDATE)
   async updateQualityStandard(
     @Param('id') id: string,
     @Body() updateData: UpdateQualityStandardDto,
+    @Query('tenantId') tenantIdQuery: string,
+    @Query('hotelId') hotelIdQuery: string,
     @Req() req: any,
   ): Promise<QualityStandard> {
-    const { tenantId, hotelId } = this.getTenantAndHotelId(req, updateData);
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, { tenantId: tenantIdQuery, hotelId: hotelIdQuery });
 
     // Add user context
     const dataWithContext = {
@@ -3806,7 +3824,7 @@ export class HousekeepingController {
   @ApiQuery({ name: 'endDate', required: true, description: 'Analysis end date (YYYY-MM-DD)' })
   @ApiQuery({ name: 'period', required: false, description: 'Time period granularity' })
   @ApiQuery({ name: 'staffId', required: false, description: 'Filter by specific staff member' })
-  @ApiQuery({ name: 'roomType', required: false, description: 'Filter by room type' })
+  @ApiQuery({ name: 'roomTypeId', required: false, description: 'Filter by room type ID (UUID from inventory)' })
   async getAnalyticsTrends(
     @Param('metricType') metricType: string,
     @Query() query: GetAnalyticsTrendsQueryDto,

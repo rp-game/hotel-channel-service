@@ -223,50 +223,11 @@ export class GetPerformanceMetricsQueryDto extends BaseHousekeepingQueryDto {
   metricsType?: string;
 }
 
-// Quality Standards Query DTOs
-export class GetAllQualityStandardsQueryDto extends BaseHousekeepingQueryDto {
-  @ApiPropertyOptional({ description: 'Filter by room type' })
-  @IsOptional()
-  @IsString()
-  roomType?: string;
-
-  @ApiPropertyOptional({ description: 'Filter by active status' })
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
-
-  @ApiPropertyOptional({ description: 'Page number for pagination', minimum: 1, default: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(1)
-  page?: number;
-
-  @ApiPropertyOptional({ description: 'Items per page', minimum: 1, maximum: 100, default: 10 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(1)
-  @Max(100)
-  limit?: number;
-}
-
-export class GetQualityStandardsStatisticsQueryDto extends BaseHousekeepingQueryDto {
-  @ApiPropertyOptional({ description: 'Start date for statistics period' })
-  @IsOptional()
-  @IsDateString()
-  startDate?: string;
-
-  @ApiPropertyOptional({ description: 'End date for statistics period' })
-  @IsOptional()
-  @IsDateString()
-  endDate?: string;
-
-  @ApiPropertyOptional({ description: 'Room type filter' })
-  @IsOptional()
-  @IsString()
-  roomType?: string;
-}
+// Quality Standards Query DTOs — re-exported from @hotel/contracts
+export {
+  GetAllQualityStandardsQueryDto,
+  GetQualityStandardsStatisticsQueryDto,
+} from '@hotel/contracts/housekeeping/rest';
 
 export class GetQualityStandardByIdQueryDto extends BaseHousekeepingQueryDto {}
 

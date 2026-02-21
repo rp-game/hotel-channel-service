@@ -133,7 +133,7 @@ import {
 } from '@hotel/contracts/housekeeping/nats';
 import { StaffDto, FindStaffByHotelPayload } from '@hotel/contracts/user/nats';
 import { StaffStatus } from '@hotel/contracts/user';
-import { AutomationSettingsDto } from '@hotel/contracts/housekeeping/rest';
+import { AutomationSettingsDto, CreateQualityStandardDto, UpdateQualityStandardDto } from '@hotel/contracts/housekeeping/rest';
 
 // DTOs are imported from @hotel/contracts/housekeeping/nats for NATS communication
 // Local REST-specific DTOs can be added here if needed for input validation
@@ -230,49 +230,6 @@ export interface StopTimerDto {
   staffId?: string;
 }
 
-export interface CreateQualityStandardDto {
-  name: string;
-  description?: string;
-  roomType: string;
-  passingScore: number;
-  createdBy: string;
-  items: Array<{
-    name: string;
-    description?: string;
-    category: string;
-    points: number;
-    isCritical?: boolean;
-    sortOrder: number;
-    isActive?: boolean;
-    instructions?: Record<string, any>;
-    inspectorNotes?: string;
-  }>;
-  configuration?: Record<string, any>;
-  effectiveDate?: string;
-  expiryDate?: string;
-}
-
-export interface UpdateQualityStandardDto {
-  name?: string;
-  description?: string;
-  roomType?: string;
-  passingScore?: number;
-  configuration?: Record<string, any>;
-  effectiveDate?: string;
-  expiryDate?: string;
-  updatedBy?: string;
-  items?: Array<{
-    name: string;
-    description?: string;
-    category: string;
-    points: number;
-    isCritical?: boolean;
-    sortOrder: number;
-    isActive?: boolean;
-    instructions?: Record<string, any>;
-    inspectorNotes?: string;
-  }>;
-}
 
 export interface ReviewTimerDto {
   reviewedBy: string;
@@ -1203,9 +1160,9 @@ export class HousekeepingService {
       createData: {
         name: createData.name,
         description: createData.description,
-        roomType: createData.roomType,
+        roomTypeId: createData.roomTypeId,
         passingScore: createData.passingScore,
-        createdBy: createData.createdBy,
+        createdBy: createData.createdBy ?? '',
         items: createData.items,
         configuration: createData.configuration,
         effectiveDate: createData.effectiveDate,
@@ -1225,14 +1182,14 @@ export class HousekeepingService {
   async getAllQualityStandards(
     tenantId: string,
     hotelId: string,
-    filters: { roomType?: string; isActive?: boolean; page?: number; limit?: number },
+    filters: { roomTypeId?: string; isActive?: boolean; page?: number; limit?: number },
   ): Promise<FindAllQualityStandardsNatsResponse> {
     this.logger.log(`Getting quality standards for tenant ${tenantId}, hotel ${hotelId}`);
     const payload: FindAllQualityStandardsNatsRequest = {
       tenantId,
       hotelId,
       filters: {
-        roomType: filters.roomType,
+        roomTypeId: filters.roomTypeId,
         isActive: filters.isActive,
         page: filters.page,
         limit: filters.limit,
@@ -1249,7 +1206,7 @@ export class HousekeepingService {
   async getQualityStandardsStatistics(
     tenantId: string,
     hotelId: string,
-    filters: { dateRange?: { startDate: string; endDate: string }; roomType?: string },
+    filters: { dateRange?: { startDate: string; endDate: string }; roomTypeId?: string },
   ): Promise<QualityStandardsStatisticsNatsResponse> {
     this.logger.log(`Getting quality standards statistics for tenant ${tenantId}, hotel ${hotelId}`);
     const payload: QualityStandardsStatisticsNatsRequest = {
@@ -1257,7 +1214,7 @@ export class HousekeepingService {
       hotelId,
       filters: {
         dateRange: filters.dateRange,
-        roomType: filters.roomType,
+        roomTypeId: filters.roomTypeId,
       },
     };
     return await firstValueFrom(
@@ -1269,13 +1226,13 @@ export class HousekeepingService {
   }
 
   async getActiveQualityStandardByRoomType(
-    roomType: string,
+    roomTypeId: string,
     tenantId: string,
     hotelId: string,
   ): Promise<FindByRoomTypeNatsResponse> {
-    this.logger.log(`Getting active quality standard for room type ${roomType}`);
+    this.logger.log(`Getting active quality standard for room type ID ${roomTypeId}`);
     const payload: FindByRoomTypeNatsRequest = {
-      roomType,
+      roomTypeId,
       tenantId,
       hotelId,
     };
@@ -1318,7 +1275,7 @@ export class HousekeepingService {
       updateData: {
         name: updateData.name,
         description: updateData.description,
-        roomType: updateData.roomType,
+        roomTypeId: updateData.roomTypeId,
         passingScore: updateData.passingScore,
         configuration: updateData.configuration,
         effectiveDate: updateData.effectiveDate,

@@ -176,111 +176,11 @@ export class AutoScheduleTasksDto extends BaseHousekeepingRequestDto {
   preferences?: any;
 }
 
-// Quality Standards Request DTOs
-export class CreateQualityStandardDto extends BaseHousekeepingRequestDto {
-  @ApiProperty({ description: 'Quality standard name' })
-  @IsString()
-  name: string;
-
-  @ApiPropertyOptional({ description: 'Description of the standard' })
-  @IsOptional()
-  @IsString()
-  description?: string;
-
-  @ApiProperty({ description: 'Room type this standard applies to' })
-  @IsString()
-  roomType: string;
-
-  @ApiProperty({ description: 'Quality standard items', type: [QualityStandardItem] })
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => QualityStandardItem)
-  items: QualityStandardItem[];
-
-  @ApiProperty({ description: 'Minimum passing score' })
-  @IsNumber()
-  @Min(0)
-  passingScore: number;
-
-  @ApiProperty({ description: 'User ID creating this standard' })
-  @IsString()
-  createdBy: string;
-
-  @ApiPropertyOptional({ description: 'Standard is active' })
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
-
-  @ApiPropertyOptional({ description: 'Additional configuration' })
-  @IsOptional()
-  @IsObject()
-  configuration?: Record<string, any>;
-
-  @ApiPropertyOptional({ description: 'Effective date' })
-  @IsOptional()
-  @IsDateString()
-  effectiveDate?: string;
-
-  @ApiPropertyOptional({ description: 'Expiry date' })
-  @IsOptional()
-  @IsDateString()
-  expiryDate?: string;
-}
-
-export class UpdateQualityStandardDto extends BaseHousekeepingRequestDto {
-  @ApiPropertyOptional({ description: 'Quality standard name' })
-  @IsOptional()
-  @IsString()
-  name?: string;
-
-  @ApiPropertyOptional({ description: 'Description of the standard' })
-  @IsOptional()
-  @IsString()
-  description?: string;
-
-  @ApiPropertyOptional({ description: 'Room type this standard applies to' })
-  @IsOptional()
-  @IsString()
-  roomType?: string;
-
-  @ApiPropertyOptional({ description: 'Quality standard items', type: [QualityStandardItem] })
-  @IsOptional()
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => QualityStandardItem)
-  items?: QualityStandardItem[];
-
-  @ApiPropertyOptional({ description: 'Minimum passing score' })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  passingScore?: number;
-
-  @ApiPropertyOptional({ description: 'User ID updating this standard' })
-  @IsOptional()
-  @IsString()
-  updatedBy?: string;
-
-  @ApiPropertyOptional({ description: 'Standard is active' })
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
-
-  @ApiPropertyOptional({ description: 'Additional configuration' })
-  @IsOptional()
-  @IsObject()
-  configuration?: Record<string, any>;
-
-  @ApiPropertyOptional({ description: 'Effective date' })
-  @IsOptional()
-  @IsDateString()
-  effectiveDate?: string;
-
-  @ApiPropertyOptional({ description: 'Expiry date' })
-  @IsOptional()
-  @IsDateString()
-  expiryDate?: string;
-}
+// Quality Standards Request DTOs — from @hotel/contracts
+export {
+  CreateQualityStandardDto,
+  UpdateQualityStandardDto,
+} from '@hotel/contracts/housekeeping/rest';
 
 // Timer Request DTOs
 export class StopTaskTimerDto extends BaseHousekeepingRequestDto {

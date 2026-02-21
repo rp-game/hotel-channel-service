@@ -295,8 +295,11 @@ export class QualityStandardDto {
   @ApiPropertyOptional({ description: 'Standard description' })
   description?: string;
 
-  @ApiProperty({ description: 'RoomType enum value as string' })
-  roomType: string;
+  @ApiProperty({ description: 'Room type ID (UUID from inventory service)' })
+  roomTypeId: string;
+
+  @ApiPropertyOptional({ description: 'Room type name (cached from inventory service)' })
+  roomTypeName?: string;
 
   @ApiProperty({ description: 'Version number' })
   version: number;
