@@ -182,6 +182,75 @@ describe('Pricing Rules (e2e)', () => {
 
   // ── Test 2: Seasonal Pricing ───────────────────────────────────────────
   describe('Scenario 2 – Seasonal Pricing', () => {
+    // Seasonal rule IDs for cleanup
+    const createdRuleIds: string[] = [];
+
+    // Create seasonal rules before tests
+    beforeAll(async () => {
+      console.log('\n🔧 Creating seasonal rules via API...');
+
+      const seasonalRules = [
+        {
+          name: 'Low Season (February)',
+          startDate: '2026-02-01',
+          endDate: '2026-02-28',
+          adjustmentValue: -15, // 15% discount
+        },
+        {
+          name: 'Peak Season (July-August)',
+          startDate: '2026-07-01',
+          endDate: '2026-08-31',
+          adjustmentValue: 25, // 25% premium
+        },
+        {
+          name: 'Peak Season (December)',
+          startDate: '2026-12-01',
+          endDate: '2026-12-31',
+          adjustmentValue: 25, // 25% premium
+        },
+      ];
+
+      for (const rule of seasonalRules) {
+        const createRes = await client.post('/admin/seasonal-rules', {
+          tenantId: TENANT_ID,
+          hotelId: HOTEL_ID,
+          roomTypeId: ROOM_TYPE_ID,
+          seasonName: rule.name,
+          startDate: rule.startDate,
+          endDate: rule.endDate,
+          adjustmentType: 'PERCENTAGE',
+          adjustmentValue: rule.adjustmentValue,
+          description: `E2E test seasonal rule: ${rule.name}`,
+          isActive: true,
+        });
+
+        if (createRes.status === 201) {
+          const ruleId = createRes.data.data.id;
+          createdRuleIds.push(ruleId);
+          console.log(`   ✓ Created: ${rule.name} (ID: ${ruleId})`);
+        } else {
+          console.error(`   ✗ Failed to create ${rule.name}:`, createRes.data);
+        }
+      }
+    });
+
+    // Delete seasonal rules after tests
+    afterAll(async () => {
+      console.log('\n🧹 Cleaning up seasonal rules...');
+
+      for (const ruleId of createdRuleIds) {
+        const deleteRes = await client.delete(`/admin/seasonal-rules/${ruleId}`, {
+          data: { tenantId: TENANT_ID },
+        });
+
+        if (deleteRes.status === 200) {
+          console.log(`   ✓ Deleted rule ${ruleId}`);
+        } else {
+          console.error(`   ✗ Failed to delete rule ${ruleId}:`, deleteRes.data);
+        }
+      }
+    });
+
     const seasonalTestCases = [
       {
         name: 'Low season (February)',
