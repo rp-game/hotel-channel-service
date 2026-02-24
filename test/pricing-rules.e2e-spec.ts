@@ -211,9 +211,7 @@ describe('Pricing Rules (e2e)', () => {
       ];
 
       for (const rule of seasonalRules) {
-        const createRes = await client.post('/admin/seasonal-rules', {
-          tenantId: TENANT_ID,
-          hotelId: HOTEL_ID,
+        const createRes = await client.post('/pricing/seasonal-adjustments', {
           roomTypeId: ROOM_TYPE_ID,
           seasonName: rule.name,
           startDate: rule.startDate,
@@ -239,9 +237,7 @@ describe('Pricing Rules (e2e)', () => {
       console.log('\n🧹 Cleaning up seasonal rules...');
 
       for (const ruleId of createdRuleIds) {
-        const deleteRes = await client.delete(`/admin/seasonal-rules/${ruleId}`, {
-          data: { tenantId: TENANT_ID },
-        });
+        const deleteRes = await client.delete(`/pricing/seasonal-adjustments/${ruleId}?tenantId=${TENANT_ID}`);
 
         if (deleteRes.status === 200) {
           console.log(`   ✓ Deleted rule ${ruleId}`);
