@@ -15,6 +15,8 @@ import { PlatformLoggingController } from './platform-logging.controller';
 import { PlatformLoggingService } from './platform-logging.service';
 import { PlatformDashboardController } from './platform-dashboard.controller';
 import { PlatformDashboardService } from './platform-dashboard.service';
+import { PlatformAdminDbController } from './platform-admin-db.controller';
+import { PlatformAdminDbService } from './platform-admin-db.service';
 
 @Module({
   imports: [
@@ -44,31 +46,34 @@ import { PlatformDashboardService } from './platform-dashboard.service';
     ]),
   ],
   controllers: [
-    PlatformOnboardingController, 
-    PlatformBillingController, 
+    PlatformOnboardingController,
+    PlatformBillingController,
     PlatformSubscriptionsController,
     PlatformMonitoringController,
     PlatformAnalyticsController,
     PlatformLoggingController,
-    PlatformDashboardController
+    PlatformDashboardController,
+    PlatformAdminDbController
   ],
   providers: [
-    PlatformOnboardingService, 
-    PlatformBillingService, 
+    PlatformOnboardingService,
+    PlatformBillingService,
     PlatformSubscriptionsService,
     PlatformMonitoringService,
     PlatformAnalyticsService,
     PlatformLoggingService,
-    PlatformDashboardService
+    PlatformDashboardService,
+    PlatformAdminDbService
   ],
   exports: [
-    PlatformOnboardingService, 
-    PlatformBillingService, 
+    PlatformOnboardingService,
+    PlatformBillingService,
     PlatformSubscriptionsService,
     PlatformMonitoringService,
     PlatformAnalyticsService,
     PlatformLoggingService,
-    PlatformDashboardService
+    PlatformDashboardService,
+    PlatformAdminDbService
   ],
 })
 export class PlatformModule {}

@@ -240,7 +240,8 @@ export class PricingController {
   ): Promise<DynamicRateCalculation> {
     const tenantId = calculateRateDto.tenantId;
     const response = await this.pricingService.calculateRate(tenantId, calculateRateDto);
-    return handleNatsResponse(response, 'Failed to calculate rate', HttpStatus.INTERNAL_SERVER_ERROR);
+    const result = handleNatsResponse<{ data: DynamicRateCalculation }>(response, 'Failed to calculate rate', HttpStatus.INTERNAL_SERVER_ERROR);
+    return result.data;
   }
 
   /**

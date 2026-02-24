@@ -247,7 +247,6 @@ export class FinancialController {
       tenantId,
       hotelId,
       status: query.status as string | undefined,
-      customerId: (query as any).customerId,
       page: query.page,
       limit: query.limit,
     };
@@ -774,7 +773,7 @@ export class FinancialController {
     const servicesRequest: FindAllAdditionalServicesRequestDto = {
       tenantId,
       hotelId,
-      category: query.category as any,
+      category: query.category as FinancialServiceCategory | undefined,
       isActive: query.isActive,
       page: query.page,
       limit: query.limit,
@@ -971,14 +970,14 @@ export class FinancialController {
   ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, { ...query, ...serviceData });
 
-    // Map category from DTO enum to AdditionalServiceCategory enum if provided
-    const categoryMapping: Record<string, string> = {
-      spa: 'SPA_WELLNESS',
-      restaurant: 'FOOD_BEVERAGE',
-      transport: 'TRANSPORTATION',
-      laundry: 'LAUNDRY_CLEANING',
-      tour: 'ENTERTAINMENT',
-      other: 'OTHER',
+    // Map category from DTO enum to FinancialServiceCategory enum if provided
+    const categoryMapping: Record<string, FinancialServiceCategory> = {
+      spa: FinancialServiceCategory.FACILITY,
+      restaurant: FinancialServiceCategory.FACILITY,
+      transport: FinancialServiceCategory.EXTERNAL,
+      laundry: FinancialServiceCategory.ROOM_SERVICE,
+      tour: FinancialServiceCategory.EXTERNAL,
+      other: FinancialServiceCategory.AMENITY,
     };
 
     // Map DTO fields to UpdateAdditionalServiceRequestDto format
@@ -988,7 +987,7 @@ export class FinancialController {
       hotelId,
       ...(serviceData.serviceName && { name: serviceData.serviceName }),
       ...(serviceData.description && { description: serviceData.description }),
-      ...(serviceData.category && { category: categoryMapping[serviceData.category] as any }),
+      ...(serviceData.category && { category: categoryMapping[serviceData.category] }),
       ...(serviceData.basePrice !== undefined && { basePrice: serviceData.basePrice }),
       ...(serviceData.isActive !== undefined && { isActive: serviceData.isActive }),
     };

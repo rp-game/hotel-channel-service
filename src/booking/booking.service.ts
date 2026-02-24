@@ -455,7 +455,7 @@ export class BookingService {
 
   getCalendarData(params: GetCalendarDataRequest): Observable<GetCalendarDataNatsResponse> {
     return this.natsClient.send<GetCalendarDataNatsResponse, GetCalendarDataRequest>(
-      'booking.calendar.get',
+      'booking.calendar.data',
       params,
     );
   }
