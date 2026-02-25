@@ -576,18 +576,88 @@ describe('Pricing Rules (e2e)', () => {
 
   // ── Test 6: Pricing Breakdown Endpoint ────────────────────────────────
   describe('Scenario 6 – Pricing Breakdown Endpoint', () => {
-    it('should handle pricing breakdown endpoint request', async () => {
-      // Test endpoint availability with non-existent booking
-      // (Real booking creation requires full booking flow setup in separate tests)
-      const fakeBookingId = '00000000-0000-0000-0000-000000000000';
+    it('should create booking and retrieve pricing breakdown', async () => {
+      // Test with a real booking creation
+      const checkInDate = getDatePlus(35); // 35 days in advance for 20% discount
+      const checkOutDate = new Date(checkInDate);
+      checkOutDate.setDate(checkOutDate.getDate() + 5); // 5 nights
 
-      const res = await client.get(`/bookings/${fakeBookingId}/pricing-breakdown`, {
-        validateStatus: () => true, // Don't throw on non-2xx
+      const checkIn = toDateStr(checkInDate);
+      const checkOut = toDateStr(checkOutDate);
+
+      // Create booking
+      const bookingPayload = {
+        tenantId: TENANT_ID,
+        hotelId: HOTEL_ID,
+        guestInfo: {
+          firstName: 'Test',
+          lastName: 'Guest',
+          email: 'test@example.com',
+          phone: '0123456789',
+        },
+        bookingDetails: {
+          checkInDate: checkIn,
+          checkOutDate: checkOut,
+          bookingType: 'OVERNIGHT',
+          totalAmount: 5_000_000, // Initial estimate
+          source: 'WALK_IN',
+          createdBy: '00000000-0000-0000-0000-000000000001',
+          rooms: [
+            {
+              roomTypeId: ROOM_TYPE_ID,
+              roomTypeName: 'Standard Room',
+              quantity: 1,
+              pricePerUnit: 1_000_000, // Will be auto-calculated
+              adultCount: 2,
+              childCount: 0,
+              totalUnits: 5,
+            },
+          ],
+        },
+      };
+
+      console.log(`\n📝 Creating Booking for Pricing Breakdown Test`);
+      console.log(`   Check-in: ${checkIn}, Check-out: ${checkOut}`);
+
+      const bookingRes = await client.post('/bookings', bookingPayload, {
+        validateStatus: () => true,
       });
 
-      // Endpoint should exist and handle request (404 or 500 are both valid responses)
-      expect([404, 500]).toContain(res.status);
-      console.log(`\n✅ Pricing breakdown endpoint available: ${res.status}`);
+      console.log(`   Response Status: ${bookingRes.status}`);
+      
+      if (bookingRes.status !== 201) {
+        console.log(`❌ Booking creation failed:`, JSON.stringify(bookingRes.data, null, 2));
+      }
+
+      expect(bookingRes.status).toBe(201);
+
+      const bookingId = bookingRes.data?.bookingId;
+      console.log(`   Booking ID: ${bookingId}`);
+
+      // Now test pricing breakdown endpoint
+      const breakdownRes = await client.get(`/bookings/${bookingId}/pricing-breakdown`, {
+        validateStatus: () => true,
+      });
+
+      console.log(`\n📊 Pricing Breakdown Endpoint`);
+      console.log(`   Response Status: ${breakdownRes.status}`);
+
+      expect(breakdownRes.status).toBe(200);
+
+      if (breakdownRes.data?.data) {
+        const breakdown = breakdownRes.data.data;
+        console.log(`   Base Amount: ${breakdown.baseAmount?.toLocaleString() ?? 'N/A'} VND`);
+        console.log(`   Seasonal Adjustment: ${breakdown.seasonalAdjustment?.toLocaleString() ?? 'N/A'} VND`);
+        console.log(`   Advance Booking Discount: ${breakdown.advanceBookingDiscount?.toLocaleString() ?? 'N/A'} VND (${breakdown.advanceBookingDiscountPercent ?? 0}%)`);
+        console.log(`   Length of Stay Discount: ${breakdown.lengthOfStayDiscount?.toLocaleString() ?? 'N/A'} VND (${breakdown.lengthOfStayDiscountPercent ?? 0}%)`);
+        console.log(`   Final Price: ${breakdown.finalPrice?.toLocaleString() ?? 'N/A'} VND`);
+
+        // Verify that pricing breakdown structure is valid
+        expect(breakdown).toHaveProperty('baseAmount');
+        expect(breakdown).toHaveProperty('advanceBookingDiscount');
+        expect(breakdown).toHaveProperty('lengthOfStayDiscount');
+        expect(breakdown).toHaveProperty('finalPrice');
+      }
     });
   });
 });
