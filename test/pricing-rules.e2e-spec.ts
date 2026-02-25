@@ -644,20 +644,72 @@ describe('Pricing Rules (e2e)', () => {
 
       expect(breakdownRes.status).toBe(200);
 
-      if (breakdownRes.data?.data) {
-        const breakdown = breakdownRes.data.data;
-        console.log(`   Base Amount: ${breakdown.baseAmount?.toLocaleString() ?? 'N/A'} VND`);
-        console.log(`   Seasonal Adjustment: ${breakdown.seasonalAdjustment?.toLocaleString() ?? 'N/A'} VND`);
-        console.log(`   Advance Booking Discount: ${breakdown.advanceBookingDiscount?.toLocaleString() ?? 'N/A'} VND (${breakdown.advanceBookingDiscountPercent ?? 0}%)`);
-        console.log(`   Length of Stay Discount: ${breakdown.lengthOfStayDiscount?.toLocaleString() ?? 'N/A'} VND (${breakdown.lengthOfStayDiscountPercent ?? 0}%)`);
-        console.log(`   Final Price: ${breakdown.finalPrice?.toLocaleString() ?? 'N/A'} VND`);
-
-        // Verify that pricing breakdown structure is valid
-        expect(breakdown).toHaveProperty('baseAmount');
-        expect(breakdown).toHaveProperty('advanceBookingDiscount');
-        expect(breakdown).toHaveProperty('lengthOfStayDiscount');
-        expect(breakdown).toHaveProperty('finalPrice');
+      // Validate pricing breakdown data
+      const breakdownData = breakdownRes.data?.data || breakdownRes.data;
+      
+      if (!breakdownData) {
+        throw new Error('No pricing breakdown data in response');
       }
+
+      console.log(`\n   📈 Pricing Breakdown Details:`);
+      console.log(`   Base Rate (per night): ${breakdownData.baseAmount?.toLocaleString() ?? 'N/A'} VND`);
+      console.log(`   Calculated Rate (per night): ${breakdownData.calculatedRate?.toLocaleString() ?? 'N/A'} VND`);
+      console.log(`   Nights: ${breakdownData.nights}`);
+      console.log(`   Seasonal Adjustment: ${breakdownData.seasonalAdjustment?.toLocaleString() ?? 'N/A'} VND`);
+      console.log(`   Advance Booking Discount: -${breakdownData.advanceBookingDiscount?.toLocaleString() ?? 'N/A'} VND (${((breakdownData.advanceBookingDiscountPercent ?? 0) * 100).toFixed(0)}%)`);
+      console.log(`   Length of Stay Discount: -${breakdownData.lengthOfStayDiscount?.toLocaleString() ?? 'N/A'} VND (${((breakdownData.lengthOfStayDiscountPercent ?? 0) * 100).toFixed(0)}%)`);
+      console.log(`   Final Price (total): ${breakdownData.finalPrice?.toLocaleString() ?? 'N/A'} VND`);
+
+      // 1. Verify structure - all pricing fields must exist
+      expect(breakdownData).toHaveProperty('baseAmount');
+      expect(breakdownData).toHaveProperty('baseRate');
+      expect(breakdownData).toHaveProperty('calculatedRate');
+      expect(breakdownData).toHaveProperty('nights');
+      expect(breakdownData).toHaveProperty('advanceBookingDiscount');
+      expect(breakdownData).toHaveProperty('advanceBookingDiscountPercent');
+      expect(breakdownData).toHaveProperty('lengthOfStayDiscount');
+      expect(breakdownData).toHaveProperty('lengthOfStayDiscountPercent');
+      expect(breakdownData).toHaveProperty('finalPrice');
+      console.log(`\n   ✅ All pricing breakdown fields present`);
+
+      // 2. Validate base amount (per night rate)
+      const baseAmount = breakdownData.baseAmount;
+      expect(baseAmount).toBe(BASE_RATE); // Should be 1,200,000 VND
+      console.log(`   ✅ Base rate matches: ${baseAmount.toLocaleString()} = ${BASE_RATE.toLocaleString()} VND`);
+
+      // 3. Validate advance booking discount (35 days = 20%)
+      const advancePercent = breakdownData.advanceBookingDiscountPercent;
+      expect(advancePercent).toBe(ADVANCE_30_PLUS_DISCOUNT); // 0.20
+      console.log(`   ✅ Advance discount: ${(advancePercent * 100).toFixed(0)}% (expected ${ADVANCE_30_PLUS_DISCOUNT * 100}%)`);
+
+      const advanceDiscount = breakdownData.advanceBookingDiscount;
+      const expectedAdvanceDiscount = baseAmount * ADVANCE_30_PLUS_DISCOUNT;
+      expect(advanceDiscount).toBe(expectedAdvanceDiscount);
+      console.log(`   ✅ Advance discount amount: ${advanceDiscount.toLocaleString()} = ${expectedAdvanceDiscount.toLocaleString()} VND`);
+
+      // 4. Validate length of stay discount (5 nights = 5% on price after advance discount)
+      const losPercent = breakdownData.lengthOfStayDiscountPercent;
+      expect(losPercent).toBe(LENGTH_OF_STAY_DISCOUNTS['3-5']); // 0.05
+      console.log(`   ✅ LOS discount: ${(losPercent * 100).toFixed(0)}% (expected ${LENGTH_OF_STAY_DISCOUNTS['3-5'] * 100}%)`);
+
+      const losDiscount = breakdownData.lengthOfStayDiscount;
+      const priceAfterAdvance = baseAmount - advanceDiscount;
+      const expectedLosDiscount = priceAfterAdvance * LENGTH_OF_STAY_DISCOUNTS['3-5'];
+      expect(losDiscount).toBe(expectedLosDiscount);
+      console.log(`   ✅ LOS discount amount: ${losDiscount.toLocaleString()} = ${expectedLosDiscount.toLocaleString()} VND`);
+
+      // 5. Validate calculated rate per night
+      const calculatedRate = breakdownData.calculatedRate;
+      const expectedRate = baseAmount - advanceDiscount - losDiscount;
+      expect(calculatedRate).toBe(expectedRate);
+      console.log(`   ✅ Calculated rate: ${calculatedRate.toLocaleString()} = ${expectedRate.toLocaleString()} VND/night`);
+
+      // 6. Validate final price (total = calculatedRate * nights)
+      const nights = breakdownData.nights;
+      const finalPrice = breakdownData.finalPrice;
+      const expectedFinalPrice = calculatedRate * nights;
+      expect(finalPrice).toBe(expectedFinalPrice);
+      console.log(`   ✅ Final price: ${finalPrice.toLocaleString()} = ${calculatedRate.toLocaleString()} × ${nights} nights = ${expectedFinalPrice.toLocaleString()} VND`);
     });
   });
 });
