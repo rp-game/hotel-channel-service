@@ -175,6 +175,13 @@ export class BookingService {
     return this.natsClient.send<GetBookingByIdNatsResponse, GetBookingByIdRequest>('booking.find_one', request);
   }
 
+
+  getPricingBreakdown(id: string): Observable<NatsResponse<any>> {
+    return this.natsClient.send<NatsResponse<any>, { bookingId: string }>('booking.get_pricing_breakdown', {
+      bookingId: id,
+    });
+  }
+
   updateBooking(id: string, updateData: Omit<UpdateBookingRequest, 'bookingId'>): Observable<UpdateBookingNatsResponse> {
     const request: UpdateBookingRequest = {
       ...updateData,

@@ -561,6 +561,39 @@ export class BookingController {
     return handleNatsResponse(response, 'Booking not found', HttpStatus.NOT_FOUND);
   }
 
+
+  @Get(':id/pricing-breakdown')
+  @ApiOperation({ summary: 'Get pricing breakdown for a booking' })
+  @ApiParam({ name: 'id', description: 'Booking ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns pricing breakdown details',
+    schema: {
+      type: 'object',
+      properties: {
+        bookingId: { type: 'string' },
+        roomTypeId: { type: 'string' },
+        checkInDate: { type: 'string' },
+        checkOutDate: { type: 'string' },
+        nights: { type: 'number' },
+        appliedRules: { type: 'array', items: { type: 'string' } },
+        breakdown: { type: 'object' },
+        finalPrice: { type: 'number' },
+        priceValidatedAt: { type: 'string', format: 'date-time' },
+        priceValidated: { type: 'boolean' },
+      },
+    },
+  })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.READ)
+  async getPricingBreakdown(
+    @Param('id') id: string,
+    @Req() req: any,
+  ): Promise<any> {
+    const response = await firstValueFrom(this.bookingService.getPricingBreakdown(id));
+    return handleNatsResponse(response, 'Pricing breakdown not found', HttpStatus.NOT_FOUND);
+  }
+
   /**
    * @endpoint PUT /bookings/:id
    * @summary Update booking
