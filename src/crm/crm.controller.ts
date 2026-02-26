@@ -1874,9 +1874,9 @@ export class CrmController implements OnModuleInit {
   async getProgramTiers(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Param('programId', ParseUUIDPipe) programId: string,
-  ): Promise<{ tiers: LoyaltyTierNatsResponse[]; total: number }> {
+  ): Promise<FindAllLoyaltyTiersDto> {
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<{ tiers: LoyaltyTierNatsResponse[]; total: number }>, FindAllTiersNatsRequest>(
+      this.client.send<NatsResponse<FindAllLoyaltyTiersDto>, FindAllTiersNatsRequest>(
         'crm.loyalty_tier.findAll',
         { tenantId },
       ),
@@ -2032,6 +2032,7 @@ export class CrmController implements OnModuleInit {
       minimumPoints: createDto.minPoints,
       pointsMultiplier: createDto.multiplier,
       benefits: createDto.benefits,
+      order: createDto.order,
     };
     const result = await firstValueFrom(
       this.client.send<NatsResponse<LoyaltyTierNatsResponse>, AddTierNatsRequest>(
