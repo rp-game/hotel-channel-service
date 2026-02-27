@@ -287,46 +287,57 @@ describe('Amenity Billing Flow (e2e)', () => {
 
   // ── Step 8: Verify final bill ─────────────────────────────────────────────
   describe('Step 8 – Verify final bill', () => {
-    it('should include the SPA charge in booking services[]', async () => {
+    let booking: any;
+
+    beforeAll(async () => {
       const res = await client.get(`/bookings/${bookingId}?tenantId=${TENANT_ID}&hotelId=${HOTEL_ID}`);
-
       expect(res.status).toBe(200);
-      const booking = res.data;
+      booking = res.data;
+    });
 
-      console.log(`\n  📋 Final Bill for booking ${bookingId}:`);
-      console.log(`     Status:       ${booking.status}`);
-      console.log(`     Room total:   ${ROOM_TOTAL.toLocaleString()} VND`);
-
+    it('should include the SPA charge in booking services[]', async () => {
       const services: any[] = booking.services ?? [];
-      console.log(`     Services (${services.length}):`);
-      services.forEach((s: any) => {
-        console.log(`       - ${s.serviceName}: ${Number(s.totalPrice ?? s.price).toLocaleString()} VND`);
-      });
-
-      // Verify SPA charge appears in services
-      // booking-service stores serviceId from crm-service (same spaServiceId)
       const spaCharge = services.find(
         (s: any) => s.serviceId === spaServiceId || Number(s.price) === SPA_PRICE,
       );
       expect(spaCharge).toBeDefined();
       expect(Number(spaCharge.price)).toBe(SPA_PRICE);
-
-      const serviceTotal = services.reduce((sum: number, s: any) => sum + Number(s.totalPrice ?? s.price), 0);
-      console.log(`     Service total: ${serviceTotal.toLocaleString()} VND`);
-      console.log(`     Grand total:  ${(ROOM_TOTAL + serviceTotal).toLocaleString()} VND`);
-
-      expect(serviceTotal).toBeGreaterThanOrEqual(SPA_PRICE);
+      expect(spaCharge.serviceName).not.toMatch(/^[0-9a-f-]{36}$/); // should be a name, not UUID
+      console.log(`  ✓ SPA charge in services: ${spaCharge.serviceName} = ${Number(spaCharge.price).toLocaleString()} VND`);
     });
 
-    it('booking totalAmount should be a positive number', async () => {
-      const res = await client.get(`/bookings/${bookingId}?tenantId=${TENANT_ID}&hotelId=${HOTEL_ID}`);
-      expect(res.status).toBe(200);
+    it('folio should have room and service line items', async () => {
+      const folio: any[] = booking.folio ?? [];
+      expect(folio.length).toBeGreaterThanOrEqual(2);
 
-      const booking = res.data;
-      // Pricing service may calculate differently from BASE_RATE constant
-      // Just verify it's a positive number (booking was created successfully)
-      expect(Number(booking.totalAmount)).toBeGreaterThan(0);
-      console.log(`  ✓ totalAmount: ${Number(booking.totalAmount).toLocaleString()} VND`);
+      const roomItem = folio.find((i: any) => i.type === 'ROOM');
+      expect(roomItem).toBeDefined();
+      expect(Number(roomItem.totalPrice)).toBeGreaterThan(0);
+      expect(roomItem.quantity).toBe(NIGHTS);
+
+      const serviceItem = folio.find((i: any) => i.type === 'SERVICE');
+      expect(serviceItem).toBeDefined();
+      expect(Number(serviceItem.unitPrice)).toBe(SPA_PRICE);
+      expect(Number(serviceItem.totalPrice)).toBe(SPA_PRICE);
+
+      console.log(`\n  📋 Folio for booking ${bookingId}:`);
+      folio.forEach((item: any) => {
+        console.log(`     [${item.type}] ${item.description} × ${item.quantity} @ ${Number(item.unitPrice).toLocaleString()} = ${Number(item.totalPrice).toLocaleString()} VND`);
+      });
+    });
+
+    it('grandTotal should equal room charges + service charges', async () => {
+      const folio: any[] = booking.folio ?? [];
+      const computedTotal = folio.reduce((sum: number, i: any) => sum + Number(i.totalPrice), 0);
+
+      expect(Number(booking.grandTotal)).toBe(computedTotal);
+      expect(Number(booking.grandTotal)).toBeGreaterThan(SPA_PRICE); // at least more than just the spa
+      console.log(`  ✓ grandTotal: ${Number(booking.grandTotal).toLocaleString()} VND (room + service)`);
+    });
+
+    it('totalAmount should equal grandTotal', async () => {
+      expect(Number(booking.totalAmount)).toBe(Number(booking.grandTotal));
+      console.log(`  ✓ totalAmount === grandTotal: ${Number(booking.totalAmount).toLocaleString()} VND`);
     });
   });
 });
