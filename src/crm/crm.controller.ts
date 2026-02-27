@@ -3932,12 +3932,11 @@ export class CrmController implements OnModuleInit {
     type: CustomerSegmentNatsResponse
   })
   async createCustomerSegment(
+    @Req() req: any,
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createDto: CreateCustomerSegmentDto,
   ): Promise<CustomerSegmentNatsResponse> {
-    // Note: userId should come from auth context, using empty string as placeholder
-    // TODO: Extract userId from authenticated user context
-    const userId = ''; // Placeholder - should be from auth
+    const userId = req.user?.sub || req.user?.userId || req.user?.id || '';
 
     const result = await firstValueFrom(
       this.client.send<NatsResponse<CustomerSegmentNatsResponse>, CreateCustomerSegmentDto>(

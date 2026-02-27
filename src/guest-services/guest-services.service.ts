@@ -29,10 +29,10 @@ import {
 } from '@hotel/contracts';
 import {
   FindAllServicesData,
+  FindAllServicesNatsRequest,
   BookingServiceStatsData,
   BookingServiceNatsResponse,
 } from '@hotel/contracts/booking/nats';
-import { GetAmenityRequestsQueryDto, GetServicesQueryDto } from './dto/guest-services-query.dto';
 
 // Service query DTOs
 interface FindServicesDto {
@@ -75,6 +75,12 @@ interface CreateServiceDto {
   maxDuration?: number;
   requiresReservation?: boolean;
   operatingHours?: any;
+  currency?: string;
+  durationMinutes?: number;
+  maxCapacity?: number;
+  requiresBooking?: boolean;
+  advanceBookingHours?: number;
+  location?: string;
 }
 
 interface UpdateServiceDto {
@@ -265,7 +271,7 @@ export class GuestServicesService {
   ) {}
 
   // Amenity Requests methods - delegate to booking service
-  getAmenityRequests(query: GetAmenityRequestsQueryDto): Observable<NatsResponse<PaginatedAmenityResponse>> {
+  getAmenityRequests(query: FindAllAmenityRequestsNatsRequest): Observable<NatsResponse<PaginatedAmenityResponse>> {
     this.logger.log(`Fetching amenity requests with query: ${JSON.stringify(query)}`);
     // Map controller DTO to NATS contract
     const mappedQuery: FindAllAmenityRequestsNatsRequest = {
@@ -630,7 +636,7 @@ export class GuestServicesService {
   }
 
   // Service Booking methods - delegate to booking service
-  async getServices(query: GetServicesQueryDto): Promise<NatsResponse<FindAllServicesData>> {
+  async getServices(query: FindAllServicesNatsRequest): Promise<NatsResponse<FindAllServicesData>> {
     try {
       this.logger.log(`Fetching services with query: ${JSON.stringify(query)}`);
       // Map controller DTO to internal DTO
@@ -776,9 +782,56 @@ export class GuestServicesService {
   async createServiceBooking(createDto: CreateServiceBookingDto): Promise<NatsResponse<ServiceBookingNatsResponse>> {
     try {
       this.logger.log(`Creating service booking for tenant ${createDto.tenantId}, hotel ${createDto.hotelId}, service ${createDto.serviceId}`);
-      this.logger.debug(`Service booking details: guestId=${createDto.guestId}, bookingDateTime=${createDto.bookingDateTime}, numberOfGuests=${createDto.numberOfGuests}`);
 
-      // No transformation needed - standardized DTO is used across all layers
+      // Resolve roomNumber → roomBookingId + guestId from booking-service
+      if (createDto.roomNumber && !createDto.roomBookingId) {
+        this.logger.log(`Resolving room number ${createDto.roomNumber} to booking`);
+        try {
+          const bookingResponse = await firstValueFrom(
+            this.bookingClient.send<NatsResponse<any>, any>('booking.get_by_room_and_guest', {
+              tenantId: createDto.tenantId,
+              hotelId: createDto.hotelId,
+              roomNumber: createDto.roomNumber,
+            }),
+          );
+
+          if (bookingResponse?.success && bookingResponse?.data) {
+            const booking = bookingResponse.data;
+            createDto.roomBookingId = booking.id;
+            if (!createDto.guestId && booking.guestId) {
+              createDto.guestId = booking.guestId;
+            }
+            this.logger.log(`Resolved room ${createDto.roomNumber} → bookingId=${booking.id}, guestId=${booking.guestId}`);
+          } else {
+            this.logger.warn(`No active booking found for room ${createDto.roomNumber}`);
+          }
+        } catch (lookupError) {
+          this.logger.warn(`Room lookup failed for ${createDto.roomNumber}: ${(lookupError as Error).message}`);
+          // Non-blocking: continue without roomBookingId (walk-in scenario)
+        }
+      }
+
+      // Resolve serviceName from booking-service if not provided
+      if (createDto.serviceId && !createDto.serviceName) {
+        try {
+          const serviceResponse = await firstValueFrom(
+            this.bookingClient.send<NatsResponse<any>, any>('services.find_one', {
+              tenantId: createDto.tenantId,
+              hotelId: createDto.hotelId,
+              serviceId: createDto.serviceId,
+            }),
+          );
+          if (serviceResponse?.success && serviceResponse?.data?.name) {
+            createDto.serviceName = serviceResponse.data.name;
+            this.logger.log(`Resolved service name: ${serviceResponse.data.name}`);
+          }
+        } catch (err) {
+          this.logger.warn(`Service name lookup failed for ${createDto.serviceId}: ${(err as Error).message}`);
+        }
+      }
+
+      this.logger.debug(`Service booking details: guestId=${createDto.guestId}, roomBookingId=${createDto.roomBookingId}, bookingDateTime=${createDto.bookingDateTime}`);
+
       return await firstValueFrom(
         this.crmClient.send<NatsResponse<ServiceBookingNatsResponse>, CreateServiceBookingDto>(
           'guest_services.bookings.create',
@@ -955,6 +1008,12 @@ export class GuestServicesService {
         ...createDto,
         tenantId, // Ensure tenantId is set
       };
+
+      // Map serviceName to name
+      if (createDto.serviceName) {
+        mappedDto.name = createDto.serviceName;
+        delete mappedDto.serviceName;
+      }
 
       // Map category to serviceType
       if (createDto.category) {

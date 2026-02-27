@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsUUID, IsOptional, IsEnum, IsNumber, IsArray, IsBoolean, IsDateString, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
+import { OperatingHourSlot, ServiceType } from '@hotel/contracts/crm';
 
 /**
  * Re-export standardized DTOs from contracts
@@ -241,30 +242,107 @@ export class UpdateServiceBookingDto {
   notes?: string;
 }
 
+/**
+ * Create Guest Service DTO (Gateway / frontend-facing)
+ *
+ * Uses frontend field names (serviceName, category, basePrice) which the
+ * gateway service maps to contracts field names (name, serviceType, price)
+ * before sending via NATS to the CRM service.
+ *
+ * @see ServiceType from @hotel/contracts/crm — canonical service type enum
+ * @see OperatingHourSlot from @hotel/contracts/crm — operating hours format
+ */
 export class CreateGuestServiceDto {
-  @ApiProperty({ description: 'Service name' })
+  @ApiProperty({ description: 'Hotel ID', example: '550e8400-e29b-41d4-a716-446655440010' })
+  @IsString()
+  hotelId: string;
+
+  @ApiProperty({ description: 'Service name (mapped to "name" in contracts)', example: 'Deluxe Spa Treatment' })
   @IsString()
   serviceName: string;
 
-  @ApiProperty({ description: 'Service description' })
+  @ApiProperty({ description: 'Service description', example: 'Full body massage with aromatherapy' })
   @IsString()
   description: string;
 
-  @ApiProperty({ description: 'Service category' })
+  @ApiProperty({
+    description: 'Service category (mapped to "serviceType" in contracts)',
+    enum: ServiceType,
+    example: ServiceType.SPA,
+  })
   @IsString()
   category: string;
 
-  @ApiProperty({ description: 'Base price' })
+  @ApiProperty({ description: 'Base price (mapped to "price" in contracts)', example: 500000, minimum: 0 })
   @IsNumber()
   @Min(0)
   basePrice: number;
 
-  @ApiPropertyOptional({ description: 'Service type' })
+  @ApiPropertyOptional({
+    description: 'Service type (direct contracts enum, alternative to category)',
+    enum: ServiceType,
+  })
   @IsOptional()
-  @IsEnum(['ROOM_SERVICE', 'CONCIERGE', 'TRANSPORTATION', 'WELLNESS', 'DINING', 'ENTERTAINMENT'])
+  @IsEnum(ServiceType)
   serviceType?: string;
 
-  @ApiPropertyOptional({ description: 'Is active' })
+  @ApiPropertyOptional({ description: 'Currency code (ISO 4217)', example: 'VND' })
+  @IsOptional()
+  @IsString()
+  currency?: string;
+
+  @ApiPropertyOptional({ description: 'Default duration in minutes', example: 60, minimum: 1 })
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  durationMinutes?: number;
+
+  @ApiPropertyOptional({
+    description: 'Maximum concurrent bookings for a time slot. Used by time-slot conflict detection to prevent overbooking.',
+    example: 3,
+    minimum: 1,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  maxCapacity?: number;
+
+  @ApiPropertyOptional({ description: 'Whether this service requires advance booking', example: true })
+  @IsOptional()
+  @IsBoolean()
+  requiresBooking?: boolean;
+
+  @ApiPropertyOptional({ description: 'Minimum advance booking in hours', example: 2, minimum: 0 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  advanceBookingHours?: number;
+
+  @ApiPropertyOptional({
+    description: 'Operating hours as JSON array of OperatingHourSlot (from @hotel/contracts/crm), or plain text for display only. JSON format enables booking-time validation.',
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        dayOfWeek: { type: 'number', description: '0=Sunday, 1=Monday, ..., 6=Saturday', example: 1 },
+        openTime: { type: 'string', description: 'Opening time HH:mm', example: '09:00' },
+        closeTime: { type: 'string', description: 'Closing time HH:mm (exclusive)', example: '21:00' },
+      },
+    },
+    example: [
+      { dayOfWeek: 1, openTime: '09:00', closeTime: '21:00' },
+      { dayOfWeek: 2, openTime: '09:00', closeTime: '21:00' },
+    ],
+  })
+  @IsOptional()
+  operatingHours?: OperatingHourSlot[] | string;
+
+  @ApiPropertyOptional({ description: 'Service location within the hotel', example: 'Floor 3, Room 301' })
+  @IsOptional()
+  @IsString()
+  location?: string;
+
+  @ApiPropertyOptional({ description: 'Whether service is active', example: true })
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;

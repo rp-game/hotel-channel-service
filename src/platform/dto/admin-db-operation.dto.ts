@@ -4,6 +4,8 @@ export enum DbOperation {
   MIGRATE = 'migrate',
   SEED = 'seed',
   MIGRATE_AND_SEED = 'migrate_and_seed',
+  RESET = 'reset',
+  RESET_AND_SEED = 'reset_and_seed',
 }
 
 export class AdminDbOperationDto {

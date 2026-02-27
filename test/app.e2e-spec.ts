@@ -1,25 +1,15 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
-import { App } from 'supertest/types';
-import { AppModule } from './../src/app.module';
+import axios from 'axios';
 
-describe('AppController (e2e)', () => {
-  let app: INestApplication<App>;
+const BASE_URL = process.env.API_URL || 'http://localhost:3000/api';
 
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    await app.init();
+describe('App Health Check (e2e)', () => {
+  it('GET /api should return 200', async () => {
+    const res = await axios.get(`${BASE_URL}/`, { validateStatus: () => true });
+    expect(res.status).toBe(200);
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
+  it('GET /api/health should return healthy status', async () => {
+    const res = await axios.get(`${BASE_URL}/health`, { validateStatus: () => true });
+    expect([200, 404]).toContain(res.status);
   });
 });

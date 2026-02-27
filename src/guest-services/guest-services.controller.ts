@@ -25,42 +25,23 @@ import {
   FindAllServiceBookingsNatsRequest,
   ServiceBookingListDataDto,
   ServiceBookingNatsResponse,
+  GetServiceBookingStatsNatsRequest,
+  GetSpecialRequestCategoriesNatsRequest,
 } from '@hotel/contracts/crm';
+import {
+  TenantHotelQueryDto,
+  IdParamDto,
+} from '@hotel/contracts';
 import {
   BookingServiceNatsResponse,
   CreateServiceNatsRequest,
+  FindAllServicesNatsRequest,
   FindAllServicesData,
   BookingServiceStatsData,
   ServiceCategory,
   BookingServiceStatus,
+  FindAllAmenityRequestsNatsRequest,
 } from '@hotel/contracts/booking/nats';
-import {
-  GetAmenityRequestsQueryDto,
-  GetServicesQueryDto,
-  // GetServiceBookingsQueryDto, // REMOVED: Using contract FindAllServiceBookingsNatsRequest instead
-  GetServiceStatsQueryDto,
-  GetServiceByIdParamsDto,
-  GetServiceByIdQueryDto,
-  UpdateServiceParamsDto,
-  UpdateServiceQueryDto,
-  DeleteServiceParamsDto,
-  DeleteServiceQueryDto,
-  GetServiceBookingStatsQueryDto,
-  GetServiceBookingByIdParamsDto,
-  GetServiceBookingByIdQueryDto,
-  BaseGuestServicesQueryDto
-} from './dto/guest-services-query.dto';
-import {
-  GetSingleAmenityRequestParamsDto,
-  GetSingleAmenityRequestQueryDto
-} from './dto/get-single-amenity-request.dto';
-import {
-  StartAmenityRequestParamsDto,
-  StartAmenityRequestQueryDto
-} from './dto/start-amenity-request.dto';
-import {
-  GetSpecialRequestCategoriesQueryDto
-} from './dto/get-special-request-categories.dto';
 import {
   CreateAmenityRequestDto,
   UpdateAmenityRequestDto,
@@ -125,7 +106,7 @@ export class GuestServicesController {
    *   - @Get('amenity-requests') - line 136
    *   - @ApiOperation - line 137
    *   - @ApiResponse({ status: 200, type: AmenityRequestListDataDto }) - line 138
-   * @swagger_input @Query() query: GetAmenityRequestsQueryDto - DTO binding (line 139)
+   * @swagger_input @Query() query: FindAllAmenityRequestsNatsRequest - DTO binding (line 139)
    * @swagger_output Promise<AmenityRequestListDataDto> - line 139
    * @swagger_match PARTIAL - Missing @ApiQuery decorators for query params (uses DTO binding instead)
    * @swagger_decorators_missing @ApiQuery for tenantId, hotelId, status, category, page, limit
@@ -135,12 +116,12 @@ export class GuestServicesController {
    * @service_method getAmenityRequests(query) - service lines 298-322
    * @nats_pattern amenity_requests.find_all - service line 316
    * @nats_client bookingClient - service line 308
-   * @nats_request_payload Entire GetAmenityRequestsQueryDto { tenantId?, hotelId?, status?, category?, page?, limit? }
+   * @nats_request_payload Entire FindAllAmenityRequestsNatsRequest { tenantId?, hotelId?, status?, category?, page?, limit? }
    * @nats_response NatsResponse<AmenityRequestListData>
    * @response_handling handleNatsResponse(response, ...) - line 142
    *
    * @type_safety LAYER 3 - Type Safety
-   * @function_signature async getAmenityRequests(@Query() query: GetAmenityRequestsQueryDto): Promise<AmenityRequestListDataDto>
+   * @function_signature async getAmenityRequests(@Query() query: FindAllAmenityRequestsNatsRequest): Promise<AmenityRequestListDataDto>
    * @explicit_return_type YES - Promise<AmenityRequestListDataDto>
    * @uses_any_cast NO - Fixed 2026-02-11: Now uses proper type cast to AmenityRequestListDataDto
    * @type_safety_issues None (type cast is safe due to structural compatibility)
@@ -157,7 +138,7 @@ export class GuestServicesController {
   @Get('amenity-requests')
   @ApiOperation({ summary: 'Get amenity requests with filtering' })
   @ApiResponse({ status: 200, description: 'List of amenity requests retrieved successfully', type: AmenityRequestListDataDto })
-  async getAmenityRequests(@Query() query: GetAmenityRequestsQueryDto): Promise<AmenityRequestListDataDto> {
+  async getAmenityRequests(@Query() query: FindAllAmenityRequestsNatsRequest): Promise<AmenityRequestListDataDto> {
     this.logger.log(`Getting amenity requests with filters: ${JSON.stringify(query)}`);
     const response = await firstValueFrom(this.guestServicesService.getAmenityRequests(query));
     return handleNatsResponse(response, 'Failed to get amenity requests', HttpStatus.INTERNAL_SERVER_ERROR) as AmenityRequestListDataDto;
@@ -172,7 +153,7 @@ export class GuestServicesController {
    *   - @Get('amenity-requests/stats') - line 172
    *   - @ApiOperation - line 173
    *   - @ApiResponse({ status: 200, type: AmenityRequestStatsResponseDto }) - line 174
-   * @swagger_input @Query() query: BaseGuestServicesQueryDto - line 176
+   * @swagger_input @Query() query: TenantHotelQueryDto - line 176
    * @swagger_output Promise<AmenityRequestStatsResponseDto> - line 177
    * @swagger_match PARTIAL - Missing @ApiQuery decorators for tenantId, hotelId (uses DTO binding)
    *
@@ -186,7 +167,7 @@ export class GuestServicesController {
    * @response_handling handleNatsResponse<AmenityRequestStatsResponseDto>(response, ...) - line 180
    *
    * @type_safety LAYER 3 - Type Safety
-   * @function_signature async getAmenityRequestStats(@Query() query: BaseGuestServicesQueryDto): Promise<AmenityRequestStatsResponseDto>
+   * @function_signature async getAmenityRequestStats(@Query() query: TenantHotelQueryDto): Promise<AmenityRequestStatsResponseDto>
    * @explicit_return_type YES - Promise<AmenityRequestStatsResponseDto>
    * @uses_any_cast NO - Uses proper generic type parameter
    * @type_safety_issues Uses non-null assertions (!) on query.tenantId and query.hotelId (line 179) - potential runtime error if missing
@@ -203,7 +184,7 @@ export class GuestServicesController {
   @ApiOperation({ summary: 'Get amenity request statistics' })
   @ApiResponse({ status: 200, description: 'Amenity request statistics retrieved successfully', type: AmenityRequestStatsResponseDto })
   async getAmenityRequestStats(
-    @Query() query: BaseGuestServicesQueryDto,
+    @Query() query: TenantHotelQueryDto,
   ): Promise<AmenityRequestStatsResponseDto> {
     this.logger.log(`Getting amenity request stats for tenant: ${query.tenantId}, hotel: ${query.hotelId}`);
     const response = await firstValueFrom(this.guestServicesService.getAmenityRequestStats(query.tenantId!, query.hotelId!));
@@ -221,7 +202,7 @@ export class GuestServicesController {
    *   - @ApiParam({ name: 'id', description: 'Amenity request ID', type: 'string' }) - line 221
    *   - @ApiResponse({ status: 200, type: AmenityRequestDto }) - line 222
    *   - @ApiResponse({ status: 404, 404, 400, 500 }) - lines 223-225
-   * @swagger_input @Param() params: GetSingleAmenityRequestParamsDto, @Query() query: GetSingleAmenityRequestQueryDto - lines 227-228
+   * @swagger_input @Param() params: IdParamDto, @Query() query: TenantHotelQueryDto - lines 227-228
    * @swagger_output Promise<AmenityRequestDto> - line 229
    * @swagger_match PARTIAL - Missing @ApiQuery decorators for tenantId, hotelId
    * @swagger_param_match YES - @ApiParam for id matches path parameter
@@ -264,8 +245,8 @@ export class GuestServicesController {
   @ApiResponse({ status: 400, description: 'Invalid request parameters' })
   @ApiResponse({ status: 500, description: 'Internal server error' })
   async getAmenityRequestById(
-    @Param() params: GetSingleAmenityRequestParamsDto,
-    @Query() query: GetSingleAmenityRequestQueryDto,
+    @Param() params: IdParamDto,
+    @Query() query: TenantHotelQueryDto,
   ): Promise<AmenityRequestDto> {
     this.logger.log(`Getting amenity request ${params.id} for tenant: ${query.tenantId}, hotel: ${query.hotelId}`);
     const response = await firstValueFrom(this.guestServicesService.getAmenityRequestById(params.id, query.tenantId, query.hotelId));
@@ -521,7 +502,7 @@ export class GuestServicesController {
    *   - @ApiOperation - line 521
    *   - @ApiParam({ name: 'id' }) - line 522
    *   - @ApiResponse({ status: 200, 400, 404, 422, 500 }) - lines 523-527
-   * @swagger_input @Param() params: StartAmenityRequestParamsDto, @Query() query: StartAmenityRequestQueryDto - lines 529-530
+   * @swagger_input @Param() params: IdParamDto, @Query() query: TenantHotelQueryDto - lines 529-530
    * @swagger_output Promise<AmenityRequestDto> - line 531
    * @swagger_match PARTIAL - Has @ApiParam, missing @ApiQuery decorators
    *
@@ -559,8 +540,8 @@ export class GuestServicesController {
   @ApiResponse({ status: 422, description: 'Unprocessable Entity - Request cannot be started (wrong status)' })
   @ApiResponse({ status: 500, description: 'Internal server error' })
   async startAmenityRequest(
-    @Param() params: StartAmenityRequestParamsDto,
-    @Query() query: StartAmenityRequestQueryDto,
+    @Param() params: IdParamDto,
+    @Query() query: TenantHotelQueryDto,
   ): Promise<AmenityRequestDto> {
     this.logger.log(`Starting amenity request ${params.id} for tenant: ${query.tenantId}, hotel: ${query.hotelId}`);
     const response = await this.guestServicesService.startAmenityRequest(params.id, query.tenantId, query.hotelId);
@@ -743,7 +724,7 @@ export class GuestServicesController {
    *   - @ApiResponse({ status: 200, type: SpecialRequestCategoriesResponseDto, schema with example }) - lines 759-780
    *   - @ApiResponse({ status: 400, schema with error example }) - lines 781-791
    *   - @ApiResponse({ status: 500, schema with error example }) - lines 792-801
-   * @swagger_input @Query() queryDto: GetSpecialRequestCategoriesQueryDto - line 803
+   * @swagger_input @Query() queryDto: GetSpecialRequestCategoriesNatsRequest - line 803
    * @swagger_output Promise<SpecialRequestCategoriesResponseDto> - line 804
    * @swagger_match YES - Has @ApiQuery decorators for both parameters, proper return type
    * @swagger_comprehensive Extensive API documentation with examples
@@ -759,7 +740,7 @@ export class GuestServicesController {
    * @response_transformation Wraps rawData in { success, message, data: { categories } } structure - lines 809-815
    *
    * @type_safety LAYER 3 - Type Safety
-   * @function_signature async getSpecialRequestCategories(@Query() queryDto: GetSpecialRequestCategoriesQueryDto): Promise<SpecialRequestCategoriesResponseDto>
+   * @function_signature async getSpecialRequestCategories(@Query() queryDto: GetSpecialRequestCategoriesNatsRequest): Promise<SpecialRequestCategoriesResponseDto>
    * @explicit_return_type YES - Promise<SpecialRequestCategoriesResponseDto>
    * @uses_any_cast YES - line 807: handleNatsResponse(...) as any
    * @type_safety_issues Uses 'as any' cast; Manual response transformation instead of typed mapping
@@ -841,7 +822,7 @@ export class GuestServicesController {
     }
   })
   async getSpecialRequestCategories(
-    @Query() queryDto: GetSpecialRequestCategoriesQueryDto
+    @Query() queryDto: GetSpecialRequestCategoriesNatsRequest
   ): Promise<SpecialRequestCategoriesResponseDto> {
     this.logger.log(`Getting special request categories for tenant: ${queryDto.tenantId}${queryDto.hotelId ? `, hotel: ${queryDto.hotelId}` : ''}`);
     const response = await this.guestServicesService.getSpecialRequestCategories(queryDto.tenantId, queryDto.hotelId);
@@ -1215,16 +1196,16 @@ export class GuestServicesController {
    *   - @ApiResponse({ status: 200, type: BookingServiceListDataDto }) - lines 1256-1260 ✅
    *   - @ApiResponse({ status: 400 }) - lines 1261-1264 ✅
    *   - @ApiResponse({ status: 500 }) - lines 1265-1268 ✅
-   * @swagger_input @Query() query: GetServicesQueryDto - line 1269 ✅
+   * @swagger_input @Query() query: FindAllServicesNatsRequest - line 1269 ✅
    * @swagger_output Promise<BookingServiceListDataDto> - line 1269 ✅
    * @swagger_match YES - All decorators present, explicit return type, comprehensive documentation
    *
    * @nats_verification LAYER 2 - Controller ↔ NATS
    * @controller_service_call this.guestServicesService.getServices(query) - line 1271
-   * @service_method getServices(query: GetServicesQueryDto) - service lines 658-677
+   * @service_method getServices(query: FindAllServicesNatsRequest) - service lines 658-677
    * @nats_pattern services.find_all - service line 672 (CORRECTED from crm.bookingService.getAll)
    * @nats_client bookingClient - service line 672
-   * @nats_request FindServicesDto (mapped from GetServicesQueryDto) - service lines 662-668
+   * @nats_request FindServicesDto (mapped from FindAllServicesNatsRequest) - service lines 662-668
    *   - tenantId: string (from query.tenantId)
    *   - hotelId: string (from query.hotelId)
    *   - category?: string (from query.category)
@@ -1236,7 +1217,7 @@ export class GuestServicesController {
    * @field_transformation available (controller) → isActive (NATS request) - service line 666
    *
    * @type_safety LAYER 3 - Type Safety
-   * @function_signature async getServices(@Query() query: GetServicesQueryDto): Promise<BookingServiceListDataDto> - line 1269 ✅
+   * @function_signature async getServices(@Query() query: FindAllServicesNatsRequest): Promise<BookingServiceListDataDto> - line 1269 ✅
    * @explicit_return_type YES - Promise<BookingServiceListDataDto> ✅
    * @response_handler handleNatsResponse(...) as BookingServiceListDataDto - line 1272 - Uses type cast
    * @type_safety_match PARTIAL - Has explicit return type but uses `as` type assertion
@@ -1316,7 +1297,7 @@ export class GuestServicesController {
     status: 500,
     description: 'Internal server error'
   })
-  async getServices(@Query() query: GetServicesQueryDto): Promise<FindAllServicesData> {
+  async getServices(@Query() query: FindAllServicesNatsRequest): Promise<FindAllServicesData> {
     this.logger.log(`Getting services with filters: ${JSON.stringify(query)}`);
     const response = await this.guestServicesService.getServices(query);
     return handleNatsResponse<FindAllServicesData>(response, 'Failed to get services', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -1335,7 +1316,7 @@ export class GuestServicesController {
    *   - @ApiResponse({ status: 200, type: ServiceStatsDataDto }) - lines 1351-1355 ✅
    *   - @ApiResponse({ status: 400 }) - lines 1356-1359 ✅
    *   - @ApiResponse({ status: 500 }) - lines 1360-1363 ✅
-   * @swagger_input @Query() queryDto: GetServiceStatsQueryDto - line 1365 ✅
+   * @swagger_input @Query() queryDto: TenantHotelQueryDto - line 1365 ✅
    * @swagger_output Promise<ServiceStatsDataDto> - line 1366 ✅
    * @swagger_match YES - All decorators present, explicit return type
    *
@@ -1351,7 +1332,7 @@ export class GuestServicesController {
    * @nats_match YES - Correct pattern verified from service code
    *
    * @type_safety LAYER 3 - Type Safety
-   * @function_signature async getServiceStats(@Query() queryDto: GetServiceStatsQueryDto): Promise<ServiceStatsDataDto> - lines 1364-1366 ✅
+   * @function_signature async getServiceStats(@Query() queryDto: TenantHotelQueryDto): Promise<ServiceStatsDataDto> - lines 1364-1366 ✅
    * @explicit_return_type YES - Promise<ServiceStatsDataDto> ✅
    * @response_handler handleNatsResponse(...) as ServiceStatsDataDto - line 1369 - Uses type cast
    * @type_safety_match PARTIAL - Has explicit return type but uses `as` type assertion
@@ -1402,7 +1383,7 @@ export class GuestServicesController {
     description: 'Internal server error'
   })
   async getServiceStats(
-    @Query() queryDto: GetServiceStatsQueryDto
+    @Query() queryDto: TenantHotelQueryDto
   ): Promise<BookingServiceStatsData> {
     this.logger.log(`Getting service stats for tenant: ${queryDto.tenantId}, hotel: ${queryDto.hotelId}`);
     const response = await this.guestServicesService.getServiceStats(queryDto.tenantId, queryDto.hotelId);
@@ -1425,8 +1406,8 @@ export class GuestServicesController {
    *   - @ApiResponse({ status: 404, schema with example }) - lines 1483-1492 ✅
    *   - @ApiResponse({ status: 500, schema with example }) - lines 1493-1502 ✅
    * @swagger_input
-   *   - @Param() paramsDto: GetServiceByIdParamsDto - line 1504 ✅
-   *   - @Query() queryDto: GetServiceByIdQueryDto - line 1505 ✅
+   *   - @Param() paramsDto: IdParamDto - line 1504 ✅
+   *   - @Query() queryDto: TenantHotelQueryDto - line 1505 ✅
    * @swagger_output Promise<GetServiceByIdResponseDto> - line 1506 ✅
    * @swagger_match YES - BEST QUALITY: All decorators present, explicit return type, comprehensive examples
    *
@@ -1443,7 +1424,7 @@ export class GuestServicesController {
    * @nats_match YES - Correct pattern verified from service code
    *
    * @type_safety LAYER 3 - Type Safety
-   * @function_signature async getServiceById(@Param() paramsDto: GetServiceByIdParamsDto, @Query() queryDto: GetServiceByIdQueryDto): Promise<GetServiceByIdResponseDto> - lines 1503-1506 ✅
+   * @function_signature async getServiceById(@Param() paramsDto: IdParamDto, @Query() queryDto: TenantHotelQueryDto): Promise<GetServiceByIdResponseDto> - lines 1503-1506 ✅
    * @explicit_return_type YES - Promise<GetServiceByIdResponseDto> ✅
    * @response_handler handleNatsResponse(...) - line 1509, then Date conversion + custom wrapper
    * @response_transformation
@@ -1550,8 +1531,8 @@ export class GuestServicesController {
     }
   })
   async getServiceById(
-    @Param() paramsDto: GetServiceByIdParamsDto,
-    @Query() queryDto: GetServiceByIdQueryDto
+    @Param() paramsDto: IdParamDto,
+    @Query() queryDto: TenantHotelQueryDto
   ): Promise<GetServiceByIdResponseDto> {
     this.logger.log(`Getting service ${paramsDto.id} for tenant: ${queryDto.tenantId}, hotel: ${queryDto.hotelId}`);
     const response = await this.guestServicesService.getServiceById(paramsDto.id, queryDto.tenantId, queryDto.hotelId);
@@ -1645,8 +1626,8 @@ export class GuestServicesController {
    *   - @ApiResponse({ status: 404, schema with example }) - lines 1732-1741 ✅
    *   - @ApiResponse({ status: 500, schema with example }) - lines 1742-1751 ✅
    * @swagger_input
-   *   - @Param() paramsDto: UpdateServiceParamsDto - line 1753 ✅
-   *   - @Query() queryDto: UpdateServiceQueryDto - line 1754 ✅
+   *   - @Param() paramsDto: IdParamDto - line 1753 ✅
+   *   - @Query() queryDto: TenantHotelQueryDto - line 1754 ✅
    *   - @Body() updateData: UpdateBookingServiceDto - line 1755 ✅
    * @swagger_output Promise<UpdateServiceResponseDto> - line 1756 ✅
    * @swagger_match YES - BEST QUALITY: All decorators with comprehensive examples including 3 @ApiBody examples
@@ -1665,7 +1646,7 @@ export class GuestServicesController {
    * @nats_match YES - Correct pattern verified from service code
    *
    * @type_safety LAYER 3 - Type Safety
-   * @function_signature async updateBookingService(@Param() paramsDto: UpdateServiceParamsDto, @Query() queryDto: UpdateServiceQueryDto, @Body() updateData: UpdateBookingServiceDto): Promise<UpdateServiceResponseDto> - lines 1752-1756 ✅
+   * @function_signature async updateBookingService(@Param() paramsDto: IdParamDto, @Query() queryDto: TenantHotelQueryDto, @Body() updateData: UpdateBookingServiceDto): Promise<UpdateServiceResponseDto> - lines 1752-1756 ✅
    * @explicit_return_type YES - Promise<UpdateServiceResponseDto> ✅
    * @response_handler handleNatsResponse(...) - line 1759, then Date conversion + custom wrapper
    * @response_transformation
@@ -1806,8 +1787,8 @@ export class GuestServicesController {
     }
   })
   async updateBookingService(
-    @Param() paramsDto: UpdateServiceParamsDto,
-    @Query() queryDto: UpdateServiceQueryDto,
+    @Param() paramsDto: IdParamDto,
+    @Query() queryDto: TenantHotelQueryDto,
     @Body() updateData: Partial<CreateServiceNatsRequest>,
   ): Promise<UpdateServiceResponseDto> {
     this.logger.log(`Updating service ${paramsDto.id} for tenant: ${queryDto.tenantId}, hotel: ${queryDto.hotelId}`);
@@ -1845,8 +1826,8 @@ export class GuestServicesController {
    *   - @ApiResponse({ status: 409 - Conflict, schema with example }) - lines 1894-1903 ✅ (Special!)
    *   - @ApiResponse({ status: 500, schema with example }) - lines 1904-1913 ✅
    * @swagger_input
-   *   - @Param() paramsDto: DeleteServiceParamsDto - line 1915 ✅
-   *   - @Query() queryDto: DeleteServiceQueryDto - line 1916 ✅
+   *   - @Param() paramsDto: IdParamDto - line 1915 ✅
+   *   - @Query() queryDto: TenantHotelQueryDto - line 1916 ✅
    * @swagger_output Promise<DeleteServiceResponseDto> - line 1917 ✅
    * @swagger_match YES - EXCELLENT: All decorators present with comprehensive examples, includes 409 Conflict
    *
@@ -1864,7 +1845,7 @@ export class GuestServicesController {
    * @nats_match PARTIAL - Correct pattern verified but pattern is .remove not .delete
    *
    * @type_safety LAYER 3 - Type Safety
-   * @function_signature async deleteBookingService(@Param() paramsDto: DeleteServiceParamsDto, @Query() queryDto: DeleteServiceQueryDto): Promise<DeleteServiceResponseDto> - lines 1914-1917 ✅
+   * @function_signature async deleteBookingService(@Param() paramsDto: IdParamDto, @Query() queryDto: TenantHotelQueryDto): Promise<DeleteServiceResponseDto> - lines 1914-1917 ✅
    * @explicit_return_type YES - Promise<DeleteServiceResponseDto> ✅
    * @response_handler handleNatsResponse(response, ...) - line 1920
    * @type_safety_match YES - Explicit return type present
@@ -1960,8 +1941,8 @@ export class GuestServicesController {
     }
   })
   async deleteBookingService(
-    @Param() paramsDto: DeleteServiceParamsDto,
-    @Query() queryDto: DeleteServiceQueryDto,
+    @Param() paramsDto: IdParamDto,
+    @Query() queryDto: TenantHotelQueryDto,
   ): Promise<DeleteServiceResponseDto> {
     this.logger.log(`Deleting service ${paramsDto.id} for tenant: ${queryDto.tenantId}, hotel: ${queryDto.hotelId}`);
     const response = await this.guestServicesService.deleteService(paramsDto.id, queryDto.tenantId, queryDto.hotelId);
@@ -2243,7 +2224,7 @@ export class GuestServicesController {
    *   - @ApiResponse({ status: 200, type: ServiceBookingStatsData }) - lines 2272-2276 ✅
    *   - @ApiResponse({ status: 400 }) - lines 2277-2280 ✅
    *   - @ApiResponse({ status: 500 }) - lines 2281-2284 ✅
-   * @swagger_input @Query() query: GetServiceBookingStatsQueryDto - line 2286 ✅
+   * @swagger_input @Query() query: GetServiceBookingStatsNatsRequest - line 2286 ✅
    * @swagger_output Promise<ServiceBookingStatsData> - line 2287 ✅
    * @swagger_match YES - EXCELLENT: All decorators present, comprehensive documentation
    *
@@ -2261,7 +2242,7 @@ export class GuestServicesController {
    * @nats_match YES - Correct pattern verified from service code
    *
    * @type_safety LAYER 3 - Type Safety
-   * @function_signature async getServiceBookingStats(@Query() query: GetServiceBookingStatsQueryDto): Promise<ServiceBookingStatsData> - lines 2285-2287 ✅
+   * @function_signature async getServiceBookingStats(@Query() query: GetServiceBookingStatsNatsRequest): Promise<ServiceBookingStatsData> - lines 2285-2287 ✅
    * @explicit_return_type YES - Promise<ServiceBookingStatsData> ✅
    * @response_handler handleNatsResponse(...) as ServiceBookingStatsData - lines 2297-2301 - Uses type cast
    * @type_safety_match PARTIAL - Has explicit return type but uses `as` type assertion
@@ -2326,7 +2307,7 @@ export class GuestServicesController {
     description: 'Internal server error'
   })
   async getServiceBookingStats(
-    @Query() query: GetServiceBookingStatsQueryDto,
+    @Query() query: GetServiceBookingStatsNatsRequest,
   ): Promise<ServiceBookingStatsData> {
     this.logger.log(
       `Getting service booking stats for tenant: ${query.tenantId}, hotel: ${query.hotelId}${query.startDate ? `, from: ${query.startDate}` : ''}${query.endDate ? `, to: ${query.endDate}` : ''}`,
@@ -2356,8 +2337,8 @@ export class GuestServicesController {
    *   - @ApiResponse({ status: 404 }) - line 2357
    *   - @ApiResponse({ status: 400 }) - line 2358
    * @swagger_input
-   *   - @Param() paramsDto: GetServiceBookingByIdParamsDto - line 2360
-   *   - @Query() queryDto: GetServiceBookingByIdQueryDto - line 2361
+   *   - @Param() paramsDto: IdParamDto - line 2360
+   *   - @Query() queryDto: TenantHotelQueryDto - line 2361
    * @swagger_output Promise<ServiceBookingByIdResponseDto> - line 2362 ✅
    * @swagger_match PARTIAL - Missing @ApiParam for id, @ApiQuery for tenantId/hotelId
    *
@@ -2374,7 +2355,7 @@ export class GuestServicesController {
    * @nats_match YES - Correct pattern verified from service code
    *
    * @type_safety LAYER 3 - Type Safety
-   * @function_signature async getServiceBookingById(@Param() paramsDto: GetServiceBookingByIdParamsDto, @Query() queryDto: GetServiceBookingByIdQueryDto): Promise<ServiceBookingByIdResponseDto> - lines 2359-2362 ✅
+   * @function_signature async getServiceBookingById(@Param() paramsDto: IdParamDto, @Query() queryDto: TenantHotelQueryDto): Promise<ServiceBookingByIdResponseDto> - lines 2359-2362 ✅
    * @explicit_return_type YES - Promise<ServiceBookingByIdResponseDto> ✅
    * @response_handler handleNatsResponse(...) - line 2365, then Date conversion + custom wrapper
    * @response_transformation
@@ -2401,8 +2382,8 @@ export class GuestServicesController {
   @ApiResponse({ status: 404, description: 'Service booking not found' })
   @ApiResponse({ status: 400, description: 'Bad request - invalid parameters' })
   async getServiceBookingById(
-    @Param() paramsDto: GetServiceBookingByIdParamsDto,
-    @Query() queryDto: GetServiceBookingByIdQueryDto,
+    @Param() paramsDto: IdParamDto,
+    @Query() queryDto: TenantHotelQueryDto,
   ): Promise<ServiceBookingByIdResponseDto> {
     this.logger.log(`Getting service booking ${paramsDto.id} for tenant: ${queryDto.tenantId}, hotel: ${queryDto.hotelId}`);
     const response = await this.guestServicesService.getServiceBookingById(paramsDto.id, queryDto.tenantId, queryDto.hotelId);
@@ -2475,7 +2456,7 @@ export class GuestServicesController {
   @Post('bookings')
   @ApiOperation({
     summary: 'Create a new service booking',
-    description: 'Creates a new service booking for hotel guests with comprehensive validation and NATS messaging integration'
+    description: 'Creates a new service booking for hotel guests. Validates operating hours (if service has JSON operatingHours), checks time-slot availability against maxCapacity, and enforces advance booking requirements.'
   })
   @ApiBody({
     type: CreateServiceBookingDto,
@@ -2488,19 +2469,19 @@ export class GuestServicesController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Invalid input data or booking validation failed',
+    description: 'Validation failed. Possible reasons: time slot fully booked (maxCapacity reached), booking outside operating hours, advance booking requirement not met, guest count exceeds capacity, or invalid input data.',
     schema: {
       type: 'object',
       properties: {
         statusCode: { type: 'number', example: 400 },
-        message: { type: 'string', example: 'Validation failed' },
+        message: { type: 'string', example: 'Time slot is fully booked. Maximum capacity of 2 reached for this time period.' },
         error: { type: 'string', example: 'Bad Request' }
       }
     }
   })
   @ApiResponse({
     status: 409,
-    description: 'Service booking conflict (unavailable slot, capacity exceeded)',
+    description: 'Service booking conflict (unavailable slot)',
     schema: {
       type: 'object',
       properties: {
@@ -2544,7 +2525,12 @@ export class GuestServicesController {
       return result;
     } catch (error) {
       this.logger.error(`Service booking creation failed: ${error.message}`, error.stack);
-      
+
+      // Re-throw HttpExceptions as-is (from handleNatsResponse or validation)
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
       // Handle specific error types
       if (error.message.includes('unavailable') || error.message.includes('conflict')) {
         throw new HttpException(
@@ -2552,14 +2538,14 @@ export class GuestServicesController {
           HttpStatus.CONFLICT
         );
       }
-      
+
       if (error.message.includes('validation') || error.message.includes('invalid')) {
         throw new HttpException(
           'Invalid booking data provided',
           HttpStatus.BAD_REQUEST
         );
       }
-      
+
       throw new HttpException(
         'Service booking creation failed',
         HttpStatus.INTERNAL_SERVER_ERROR
@@ -2791,7 +2777,7 @@ export class GuestServicesController {
   @Patch('bookings/:id/status')
   @ApiOperation({
     summary: 'Update service booking status',
-    description: 'Updates the status of a service booking with workflow validation and NATS messaging integration'
+    description: 'Updates the status of a service booking with workflow validation. When status transitions to COMPLETED and the booking has a roomBookingId, the service charge is automatically posted to the guest room folio via booking.add_service NATS pattern, and paymentStatus is set to CHARGED_TO_ROOM.'
   })
   @ApiParam({
     name: 'id',
