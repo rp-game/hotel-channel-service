@@ -35,10 +35,12 @@ function toDateStr(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 const todayDate   = new Date();
-const checkOutDate = new Date(todayDate);
+const checkInDate  = new Date(todayDate); checkInDate.setDate(checkInDate.getDate() + 30);
+const checkOutDate = new Date(checkInDate);
 checkOutDate.setDate(checkOutDate.getDate() + 3);
 
 const today       = toDateStr(todayDate);
+const checkIn     = toDateStr(checkInDate);
 const checkOut    = toDateStr(checkOutDate);
 const totalNights = 3;
 const totalAmount = BASE_RATE * totalNights;
@@ -96,7 +98,7 @@ describe('Booking Flow (e2e)', () => {
           idNumber:    `E2E${Date.now()}`,
         },
         bookingDetails: {
-          checkInDate:  today,
+          checkInDate:  checkIn,
           checkOutDate: checkOut,
           bookingType:  'OVERNIGHT',
           totalAmount,
@@ -135,25 +137,23 @@ describe('Booking Flow (e2e)', () => {
 
   // ── 3. Mark as paid ───────────────────────────────────────────────────────
   describe('Step 3 – Mark booking as paid', () => {
-    it('should add a CASH payment for the full amount', async () => {
+    it('should record offline CASH payment and auto-confirm booking', async () => {
       expect(bookingId).toBeDefined();
 
-      const res = await client.post(`/bookings/${bookingId}/payments`, {
-        amount:        totalAmount,
-        paymentMethod: 'CASH',
-        notes:         'E2E full payment',
-        tenantId:      TENANT_ID,
-        hotelId:       HOTEL_ID,
-        addedBy:       MANAGER_USER_ID,
-        paymentDate:   new Date().toISOString(),
+      const res = await client.post('/payment/offline-payments', {
+        bookingId,
+        tenantId:   TENANT_ID,
+        hotelId:    HOTEL_ID,
+        method:     'CASH',
+        amount:     totalAmount,
+        currency:   'VND',
+        receivedBy: MANAGER_USER_ID,
+        notes:      'E2E full payment',
       });
 
-      // Payment API may fail if backend service has issues
-      // Accept 200 (success) or 400 (service error)
-      expect([200, 400]).toContain(res.status);
-      if (res.status === 200) {
-        expect(res.data).toBeDefined();
-      }
+      expect(res.status).toBeLessThan(300);
+      // Wait for NATS to propagate booking confirmation
+      await new Promise(r => setTimeout(r, 1000));
     });
   });
 

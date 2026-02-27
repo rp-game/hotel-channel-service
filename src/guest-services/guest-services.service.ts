@@ -859,14 +859,14 @@ export class GuestServicesService {
     }
   }
 
-  async updateServiceBookingStatus(id: string, tenantId: string, hotelId: string, status: string) {
+  async updateServiceBookingStatus(id: string, tenantId: string, hotelId: string, status: string, updatedBy?: string) {
     try {
       this.logger.log(`Updating service booking ${id} status to ${status}`);
       return await firstValueFrom(
         this.crmClient.send<
           NatsResponse<ServiceBookingNatsResponse>,
-          { id: string; tenantId: string; hotelId: string; status: string }
-        >('guest_services.bookings.update_status', { id, tenantId, hotelId, status }),
+          { id: string; tenantId: string; hotelId: string; status: string; updatedBy?: string }
+        >('guest_services.bookings.update_status', { id, tenantId, hotelId, status, updatedBy }),
       );
     } catch (error) {
       this.logger.error(

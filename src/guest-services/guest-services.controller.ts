@@ -2866,6 +2866,7 @@ export class GuestServicesController {
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
     @Body() body: { status: string },
+    @Req() req: any,
   ): Promise<ServiceBookingNatsResponse> {
     try {
       // Input validation
@@ -2887,9 +2888,10 @@ export class GuestServicesController {
         );
       }
 
+      const updatedBy = req.user?.id || req.user?.sub;
       this.logger.log(`Updating service booking ${id} status to ${body.status} for tenant: ${tenantId}, hotel: ${hotelId}`);
 
-      const response = await this.guestServicesService.updateServiceBookingStatus(id, tenantId, hotelId, body.status);
+      const response = await this.guestServicesService.updateServiceBookingStatus(id, tenantId, hotelId, body.status, updatedBy);
       const result = handleNatsResponse(response, 'Failed to update service booking status', HttpStatus.BAD_REQUEST);
 
       this.logger.log(`Service booking ${id} status updated successfully to ${body.status}`);
