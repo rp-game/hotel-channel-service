@@ -6,10 +6,8 @@ import { CreateAmenityDto } from './dtos/create-amenity.dto';
 import { UpdateAmenityDto } from './dtos/update-amenity.dto';
 import { CreateCleaningTaskDto } from './dtos/create-cleaning-task.dto';
 import { UpdateCleaningTaskDto } from './dtos/update-cleaning-task.dto';
-import { CreateHousekeepingStaffDto } from './dtos/create-staff.dto';
+import { CreateStaffDto } from '@hotel/contracts/user/rest';
 import { UpdateTaskStatusDto } from './dtos/update-task-status.dto';
-import { HousekeepingDataTransform } from './utils/data-transform.util';
-import { CleaningTask, CleaningTaskType, CleaningTaskStatus, CleaningTaskPriority } from '../shared-types/housekeeping';
 import {
   AutomationStatusData,
   AutomationStatusPayload,
@@ -130,6 +128,10 @@ import {
   GetPerformanceMetricsNatsResponse,
   StaffPerformanceMetricsNatsResponse,
   PhotoCategory,
+  CleaningTaskNatsResponse,
+  CleaningTaskType,
+  CleaningTaskStatus,
+  CleaningTaskPriority,
 } from '@hotel/contracts/housekeeping/nats';
 import { StaffDto, FindStaffByHotelPayload } from '@hotel/contracts/user/nats';
 import { StaffStatus } from '@hotel/contracts/user';
@@ -571,20 +573,15 @@ export class HousekeepingService {
     this.logger.log(`Finding cleaning tasks for tenant ${tenantId}, hotel ${hotelId}`);
     const natsResponse = await firstValueFrom(
       this.housekeepingClient.send<
-        NatsResponse<{ data: CleaningTask[]; total: number; page: number; limit: number }>,
+        NatsResponse<{ data: CleaningTaskNatsResponse[]; total: number; page: number; limit: number }>,
         FindAllTasksPayload
       >('housekeeping.cleaning-tasks.findAll', { tenantId, hotelId, ...filters }),
     );
 
-    // Transform NATS response from shared CleaningTask to API Gateway DTO format
     const tasksData = natsResponse?.data;
     if (tasksData && typeof tasksData === 'object' && 'data' in tasksData) {
-      // Standard pagination response with CleaningTask[] data
-      const sharedTasks = tasksData.data || [];
-      const transformedTasks = HousekeepingDataTransform.transformCleaningTaskList(sharedTasks);
-
       return {
-        data: transformedTasks,
+        data: tasksData.data || [],
         total: tasksData.total || 0,
         page: tasksData.page || 1,
         limit: tasksData.limit || 50,
@@ -703,22 +700,14 @@ export class HousekeepingService {
   }
 
   // Create staff via user service using NATS
-  async createStaffViaUserService(createStaffDto: CreateHousekeepingStaffDto): Promise<NatsResponse<StaffDto>> {
+  async createStaffViaUserService(createStaffDto: CreateStaffDto): Promise<NatsResponse<StaffDto>> {
     this.logger.log(`Creating staff via user service for tenant ${createStaffDto.tenantId}`);
 
-    const userData = {
-      tenantId: createStaffDto.tenantId,
-      hotelId: createStaffDto.hotelId,
-      email: createStaffDto.email,
-      fullName: createStaffDto.name,
-      phoneNumber: createStaffDto.phone,
-      roles: ['HOUSEKEEPING_STAFF'],
-      position: createStaffDto.position,
-      staffStatus: createStaffDto.status || 'ACTIVE',
-    };
-
     return await firstValueFrom(
-      this.userClient.send<NatsResponse<StaffDto>, typeof userData>('users.staff.create', userData),
+      this.userClient.send<NatsResponse<StaffDto>, CreateStaffDto>('user.staff.create', {
+        ...createStaffDto,
+        roles: createStaffDto.roles?.length ? createStaffDto.roles : ['HOUSEKEEPING_STAFF'],
+      }),
     );
   }
 
@@ -967,15 +956,13 @@ export class HousekeepingService {
     };
 
     const natsResponse = await firstValueFrom(
-      this.housekeepingClient.send<NatsResponse<CleaningTask>>('housekeeping.cleaning-tasks.update', natsPayload),
+      this.housekeepingClient.send<NatsResponse<CleaningTaskNatsResponse>>('housekeeping.cleaning-tasks.update', natsPayload),
     );
 
-    // Transform the response if needed
     if (natsResponse?.success && natsResponse.data) {
-      const transformedTask = HousekeepingDataTransform.transformCleaningTask(natsResponse.data);
       return {
         success: true,
-        data: transformedTask,
+        data: natsResponse.data,
       };
     }
 

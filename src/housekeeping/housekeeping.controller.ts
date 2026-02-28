@@ -21,7 +21,7 @@ import { CreateAmenityDto } from './dtos/create-amenity.dto';
 import { UpdateAmenityDto } from './dtos/update-amenity.dto';
 import { CreateCleaningTaskDto } from './dtos/create-cleaning-task.dto';
 import { UpdateCleaningTaskDto } from './dtos/update-cleaning-task.dto';
-import { CreateHousekeepingStaffDto } from './dtos/create-staff.dto';
+import { CreateStaffDto } from '@hotel/contracts/user/rest';
 import { UpdateStaffDto } from './dtos/update-staff.dto';
 import { UpdateTaskStatusDto } from './dtos/update-task-status.dto';
 
@@ -784,7 +784,7 @@ export class HousekeepingController {
   @ApiResponse({ status: 201, description: 'Staff member created', type: StaffDto })
   @Resource(CasbinResource.HOUSEKEEPING_STAFF)
   @Action(CasbinAction.CREATE)
-  async createStaff(@Body() createStaffDto: CreateHousekeepingStaffDto, @Req() req: any): Promise<StaffDto> {
+  async createStaff(@Body() createStaffDto: CreateStaffDto, @Req() req: any): Promise<StaffDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, createStaffDto);
     const response = await this.housekeepingService.createStaffViaUserService({ ...createStaffDto, tenantId, hotelId });
     const staffData = handleNatsResponse(response, 'Failed to create staff member', HttpStatus.BAD_REQUEST);

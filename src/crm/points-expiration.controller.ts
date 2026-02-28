@@ -62,6 +62,9 @@ import {
   SendRemindersResultNatsResponse,
   FindAllMembersExpiringPointsData,
   MemberWithExpiringPointsNatsResponse,
+  SyncExpirationRecordsNatsRequest,
+  SyncExpirationRecordsNatsResponse,
+  SyncExpirationRecordsResult,
 } from '@hotel/contracts/crm/nats';
 import { ExpirationScheduleItemDto } from './dto/crm-response.dto';
 
@@ -526,6 +529,21 @@ export class PointsExpirationController {
       daysBefore: days,
     };
     return this.sendRequest<SendRemindersResultNatsResponse>('crm.loyalty.points_expiration.job.notification_reminders', payload);
+  }
+
+  @Post('tenants/:tenantId/jobs/sync')
+  @Permissions('crm.loyalty.points_expiration.jobs.execute')
+  @ApiOperation({
+    summary: 'Trigger sync job — generate points_expiration records from loyalty transactions',
+    description: 'Scans EARN_POINTS transactions not yet tracked and creates expiration records based on loyalty program validity period.',
+  })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID' })
+  @ApiResponse({ status: 200, description: 'Sync completed', type: SyncExpirationRecordsResult })
+  async triggerExpirationSync(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+  ): Promise<SyncExpirationRecordsNatsResponse> {
+    const payload: SyncExpirationRecordsNatsRequest = { tenantId };
+    return this.sendRequest<SyncExpirationRecordsNatsResponse>('crm.loyalty.points_expiration.sync', payload);
   }
 
   /**
