@@ -30,23 +30,14 @@ import {
   ExportReportNatsRequest,
   GetDashboardDataNatsRequest,
   GetComparativeReportNatsRequest,
-  RevenueReportNatsResponse,
-  OccupancyReportNatsResponse,
-  GuestAnalyticsReportNatsResponse,
-  FinancialReportNatsResponse,
-  PerformanceReportNatsResponse,
-  DashboardReportNatsResponse,
-  ComparativeReportNatsResponse,
+  RevenueReportData,
+  OccupancyReportData,
+  GuestReportData,
+  FinancialReportData,
+  PerformanceReportData,
+  DashboardReportData,
+  ComparativeReportData,
 } from '@hotel/contracts/report/nats';
-
-/**
- * Wraps unwrapped data into the contract *NatsResponse shape { status, message, data }.
- * handleNatsResponse extracts `data` from NatsResponse { success, data }.
- * This re-wraps to match the Swagger-documented response shape.
- */
-function wrapReportResponse<T>(data: T, message: string): { status: string; message: string; data: T } {
-  return { status: 'success', message, data };
-}
 
 @ApiTags('Reports')
 @ApiBearerAuth()
@@ -63,62 +54,57 @@ export class ReportController {
 
   @Get('revenue')
   @ApiOperation({ summary: 'Get revenue report' })
-  @ApiResponse({ status: 200, description: 'Revenue report data', type: RevenueReportNatsResponse })
+  @ApiResponse({ status: 200, description: 'Revenue report data', type: RevenueReportData })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
-  async getRevenueReport(@Query() query: GetRevenueReportNatsRequest, @Req() req: any): Promise<RevenueReportNatsResponse> {
+  async getRevenueReport(@Query() query: GetRevenueReportNatsRequest, @Req() req: any): Promise<RevenueReportData> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.reportService.getRevenueReport({ ...query, tenantId, hotelId });
-    const data = handleNatsResponse(response, 'Failed to get revenue report', HttpStatus.INTERNAL_SERVER_ERROR);
-    return wrapReportResponse(data, 'Revenue report generated successfully');
+    return handleNatsResponse(response, 'Failed to get revenue report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('occupancy')
   @ApiOperation({ summary: 'Get occupancy report' })
-  @ApiResponse({ status: 200, description: 'Occupancy report data', type: OccupancyReportNatsResponse })
+  @ApiResponse({ status: 200, description: 'Occupancy report data', type: OccupancyReportData })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
-  async getOccupancyReport(@Query() query: GetOccupancyReportNatsRequest, @Req() req: any): Promise<OccupancyReportNatsResponse> {
+  async getOccupancyReport(@Query() query: GetOccupancyReportNatsRequest, @Req() req: any): Promise<OccupancyReportData> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.reportService.getOccupancyReport({ ...query, tenantId, hotelId });
-    const data = handleNatsResponse(response, 'Failed to get occupancy report', HttpStatus.INTERNAL_SERVER_ERROR);
-    return wrapReportResponse(data, 'Occupancy report generated successfully');
+    return handleNatsResponse(response, 'Failed to get occupancy report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('guest-analytics')
   @ApiOperation({ summary: 'Get guest analytics report' })
-  @ApiResponse({ status: 200, description: 'Guest analytics data', type: GuestAnalyticsReportNatsResponse })
+  @ApiResponse({ status: 200, description: 'Guest analytics data', type: GuestReportData })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
-  async getGuestAnalyticsReport(@Query() query: GetGuestAnalyticsReportNatsRequest, @Req() req: any): Promise<GuestAnalyticsReportNatsResponse> {
+  async getGuestAnalyticsReport(@Query() query: GetGuestAnalyticsReportNatsRequest, @Req() req: any): Promise<GuestReportData> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.reportService.getGuestAnalyticsReport({ ...query, tenantId, hotelId });
-    const data = handleNatsResponse(response, 'Failed to get guest analytics report', HttpStatus.INTERNAL_SERVER_ERROR);
-    return wrapReportResponse(data, 'Guest analytics report generated successfully');
+    return handleNatsResponse(response, 'Failed to get guest analytics report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('financial')
   @ApiOperation({ summary: 'Get financial report' })
-  @ApiResponse({ status: 200, description: 'Financial report data', type: FinancialReportNatsResponse })
+  @ApiResponse({ status: 200, description: 'Financial report data', type: FinancialReportData })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
-  async getFinancialReport(@Query() query: GetFinancialReportNatsRequest, @Req() req: any): Promise<FinancialReportNatsResponse> {
+  async getFinancialReport(@Query() query: GetFinancialReportNatsRequest, @Req() req: any): Promise<FinancialReportData> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.reportService.getFinancialReport({ ...query, tenantId, hotelId });
-    const data = handleNatsResponse(response, 'Failed to get financial report', HttpStatus.INTERNAL_SERVER_ERROR);
-    return wrapReportResponse(data, 'Financial report generated successfully');
+    return handleNatsResponse(response, 'Failed to get financial report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('performance')
   @ApiOperation({ summary: 'Get performance metrics report' })
-  @ApiResponse({ status: 200, description: 'Performance metrics data', type: PerformanceReportNatsResponse })
+  @ApiResponse({ status: 200, description: 'Performance metrics data', type: PerformanceReportData })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
-  async getPerformanceReport(@Query() query: GetPerformanceReportNatsRequest, @Req() req: any): Promise<PerformanceReportNatsResponse> {
+  async getPerformanceReport(@Query() query: GetPerformanceReportNatsRequest, @Req() req: any): Promise<PerformanceReportData> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.reportService.getPerformanceReport({ ...query, tenantId, hotelId });
-    const data = handleNatsResponse(response, 'Failed to get performance report', HttpStatus.INTERNAL_SERVER_ERROR);
-    return wrapReportResponse(data, 'Performance report generated successfully');
+    return handleNatsResponse(response, 'Failed to get performance report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('export')
@@ -148,26 +134,24 @@ export class ReportController {
 
   @Get('dashboard')
   @ApiOperation({ summary: 'Get dashboard summary data' })
-  @ApiResponse({ status: 200, description: 'Dashboard summary data', type: DashboardReportNatsResponse })
+  @ApiResponse({ status: 200, description: 'Dashboard summary data', type: DashboardReportData })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
-  async getDashboardData(@Query() query: GetDashboardDataNatsRequest, @Req() req: any): Promise<DashboardReportNatsResponse> {
+  async getDashboardData(@Query() query: GetDashboardDataNatsRequest, @Req() req: any): Promise<DashboardReportData> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.reportService.getDashboardData({ ...query, tenantId, hotelId });
-    const data = handleNatsResponse(response, 'Failed to get dashboard data', HttpStatus.INTERNAL_SERVER_ERROR);
-    return wrapReportResponse(data, 'Dashboard data generated successfully');
+    return handleNatsResponse(response, 'Failed to get dashboard data', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   @Get('comparative')
   @ApiOperation({ summary: 'Get comparative analysis report' })
-  @ApiResponse({ status: 200, description: 'Comparative analysis data', type: ComparativeReportNatsResponse })
+  @ApiResponse({ status: 200, description: 'Comparative analysis data', type: ComparativeReportData })
   @Resource(CasbinResource.REPORT)
   @Action(CasbinAction.READ)
-  async getComparativeReport(@Query() query: GetComparativeReportNatsRequest, @Req() req: any): Promise<ComparativeReportNatsResponse> {
+  async getComparativeReport(@Query() query: GetComparativeReportNatsRequest, @Req() req: any): Promise<ComparativeReportData> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.reportService.getComparativeReport({ ...query, tenantId, hotelId });
-    const data = handleNatsResponse(response, 'Failed to get comparative report', HttpStatus.INTERNAL_SERVER_ERROR);
-    return wrapReportResponse(data, 'Comparative report generated successfully');
+    return handleNatsResponse(response, 'Failed to get comparative report', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   private getContentType(format: string): string {
