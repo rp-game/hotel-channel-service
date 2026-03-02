@@ -174,6 +174,14 @@ export class CreateBookingDto {
   @ValidateNested()
   @Type(() => PaymentInfoDto)
   paymentInfo?: PaymentInfoDto;
+
+  @ApiPropertyOptional({
+    description: 'Rate plan ID to apply (snapshot stored in pricingBreakdown)',
+    example: '123e4567-e89b-12d3-a456-426614174010',
+  })
+  @IsOptional()
+  @IsUUID()
+  ratePlanId?: string;
 }
 
 // UpdateBookingDto now imported/re-exported from @hotel/contracts/booking

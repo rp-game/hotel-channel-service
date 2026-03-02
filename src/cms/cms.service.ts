@@ -427,7 +427,13 @@ export class CmsService {
     alt_text?: { en: string };
     organizer_id: number;
   }) {
-    return this.cmsClient.send('cms.media.upload', data);
+    return from(
+      this.cmsProtobufService.uploadImage({
+        organizerId: data.organizer_id,
+        filename: data.file_name,
+        imageData: data.file_data,
+      }),
+    );
   }
 
   // ============ COLLECTION OPERATIONS ============

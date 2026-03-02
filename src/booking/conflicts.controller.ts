@@ -294,7 +294,7 @@ export class ConflictsController {
     const response = await firstValueFrom(
       this.bookingService.getConflictStats({ hotelId: actualHotelId, tenantId }),
     );
-    return response.data as unknown as ConflictStatsResponseDto;
+    return handleNatsResponse(response, 'Failed to get conflict stats', HttpStatus.INTERNAL_SERVER_ERROR) as unknown as ConflictStatsResponseDto;
   }
 
   /**
@@ -340,7 +340,7 @@ export class ConflictsController {
   async getConflictById(@Param('id') id: string, @Req() req: any): Promise<ConflictResponseDto> {
     const tenantId = req.user?.tenantId;
     const response = await firstValueFrom(this.bookingService.getConflictById({ id, tenantId }));
-    return response.data as unknown as ConflictResponseDto;
+    return handleNatsResponse(response, 'Conflict not found', HttpStatus.NOT_FOUND) as unknown as ConflictResponseDto;
   }
 
   /**
@@ -462,7 +462,7 @@ export class ConflictsController {
     const response = await firstValueFrom(
       this.bookingService.createConflict({ ...dto, tenantId }),
     );
-    return response.data as unknown as ConflictResponseDto;
+    return handleNatsResponse(response, 'Failed to create conflict', HttpStatus.BAD_REQUEST) as unknown as ConflictResponseDto;
   }
 
   /**
@@ -535,7 +535,7 @@ export class ConflictsController {
     const response = await firstValueFrom(
       this.bookingService.updateConflict(id, dto),
     );
-    return response.data as unknown as ConflictResponseDto;
+    return handleNatsResponse(response, 'Failed to update conflict', HttpStatus.NOT_FOUND) as unknown as ConflictResponseDto;
   }
 
   /**

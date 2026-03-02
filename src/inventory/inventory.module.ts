@@ -3,12 +3,14 @@ import { HttpModule } from '@nestjs/axios';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { CasbinModule } from '../casbin/casbin.module';
+import { CmsModule } from '../cms/cms.module';
 import { InventoryController } from './inventory.controller';
 import { InventoryService } from './inventory.service';
 
 @Module({
   imports: [
     CasbinModule.register(),
+    CmsModule,
     HttpModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

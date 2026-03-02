@@ -1,4 +1,7 @@
-import { Controller, Get, Post, Put, Delete, Body, Query, Param, UseGuards, Req, HttpStatus, HttpCode } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Query, Param, UseGuards, Req, HttpStatus, HttpCode, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { CmsService } from '../cms/cms.service';
+import { HotelCacheService } from '../cms/hotel-cache.service';
 import {
   InventoryService,
   UpdateRoomRequest,
@@ -53,7 +56,11 @@ import { CasbinAction } from '../casbin/interfaces/casbin.constants';
 @UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
 @Controller('inventory')
 export class InventoryController {
-  constructor(private readonly inventoryService: InventoryService) {}
+  constructor(
+    private readonly inventoryService: InventoryService,
+    private readonly cmsService: CmsService,
+    private readonly hotelCache: HotelCacheService,
+  ) {}
 
   /**
    * @endpoint GET /inventory/rooms
@@ -754,5 +761,66 @@ export class InventoryController {
       this.inventoryService.generateAvailabilityRecords(generateRequest),
     );
     return handleNatsResponse(response, 'Failed to generate availability records', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  /**
+   * @endpoint POST /inventory/room-types/:id/images/upload
+   * @summary Upload an image for a room type via CMS S3
+   */
+  @Post('room-types/:id/images/upload')
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiOperation({ summary: 'Upload image for a room type' })
+  @ApiResponse({ status: 201, description: 'Image uploaded, URL saved to room type', schema: { properties: { images: { type: 'array', items: { type: 'string' } } } } })
+  @Resource(CasbinResource.ROOM)
+  @Action(CasbinAction.UPDATE)
+  async uploadRoomTypeImage(
+    @Param('id') id: string,
+    @UploadedFile() file: Express.Multer.File,
+    @Query('hotelSlug') hotelSlug: string,
+    @Req() req: any,
+  ): Promise<{ images: string[] }> {
+    if (!file) {
+      throw new BadRequestException('File is required');
+    }
+    if (!file.mimetype.startsWith('image/')) {
+      throw new BadRequestException('Only image files are allowed');
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      throw new BadRequestException('File size exceeds 5MB limit');
+    }
+
+    const tenantId = req.user?.tenantId;
+
+    // Resolve hotel to get CMS organizer_id (numeric code)
+    let hotel = hotelSlug ? await this.hotelCache.getBySlug(hotelSlug) : null;
+    if (!hotel && tenantId) {
+      hotel = this.hotelCache.getById(tenantId);
+    }
+    if (!hotel) {
+      throw new BadRequestException('Cannot resolve hotel for CMS upload');
+    }
+
+    // Upload to CMS S3
+    const cmsResponse = await this.cmsService.uploadImage({
+      file_name: file.originalname,
+      file_data: file.buffer,
+      content_type: file.mimetype,
+      organizer_id: hotel.code,
+    }).toPromise();
+
+    if (!cmsResponse?.success) {
+      throw new BadRequestException(cmsResponse?.errorMessage || 'Failed to upload image to CMS');
+    }
+
+    const img = (cmsResponse as any).image;
+    const imageUrl = img?.urls?.['original'] || img?.urls?.['medium'] || img?.urls?.['large'] || img?.s3Path;
+    if (!imageUrl) {
+      throw new BadRequestException('CMS did not return an image URL');
+    }
+
+    const natsResponse = await firstValueFrom(
+      this.inventoryService.addRoomTypeImage(id, imageUrl, tenantId),
+    );
+    return handleNatsResponse(natsResponse, 'Failed to add image to room type', HttpStatus.BAD_REQUEST);
   }
 }

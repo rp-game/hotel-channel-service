@@ -222,6 +222,17 @@ export class InventoryService {
     );
   }
 
+  addRoomTypeImage(
+    id: string,
+    imageUrl: string,
+    tenantId: string,
+  ): Observable<NatsResponse<{ images: string[] }>> {
+    return this.natsClient.send<
+      NatsResponse<{ images: string[] }>,
+      { id: string; imageUrl: string; tenantId: string }
+    >('inventory.room-types.images.add', { id, imageUrl, tenantId });
+  }
+
   deleteRoomType(
     id: string,
     params: { tenantId?: string },

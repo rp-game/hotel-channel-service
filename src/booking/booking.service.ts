@@ -9,13 +9,19 @@ import {
   CreateBookingNatsResponse,
   MoveBookingRequest,
   MoveBookingResponse,
+  GetConflictsNatsRequest,
   GetConflictsNatsResponse,
   GetPendingConflictsNatsResponse,
   GetCriticalConflictsNatsResponse,
+  GetConflictStatsNatsRequest,
   GetConflictStatsNatsResponse,
+  GetConflictByIdNatsRequest,
   GetConflictByIdNatsResponse,
+  DetectConflictsNatsRequest,
   DetectConflictsNatsResponse,
+  CreateConflictNatsRequest,
   CreateConflictNatsResponse,
+  UpdateConflictNatsRequest,
   UpdateConflictNatsResponse,
   DeleteConflictNatsResponse,
   GetCalendarDataRequest,
@@ -253,43 +259,31 @@ export class BookingService {
   }
 
   // Booking Conflicts
-  getBookingConflicts(params: {
-    tenantId?: string;
-    hotelId?: string;
-    status?: string;
-    page?: number;
-    limit?: number;
-  }): Observable<GetConflictsNatsResponse> {
-    return this.natsClient.send<GetConflictsNatsResponse, typeof params>(
+  getBookingConflicts(params: GetConflictsNatsRequest): Observable<GetConflictsNatsResponse> {
+    return this.natsClient.send<GetConflictsNatsResponse, GetConflictsNatsRequest>(
       'booking.conflicts.get',
       params,
     );
   }
 
-  detectConflicts(params: {
-    tenantId: string;
-    hotelId: string;
-    startDate?: string;
-    endDate?: string;
-    roomIds?: string[];
-  }): Observable<DetectConflictsNatsResponse> {
-    return this.natsClient.send<DetectConflictsNatsResponse, typeof params>(
+  detectConflicts(params: DetectConflictsNatsRequest): Observable<DetectConflictsNatsResponse> {
+    return this.natsClient.send<DetectConflictsNatsResponse, DetectConflictsNatsRequest>(
       'booking.conflicts.detect',
       params,
     );
   }
 
-  createConflict(params: any): Observable<CreateConflictNatsResponse> {
-    return this.natsClient.send<CreateConflictNatsResponse, typeof params>(
+  createConflict(params: CreateConflictNatsRequest): Observable<CreateConflictNatsResponse> {
+    return this.natsClient.send<CreateConflictNatsResponse, CreateConflictNatsRequest>(
       'booking.conflict.create',
       params,
     );
   }
 
-  updateConflict(id: string, params: any): Observable<UpdateConflictNatsResponse> {
-    return this.natsClient.send<UpdateConflictNatsResponse, typeof params>(
+  updateConflict(id: string, params: Omit<UpdateConflictNatsRequest, 'id'>): Observable<UpdateConflictNatsResponse> {
+    return this.natsClient.send<UpdateConflictNatsResponse, UpdateConflictNatsRequest>(
       'booking.conflict.update',
-      { id, ...params },
+      { ...params, id } as UpdateConflictNatsRequest, // id must be last to override params.id (which may be undefined from class-transformer)
     );
   }
 
@@ -320,23 +314,15 @@ export class BookingService {
     );
   }
 
-  getConflictStats(params: {
-    tenantId?: string;
-    hotelId?: string;
-    startDate?: string;
-    endDate?: string;
-  }): Observable<GetConflictStatsNatsResponse> {
-    return this.natsClient.send<GetConflictStatsNatsResponse, typeof params>(
+  getConflictStats(params: GetConflictStatsNatsRequest): Observable<GetConflictStatsNatsResponse> {
+    return this.natsClient.send<GetConflictStatsNatsResponse, GetConflictStatsNatsRequest>(
       'booking.conflicts.stats',
       params,
     );
   }
 
-  getConflictById(params: {
-    id: string;
-    tenantId?: string;
-  }): Observable<GetConflictByIdNatsResponse> {
-    return this.natsClient.send<GetConflictByIdNatsResponse, typeof params>(
+  getConflictById(params: GetConflictByIdNatsRequest): Observable<GetConflictByIdNatsResponse> {
+    return this.natsClient.send<GetConflictByIdNatsResponse, GetConflictByIdNatsRequest>(
       'booking.conflict.get_by_id',
       params,
     );

@@ -29,6 +29,7 @@ const ROOM_TYPE_ID     = '650e8400-e29b-41d4-a716-446655440101'; // Standard Roo
 const ROOM_TYPE_NAME   = 'Standard Room';
 const BASE_RATE        = 1_200_000; // VND per night
 const MANAGER_USER_ID  = '650e8400-e29b-41d4-a716-446655440010'; // manager userId from user seeder
+const NON_REFUNDABLE_RATE_PLAN_ID = '750e8400-e29b-41d4-a716-446655440002'; // Non-refundable Rate (seeded)
 
 // ── Date helpers ───────────────────────────────────────────────────────────
 function toDateStr(date: Date): string {
@@ -132,6 +133,115 @@ describe('Booking Flow (e2e)', () => {
       expect(id).toBeDefined();
 
       bookingId = id;
+    });
+  });
+
+  // ── 2b. Create booking WITH rate plan ────────────────────────────────────
+  describe('Step 2b – Create booking with ratePlanId (non-refundable)', () => {
+    it('should create booking with ratePlanId and return ratePlanSnapshot in pricingBreakdown', async () => {
+      const payload = {
+        tenantId: TENANT_ID,
+        hotelId:  HOTEL_ID,
+        ratePlanId: NON_REFUNDABLE_RATE_PLAN_ID,
+        guestInfo: {
+          firstName:   'RatePlan',
+          lastName:    'E2E Test',
+          email:       `rateplan-e2e-${Date.now()}@example.com`,
+          phone:       '+84900000001',
+          nationality: 'VN',
+          idType:      'PASSPORT',
+          idNumber:    `RP${Date.now()}`,
+        },
+        bookingDetails: {
+          checkInDate:  checkIn,
+          checkOutDate: checkOut,
+          bookingType:  'OVERNIGHT',
+          totalAmount,
+          currency:     'VND',
+          source:       'DIRECT',
+          createdBy:    MANAGER_USER_ID,
+          rooms: [
+            {
+              roomTypeId:   ROOM_TYPE_ID,
+              roomTypeName: ROOM_TYPE_NAME,
+              quantity:     1,
+              pricePerUnit: BASE_RATE,
+              adultCount:   2,
+              childCount:   0,
+              totalUnits:   totalNights,
+            },
+          ],
+        },
+      };
+
+      const res = await client.post('/bookings', payload);
+
+      expect(res.status).toBe(201);
+      expect(res.data).toBeDefined();
+      const id = res.data.bookingId ?? res.data.id;
+      expect(id).toBeDefined();
+
+      // Verify ratePlanSnapshot via GET booking detail
+      const detail = await client.get(`/bookings/${id}`, {
+        params: { tenantId: TENANT_ID, hotelId: HOTEL_ID },
+      });
+      expect(detail.status).toBe(200);
+
+      const breakdown = detail.data?.pricingBreakdown ?? detail.data?.booking?.pricingBreakdown;
+      expect(breakdown).toBeDefined();
+      expect(breakdown.ratePlanSnapshot).toBeDefined();
+      expect(breakdown.ratePlanSnapshot.id).toBe(NON_REFUNDABLE_RATE_PLAN_ID);
+      expect(breakdown.ratePlanSnapshot.cancellationPolicy.type).toBe('NON_REFUNDABLE');
+      expect(breakdown.ratePlanSnapshot.mealPlan).toBe('BREAKFAST');
+      expect(breakdown.ratePlanSnapshot.paymentType).toBe('PAY_NOW');
+    });
+
+    it('should create booking WITHOUT ratePlanId (backward compatible)', async () => {
+      const payload = {
+        tenantId: TENANT_ID,
+        hotelId:  HOTEL_ID,
+        guestInfo: {
+          firstName:   'NoRatePlan',
+          lastName:    'E2E Test',
+          email:       `norateplan-e2e-${Date.now()}@example.com`,
+          phone:       '+84900000002',
+          nationality: 'VN',
+          idType:      'PASSPORT',
+          idNumber:    `NRP${Date.now()}`,
+        },
+        bookingDetails: {
+          checkInDate:  checkIn,
+          checkOutDate: checkOut,
+          bookingType:  'OVERNIGHT',
+          totalAmount,
+          currency:     'VND',
+          source:       'DIRECT',
+          createdBy:    MANAGER_USER_ID,
+          rooms: [
+            {
+              roomTypeId:   ROOM_TYPE_ID,
+              roomTypeName: ROOM_TYPE_NAME,
+              quantity:     1,
+              pricePerUnit: BASE_RATE,
+              adultCount:   2,
+              childCount:   0,
+              totalUnits:   totalNights,
+            },
+          ],
+        },
+      };
+
+      const res = await client.post('/bookings', payload);
+      expect(res.status).toBe(201);
+      const id = res.data.bookingId ?? res.data.id;
+      expect(id).toBeDefined();
+
+      const detail = await client.get(`/bookings/${id}`, {
+        params: { tenantId: TENANT_ID, hotelId: HOTEL_ID },
+      });
+      const breakdown = detail.data?.pricingBreakdown ?? detail.data?.booking?.pricingBreakdown;
+      // No ratePlanSnapshot when ratePlanId not provided
+      expect(breakdown?.ratePlanSnapshot).toBeUndefined();
     });
   });
 

@@ -425,6 +425,24 @@ export class CmsProtobufService implements OnModuleInit {
     );
   }
 
+  async uploadImage(data: {
+    organizerId: number;
+    filename: string;
+    imageData: Uint8Array;
+  }): Promise<ImageProto.UploadImageResponse> {
+    return this.sendProtobufTyped<ImageProto.UploadImageRequest, ImageProto.UploadImageResponse>(
+      'content.images.upload.proto',
+      ImageProto.UploadImageRequest,
+      ImageProto.UploadImageResponse,
+      {
+        organizerId: data.organizerId,
+        filename: data.filename,
+        imageData: data.imageData,
+        altText: {},
+      },
+    );
+  }
+
   // ============ COLLECTION OPERATIONS ============
 
   async listCollections(

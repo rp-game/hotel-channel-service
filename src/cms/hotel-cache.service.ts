@@ -103,6 +103,13 @@ export class HotelCacheService implements OnModuleInit {
     return hotel || null;
   }
 
+  getById(id: string): HotelCacheEntry | null {
+    for (const entry of this.cache.values()) {
+      if (entry.id === id) return entry;
+    }
+    return null;
+  }
+
   /**
    * Invalidate cache entry for a hotel slug
    * Call this after hotel updates

@@ -157,8 +157,8 @@ export class HotelsService {
 
       const hotel = await firstValueFrom(
         this.inventoryClient.send<UpdateHotelNatsResponse, { id: string; [key: string]: any }>('hotels.update', {
-          id,
           ...updateHotelDto,
+          id, // always override any id from body
         }),
       );
 

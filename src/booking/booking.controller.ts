@@ -702,8 +702,9 @@ export class BookingController {
       query.hotelId = req.user.hotelId;
     }
 
-    if (!query.cancelledBy && req.user?.id) {
-      query.cancelledBy = req.user.id;
+    const userId = req.user?.sub || req.user?.id;
+    if (!query.cancelledBy && userId) {
+      query.cancelledBy = userId;
     }
 
     const response = await firstValueFrom(
@@ -711,7 +712,7 @@ export class BookingController {
         tenantId: query.tenantId!,
         hotelId: query.hotelId!,
         status: 'CANCELLED',
-        updatedBy: query.cancelledBy || 'system'
+        updatedBy: query.cancelledBy || userId
       }),
     );
     return handleNatsResponse(response, 'Failed to cancel booking', HttpStatus.BAD_REQUEST);

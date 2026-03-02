@@ -124,8 +124,8 @@ export class RoomsConflictsController {
       this.bookingService.detectConflicts({
         tenantId,
         hotelId: actualHotelId || '',
-        startDate,
-        endDate,
+        startDate: startDate || new Date().toISOString().split('T')[0],
+        endDate: endDate || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
         roomIds: roomIds ? (Array.isArray(roomIds) ? roomIds : [roomIds]) : undefined,
       }),
     );
