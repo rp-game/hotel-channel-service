@@ -1,0 +1,30 @@
+syntax = "proto3";
+package hotel.cms.v1;
+option go_package = "github.com/riptik/services/pb/v1/cms";
+
+// ============================================================================
+// ORGANIZER SETTINGS DOMAIN
+// ============================================================================
+
+message GetOrganizerSettingsRequest {
+  string org_slug = 1;
+}
+
+message GetOrganizerSettingsResponse {
+  bool success = 1;
+  string settings_json = 2;
+  string error_code = 3;
+  string error_message = 4;
+}
+
+message UpdateOrganizerSettingsRequest {
+  string org_slug = 1;
+  string settings_data_json = 2;
+}
+
+message UpdateOrganizerSettingsResponse {
+  bool success = 1;
+  string settings_json = 2;
+  string error_code = 3;
+  string error_message = 4;
+}

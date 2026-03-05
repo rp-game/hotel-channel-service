@@ -14,13 +14,16 @@ import {
   Inject,
   UseInterceptors,
   UploadedFile,
+  ValidationPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ClientProxy } from '@nestjs/microservices';
+import { connect, NatsConnection, StringCodec } from 'nats';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { CmsService } from './cms.service';
+import { CmsProtobufService } from './cms-protobuf.service';
 import { HotelCacheService } from './hotel-cache.service';
 // CmsDataTransformer removed - DTOs now implement protobuf types directly
 import { NATS_CLIENT } from './cms.constants';
@@ -35,6 +38,7 @@ import { PageResponseDto, ListPagesResponseDto } from './dto/page-response.dto';
 import { TagResponseDto, ListTagsResponseDto } from './dto/tag-response.dto';
 import { CreateTagDto } from './dto/create-tag.dto';
 import { UpdateTagDto } from './dto/update-tag.dto';
+import { UpdateOrganizerSettingsBody, OrganizerSettingsResponse, UpdatePageSettingsBody, UpdateMenuBody } from '@hotel/contracts/cms';
 import { CreateCollectionDto } from './dto/create-collection.dto';
 import { UpdateCollectionDto } from './dto/update-collection.dto';
 import { CollectionResponseDto, ListCollectionsResponseDto } from './dto/collection-response.dto';
@@ -55,12 +59,38 @@ import * as CollectionProto from './generated/v1/cms/collection';
 @UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
 export class CmsController {
   private readonly logger = new Logger(CmsController.name);
+  private rawNats: NatsConnection | null = null;
+  private readonly sc = StringCodec();
 
   constructor(
     private readonly cmsService: CmsService,
+    private readonly cmsProtobufService: CmsProtobufService,
     private readonly hotelCache: HotelCacheService,
     @Inject(NATS_CLIENT) private natsClient: ClientProxy,
   ) {}
+
+  /** Raw NATS request for Go services (webshop) that don't use NestJS NATS format */
+  private async rawNatsRequest(subject: string, payload: any, timeoutMs = 10000): Promise<any> {
+    if (!this.rawNats) {
+      const natsUrl = process.env.NATS_URL || 'nats://localhost:4222';
+      this.rawNats = await connect({ servers: natsUrl });
+    }
+    const msg = await this.rawNats.request(
+      subject,
+      this.sc.encode(JSON.stringify(payload)),
+      { timeout: timeoutMs },
+    );
+    return JSON.parse(this.sc.decode(msg.data));
+  }
+
+  /** Raw NATS publish for Go services (fire-and-forget, no NestJS envelope) */
+  private async rawNatsPublish(subject: string, payload: any): Promise<void> {
+    if (!this.rawNats) {
+      const natsUrl = process.env.NATS_URL || 'nats://localhost:4222';
+      this.rawNats = await connect({ servers: natsUrl });
+    }
+    this.rawNats.publish(subject, this.sc.encode(JSON.stringify(payload)));
+  }
 
   /**
    * Resolve hotel slug to hotel code (numeric ID for CMS)
@@ -2353,5 +2383,344 @@ export class CmsController {
       throw new BadRequestException(response?.errorMessage || 'Failed to remove media from collection');
     }
     // Return 204 No Content (Riptik pattern)
+  }
+
+  // ============================================================================
+  // ORGANIZER SETTINGS ENDPOINTS
+  // ============================================================================
+
+  /**
+   * Get organizer/webshop settings
+   *
+   * @endpoint GET /hotels/:hotel/cms/settings
+   * @nats_pattern cms.organizer.settings.get.proto
+   * @nats_request GetOrganizerSettingsRequest { org_slug }
+   * @nats_response GetOrganizerSettingsResponse { success, settings_json, error_code, error_message }
+   */
+  @Get('settings')
+  @ApiOperation({ summary: 'Get organizer settings (webshop config)' })
+  @ApiResponse({ status: 200, description: 'Settings retrieved', type: OrganizerSettingsResponse })
+  async getOrganizerSettings(
+    @Param('hotel') hotelSlug: string,
+  ): Promise<OrganizerSettingsResponse> {
+    const response = await this.cmsProtobufService.getOrganizerSettings(hotelSlug);
+    if (!response.success) {
+      throw new NotFoundException(response.errorMessage || 'Settings not found');
+    }
+    return { settings: response.settingsJson ? JSON.parse(response.settingsJson) : {} };
+  }
+
+  /**
+   * Update organizer/webshop settings (shallow merge)
+   *
+   * @endpoint PUT /hotels/:hotel/cms/settings
+   * @nats_pattern cms.organizer.settings.update.proto
+   * @nats_request UpdateOrganizerSettingsRequest { org_slug, settings_data_json }
+   * @nats_response UpdateOrganizerSettingsResponse { success, settings_json, error_code, error_message }
+   */
+  @Put('settings')
+  @ApiOperation({ summary: 'Update organizer settings (shallow merge)' })
+  @ApiResponse({ status: 200, description: 'Settings updated', type: OrganizerSettingsResponse })
+  async updateOrganizerSettings(
+    @Param('hotel') hotelSlug: string,
+    @Body() body: UpdateOrganizerSettingsBody,
+  ): Promise<OrganizerSettingsResponse> {
+    const response = await this.cmsProtobufService.updateOrganizerSettings(
+      hotelSlug,
+      JSON.stringify(body),
+    );
+    if (!response.success) {
+      throw new BadRequestException(response.errorMessage || 'Failed to update settings');
+    }
+    return { settings: response.settingsJson ? JSON.parse(response.settingsJson) : {} };
+  }
+
+  // ── Merged Pages & Theme (2-source merge) ──────────────────────────────
+
+  @Get('pages-settings')
+  @ApiOperation({ summary: 'Get merged page list from DB + base theme' })
+  @ApiResponse({ status: 200, description: 'Merged pages with source field' })
+  async getPagesSettings(
+    @Param('hotel') hotelSlug: string,
+  ) {
+    // Source 1: DB pages from cms-service protobuf
+    const dbPageNames = new Set<string>();
+    const pages: Array<{ name: string; title: string; section_count: number; source: string }> = [];
+
+    try {
+      const dbResponse = await this.cmsProtobufService.getOrganizerSettings(hotelSlug);
+      if (dbResponse.success && dbResponse.settingsJson) {
+        const settings = JSON.parse(dbResponse.settingsJson);
+        const pagesMap: Record<string, any> = settings.pages || {};
+        for (const [name, pageData] of Object.entries(pagesMap)) {
+          if (pageData && typeof pageData === 'object') {
+            const pd = pageData as Record<string, any>;
+            const sections = Array.isArray(pd.sections) ? pd.sections : [];
+            pages.push({
+              name,
+              title: pd.title || pd.name || name,
+              section_count: sections.length,
+              source: 'database',
+            });
+            dbPageNames.add(name);
+          }
+        }
+      }
+    } catch (err) {
+      this.logger.warn(`Failed to fetch DB settings for pages-settings: ${err}`);
+    }
+
+    // Source 2: base theme pages from webshop service
+    try {
+      const themeResponse = await this.rawNatsRequest('webshop.theme.get', { orgSlug: hotelSlug });
+      const themeData = themeResponse?.data || themeResponse;
+      const themePages: Record<string, any> = themeData?.theme?.pages || {};
+      for (const [name, pageData] of Object.entries(themePages)) {
+        if (!dbPageNames.has(name) && pageData && typeof pageData === 'object') {
+          const pd = pageData as Record<string, any>;
+          const sections = Array.isArray(pd.sections) ? pd.sections : [];
+          pages.push({
+            name,
+            title: pd.title || pd.name || name,
+            section_count: sections.length,
+            source: 'base_theme',
+          });
+        }
+      }
+    } catch (err) {
+      this.logger.warn(`Failed to fetch webshop theme for pages-settings: ${err}`);
+    }
+
+    return { pages, total: pages.length };
+  }
+
+  @Get('pages-settings/:name')
+  @ApiOperation({ summary: 'Get single page config (DB first, fallback to base theme)' })
+  @ApiResponse({ status: 200, description: 'Page config with source field' })
+  async getPageSettingsByName(
+    @Param('hotel') hotelSlug: string,
+    @Param('name') pageName: string,
+  ) {
+    // Source 1: DB
+    try {
+      const dbResponse = await this.cmsProtobufService.getOrganizerSettings(hotelSlug);
+      if (dbResponse.success && dbResponse.settingsJson) {
+        const settings = JSON.parse(dbResponse.settingsJson);
+        const page = (settings.pages || {})[pageName];
+        if (page) {
+          return { ...page, source: 'database' };
+        }
+      }
+    } catch (err) {
+      this.logger.warn(`Failed to fetch DB settings for page ${pageName}: ${err}`);
+    }
+
+    // Source 2: base theme fallback
+    try {
+      const themeResponse = await this.rawNatsRequest('webshop.theme.get', { orgSlug: hotelSlug });
+      const themeData = themeResponse?.data || themeResponse;
+      const page = (themeData?.theme?.pages || {})[pageName];
+      if (page) {
+        return { ...page, source: 'base_theme' };
+      }
+    } catch (err) {
+      this.logger.warn(`Failed to fetch webshop theme for page ${pageName}: ${err}`);
+    }
+
+    throw new NotFoundException(`Page '${pageName}' not found`);
+  }
+
+  @Put('pages-settings/:name')
+  @ApiOperation({ summary: 'Update a page config in DB settings' })
+  @ApiResponse({ status: 200, description: 'Page updated' })
+  async updatePageSettingsByName(
+    @Param('hotel') hotelSlug: string,
+    @Param('name') pageName: string,
+    @Body() body: UpdatePageSettingsBody,
+  ) {
+    const dbResponse = await this.cmsProtobufService.getOrganizerSettings(hotelSlug);
+    if (!dbResponse.success) {
+      throw new BadRequestException(dbResponse.errorMessage || 'Failed to get settings');
+    }
+    const settings = dbResponse.settingsJson ? JSON.parse(dbResponse.settingsJson) : {};
+    const pages: Record<string, any> = { ...(settings.pages || {}) };
+    // Replace page entirely (like riptik), not merge
+    pages[pageName] = {
+      title: body.title,
+      sections: body.sections,
+    };
+
+    const payload = JSON.stringify({ ...settings, pages });
+    this.logger.log(`[updatePageSettings] body received: ${JSON.stringify(body)}`);
+    this.logger.log(`[updatePageSettings] pages[${pageName}]: ${JSON.stringify(pages[pageName])}`);
+    this.logger.log(`[updatePageSettings] payload to CMS: ${payload}`);
+    const updateResponse = await this.cmsProtobufService.updateOrganizerSettings(
+      hotelSlug,
+      payload,
+    );
+    this.logger.log(`[updatePageSettings] updateResponse: ${JSON.stringify(updateResponse)}`);
+    if (!updateResponse.success) {
+      throw new BadRequestException(updateResponse.errorMessage || 'Failed to update page');
+    }
+    this.rawNatsPublish('cache:invalidate', {
+      operation: 'update', org_slug: hotelSlug, resource_type: 'page', resource_name: pageName,
+      timestamp: new Date().toISOString(),
+    });
+    return { message: `Page '${pageName}' updated successfully`, page: pageName, data: pages[pageName] };
+  }
+
+  @Delete('pages-settings/:name')
+  @ApiOperation({ summary: 'Delete a page config from DB settings' })
+  @ApiResponse({ status: 200, description: 'Page deleted' })
+  async deletePageSettingsByName(
+    @Param('hotel') hotelSlug: string,
+    @Param('name') pageName: string,
+  ) {
+    const dbResponse = await this.cmsProtobufService.getOrganizerSettings(hotelSlug);
+    if (!dbResponse.success) {
+      throw new BadRequestException(dbResponse.errorMessage || 'Failed to get settings');
+    }
+    const settings = dbResponse.settingsJson ? JSON.parse(dbResponse.settingsJson) : {};
+    const pages: Record<string, any> = { ...(settings.pages || {}) };
+    delete pages[pageName];
+
+    const updateResponse = await this.cmsProtobufService.updateOrganizerSettings(
+      hotelSlug,
+      JSON.stringify({ ...settings, pages }),
+    );
+    this.logger.log(`[deletePageSettings] updateResponse: ${JSON.stringify(updateResponse)}`);
+    if (!updateResponse.success) {
+      throw new BadRequestException(updateResponse.errorMessage || 'Failed to delete page');
+    }
+    this.rawNatsPublish('cache:invalidate', {
+      operation: 'delete', org_slug: hotelSlug, resource_type: 'page', resource_name: pageName,
+      timestamp: new Date().toISOString(),
+    });
+    return { message: `Page '${pageName}' deleted successfully` };
+  }
+
+  @Get('theme')
+  @ApiOperation({ summary: 'Get section types from webshop theme' })
+  @ApiResponse({ status: 200, description: 'Section types from theme config' })
+  async getTheme(
+    @Param('hotel') hotelSlug: string,
+  ) {
+    try {
+      const themeResponse = await this.rawNatsRequest('webshop.theme.get', { orgSlug: hotelSlug });
+      const themeData = themeResponse?.data || themeResponse;
+      return { sectionTypes: themeData?.sectionTypes || themeData?.theme?.sectionTypes || {} };
+    } catch (err) {
+      this.logger.error(`Failed to fetch theme: ${err}`);
+      throw new BadRequestException('Failed to load theme from webshop service');
+    }
+  }
+
+  @Get('menus')
+  @ApiOperation({ summary: 'Get menus (DB overrides, fallback to base theme)' })
+  @ApiResponse({ status: 200, description: 'Menu map by type' })
+  async getMenus(
+    @Param('hotel') hotelSlug: string,
+  ) {
+    // Source 1: DB settings → theme.customizations.menus
+    let allMenus: Record<string, any[]> = {};
+
+    try {
+      const dbResponse = await this.cmsProtobufService.getOrganizerSettings(hotelSlug);
+      if (dbResponse.success && dbResponse.settingsJson) {
+        const settings = JSON.parse(dbResponse.settingsJson);
+        const themeData = settings.theme || {};
+        const customizations = themeData.customizations || {};
+        const dbMenus: Record<string, any[]> = customizations.menus || {};
+        const hasItems = Object.values(dbMenus).some(
+          (items) => Array.isArray(items) && items.length > 0,
+        );
+        if (hasItems) {
+          allMenus = dbMenus;
+        }
+      }
+    } catch (err) {
+      this.logger.warn(`Failed to fetch DB settings for menus: ${err}`);
+    }
+
+    // Source 2: if no DB menus, fallback to webshop base theme
+    if (Object.keys(allMenus).length === 0) {
+      try {
+        const themeResponse = await this.rawNatsRequest('webshop.theme.get', { orgSlug: hotelSlug });
+        const themeData = themeResponse?.data || themeResponse;
+        const baseMenus: Record<string, any[]> = themeData?.theme?.menu || {};
+        allMenus = baseMenus;
+      } catch (err) {
+        this.logger.warn(`Failed to fetch webshop theme for menus: ${err}`);
+      }
+    }
+
+    return { menus: allMenus };
+  }
+
+  @Put('menus/:menuType')
+  @ApiOperation({ summary: 'Update menu by type in DB settings' })
+  @ApiResponse({ status: 200, description: 'Menu updated' })
+  async updateMenuByType(
+    @Param('hotel') hotelSlug: string,
+    @Param('menuType') menuType: string,
+    @Body() body: UpdateMenuBody,
+  ) {
+    const dbResponse = await this.cmsProtobufService.getOrganizerSettings(hotelSlug);
+    if (!dbResponse.success) {
+      throw new BadRequestException(dbResponse.errorMessage || 'Failed to get settings');
+    }
+    const settings = dbResponse.settingsJson ? JSON.parse(dbResponse.settingsJson) : {};
+    const theme = { ...(settings.theme || {}) };
+    const customizations = { ...(theme.customizations || {}) };
+    const menus = { ...(customizations.menus || {}) };
+    menus[menuType] = body.items || body;
+    customizations.menus = menus;
+    theme.customizations = customizations;
+
+    const updateResponse = await this.cmsProtobufService.updateOrganizerSettings(
+      hotelSlug,
+      JSON.stringify({ ...settings, theme }),
+    );
+    if (!updateResponse.success) {
+      throw new BadRequestException(updateResponse.errorMessage || 'Failed to update menu');
+    }
+    this.rawNatsPublish('cache:invalidate', {
+      operation: 'update', org_slug: hotelSlug, resource_type: 'menu', resource_name: menuType,
+      timestamp: new Date().toISOString(),
+    });
+    return { message: `Menu '${menuType}' updated successfully` };
+  }
+
+  @Delete('menus/:menuType')
+  @ApiOperation({ summary: 'Delete menu by type from DB settings' })
+  @ApiResponse({ status: 200, description: 'Menu deleted' })
+  async deleteMenuByType(
+    @Param('hotel') hotelSlug: string,
+    @Param('menuType') menuType: string,
+  ) {
+    const dbResponse = await this.cmsProtobufService.getOrganizerSettings(hotelSlug);
+    if (!dbResponse.success) {
+      throw new BadRequestException(dbResponse.errorMessage || 'Failed to get settings');
+    }
+    const settings = dbResponse.settingsJson ? JSON.parse(dbResponse.settingsJson) : {};
+    const theme = { ...(settings.theme || {}) };
+    const customizations = { ...(theme.customizations || {}) };
+    const menus = { ...(customizations.menus || {}) };
+    delete menus[menuType];
+    customizations.menus = menus;
+    theme.customizations = customizations;
+
+    const updateResponse = await this.cmsProtobufService.updateOrganizerSettings(
+      hotelSlug,
+      JSON.stringify({ ...settings, theme }),
+    );
+    if (!updateResponse.success) {
+      throw new BadRequestException(updateResponse.errorMessage || 'Failed to delete menu');
+    }
+    this.rawNatsPublish('cache:invalidate', {
+      operation: 'delete', org_slug: hotelSlug, resource_type: 'menu', resource_name: menuType,
+      timestamp: new Date().toISOString(),
+    });
+    return { message: `Menu '${menuType}' deleted successfully` };
   }
 }

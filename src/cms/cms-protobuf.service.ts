@@ -11,6 +11,7 @@ import * as ArticleProto from './generated/v1/cms/article';
 import * as PageProto from './generated/v1/cms/page';
 import * as ImageProto from './generated/v1/cms/image';
 import * as CollectionProto from './generated/v1/cms/collection';
+import * as OrganizerSettingsProto from './generated/v1/cms/organizer_settings';
 
 @Injectable()
 export class CmsProtobufService implements OnModuleInit {
@@ -49,6 +50,7 @@ export class CmsProtobufService implements OnModuleInit {
           join(protoRootPath, 'v1/cms/article.proto'),
           join(protoRootPath, 'v1/cms/tag.proto'),
           join(protoRootPath, 'v1/cms/collection.proto'),
+          join(protoRootPath, 'v1/cms/organizer_settings.proto'),
         ],
         { keepCase: true }
       );
@@ -119,6 +121,12 @@ export class CmsProtobufService implements OnModuleInit {
       this.cacheMessageType('hotel.cms.v1.UpdateCollectionResponse');
       this.cacheMessageType('hotel.cms.v1.DeleteCollectionRequest');
       this.cacheMessageType('hotel.cms.v1.DeleteCollectionResponse');
+
+      // Organizer Settings
+      this.cacheMessageType('hotel.cms.v1.GetOrganizerSettingsRequest');
+      this.cacheMessageType('hotel.cms.v1.GetOrganizerSettingsResponse');
+      this.cacheMessageType('hotel.cms.v1.UpdateOrganizerSettingsRequest');
+      this.cacheMessageType('hotel.cms.v1.UpdateOrganizerSettingsResponse');
 
       console.log('✅ CMS Protobuf types loaded successfully');
     } catch (error) {
@@ -499,6 +507,26 @@ export class CmsProtobufService implements OnModuleInit {
       CollectionProto.DeleteCollectionRequest,
       CollectionProto.DeleteCollectionResponse,
       { id },
+    );
+  }
+
+  // ============ ORGANIZER SETTINGS OPERATIONS ============
+
+  async getOrganizerSettings(orgSlug: string): Promise<OrganizerSettingsProto.GetOrganizerSettingsResponse> {
+    return this.sendProtobufTyped<OrganizerSettingsProto.GetOrganizerSettingsRequest, OrganizerSettingsProto.GetOrganizerSettingsResponse>(
+      'cms.organizer.settings.get.proto',
+      OrganizerSettingsProto.GetOrganizerSettingsRequest,
+      OrganizerSettingsProto.GetOrganizerSettingsResponse,
+      { orgSlug },
+    );
+  }
+
+  async updateOrganizerSettings(orgSlug: string, settingsDataJson: string): Promise<OrganizerSettingsProto.UpdateOrganizerSettingsResponse> {
+    return this.sendProtobufTyped<OrganizerSettingsProto.UpdateOrganizerSettingsRequest, OrganizerSettingsProto.UpdateOrganizerSettingsResponse>(
+      'cms.organizer.settings.update.proto',
+      OrganizerSettingsProto.UpdateOrganizerSettingsRequest,
+      OrganizerSettingsProto.UpdateOrganizerSettingsResponse,
+      { orgSlug, settingsDataJson },
     );
   }
 }
