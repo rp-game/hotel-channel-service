@@ -31,7 +31,6 @@ import { HttpModule } from '@nestjs/axios';
 import { WelcomePackageModule } from './welcome-package/welcome-package.module';
 import { ChannelManagementModule } from './channel-management/channel-management.module';
 import { CmsModule } from './cms/cms.module';
-
 @Module({
   imports: [
     // Configuration

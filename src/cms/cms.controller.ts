@@ -2425,6 +2425,7 @@ export class CmsController {
     @Param('hotel') hotelSlug: string,
     @Body() body: UpdateOrganizerSettingsBody,
   ): Promise<OrganizerSettingsResponse> {
+    this.logger.log(`[updateOrganizerSettings] body keys: ${Object.keys(body)}, theme: ${JSON.stringify(body.theme)}`);
     const response = await this.cmsProtobufService.updateOrganizerSettings(
       hotelSlug,
       JSON.stringify(body),
