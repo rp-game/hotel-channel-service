@@ -38,7 +38,7 @@ import { PageResponseDto, ListPagesResponseDto } from './dto/page-response.dto';
 import { TagResponseDto, ListTagsResponseDto } from './dto/tag-response.dto';
 import { CreateTagDto } from './dto/create-tag.dto';
 import { UpdateTagDto } from './dto/update-tag.dto';
-import { UpdateOrganizerSettingsBody, OrganizerSettingsResponse, UpdatePageSettingsBody, UpdateMenuBody } from '@hotel/contracts/cms';
+import { UpdateOrganizerSettingsBody, OrganizerSettingsResponse, UpdatePageSettingsBody, UpdateMenuBody, UpdateDomainBody, DomainInfoDto } from '@hotel/contracts/cms';
 import { CreateCollectionDto } from './dto/create-collection.dto';
 import { UpdateCollectionDto } from './dto/update-collection.dto';
 import { CollectionResponseDto, ListCollectionsResponseDto } from './dto/collection-response.dto';
@@ -2723,5 +2723,43 @@ export class CmsController {
       timestamp: new Date().toISOString(),
     });
     return { message: `Menu '${menuType}' deleted successfully` };
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // ██ DOMAINS
+  // ══════════════════════════════════════════════════════════════════════════
+
+  @Get('domains')
+  @ApiOperation({ summary: 'Get custom domains for the organization' })
+  @ApiResponse({ status: 200, description: 'List of domains', type: [DomainInfoDto] })
+  async getDomains(@Param('hotel') hotelSlug: string) {
+    const response = await this.rawNatsRequest('webshop.domain.get', {
+      org_slug: hotelSlug,
+    });
+    if (!response.success) {
+      throw new BadRequestException(response.error?.message || 'Failed to get domains');
+    }
+    const data = response.data || response;
+    return data.domains || [];
+  }
+
+  @Put('domains')
+  @ApiOperation({ summary: 'Upsert a custom domain for the organization' })
+  @ApiBody({ type: UpdateDomainBody })
+  @ApiResponse({ status: 200, description: 'Domain upserted successfully', type: DomainInfoDto })
+  async upsertDomain(
+    @Param('hotel') hotelSlug: string,
+    @Body(new ValidationPipe({ whitelist: true })) body: UpdateDomainBody,
+  ) {
+    const response = await this.rawNatsRequest('webshop.domain.upsert', {
+      org_slug: hotelSlug,
+      domain_name: body.domain_name,
+      domain_type: body.domain_type || 'organizer',
+    });
+    if (!response.success) {
+      throw new BadRequestException(response.error?.message || 'Failed to upsert domain');
+    }
+    const data = response.data || response;
+    return data.domain || data;
   }
 }
