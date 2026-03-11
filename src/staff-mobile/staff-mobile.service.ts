@@ -17,22 +17,9 @@ import { NotificationType, NotificationPriority, NotificationListResponse, Regis
 import { MobileCheckoutDto, QRCheckoutDto, CheckoutInfoDto, MobileCheckoutResponse, CheckoutStatus } from './dto/mobile-checkout.dto';
 import { QuickActionExecuteDto, QuickActionResponse } from './dto/mobile-dashboard.dto';
 
-// Extended DTOs for new endpoints
-import { 
-  ChangePasswordDto, 
-  ChangePasswordResponseDto,
-  AvatarUploadResponseDto,
-  StaffScheduleResponseDto,
-  PerformanceDataDto,
-  FeedbackDto,
-  FeedbackResponseDto,
-  MarkAllNotificationsReadDto,
-  MarkAllNotificationsResponseDto,
-  UnregisterDeviceDto,
-  UnregisterDeviceResponseDto,
-  QuickCompleteTaskDto,
-  QuickCompleteTaskResponseDto
-} from './dto/mobile-staff-extensions.dto';
+import { FeedbackDto, FeedbackResponseDto, ChangePasswordDto, ChangePasswordResponseDto, AvatarUploadResponseDto, StaffScheduleResponseDto, PerformanceDataDto } from '@hotel/contracts/user';
+import { MarkAllNotificationsReadDto, MarkAllNotificationsResponseDto, UnregisterDeviceDto, UnregisterDeviceResponseDto } from '@hotel/contracts/notification';
+import { QuickCompleteTaskDto, QuickCompleteTaskResponseDto } from '@hotel/contracts/housekeeping';
 
 @Injectable()
 export class StaffMobileService {
@@ -1266,7 +1253,7 @@ export class StaffMobileService {
   ): Promise<ServiceResponse<UnregisterDeviceResponseDto>> {
     try {
       // Send NATS message to notification service
-      await this.notificationClient.unregisterDevice(staffId, tenantId, unregisterDto.deviceToken);
+      await this.notificationClient.unregisterDevice({ staffId, tenantId, deviceToken: unregisterDto.deviceToken });
 
       return {
         statusCode: 200,
