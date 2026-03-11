@@ -2,6 +2,7 @@ import { Injectable, Logger, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { NatsResponse } from 'src/auth/auth.service';
+import { formatDateInTimezone } from '@hotel/contracts';
 import { WeeklyTimelineResponseDto } from './dto/timeline-response.dto';
 import {
   PerformTimelineActionNatsRequest,
@@ -124,7 +125,7 @@ export class TimelineService {
   }
 
   // Helper method to get current week dates
-  getCurrentWeekDates() {
+  getCurrentWeekDates(tz?: string) {
     const now = new Date();
     const startOfWeek = new Date(now);
 
@@ -139,13 +140,13 @@ export class TimelineService {
     endOfWeek.setHours(23, 59, 59, 999);
 
     return {
-      startDate: startOfWeek.toISOString().split('T')[0],
-      endDate: endOfWeek.toISOString().split('T')[0],
+      startDate: tz ? formatDateInTimezone(startOfWeek, tz) : startOfWeek.toISOString().split('T')[0],
+      endDate: tz ? formatDateInTimezone(endOfWeek, tz) : endOfWeek.toISOString().split('T')[0],
     };
   }
 
   // Helper method to navigate weeks
-  getWeekDates(weekOffset: number = 0) {
+  getWeekDates(weekOffset: number = 0, tz?: string) {
     const now = new Date();
     const startOfWeek = new Date(now);
 
@@ -160,8 +161,8 @@ export class TimelineService {
     endOfWeek.setHours(23, 59, 59, 999);
 
     return {
-      startDate: startOfWeek.toISOString().split('T')[0],
-      endDate: endOfWeek.toISOString().split('T')[0],
+      startDate: tz ? formatDateInTimezone(startOfWeek, tz) : startOfWeek.toISOString().split('T')[0],
+      endDate: tz ? formatDateInTimezone(endOfWeek, tz) : endOfWeek.toISOString().split('T')[0],
     };
   }
 }

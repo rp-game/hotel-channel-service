@@ -17,6 +17,7 @@ import { ApiBody } from '@nestjs/swagger';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { HousekeepingService, AutomationResult } from './housekeeping.service';
 import { firstValueFrom } from 'rxjs';
+import { hotelTimezoneCache, todayInTimezone, formatDateInTimezone } from '@hotel/contracts';
 import { CreateAmenityDto } from './dtos/create-amenity.dto';
 import { UpdateAmenityDto } from './dtos/update-amenity.dto';
 import { CreateCleaningTaskDto } from './dtos/create-cleaning-task.dto';
@@ -3547,6 +3548,7 @@ export class HousekeepingController {
   @Action(CasbinAction.CREATE)
   async calculateMetric(@Body() calculateData: CalculateMetricDto, @Req() req: any): Promise<MetricResultDto> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, calculateData);
+    const tz = await hotelTimezoneCache.getTimezone(hotelId);
     // Map controller DTO to service DTO
     const data = calculateData as CalculateMetricRequestDto;
     const startDate = data.startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -3555,7 +3557,7 @@ export class HousekeepingController {
       calculateData: {
         metricType: data.metricType,
         metricPeriod: 'DAILY',
-        metricDate: new Date().toISOString().split('T')[0],
+        metricDate: todayInTimezone(tz),
         filters: data.filters,
       },
       tenantId,
@@ -3644,12 +3646,13 @@ export class HousekeepingController {
     @Req() req: any,
   ): Promise<DashboardSummary> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    const tz = await hotelTimezoneCache.getTimezone(hotelId);
 
     const filters = {
       dateRange: query.period
         ? {
-            startDate: this.getDateRangeStart(query.period),
-            endDate: new Date().toISOString().split('T')[0],
+            startDate: this.getDateRangeStart(query.period, tz),
+            endDate: todayInTimezone(tz),
           }
         : undefined,
       departments: [],
@@ -3902,26 +3905,26 @@ export class HousekeepingController {
     return handleNatsResponse(response, 'Failed to get analytics comparison', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
-  private getDateRangeStart(period: string): string {
+  private getDateRangeStart(period: string, tz: string): string {
     const now = new Date();
 
     switch (period?.toUpperCase()) {
       case 'TODAY':
-        return now.toISOString().split('T')[0];
+        return todayInTimezone(tz);
       case 'WEEK':
         const weekStart = new Date(now);
         weekStart.setDate(now.getDate() - 7);
-        return weekStart.toISOString().split('T')[0];
+        return formatDateInTimezone(weekStart, tz);
       case 'MONTH':
         const monthStart = new Date(now);
         monthStart.setDate(now.getDate() - 30);
-        return monthStart.toISOString().split('T')[0];
+        return formatDateInTimezone(monthStart, tz);
       case 'YEAR':
         const yearStart = new Date(now);
         yearStart.setFullYear(now.getFullYear() - 1);
-        return yearStart.toISOString().split('T')[0];
+        return formatDateInTimezone(yearStart, tz);
       default:
-        return now.toISOString().split('T')[0];
+        return todayInTimezone(tz);
     }
   }
 }

@@ -18,6 +18,7 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 import { firstValueFrom } from 'rxjs';
+import { hotelTimezoneCache, todayInTimezone, addDaysInTimezone } from '@hotel/contracts';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
@@ -120,12 +121,13 @@ export class RoomsConflictsController {
     @Req() req?: any,
   ): Promise<ConflictListResponseDto> {
     const actualHotelId = hotelId || req?.user?.hotelId;
+    const tz = await hotelTimezoneCache.getTimezone(actualHotelId || '');
     const response = await firstValueFrom(
       this.bookingService.detectConflicts({
         tenantId,
         hotelId: actualHotelId || '',
-        startDate: startDate || new Date().toISOString().split('T')[0],
-        endDate: endDate || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        startDate: startDate || todayInTimezone(tz),
+        endDate: endDate || addDaysInTimezone(30, tz),
         roomIds: roomIds ? (Array.isArray(roomIds) ? roomIds : [roomIds]) : undefined,
       }),
     );

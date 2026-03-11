@@ -1,9 +1,12 @@
 import { Controller, Inject, OnModuleInit, Get, Post, Patch, Delete, Param, Body, Query, UseGuards, HttpCode, HttpStatus, ParseUUIDPipe, BadRequestException, Request, Req } from '@nestjs/common';
 import { IsString, IsUUID, IsOptional, IsNumber, IsEnum, IsArray, IsDateString, IsEmail, IsNotEmpty, IsInt, Min, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
-import { ClientProxy } from '@nestjs/microservices';
+import { ClientProxy, EventPattern, Payload } from '@nestjs/microservices';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody, ApiBearerAuth, ApiQuery, ApiProperty } from '@nestjs/swagger';
 import { firstValueFrom } from 'rxjs';
+import { timeout } from 'rxjs';
+import { hotelTimezoneCache, todayInTimezone } from '@hotel/contracts';
+import { UpdateRoomSettingsRequest } from '@hotel/contracts/inventory';
 import { NATS_SERVICE } from '../config/services';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -51,7 +54,6 @@ import {
   UpdateRoomSettingsResponseDto,
   HotelTimelineSettingsResponseDto,
   UpdateHotelTimelineSettingsResponseDto,
-  UpdateRoomSettingsDto,
   RoomsAvailabilityResponseDto,
   AvailableRoomDto,
   // New DTOs added for missing Swagger documentation
@@ -236,6 +238,18 @@ export class RoomsController implements OnModuleInit {
 
   onModuleInit() {
     this.natsClient.connect();
+
+    hotelTimezoneCache.setFetchFn(async (hotelId: string) => {
+      const response = await firstValueFrom(
+        this.natsClient.send('inventory.hotel.findOne', { id: hotelId }).pipe(timeout(3000))
+      );
+      return response?.data?.timezone || null;
+    });
+  }
+
+  @EventPattern('hotel.timezone.changed')
+  handleTimezoneChanged(@Payload() data: { hotelId: string }) {
+    hotelTimezoneCache.invalidate(data.hotelId);
   }
 
   private async sendRequest<T>(pattern: string, data: any, errorMessage = 'Service request failed'): Promise<T> {
@@ -417,12 +431,16 @@ export class RoomsController implements OnModuleInit {
     @Param('roomId', ParseUUIDPipe) roomId: string,
     @Query('from') from?: string,
     @Query('to') to?: string,
+    @Req() req?: any,
   ): Promise<RoomStatusHistoryDto> {
+    const hotelId = req?.user?.hotelId;
+    const tz = await hotelTimezoneCache.getTimezone(hotelId);
+    const today = todayInTimezone(tz);
     const response = await firstValueFrom(
       this.roomsService.getRoomStatusHistory({
         roomId,
-        from: from || new Date().toISOString().split('T')[0],
-        to: to || new Date().toISOString().split('T')[0],
+        from: from || today,
+        to: to || today,
       })
     );
     return handleNatsResponse(response, 'Failed to get room status history', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -472,9 +490,10 @@ export class RoomsController implements OnModuleInit {
     @Query('roomType') roomType?: string,
     @Query('status') status?: string,
   ): Promise<RoomStatusOverview> {
+    const tz = await hotelTimezoneCache.getTimezone(hotelId);
     const payload: GetRoomStatusOverviewNatsRequest = {
       hotelId,
-      date: date || new Date().toISOString().split('T')[0],
+      date: date || todayInTimezone(tz),
       roomNumber,
       roomType,
       status,
@@ -848,11 +867,13 @@ export class RoomsController implements OnModuleInit {
     @Query('to') to?: string,
     @Query('groupBy') groupBy?: 'hour' | 'day' | 'week' | 'month',
   ): Promise<OccupancyAnalyticsResponseDto> {
+    const tz = await hotelTimezoneCache.getTimezone(hotelId);
+    const today = todayInTimezone(tz);
     const response = await firstValueFrom(
       this.roomsService.getRoomOccupancyAnalytics({
         hotelId,
-        from: from || new Date().toISOString().split('T')[0],
-        to: to || new Date().toISOString().split('T')[0],
+        from: from || today,
+        to: to || today,
         groupBy: groupBy || 'day',
       })
     );
@@ -895,11 +916,13 @@ export class RoomsController implements OnModuleInit {
     @Query('from') from?: string,
     @Query('to') to?: string,
   ): Promise<TurnoverAnalyticsResponseDto> {
+    const tz = await hotelTimezoneCache.getTimezone(hotelId);
+    const today = todayInTimezone(tz);
     const response = await firstValueFrom(
       this.roomsService.getRoomTurnoverAnalytics({
         hotelId,
-        from: from || new Date().toISOString().split('T')[0],
-        to: to || new Date().toISOString().split('T')[0],
+        from: from || today,
+        to: to || today,
       })
     );
     return handleNatsResponse(response, 'Failed to get room turnover analytics', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -1332,10 +1355,10 @@ export class RoomsController implements OnModuleInit {
    * @swagger_verification COMPLETE
    * @swagger_match YES - All decorators present
    * @swagger_decorators @ApiOperation ✅, @ApiBody ✅, @ApiResponse with type ✅, @Permissions ✅
-   * @swagger_request Body: UpdateRoomSettingsDto { hotelId, settings }
+   * @swagger_request Body: UpdateRoomSettingsRequest { hotelId, settings }
    * @swagger_response UpdateHotelTimelineSettingsResponseDto (200)
    *
-   * @function_input settingsData: UpdateRoomSettingsDto
+   * @function_input settingsData: UpdateRoomSettingsRequest
    * @function_output Promise<UpdateHotelTimelineSettingsResponseDto> ✅
    *
    * @nats_pattern rooms.settings.update (service line 217)
@@ -1351,15 +1374,11 @@ export class RoomsController implements OnModuleInit {
   @Post('settings')
   @Permissions('rooms.settings.update')
   @ApiOperation({ summary: 'Update hotel timeline settings' })
-  @ApiBody({ type: UpdateRoomSettingsDto })
+  @ApiBody({ type: UpdateRoomSettingsRequest })
   @ApiResponse({ status: 200, description: 'Timeline settings updated successfully (unwrapped hotel timeline settings).', type: UpdateHotelTimelineSettingsResponseDto })
-  async updateRoomSettings(@Body() settingsData: UpdateRoomSettingsDto): Promise<UpdateHotelTimelineSettingsResponseDto> {
-    // settingsData already has the correct nested structure from contract
+  async updateRoomSettings(@Body() settingsData: UpdateRoomSettingsRequest): Promise<UpdateHotelTimelineSettingsResponseDto> {
     const response = await firstValueFrom(
-      this.roomsService.updateRoomSettings({
-        hotelId: settingsData.hotelId,
-        settings: settingsData.settings,
-      })
+      this.roomsService.updateRoomSettings(settingsData)
     );
     return handleNatsResponse(response, 'Failed to update room settings', HttpStatus.BAD_REQUEST);
   }

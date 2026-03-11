@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Body, Param, Query, UseGuards, Req, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import { TimelineService } from './timeline.service';
+import { hotelTimezoneCache } from '@hotel/contracts';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
@@ -85,15 +86,16 @@ export class TimelineController {
   @Action(CasbinAction.READ)
   async getWeeklyTimeline(@Query() query: GetWeeklyTimelineQueryDto, @Req() req: any) {
     const { hotelId } = this.getTenantAndHotelId(req, query);
+    const tz = await hotelTimezoneCache.getTimezone(hotelId);
 
     let startDate = query.startDate;
     let endDate = query.endDate;
-    const timezone = query.timezone || 'Asia/Ho_Chi_Minh';
+    const timezone = query.timezone || tz;
     const weekOffset = query.weekOffset || 0;
 
     // If no dates provided, calculate current week or offset week
     if (!startDate || !endDate) {
-      const weekDates = this.timelineService.getWeekDates(weekOffset);
+      const weekDates = this.timelineService.getWeekDates(weekOffset, tz);
       startDate = weekDates.startDate;
       endDate = weekDates.endDate;
     }
@@ -275,8 +277,10 @@ export class TimelineController {
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
-  getCurrentWeek() {
-    const response = this.timelineService.getCurrentWeekDates();
+  async getCurrentWeek(@Req() req: any) {
+    const hotelId = req?.user?.hotelId;
+    const tz = await hotelTimezoneCache.getTimezone(hotelId);
+    const response = this.timelineService.getCurrentWeekDates(tz);
     return response;
   }
 
@@ -318,9 +322,11 @@ export class TimelineController {
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
-  getWeekByOffset(@Param('weekOffset') weekOffset: string, @Req() req: any) {
+  async getWeekByOffset(@Param('weekOffset') weekOffset: string, @Req() req: any) {
+    const hotelId = req?.user?.hotelId;
+    const tz = await hotelTimezoneCache.getTimezone(hotelId);
     const offset = parseInt(weekOffset);
-    const response = this.timelineService.getWeekDates(offset);
+    const response = this.timelineService.getWeekDates(offset, tz);
     return { ...response, weekOffset: offset };
   }
 }

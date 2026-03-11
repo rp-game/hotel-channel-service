@@ -14,7 +14,7 @@ import {
   UpdateRoomTypeRequest,
   GetAlternativeRoomsRequest,
 } from './inventory.service';
-import { FindAllRoomsResponse, RoomType } from '@hotel/contracts/inventory';
+import { FindAllRoomsResponse, RoomType, SearchHotelsResponse } from '@hotel/contracts/inventory';
 import { RoomStatusSummary, RoomDetailResponse, DeleteRoomResponse, RoomStatusByDateResponse, FindAvailableRoomsResponse, RoomAvailabilityResponse, BookRoomData, ReleaseRoomResponse, FindAllRoomTypesResponse, CreateRoomTypeResponse, UpdateRoomTypeResponse, DeleteRoomTypeResponse, GetAlternativeRoomsResponse, GenerateAvailabilityRecordsResponse, CreateRoomTypeRequest as ContractCreateRoomTypeRequest, UpdateRoomTypeRequest as ContractUpdateRoomTypeRequest } from '@hotel/contracts/inventory/nats';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Public } from '../auth/decorators/public.decorator';
@@ -51,6 +51,7 @@ import { Resource } from '../casbin/decorators/resource.decorator';
 import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource } from '../casbin/interfaces/casbin.constants';
 import { CasbinAction } from '../casbin/interfaces/casbin.constants';
+import { hotelTimezoneCache, todayInTimezone, addDaysInTimezone, formatDateInTimezone } from '@hotel/contracts';
 
 @ApiTags('inventory')
 @UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
@@ -285,11 +286,13 @@ export class InventoryController {
     const tenantId = query.tenantId || req.user?.tenantId;
     const hotelId = query.hotelId || req.user?.hotelId;
 
+    const tz = await hotelTimezoneCache.getTimezone(hotelId);
+    const dateStr = formatDateInTimezone(query.date, tz);
     const findRequest: FindAvailableRoomsRequest = {
       tenantId,
       hotelId,
-      checkInDate: query.date.toISOString().split('T')[0] + ' ' + query.startTime,
-      checkOutDate: query.date.toISOString().split('T')[0] + ' ' + query.endTime,
+      checkInDate: dateStr + ' ' + query.startTime,
+      checkOutDate: dateStr + ' ' + query.endTime,
       guestCount: 1, // Default guest count
       roomTypeId: query.roomTypeId,
     };
@@ -331,12 +334,14 @@ export class InventoryController {
     const tenantId = query.tenantId || req.user?.tenantId;
     const hotelId = query.hotelId || req.user?.hotelId;
 
+    const tz = await hotelTimezoneCache.getTimezone(hotelId);
+    const dateStr = formatDateInTimezone(query.date, tz);
     const checkRequest: CheckAvailabilityRequest = {
       tenantId,
       hotelId,
       roomIds: query.roomId ? [query.roomId] : undefined,
-      checkInDate: query.date.toISOString().split('T')[0] + ' ' + query.startTime,
-      checkOutDate: query.date.toISOString().split('T')[0] + ' ' + query.endTime,
+      checkInDate: dateStr + ' ' + query.startTime,
+      checkOutDate: dateStr + ' ' + query.endTime,
     };
 
     const response = await firstValueFrom(this.inventoryService.checkRoomAvailability(checkRequest));
@@ -373,13 +378,15 @@ export class InventoryController {
     const tenantId = bookingData.tenantId || req.user?.tenantId;
     const hotelId = bookingData.hotelId || req.user?.hotelId;
 
+    const tz = await hotelTimezoneCache.getTimezone(hotelId);
+    const dateStr = formatDateInTimezone(bookingData.date, tz);
     const bookingRequest: BookingRequest = {
       tenantId,
       hotelId,
       roomIds: [bookingData.roomId],
       bookingId: bookingData.bookingId,
-      checkInDate: bookingData.date.toISOString().split('T')[0],
-      checkOutDate: bookingData.date.toISOString().split('T')[0],
+      checkInDate: dateStr,
+      checkOutDate: dateStr,
       startTime: bookingData.startTime,
       endTime: bookingData.endTime,
     };
@@ -465,10 +472,11 @@ export class InventoryController {
     const tenantId = query.tenantId || req.user?.tenantId;
     const hotelId = query.hotelId || req.user?.hotelId;
 
+    const tz = await hotelTimezoneCache.getTimezone(hotelId);
     const statusRequest: GetRoomStatusRequest = {
       tenantId,
       hotelId,
-      date: query.date.toISOString().split('T')[0], // Convert Date to string format
+      date: formatDateInTimezone(query.date, tz),
     };
 
     const response = await firstValueFrom(this.inventoryService.getRoomStatusByDate(statusRequest));
@@ -702,14 +710,16 @@ export class InventoryController {
     @Req() req?: any,
   ): Promise<GetAlternativeRoomsResponse> {
     const roomId = originalRoomId || conflictId || '';
+    const resolvedHotelId = hotelId || req.user?.hotelId;
+    const tz = await hotelTimezoneCache.getTimezone(resolvedHotelId);
     const params: GetAlternativeRoomsRequest = {
       tenantId: tenantId || req.user?.tenantId,
-      hotelId: hotelId || req.user?.hotelId,
+      hotelId: resolvedHotelId,
       roomId,
       guestCount: guestCount || 1,
       criteria: {
-        checkInDate: checkInDate || new Date().toISOString().split('T')[0],
-        checkOutDate: checkOutDate || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        checkInDate: checkInDate || todayInTimezone(tz),
+        checkOutDate: checkOutDate || addDaysInTimezone(1, tz),
       },
     };
 
@@ -822,5 +832,48 @@ export class InventoryController {
       this.inventoryService.addRoomTypeImage(id, imageUrl, tenantId),
     );
     return handleNatsResponse(natsResponse, 'Failed to add image to room type', HttpStatus.BAD_REQUEST);
+  }
+
+  @Get('hotels/search')
+  @Public()
+  @ApiOperation({ summary: 'Search hotels in a chain with availability and best price' })
+  @ApiQuery({ name: 'chainId', required: true, description: 'Hotel chain ID' })
+  @ApiQuery({ name: 'checkInDate', required: true, description: 'Check-in date (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'checkOutDate', required: true, description: 'Check-out date (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'adults', required: false, description: 'Number of adults (default 2)' })
+  @ApiQuery({ name: 'children', required: false, description: 'Number of children (default 0)' })
+  @ApiQuery({ name: 'provinceId', required: false, description: 'Filter by province ID' })
+  @ApiQuery({ name: 'stars', required: false, description: 'Filter by minimum star rating' })
+  @ApiQuery({ name: 'sortBy', required: false, description: 'Sort: price, stars, name (default price)' })
+  @ApiQuery({ name: 'page', required: false, description: 'Page number (default 1)' })
+  @ApiQuery({ name: 'limit', required: false, description: 'Items per page (default 20)' })
+  @ApiResponse({ status: 200, description: 'Returns hotels with availability and pricing', type: SearchHotelsResponse })
+  async searchHotels(
+    @Query('chainId') chainId: string,
+    @Query('checkInDate') checkInDate: string,
+    @Query('checkOutDate') checkOutDate: string,
+    @Query('adults') adults?: string,
+    @Query('children') children?: string,
+    @Query('provinceId') provinceId?: string,
+    @Query('stars') stars?: string,
+    @Query('sortBy') sortBy?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const natsResponse = await firstValueFrom(
+      this.inventoryService.searchHotels({
+        chainId,
+        checkInDate,
+        checkOutDate,
+        adults: adults ? parseInt(adults, 10) : undefined,
+        children: children ? parseInt(children, 10) : undefined,
+        provinceId: provinceId ? parseInt(provinceId, 10) : undefined,
+        stars: stars ? parseInt(stars, 10) : undefined,
+        sortBy: sortBy as 'price' | 'stars' | 'name' | undefined,
+        page: page ? parseInt(page, 10) : undefined,
+        limit: limit ? parseInt(limit, 10) : undefined,
+      }),
+    );
+    return handleNatsResponse(natsResponse, 'Failed to search hotels', HttpStatus.BAD_REQUEST);
   }
 }
