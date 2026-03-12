@@ -37,17 +37,33 @@ import { CasbinAction } from '../casbin/interfaces/casbin.constants';
 
 import { StaffMobileService } from './staff-mobile.service';
 
-// DTOs
-import { ZaloAuthDto, LinkZaloAccountDto, SelectHotelDto, MobileAuthResponse, StaffHotelInfo } from './dto/mobile-auth.dto';
-import { MobileTaskDto, MobileTaskUpdateDto, MobileTaskListResponse } from './dto/mobile-task.dto';
-import { MobileCheckoutDto, QRCheckoutDto, CheckoutInfoDto, MobileCheckoutResponse, CompleteCheckoutDto } from './dto/mobile-checkout.dto';
-import { RegisterDeviceDto, SendNotificationDto, MarkNotificationReadDto, NotificationListResponse, DeviceRegistrationResponse, NotificationSettingsDto } from './dto/mobile-notification.dto';
-import { MobileDashboardDto, QuickActionExecuteDto, QuickActionResponse, ClockInOutDto, QuickActionParametersDto } from './dto/mobile-dashboard.dto';
-import { StaffProfileDto, PublicUserDto, PublicUserListResponse, UpdateProfileDto } from './dto/mobile-user.dto';
-
-import { FeedbackDto, FeedbackResponseDto, ChangePasswordDto, ChangePasswordResponseDto, AvatarUploadResponseDto, StaffScheduleResponseDto, PerformanceDataDto } from '@hotel/contracts/user';
+// DTOs — Auth
+import { ZaloAuthDto, LinkZaloAccountDto, SelectHotelDto, MobileAuthResponseDto, StaffHotelInfo } from '@hotel/contracts/auth';
+// DTOs — Housekeeping (tasks)
+import { MobileTaskDto, MobileTaskUpdateDto, MobileTaskListResponseDto, QuickCompleteTaskDto, QuickCompleteTaskResponseDto, MobileTaskResponse, CleaningTaskStatsData, AddNotesResult, AddTaskNotesBodyDto, ShiftData } from '@hotel/contracts/housekeeping';
+// DTOs — Booking (checkout)
+import {
+  MobileCheckoutRequestDto, QRCheckoutRequestDto,
+  CheckoutInfoResponseDto, MobileCheckoutResponseDto,
+  StartCheckoutRequestDto, CompleteCheckoutRequestDto,
+  StartCheckoutResponseDto, CompleteCheckoutResponseDto,
+  CheckoutHistoryResponseDto, CheckoutItemsResponseDto,
+  ValidateQRCodeRequestDto, SearchCheckoutsResponseDto,
+} from '@hotel/contracts/booking';
+import { CheckoutStatsData, ValidateQRData, ReadyRoomsData, CheckoutDetailData } from '@hotel/contracts';
+// DTOs — Notification
+import { StaffSendNotificationNatsRequest as SendNotificationDto, StaffNotificationSettingsDto as NotificationSettingsDto } from '@hotel/contracts/notification';
+import { GetUnreadCountResponseDto, DeleteNotificationResponseDto, UpdatePreferencesNatsResponse } from '@hotel/contracts/notification/nats';
+import { RegisterDeviceDto, DeviceRegistrationResponseDto, MarkNotificationReadDto, NotificationListResponseDto } from '@hotel/contracts/notification';
 import { MarkAllNotificationsReadDto, MarkAllNotificationsResponseDto, UnregisterDeviceDto, UnregisterDeviceResponseDto } from '@hotel/contracts/notification';
-import { QuickCompleteTaskDto, QuickCompleteTaskResponseDto } from '@hotel/contracts/housekeeping';
+// DTOs — User (dashboard, quick actions, clock, profile)
+import {
+  MobileDashboardDto, QuickActionExecuteDto, QuickActionResponseDto, ClockInOutDto, QuickActionParametersDto,
+  FeedbackDto, FeedbackResponseDto, ChangePasswordDto, ChangePasswordResponseDto, AvatarUploadResponseDto, StaffScheduleResponseDto, PerformanceDataDto,
+  QuickStatsResponseDto, PhotoUploadContextDto, PhotoUploadResultDto, BatchPhotoUploadResultDto,
+} from '@hotel/contracts/user';
+// DTOs — User (profile, public user)
+import { StaffProfileDto, PublicUserDto, PublicUserListResponseDto, UpdateProfileDto } from '@hotel/contracts/user';
 
 @ApiTags('staff-mobile')
 @ApiBearerAuth('JWT-auth')
@@ -60,19 +76,19 @@ export class StaffMobileController {
 
   /**
    * @gateway-request local — ZaloAuthDto (mobile-auth.dto.ts)
-   * @gateway-response local — MobileAuthResponse (mobile-auth.dto.ts)
+   * @gateway-response local — MobileAuthResponseDto (mobile-auth.dto.ts)
    * @calls HTTP POST ${authServiceUrl}/auth/zalo
    * @service-request local — ZaloAuthDto
-   * @service-response local — ServiceResponse<MobileAuthResponse>
+   * @service-response local — ServiceResponse<MobileAuthResponseDto>
    */
   @Post('auth/zalo')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Authenticate staff with Zalo OAuth' })
-  @ApiResponse({ status: 200, description: 'Zalo authentication successful', type: MobileAuthResponse })
+  @ApiResponse({ status: 200, description: 'Zalo authentication successful', type: MobileAuthResponseDto })
   @ApiResponse({ status: 401, description: 'Zalo authentication failed' })
   @Resource(CasbinResource.AUTH)
   @Action(CasbinAction.LOGIN)
-  async authenticateWithZalo(@Body() zaloAuthDto: ZaloAuthDto): Promise<MobileAuthResponse> {
+  async authenticateWithZalo(@Body() zaloAuthDto: ZaloAuthDto): Promise<MobileAuthResponseDto> {
     const response = await this.staffMobileService.authenticateWithZalo(zaloAuthDto);
     return handleNatsResponse(response, 'Zalo authentication failed', HttpStatus.UNAUTHORIZED);
   }
@@ -140,39 +156,38 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request notype — userId param, tenantId header
-   * @gateway-response notype — no ApiResponse type
-   * @calls STUB — returns mock data, no NATS/HTTP call
-   * @service-request notype — primitive params
-   * @service-response notype — ServiceResponse<any>
+   * @gateway-request notype — userId param, tenantId + hotelId headers
+   * @gateway-response contracts — PublicUserDto (@hotel/contracts/user)
+   * @nats-pattern users.staff.findOne
+   * @nats-client-method getStaffById
    */
   @Get('user/:userId/public-info')
   @ApiOperation({ summary: 'Get public info of a user (name, email only)' })
   @ApiParam({ name: 'userId', description: 'User ID to get public info' })
-  @ApiResponse({ status: 200, description: 'Public user info retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Public user info retrieved successfully', type: PublicUserDto })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.PUBLIC_READ)
   async getUserPublicInfo(
     @Param('userId') userId: string,
-    @Headers('X-Tenant-ID') tenantId: string
+    @Headers('X-Tenant-ID') tenantId: string,
+    @Headers('X-Hotel-ID') hotelId: string
   ) {
-    const response = await this.staffMobileService.getUserPublicInfo(userId, tenantId);
+    const response = await this.staffMobileService.getUserPublicInfo(userId, tenantId, hotelId);
     return handleNatsResponse(response, 'User not found', HttpStatus.NOT_FOUND);
   }
 
   /**
    * @gateway-request notype — query params + headers
-   * @gateway-response local — PublicUserListResponse (mobile-user.dto.ts)
-   * @calls STUB — returns mock data, no NATS/HTTP call
-   * @service-request notype — primitive params
-   * @service-response notype — ServiceResponse<any>
+   * @gateway-response contracts — PublicUserListResponseDto (@hotel/contracts/user)
+   * @nats-pattern user.staff.findAll
+   * @nats-client-method getStaffList
    */
   @Get('users/public-list')
   @ApiOperation({ summary: 'List public info of all users (name, email only)' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page' })
   @ApiQuery({ name: 'search', required: false, type: String, description: 'Search by name or email' })
-  @ApiResponse({ status: 200, description: 'Public user list retrieved successfully', type: PublicUserListResponse })
+  @ApiResponse({ status: 200, description: 'Public user list retrieved successfully', type: PublicUserListResponseDto })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.PUBLIC_READ)
   async getUsersPublicList(
@@ -187,11 +202,10 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request notype — staffId from JWT, tenantId header
-   * @gateway-response local — StaffProfileDto (mobile-user.dto.ts)
-   * @calls STUB — returns mock data, no NATS/HTTP call
-   * @service-request notype — primitive params
-   * @service-response notype — ServiceResponse<any>
+   * @gateway-request notype — staffId from JWT, tenantId + hotelId headers
+   * @gateway-response contracts — StaffProfileDto (@hotel/contracts/user)
+   * @nats-pattern users.staff.findOne
+   * @nats-client-method getStaffById
    */
   @Get('profile')
   @ApiOperation({ summary: 'Get current user profile' })
@@ -200,19 +214,19 @@ export class StaffMobileController {
   @Action(CasbinAction.PROFILE)
   async getCurrentUserProfile(
     @Req() req: any,
-    @Headers('X-Tenant-ID') tenantId: string
+    @Headers('X-Tenant-ID') tenantId: string,
+    @Headers('X-Hotel-ID') hotelId: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    const response = await this.staffMobileService.getCurrentUserProfile(staffId, tenantId);
+    const response = await this.staffMobileService.getCurrentUserProfile(staffId, tenantId, hotelId);
     return handleNatsResponse(response, 'Failed to get user profile', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   /**
-   * @gateway-request local — UpdateProfileDto (mobile-user.dto.ts)
-   * @gateway-response local — StaffProfileDto (mobile-user.dto.ts)
-   * @calls STUB — returns mock data, no NATS/HTTP call
-   * @service-request notype — any
-   * @service-response notype — ServiceResponse<any>
+   * @gateway-request contracts — UpdateProfileDto (@hotel/contracts/user)
+   * @gateway-response contracts — StaffProfileDto (@hotel/contracts/user)
+   * @nats-pattern users.staff.updateProfile
+   * @nats-client-method updateStaffProfile
    */
   @Put('profile')
   @ApiOperation({ summary: 'Update current user profile' })
@@ -222,10 +236,11 @@ export class StaffMobileController {
   async updateCurrentUserProfile(
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
+    @Headers('X-Hotel-ID') hotelId: string,
     @Body() updateProfileDto: UpdateProfileDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    const response = await this.staffMobileService.updateCurrentUserProfile(staffId, tenantId, updateProfileDto);
+    const response = await this.staffMobileService.updateCurrentUserProfile(staffId, tenantId, hotelId, updateProfileDto);
     return handleNatsResponse(response, 'Failed to update user profile', HttpStatus.BAD_REQUEST);
   }
 
@@ -362,7 +377,7 @@ export class StaffMobileController {
 
   /**
    * @gateway-request notype — query params + headers
-   * @gateway-response local — MobileTaskListResponse (mobile-task.dto.ts)
+   * @gateway-response local — MobileTaskListResponseDto (mobile-task.dto.ts)
    * @nats-pattern housekeeping.cleaning-tasks.findAll
    * @nats-client-request inline — { tenantId, hotelId, assignedToId, page, limit, ...filters }
    * @nats-client-response local — NatsResponse<{ data: TaskData[], total, page, limit }> (TaskData local in housekeeping-service.client.ts)
@@ -374,7 +389,7 @@ export class StaffMobileController {
   @ApiQuery({ name: 'status', required: false, description: 'Filter by task status' })
   @ApiQuery({ name: 'priority', required: false, description: 'Filter by task priority' })
   @ApiQuery({ name: 'type', required: false, description: 'Filter by task type' })
-  @ApiResponse({ status: 200, description: 'Mobile tasks retrieved successfully', type: MobileTaskListResponse })
+  @ApiResponse({ status: 200, description: 'Mobile tasks retrieved successfully', type: MobileTaskListResponseDto })
   @Resource(CasbinResource.HOUSEKEEPING)
   @Action(CasbinAction.READ)
   async getMobileTasks(
@@ -403,7 +418,7 @@ export class StaffMobileController {
   @Get('tasks/recent')
   @ApiOperation({ summary: 'Get recent tasks for staff' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of recent tasks' })
-  @ApiResponse({ status: 200, description: 'Recent tasks retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Recent tasks retrieved successfully', type: [MobileTaskResponse] })
   @Resource(CasbinResource.HOUSEKEEPING)
   @Action(CasbinAction.READ)
   async getRecentTasks(
@@ -448,7 +463,7 @@ export class StaffMobileController {
    */
   @Get('tasks/stats')
   @ApiOperation({ summary: 'Get task statistics for staff' })
-  @ApiResponse({ status: 200, description: 'Task statistics retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Task statistics retrieved successfully', type: CleaningTaskStatsData })
   @Resource(CasbinResource.HOUSEKEEPING)
   @Action(CasbinAction.READ)
   async getTaskStats(
@@ -473,7 +488,7 @@ export class StaffMobileController {
   @ApiQuery({ name: 'q', required: true, description: 'Search query' })
   @ApiQuery({ name: 'status', required: false, description: 'Filter by status' })
   @ApiQuery({ name: 'type', required: false, description: 'Filter by type' })
-  @ApiResponse({ status: 200, description: 'Search results retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Search results retrieved successfully', type: [MobileTaskResponse] })
   @Resource(CasbinResource.HOUSEKEEPING)
   @Action(CasbinAction.READ)
   async searchTasks(
@@ -499,7 +514,7 @@ export class StaffMobileController {
   @Get('tasks/room/:roomNumber')
   @ApiOperation({ summary: 'Get tasks for specific room' })
   @ApiParam({ name: 'roomNumber', description: 'Room number to get tasks for' })
-  @ApiResponse({ status: 200, description: 'Room tasks retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Room tasks retrieved successfully', type: [MobileTaskResponse] })
   @Resource(CasbinResource.HOUSEKEEPING)
   @Action(CasbinAction.READ)
   async getRoomTasks(
@@ -512,17 +527,17 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request notype — taskId param, staffId from JWT
-   * @gateway-response notype — no ApiResponse type
+   * @gateway-request params — taskId param, staffId from JWT
+   * @gateway-response contracts — MobileTaskResponse (@hotel/contracts/housekeeping)
    * @nats-pattern housekeeping.timers.start
-   * @nats-client-request inline — { taskId, staffId, tenantId, hotelId }
-   * @nats-client-response local — NatsResponse<TimerData> (local in housekeeping-service.client.ts)
+   * @nats-client-request contracts — StartTimerNatsRequest (@hotel/contracts/housekeeping)
+   * @nats-client-response contracts — StartTimerNatsResponse (@hotel/contracts/housekeeping)
    */
   @Post('tasks/:taskId/start')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Start a task' })
   @ApiParam({ name: 'taskId', description: 'Task ID to start' })
-  @ApiResponse({ status: 200, description: 'Task started successfully' })
+  @ApiResponse({ status: 200, description: 'Task started successfully', type: MobileTaskResponse })
   @Resource(CasbinResource.HOUSEKEEPING)
   @Action(CasbinAction.UPDATE)
   async startTask(
@@ -537,17 +552,17 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request notype — taskId param, staffId from JWT
-   * @gateway-response notype — no ApiResponse type
+   * @gateway-request params — taskId param, staffId from JWT
+   * @gateway-response contracts — MobileTaskResponse (@hotel/contracts/housekeeping)
    * @nats-pattern housekeeping.timers.pause
-   * @nats-client-request inline — { taskId, staffId, tenantId, hotelId, notes? }
-   * @nats-client-response local — NatsResponse<TimerData> (local in housekeeping-service.client.ts)
+   * @nats-client-request contracts — PauseTimerNatsRequest (@hotel/contracts/housekeeping)
+   * @nats-client-response contracts — PauseTimerNatsResponse (@hotel/contracts/housekeeping)
    */
   @Post('tasks/:taskId/pause')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Pause a task' })
   @ApiParam({ name: 'taskId', description: 'Task ID to pause' })
-  @ApiResponse({ status: 200, description: 'Task paused successfully' })
+  @ApiResponse({ status: 200, description: 'Task paused successfully', type: MobileTaskResponse })
   @Resource(CasbinResource.HOUSEKEEPING)
   @Action(CasbinAction.UPDATE)
   async pauseTask(
@@ -562,17 +577,17 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request notype — taskId param, staffId from JWT
-   * @gateway-response notype — no ApiResponse type
+   * @gateway-request params — taskId param, staffId from JWT
+   * @gateway-response contracts — MobileTaskResponse (@hotel/contracts/housekeeping)
    * @nats-pattern housekeeping.timers.resume
-   * @nats-client-request inline — { taskId, staffId, tenantId, hotelId }
-   * @nats-client-response local — NatsResponse<TimerData> (local in housekeeping-service.client.ts)
+   * @nats-client-request contracts — ResumeTimerNatsRequest (@hotel/contracts/housekeeping)
+   * @nats-client-response contracts — ResumeTimerNatsResponse (@hotel/contracts/housekeeping)
    */
   @Post('tasks/:taskId/resume')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Resume a task' })
   @ApiParam({ name: 'taskId', description: 'Task ID to resume' })
-  @ApiResponse({ status: 200, description: 'Task resumed successfully' })
+  @ApiResponse({ status: 200, description: 'Task resumed successfully', type: MobileTaskResponse })
   @Resource(CasbinResource.HOUSEKEEPING)
   @Action(CasbinAction.UPDATE)
   async resumeTask(
@@ -587,17 +602,17 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request inline — { notes: string } (inline @Body type)
-   * @gateway-response notype — no ApiResponse type
+   * @gateway-request contracts — AddTaskNotesBodyDto (@hotel/contracts/housekeeping)
+   * @gateway-response contracts — AddNotesResult (@hotel/contracts/housekeeping)
    * @nats-pattern housekeeping.tasks.addNotes
-   * @nats-client-request inline — { taskId, staffId, tenantId, hotelId, notes, photos? }
-   * @nats-client-response inline — NatsResponse<{ success, message }>
+   * @nats-client-request contracts — AddTaskNotesNatsRequest (@hotel/contracts/housekeeping)
+   * @nats-client-response contracts — AddTaskNotesNatsResponse (@hotel/contracts/housekeeping)
    */
   @Post('tasks/:taskId/notes')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Add notes to a task' })
   @ApiParam({ name: 'taskId', description: 'Task ID to add notes to' })
-  @ApiResponse({ status: 200, description: 'Notes added successfully' })
+  @ApiResponse({ status: 200, description: 'Notes added successfully', type: AddNotesResult })
   @Resource(CasbinResource.HOUSEKEEPING)
   @Action(CasbinAction.UPDATE)
   async addTaskNotes(
@@ -605,10 +620,10 @@ export class StaffMobileController {
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
-    @Body() notesDto: { notes: string }
+    @Body() notesDto: AddTaskNotesBodyDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    const response = await this.staffMobileService.addTaskNotes(taskId, staffId, tenantId, hotelId, notesDto.notes);
+    const response = await this.staffMobileService.addTaskNotes(taskId, staffId, tenantId, hotelId, notesDto.notes, notesDto.photos);
     return handleNatsResponse(response, 'Failed to add task notes', HttpStatus.BAD_REQUEST);
   }
 
@@ -667,7 +682,7 @@ export class StaffMobileController {
 
   /**
    * @gateway-request notype — roomNumber param, bookingId query, headers
-   * @gateway-response local — CheckoutInfoDto (mobile-checkout.dto.ts)
+   * @gateway-response contracts — CheckoutInfoResponseDto (checkout.dto.ts)
    * @nats-pattern booking.checkout.items (via bookingClient.getCheckoutItems)
    * @nats-client-request contracts — GetCheckoutItemsNatsRequest
    * @nats-client-response contracts — GetCheckoutItemsNatsResponse
@@ -676,7 +691,7 @@ export class StaffMobileController {
   @ApiOperation({ summary: 'Get checkout information for a room' })
   @ApiParam({ name: 'roomNumber', description: 'Room number to get checkout info for' })
   @ApiQuery({ name: 'bookingId', description: 'Booking ID (optional, if provided will be used instead of room lookup)', required: false })
-  @ApiResponse({ status: 200, description: 'Checkout info retrieved successfully', type: CheckoutInfoDto })
+  @ApiResponse({ status: 200, description: 'Checkout info retrieved successfully', type: CheckoutInfoResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getCheckoutInfo(
@@ -690,30 +705,32 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request notype — roomNumber param, headers
-   * @gateway-response notype — no ApiResponse type
-   * @calls STUB — returns MOCK DATA (hardcoded fake guest names), no NATS/HTTP call
-   * @service-request notype — primitive params
-   * @service-response notype — ServiceResponse<any>
+   * @gateway-request notype — roomNumber param, bookingId query, headers
+   * @gateway-response contracts — CheckoutDetailData (mobile-checkout.nats.ts)
+   * @nats-pattern booking.checkout.detail (via bookingClient.getCheckoutDetail)
+   * @nats-client-request contracts — GetCheckoutDetailNatsRequest
+   * @nats-client-response contracts — GetCheckoutDetailNatsResponse
    */
   @Get('rooms/:roomNumber/checkout-detail')
   @ApiOperation({ summary: 'Get detailed checkout information for a room' })
   @ApiParam({ name: 'roomNumber', description: 'Room number to get checkout detail for' })
-  @ApiResponse({ status: 200, description: 'Checkout detail retrieved successfully' })
+  @ApiQuery({ name: 'bookingId', description: 'Booking ID', required: false })
+  @ApiResponse({ status: 200, description: 'Checkout detail retrieved successfully', type: CheckoutDetailData })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getCheckoutDetail(
     @Param('roomNumber') roomNumber: string,
+    @Query('bookingId') bookingId: string,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string
   ) {
-    const response = await this.staffMobileService.getCheckoutDetail(roomNumber, tenantId, hotelId);
+    const response = await this.staffMobileService.getCheckoutDetail(bookingId || roomNumber, tenantId, hotelId, !!bookingId);
     return handleNatsResponse(response, 'Failed to get checkout detail', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   /**
-   * @gateway-request local — MobileCheckoutDto (mobile-checkout.dto.ts)
-   * @gateway-response local — MobileCheckoutResponse (mobile-checkout.dto.ts)
+   * @gateway-request contracts — MobileCheckoutRequestDto (checkout.dto.ts)
+   * @gateway-response contracts — MobileCheckoutResponseDto (checkout.dto.ts)
    * @nats-pattern booking.checkout.complete (via bookingClient.completeCheckout)
    * @nats-client-request contracts — CompleteCheckoutNatsRequest
    * @nats-client-response contracts — CompleteCheckoutNatsResponse
@@ -723,7 +740,7 @@ export class StaffMobileController {
   @ApiOperation({ summary: 'Perform mobile checkout for a room' })
   @ApiParam({ name: 'roomNumber', description: 'Room number to checkout' })
   @ApiQuery({ name: 'bookingId', description: 'Booking ID (required for NATS operation)', required: false })
-  @ApiResponse({ status: 200, description: 'Mobile checkout successful', type: MobileCheckoutResponse })
+  @ApiResponse({ status: 200, description: 'Mobile checkout successful', type: MobileCheckoutResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
   async performMobileCheckout(
@@ -732,7 +749,7 @@ export class StaffMobileController {
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
-    @Body() checkoutDto: MobileCheckoutDto
+    @Body() checkoutDto: MobileCheckoutRequestDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
     const response = await this.staffMobileService.performMobileCheckout(bookingId || roomNumber, staffId, tenantId, hotelId, checkoutDto);
@@ -740,8 +757,8 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request local — QRCheckoutDto (mobile-checkout.dto.ts)
-   * @gateway-response local — MobileCheckoutResponse (mobile-checkout.dto.ts)
+   * @gateway-request contracts — QRCheckoutRequestDto (checkout.dto.ts)
+   * @gateway-response contracts — MobileCheckoutResponseDto (checkout.dto.ts)
    * @nats-pattern booking.checkout.validateQR → booking.checkout.complete (2 calls)
    * @nats-client-request contracts — ValidateCheckoutQRNatsRequest, CompleteCheckoutNatsRequest
    * @nats-client-response contracts — ValidateCheckoutQRNatsResponse, CompleteCheckoutNatsResponse
@@ -749,14 +766,14 @@ export class StaffMobileController {
   @Post('checkout/qr-scan')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Perform checkout by scanning QR code' })
-  @ApiResponse({ status: 200, description: 'QR checkout successful', type: MobileCheckoutResponse })
+  @ApiResponse({ status: 200, description: 'QR checkout successful', type: MobileCheckoutResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
   async performQRCheckout(
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
-    @Body() qrCheckoutDto: QRCheckoutDto
+    @Body() qrCheckoutDto: QRCheckoutRequestDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
     const response = await this.staffMobileService.performQRCheckout(staffId, tenantId, hotelId, qrCheckoutDto);
@@ -765,14 +782,14 @@ export class StaffMobileController {
 
   /**
    * @gateway-request notype — headers only
-   * @gateway-response local — CheckoutStatsDto (mobile-checkout-response.dto.ts, lazy require)
+   * @gateway-response contracts — CheckoutStatsData (mobile-checkout.nats.ts)
    * @nats-pattern booking.checkout.todayStats
    * @nats-client-request contracts — GetTodayCheckoutStatsNatsRequest
    * @nats-client-response contracts — GetTodayCheckoutStatsNatsResponse
    */
   @Get('checkout/stats/today')
   @ApiOperation({ summary: 'Get today\'s checkout statistics' })
-  @ApiResponse({ status: 200, description: 'Today\'s checkout stats retrieved successfully', type: () => require('./dto/mobile-checkout-response.dto').CheckoutStatsDto })
+  @ApiResponse({ status: 200, description: 'Today\'s checkout stats retrieved successfully', type: CheckoutStatsData })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getTodayCheckoutStats(
@@ -784,8 +801,8 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request notype — query params (page, limit) + headers
-   * @gateway-response local — CheckoutHistoryResponseDto (mobile-checkout-response.dto.ts, lazy require)
+   * @gateway-request query params (page, limit) + headers
+   * @gateway-response contracts — CheckoutHistoryResponseDto
    * @nats-pattern booking.checkout.history
    * @nats-client-request contracts — GetCheckoutHistoryNatsRequest
    * @nats-client-response contracts — GetCheckoutHistoryNatsResponse
@@ -794,7 +811,7 @@ export class StaffMobileController {
   @ApiOperation({ summary: 'Get checkout history' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page' })
-  @ApiResponse({ status: 200, description: 'Checkout history retrieved successfully', type: () => require('./dto/mobile-checkout-response.dto').CheckoutHistoryResponseDto })
+  @ApiResponse({ status: 200, description: 'Checkout history retrieved successfully', type: CheckoutHistoryResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getCheckoutHistory(
@@ -809,7 +826,7 @@ export class StaffMobileController {
 
   /**
    * @gateway-request notype — query param q + headers
-   * @gateway-response local — SearchCheckoutsResponseDto (mobile-checkout-response.dto.ts, lazy require)
+   * @gateway-response contracts — SearchCheckoutsResponseDto (checkout.dto.ts)
    * @nats-pattern booking.checkout.search
    * @nats-client-request contracts — SearchCheckoutsNatsRequest
    * @nats-client-response contracts — SearchCheckoutsNatsResponse
@@ -817,7 +834,7 @@ export class StaffMobileController {
   @Get('checkout/search')
   @ApiOperation({ summary: 'Search checkouts' })
   @ApiQuery({ name: 'q', required: true, description: 'Search query' })
-  @ApiResponse({ status: 200, description: 'Checkout search results retrieved successfully', type: () => require('./dto/mobile-checkout-response.dto').SearchCheckoutsResponseDto })
+  @ApiResponse({ status: 200, description: 'Checkout search results retrieved successfully', type: SearchCheckoutsResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async searchCheckouts(
@@ -830,8 +847,8 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request notype — any body (lazy require ValidateQRCodeDto from mobile-checkout-request.dto.ts)
-   * @gateway-response local — QRValidationResultDto (mobile-checkout-response.dto.ts, lazy require)
+   * @gateway-request contracts — ValidateQRCodeRequestDto (checkout.dto.ts)
+   * @gateway-response contracts — ValidateQRData (mobile-checkout.nats.ts)
    * @nats-pattern booking.checkout.validateQR
    * @nats-client-request contracts — ValidateCheckoutQRNatsRequest
    * @nats-client-response contracts — ValidateCheckoutQRNatsResponse
@@ -839,14 +856,14 @@ export class StaffMobileController {
   @Post('checkout/validate-qr')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Validate QR code for checkout' })
-  @ApiBody({ type: () => require('./dto/mobile-checkout-request.dto').ValidateQRCodeDto })
-  @ApiResponse({ status: 200, description: 'QR code validation result', type: () => require('./dto/mobile-checkout-response.dto').QRValidationResultDto })
+  @ApiBody({ type: ValidateQRCodeRequestDto })
+  @ApiResponse({ status: 200, description: 'QR code validation result', type: ValidateQRData })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async validateQRCode(
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
-    @Body() qrDto: any
+    @Body() qrDto: ValidateQRCodeRequestDto
   ) {
     const response = await this.staffMobileService.validateQRCode(tenantId, hotelId, qrDto.qrCode);
     return handleNatsResponse(response, 'Invalid QR code', HttpStatus.BAD_REQUEST);
@@ -854,14 +871,14 @@ export class StaffMobileController {
 
   /**
    * @gateway-request notype — headers only
-   * @gateway-response local — ReadyRoomsResponseDto (mobile-checkout-response.dto.ts, lazy require)
+   * @gateway-response contracts — ReadyRoomsData (mobile-checkout.nats.ts)
    * @nats-pattern booking.checkout.readyRooms
    * @nats-client-request contracts — GetReadyRoomsNatsRequest
    * @nats-client-response contracts — GetReadyRoomsNatsResponse
    */
   @Get('rooms/ready-for-checkout')
   @ApiOperation({ summary: 'Get rooms ready for checkout' })
-  @ApiResponse({ status: 200, description: 'Rooms ready for checkout retrieved successfully', type: () => require('./dto/mobile-checkout-response.dto').ReadyRoomsResponseDto })
+  @ApiResponse({ status: 200, description: 'Rooms ready for checkout retrieved successfully', type: ReadyRoomsData })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getRoomsReadyForCheckout(
@@ -874,7 +891,7 @@ export class StaffMobileController {
 
   /**
    * @gateway-request notype — bookingId param + headers
-   * @gateway-response local — CheckoutItemsResponseDto (mobile-checkout-response.dto.ts, lazy require)
+   * @gateway-response contracts — CheckoutItemsResponseDto
    * @nats-pattern booking.checkout.items
    * @nats-client-request contracts — GetCheckoutItemsNatsRequest
    * @nats-client-response contracts — GetCheckoutItemsNatsResponse
@@ -882,7 +899,7 @@ export class StaffMobileController {
   @Get('checkout/items/:bookingId')
   @ApiOperation({ summary: 'Get checkout items and charges for a booking' })
   @ApiParam({ name: 'bookingId', description: 'Booking ID' })
-  @ApiResponse({ status: 200, description: 'Checkout items retrieved successfully', type: () => require('./dto/mobile-checkout-response.dto').CheckoutItemsResponseDto })
+  @ApiResponse({ status: 200, description: 'Checkout items retrieved successfully', type: CheckoutItemsResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getCheckoutItems(
@@ -895,8 +912,8 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request notype — any body (lazy require StartCheckoutRequestDto from mobile-checkout-request.dto.ts)
-   * @gateway-response local — StartCheckoutResponseDto (mobile-checkout-response.dto.ts, lazy require)
+   * @gateway-request contracts — StartCheckoutRequestDto
+   * @gateway-response contracts — StartCheckoutResponseDto
    * @nats-pattern booking.checkout.start
    * @nats-client-request contracts — StartCheckoutNatsRequest
    * @nats-client-response contracts — StartCheckoutNatsResponse
@@ -904,12 +921,12 @@ export class StaffMobileController {
   @Post('checkout/start')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Start checkout process for a booking' })
-  @ApiBody({ type: () => require('./dto/mobile-checkout-request.dto').StartCheckoutRequestDto })
-  @ApiResponse({ status: 200, description: 'Checkout process started successfully', type: () => require('./dto/mobile-checkout-response.dto').StartCheckoutResponseDto })
+  @ApiBody({ type: StartCheckoutRequestDto })
+  @ApiResponse({ status: 200, description: 'Checkout process started successfully', type: StartCheckoutResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
   async startCheckout(
-    @Body() body: any,
+    @Body() body: StartCheckoutRequestDto,
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string
@@ -920,8 +937,8 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request notype — any body (lazy require CompleteCheckoutDto from mobile-checkout-request.dto.ts)
-   * @gateway-response local — CompleteCheckoutResponseDto (mobile-checkout-response.dto.ts, lazy require)
+   * @gateway-request contracts — CompleteCheckoutRequestDto
+   * @gateway-response contracts — CompleteCheckoutResponseDto
    * @nats-pattern booking.checkout.complete
    * @nats-client-request contracts — CompleteCheckoutNatsRequest
    * @nats-client-response contracts — CompleteCheckoutNatsResponse
@@ -929,12 +946,12 @@ export class StaffMobileController {
   @Post('checkout/complete')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Complete checkout process for a booking' })
-  @ApiBody({ type: () => require('./dto/mobile-checkout-request.dto').CompleteCheckoutDto })
-  @ApiResponse({ status: 200, description: 'Checkout process completed successfully', type: () => require('./dto/mobile-checkout-response.dto').CompleteCheckoutResponseDto })
+  @ApiBody({ type: CompleteCheckoutRequestDto })
+  @ApiResponse({ status: 200, description: 'Checkout process completed successfully', type: CompleteCheckoutResponseDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)
   async completeCheckout(
-    @Body() checkoutData: any,
+    @Body() checkoutData: CompleteCheckoutRequestDto,
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string
@@ -947,16 +964,16 @@ export class StaffMobileController {
   // ==================== NOTIFICATION ENDPOINTS ====================
 
   /**
-   * @gateway-request local — RegisterDeviceDto (mobile-notification.dto.ts)
-   * @gateway-response local — DeviceRegistrationResponse (mobile-notification.dto.ts)
+   * @gateway-request contracts — RegisterDeviceDto (@hotel/contracts/notification)
+   * @gateway-response contracts — DeviceRegistrationResponseDto (@hotel/contracts/notification)
    * @nats-pattern notification.register_device
-   * @nats-client-request local — RegisterDeviceRequest (notification-service.client.ts)
-   * @nats-client-response inline — NatsResponse<{ success, deviceId?, message? }>
+   * @nats-client-request contracts — RegisterDevicePayload (@hotel/contracts/notification/nats)
+   * @nats-client-response contracts — NatsResponse<DeviceRegistrationResponseDto>
    */
   @Post('notifications/register-device')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Register device for push notifications' })
-  @ApiResponse({ status: 201, description: 'Device registered successfully', type: DeviceRegistrationResponse })
+  @ApiResponse({ status: 201, description: 'Device registered successfully', type: DeviceRegistrationResponseDto })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.UPDATE)
   async registerDevice(
@@ -972,16 +989,16 @@ export class StaffMobileController {
 
   /**
    * @gateway-request notype — query params + headers
-   * @gateway-response local — NotificationListResponse (mobile-notification.dto.ts)
+   * @gateway-response contracts — NotificationListResponseDto (@hotel/contracts/notification)
    * @nats-pattern notification.get_mobile_notifications
-   * @nats-client-request local — NotificationListRequest (notification-service.client.ts)
-   * @nats-client-response inline — NatsResponse<{ notifications, total, page, limit, unreadCount }>
+   * @nats-client-request contracts — GetMobileNotificationsPayload (@hotel/contracts/notification/nats)
+   * @nats-client-response contracts — NatsResponse<GetMobileNotificationsResponseDto>
    */
   @Get('notifications/mobile')
   @ApiOperation({ summary: 'Get mobile notification feed' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page' })
-  @ApiResponse({ status: 200, description: 'Notifications retrieved successfully', type: NotificationListResponse })
+  @ApiResponse({ status: 200, description: 'Notifications retrieved successfully', type: NotificationListResponseDto })
   @Resource(CasbinResource.NOTIFICATION)
   @Action(CasbinAction.READ)
   async getMobileNotifications(
@@ -998,17 +1015,17 @@ export class StaffMobileController {
 
   /**
    * @gateway-request notype — query params + headers (alias for notifications/mobile)
-   * @gateway-response local — NotificationListResponse (mobile-notification.dto.ts)
+   * @gateway-response contracts — NotificationListResponseDto (@hotel/contracts/notification)
    * @nats-pattern notification.get_mobile_notifications (same as notifications/mobile)
-   * @nats-client-request local — NotificationListRequest (notification-service.client.ts)
-   * @nats-client-response inline — NatsResponse<{ notifications, total, page, limit, unreadCount }>
+   * @nats-client-request contracts — GetMobileNotificationsPayload (@hotel/contracts/notification/nats)
+   * @nats-client-response contracts — NatsResponse<GetMobileNotificationsResponseDto>
    */
   // Alias endpoint for mobile app compatibility
   @Get('notifications')
   @ApiOperation({ summary: 'Get notifications (alias for notifications/mobile)' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page' })
-  @ApiResponse({ status: 200, description: 'Notifications retrieved successfully', type: NotificationListResponse })
+  @ApiResponse({ status: 200, description: 'Notifications retrieved successfully', type: NotificationListResponseDto })
   @Resource(CasbinResource.NOTIFICATION)
   @Action(CasbinAction.READ)
   async getNotifications(
@@ -1024,11 +1041,11 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request local — MarkNotificationReadDto (mobile-notification.dto.ts)
+   * @gateway-request contracts — MarkNotificationReadDto (@hotel/contracts/notification)
    * @gateway-response notype — no ApiResponse type
    * @nats-pattern notification.mark_read
-   * @nats-client-request inline — { staffId, tenantId, notificationIds }
-   * @nats-client-response inline — NatsResponse<{ success, message }>
+   * @nats-client-request contracts — MarkNotificationReadPayload (@hotel/contracts/notification/nats)
+   * @nats-client-response contracts — NatsResponse<MarkNotificationReadResponseDto>
    */
   @Post('notifications/mark-read')
   @HttpCode(HttpStatus.OK)
@@ -1093,15 +1110,15 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request notype — staffId from JWT, headers
-   * @gateway-response notype — no ApiResponse type
+   * @gateway-request contracts — staffId from JWT, headers
+   * @gateway-response contracts — GetUnreadCountResponseDto (@hotel/contracts/notification/nats)
    * @nats-pattern notification.get_unread_count
-   * @nats-client-request inline — { staffId, tenantId, hotelId }
-   * @nats-client-response inline — NatsResponse<{ count }>
+   * @nats-client-request contracts — GetUnreadCountPayload (@hotel/contracts/notification/nats)
+   * @nats-client-response contracts — NatsResponse<GetUnreadCountResponseDto>
    */
   @Get('notifications/unread-count')
   @ApiOperation({ summary: 'Get unread notification count' })
-  @ApiResponse({ status: 200, description: 'Unread count retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Unread count retrieved successfully', type: GetUnreadCountResponseDto })
   @Resource(CasbinResource.NOTIFICATION)
   @Action(CasbinAction.READ)
   async getUnreadNotificationCount(
@@ -1115,17 +1132,17 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request notype — notificationId param
-   * @gateway-response notype — no ApiResponse type
-   * @calls STUB — returns mock data, no NATS/HTTP call
-   * @service-request notype — primitive params
-   * @service-response notype — ServiceResponse<any>
+   * @gateway-request contracts — notificationId param
+   * @gateway-response contracts — DeleteNotificationResponseDto (@hotel/contracts/notification/nats)
+   * @calls STUB — returns mock data, no NATS handler yet
+   * @service-request contracts — primitive params
+   * @service-response contracts — ServiceResponse<DeleteNotificationResponseDto>
    */
   @Delete('notifications/:notificationId')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete a specific notification' })
   @ApiParam({ name: 'notificationId', description: 'Notification ID to delete' })
-  @ApiResponse({ status: 200, description: 'Notification deleted successfully' })
+  @ApiResponse({ status: 200, description: 'Notification deleted successfully', type: DeleteNotificationResponseDto })
   @Resource(CasbinResource.NOTIFICATION)
   @Action(CasbinAction.DELETE)
   async deleteNotification(
@@ -1139,16 +1156,16 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request local — NotificationSettingsDto (mobile-notification.dto.ts)
-   * @gateway-response notype — no ApiResponse type
-   * @calls STUB — returns mock data, no NATS/HTTP call
-   * @service-request notype — any
-   * @service-response notype — ServiceResponse<any>
+   * @gateway-request contracts — StaffNotificationSettingsDto (@hotel/contracts/notification)
+   * @gateway-response contracts — UpdatePreferencesNatsResponse (@hotel/contracts/notification/nats)
+   * @nats-pattern notification.update_preferences
+   * @nats-client-request contracts — UpdatePreferencesNatsRequest
+   * @nats-client-response contracts — NatsResponse<UpdatePreferencesNatsResponse>
    */
   @Post('notifications/settings')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Update notification settings' })
-  @ApiResponse({ status: 200, description: 'Notification settings updated successfully' })
+  @ApiResponse({ status: 200, description: 'Notification settings updated successfully', type: UpdatePreferencesNatsResponse })
   @Resource(CasbinResource.NOTIFICATION)
   @Action(CasbinAction.UPDATE)
   async updateNotificationSettings(
@@ -1162,15 +1179,15 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request notype — staffId from JWT, tenantId header
-   * @gateway-response notype — no ApiResponse type
-   * @calls STUB — returns mock data, no NATS/HTTP call
-   * @service-request notype — primitive params
-   * @service-response notype — ServiceResponse<any>
+   * @gateway-request contracts — staffId from JWT, tenantId header
+   * @gateway-response contracts — StaffNotificationSettingsDto (@hotel/contracts/notification)
+   * @nats-pattern notification.get_preferences
+   * @nats-client-request contracts — GetPreferencesNatsRequest
+   * @nats-client-response contracts — NatsResponse<GetPreferencesNatsResponse>
    */
   @Get('notifications/settings')
   @ApiOperation({ summary: 'Get notification settings' })
-  @ApiResponse({ status: 200, description: 'Notification settings retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Notification settings retrieved successfully', type: NotificationSettingsDto })
   @Resource(CasbinResource.NOTIFICATION)
   @Action(CasbinAction.READ)
   async getNotificationSettings(
@@ -1208,14 +1225,14 @@ export class StaffMobileController {
 
   /**
    * @gateway-request notype — staffId from JWT, headers
-   * @gateway-response notype — no ApiResponse type
+   * @gateway-response contracts — QuickStatsResponseDto
    * @nats-pattern (aggregated) housekeeping.cleaning-tasks.stats + housekeeping.shifts.current
    * @nats-client-request inline — primitive params
    * @nats-client-response local — NatsResponse<TaskStatsData> + NatsResponse<ShiftData> (local interfaces)
    */
   @Get('dashboard/quick-stats')
   @ApiOperation({ summary: 'Get quick dashboard statistics' })
-  @ApiResponse({ status: 200, description: 'Quick stats retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Quick stats retrieved successfully', type: QuickStatsResponseDto })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.READ)
   async getQuickStats(
@@ -1230,14 +1247,14 @@ export class StaffMobileController {
 
   /**
    * @gateway-request notype — staffId from JWT, headers
-   * @gateway-response notype — no ApiResponse type
+   * @gateway-response contracts — ShiftData
    * @nats-pattern housekeeping.shifts.current
    * @nats-client-request inline — { staffId, tenantId, hotelId }
    * @nats-client-response local — NatsResponse<ShiftData> (local in housekeeping-service.client.ts)
    */
   @Get('shift/current')
   @ApiOperation({ summary: 'Get current shift information' })
-  @ApiResponse({ status: 200, description: 'Current shift info retrieved successfully' })
+  @ApiResponse({ status: 200, description: 'Current shift info retrieved successfully', type: ShiftData })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.READ)
   async getCurrentShift(
@@ -1251,8 +1268,8 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request local — ClockInOutDto (mobile-dashboard.dto.ts)
-   * @gateway-response notype — no ApiResponse type
+   * @gateway-request contracts — ClockInOutDto
+   * @gateway-response contracts — ShiftData
    * @nats-pattern housekeeping.shifts.clockIn
    * @nats-client-request inline — { staffId, tenantId, hotelId, clockInTime }
    * @nats-client-response local — NatsResponse<ShiftData> (local in housekeeping-service.client.ts)
@@ -1260,7 +1277,7 @@ export class StaffMobileController {
   @Post('shift/clock-in')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Clock in for current shift' })
-  @ApiResponse({ status: 200, description: 'Clock in successful' })
+  @ApiResponse({ status: 200, description: 'Clock in successful', type: ShiftData })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.UPDATE)
   async clockIn(
@@ -1275,8 +1292,8 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request local — ClockInOutDto (mobile-dashboard.dto.ts)
-   * @gateway-response notype — no ApiResponse type
+   * @gateway-request contracts — ClockInOutDto
+   * @gateway-response contracts — ShiftData
    * @nats-pattern housekeeping.shifts.clockOut
    * @nats-client-request inline — { staffId, tenantId, hotelId, clockOutTime }
    * @nats-client-response local — NatsResponse<ShiftData> (local in housekeeping-service.client.ts)
@@ -1284,7 +1301,7 @@ export class StaffMobileController {
   @Post('shift/clock-out')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Clock out for current shift' })
-  @ApiResponse({ status: 200, description: 'Clock out successful' })
+  @ApiResponse({ status: 200, description: 'Clock out successful', type: ShiftData })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.UPDATE)
   async clockOut(
@@ -1300,16 +1317,16 @@ export class StaffMobileController {
 
   /**
    * @gateway-request local — QuickActionParametersDto, QuickActionExecuteDto (mobile-dashboard.dto.ts)
-   * @gateway-response local — QuickActionResponse (mobile-dashboard.dto.ts)
+   * @gateway-response local — QuickActionResponseDto (mobile-dashboard.dto.ts)
    * @calls HTTP POST ${userServiceUrl}/staff/quick-actions/${actionId}
    * @service-request local — QuickActionExecuteDto
-   * @service-response local — ServiceResponse<QuickActionResponse>
+   * @service-response local — ServiceResponse<QuickActionResponseDto>
    */
   @Post('quick-actions/:actionId')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Execute a quick action' })
   @ApiParam({ name: 'actionId', description: 'Quick action ID to execute' })
-  @ApiResponse({ status: 200, description: 'Quick action executed successfully', type: QuickActionResponse })
+  @ApiResponse({ status: 200, description: 'Quick action executed successfully', type: QuickActionResponseDto })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.UPDATE)
   async executeQuickAction(
@@ -1331,11 +1348,11 @@ export class StaffMobileController {
   // ==================== PHOTO UPLOAD ENDPOINTS ====================
 
   /**
-   * @gateway-request notype — file: any (multer), context: inline { taskId?, roomNumber?, type? }
-   * @gateway-response notype — no ApiResponse type
+   * @gateway-request contracts — PhotoUploadContextDto (body), Express.Multer.File (file)
+   * @gateway-response contracts — PhotoUploadResultDto
    * @calls HTTP POST ${userServiceUrl}/staff/photos/quick-upload (multipart/form-data)
-   * @service-request notype — any file + context
-   * @service-response notype — ServiceResponse (no generic)
+   * @service-request contracts — Express.Multer.File + PhotoUploadContextDto
+   * @service-response contracts — ServiceResponse<PhotoUploadResultDto>
    */
   @Post('photos/quick-upload')
   @HttpCode(HttpStatus.CREATED)
@@ -1354,15 +1371,15 @@ export class StaffMobileController {
       }
     }
   })
-  @ApiResponse({ status: 201, description: 'Photo uploaded successfully' })
+  @ApiResponse({ status: 201, description: 'Photo uploaded successfully', type: PhotoUploadResultDto })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.CREATE)
   async quickUploadPhoto(
-    @UploadedFile() file: any,
+    @UploadedFile() file: Express.Multer.File,
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
-    @Body() context?: { taskId?: string; roomNumber?: string; type?: string }
+    @Body() context?: PhotoUploadContextDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
     const response = await this.staffMobileService.quickUploadPhoto(staffId, tenantId, hotelId, file, context);
@@ -1370,11 +1387,11 @@ export class StaffMobileController {
   }
 
   /**
-   * @gateway-request notype — files: any[] (multer), context: inline { taskId?, roomNumber?, type? }
-   * @gateway-response notype — no ApiResponse type
+   * @gateway-request contracts — PhotoUploadContextDto (body), Express.Multer.File[] (files)
+   * @gateway-response contracts — BatchPhotoUploadResultDto
    * @calls HTTP POST ${userServiceUrl}/staff/photos/batch-upload (multipart/form-data)
-   * @service-request notype — any[] files + context
-   * @service-response notype — ServiceResponse (no generic)
+   * @service-request contracts — Express.Multer.File[] + PhotoUploadContextDto
+   * @service-response contracts — ServiceResponse<BatchPhotoUploadResultDto>
    */
   @Post('photos/batch-upload')
   @HttpCode(HttpStatus.CREATED)
@@ -1386,8 +1403,8 @@ export class StaffMobileController {
     schema: {
       type: 'object',
       properties: {
-        files: { 
-          type: 'array', 
+        files: {
+          type: 'array',
           items: { type: 'string', format: 'binary' }
         },
         taskId: { type: 'string' },
@@ -1396,15 +1413,15 @@ export class StaffMobileController {
       }
     }
   })
-  @ApiResponse({ status: 201, description: 'Photos uploaded successfully' })
+  @ApiResponse({ status: 201, description: 'Photos uploaded successfully', type: BatchPhotoUploadResultDto })
   @Resource(CasbinResource.USER)
   @Action(CasbinAction.CREATE)
   async batchUploadPhotos(
-    @UploadedFiles() files: any[],
+    @UploadedFiles() files: Express.Multer.File[],
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
-    @Body() context?: { taskId?: string; roomNumber?: string; type?: string }
+    @Body() context?: PhotoUploadContextDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
     const response = await this.staffMobileService.batchUploadPhotos(staffId, tenantId, hotelId, files, context);
