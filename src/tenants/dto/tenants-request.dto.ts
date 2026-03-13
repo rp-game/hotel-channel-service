@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsEnum, IsEmail, IsOptional, IsObject, IsBoolean, IsNumber, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
+import { HotelOperationSettingsDto } from '@hotel/contracts/inventory';
 
 export enum TenantType {
   HOTEL = 'HOTEL',
@@ -21,72 +22,6 @@ export enum SubscriptionPlan {
   ENTERPRISE = 'ENTERPRISE',
 }
 
-// Business Hours DTO
-export class BusinessHoursDto {
-  @ApiPropertyOptional({ description: 'Business day start time', example: '06:00' })
-  @IsOptional()
-  @IsString()
-  start?: string;
-
-  @ApiPropertyOptional({ description: 'Business day end time', example: '23:00' })
-  @IsOptional()
-  @IsString()
-  end?: string;
-}
-
-// Hotel Operation Settings DTO for input validation
-export class HotelOperationSettingsDto {
-  @ApiPropertyOptional({ description: 'Default check-in time', example: '14:00' })
-  @IsOptional()
-  @IsString()
-  checkInTime?: string;
-
-  @ApiPropertyOptional({ description: 'Default check-out time', example: '12:00' })
-  @IsOptional()
-  @IsString()
-  checkOutTime?: string;
-
-  @ApiPropertyOptional({ description: 'Hotel timezone', example: 'Asia/Ho_Chi_Minh' })
-  @IsOptional()
-  @IsString()
-  timezone?: string;
-
-  @ApiPropertyOptional({ description: 'Hotel currency', example: 'USD' })
-  @IsOptional()
-  @IsString()
-  currency?: string;
-
-  @ApiPropertyOptional({ description: 'Default cleaning duration in minutes', example: 60 })
-  @IsOptional()
-  @IsNumber()
-  defaultCleaningDuration?: number;
-
-  @ApiPropertyOptional({ description: 'Grace period for late check-out in minutes', example: 15 })
-  @IsOptional()
-  @IsNumber()
-  gracePeriodMinutes?: number;
-
-  @ApiPropertyOptional({ description: 'Auto assign rooms on booking confirmation', example: true })
-  @IsOptional()
-  @IsBoolean()
-  autoAssignRooms?: boolean;
-
-  @ApiPropertyOptional({ description: 'Business hours', type: BusinessHoursDto })
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => BusinessHoursDto)
-  businessHours?: BusinessHoursDto;
-
-  @ApiPropertyOptional({ description: 'Enable hourly booking', example: false })
-  @IsOptional()
-  @IsBoolean()
-  hourlyBooking?: boolean;
-
-  @ApiPropertyOptional({ description: 'Preferred booking mode', enum: ['hourly', 'daily'] })
-  @IsOptional()
-  @IsEnum(['hourly', 'daily'])
-  preferBookingMode?: 'hourly' | 'daily';
-}
 
 // Create tenant DTO
 export class CreateTenantDto {

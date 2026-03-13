@@ -856,7 +856,7 @@ export class BookingController {
       finalAmount: checkOutData.finalAmount,
       finalBillAmount: checkOutData.finalBillAmount,
       paymentMethod: checkOutData.paymentMethod,
-      depositRefund: checkOutData.depositRefund,
+      paymentAmount: checkOutData.paymentAmount,
       billItems: checkOutData.billItems,
     };
 

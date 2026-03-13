@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, Inject, NotFoundException, BadRequestException } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
+import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom, map } from 'rxjs';
 import { AxiosResponse } from 'axios';
 import { ServiceResponse } from '../common/interfaces/service-response.interface';
@@ -39,7 +40,7 @@ import {
 } from '@hotel/contracts/user';
 import { StaffStatus } from '@hotel/contracts/user';
 // DTOs — Housekeeping
-import { QuickCompleteTaskDto, QuickCompleteTaskResponseDto, CleaningTaskStatsNatsResponse, SearchTasksNatsResponse, MobileTaskResponse, SearchTasksFilters, StartTimerNatsResponse, PauseTimerNatsResponse, ResumeTimerNatsResponse, AddTaskNotesNatsResponse } from '@hotel/contracts/housekeeping';
+import { QuickCompleteTaskDto, QuickCompleteTaskResponseDto, CleaningTaskStatsNatsResponse, SearchTasksNatsResponse, CleaningTaskNatsResponse, UpdateCleaningTaskFieldsDto, SearchTasksFilters, StartTimerNatsResponse, PauseTimerNatsResponse, ResumeTimerNatsResponse, AddTaskNotesNatsResponse, FindAllCleaningTasksNatsResponseType, GetCurrentShiftNatsResponse, ClockInNatsResponse, ClockOutNatsResponse, QuickCompleteTaskNatsResponse } from '@hotel/contracts/housekeeping';
 import { NatsResponse } from '@hotel/contracts/common';
 
 @Injectable()
@@ -51,6 +52,7 @@ export class StaffMobileService {
   constructor(
     private readonly httpService: HttpService,
     private readonly configService: ConfigService,
+    @Inject('HOUSEKEEPING_SERVICE') private readonly natsClient: ClientProxy,
     private readonly housekeepingClient: HousekeepingServiceClient,
     private readonly bookingClient: BookingServiceClient,
     private readonly userClient: UserServiceClient,
@@ -103,18 +105,24 @@ export class StaffMobileService {
   async getStaffHotels(staffId: string, tenantId: string): Promise<ServiceResponse<StaffHotelInfo[]>> {
     try {
       const response = await firstValueFrom(
-        this.httpService.get<any>(`${this.userServiceUrl}/staff/${staffId}/hotels`, {
-          params: { tenantId }
-        }).pipe(map((response: AxiosResponse) => response.data))
+        this.natsClient.send('hotels.findAll', { tenantId })
       );
+      const hotels = (response?.data || response || []).map((h: any) => ({
+        id: h.id,
+        name: h.name,
+        address: h.address || '',
+        tenantId: h.tenantId || tenantId,
+        role: '',
+        isDefault: false,
+      }));
       return {
         statusCode: 200,
-        data: response,
+        data: hotels,
       };
     } catch (error) {
       return {
-        statusCode: error.response?.status || 500,
-        error: error.response?.data?.message || 'Failed to get staff hotels',
+        statusCode: 500,
+        error: 'Failed to get staff hotels',
       };
     }
   }
@@ -140,93 +148,45 @@ export class StaffMobileService {
   // ==================== TASK MANAGEMENT METHODS (NATS) ====================
 
   async getMobileTasks(
-    staffId: string, 
-    tenantId: string, 
-    hotelId: string, 
-    page = 1, 
+    staffId: string,
+    tenantId: string,
+    hotelId: string,
+    page = 1,
     limit = 20,
-    filters?: any
-  ): Promise<ServiceResponse<any>> {
-    try {
-      const taskFilters = {
-        assignedToId: staffId,
-        page,
-        limit,
-        ...filters
-      };
-      
-      const response = await this.housekeepingClient.findTasks(tenantId, hotelId, taskFilters);
-      
-      // Transform response to match MobileTaskListResponse format
-      const responseData = response.data || { data: [], total: 0, page, limit };
-      const transformedData = {
-        data: responseData.data || [],
-        total: responseData.total || 0,
-        page: responseData.page || page,
-        limit: responseData.limit || limit,
-        hasNext: (responseData.page || page) * (responseData.limit || limit) < (responseData.total || 0),
-        hasPrev: (responseData.page || page) > 1,
-        totalCount: responseData.total || 0,
-      };
-      
-      return {
-        statusCode: 200,
-        data: transformedData,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Failed to get mobile tasks',
-      };
-    }
+    filters?: Record<string, unknown>
+  ) {
+    const taskFilters = {
+      assignedToId: staffId,
+      page,
+      limit,
+      ...filters
+    };
+
+    const response: FindAllCleaningTasksNatsResponseType = await this.housekeepingClient.findTasks(tenantId, hotelId, taskFilters);
+
+    // Transform response to match MobileTaskListResponse format
+    const responseData = response.data || { data: [], total: 0, page, limit };
+    return {
+      data: responseData.data || [],
+      total: responseData.total || 0,
+      page: responseData.page || page,
+      limit: responseData.limit || limit,
+      hasNext: (responseData.page || page) * (responseData.limit || limit) < (responseData.total || 0),
+      hasPrev: (responseData.page || page) > 1,
+      totalCount: responseData.total || 0,
+    };
   }
 
-  async getTaskById(taskId: string, tenantId: string, hotelId: string): Promise<ServiceResponse<any>> {
-    try {
-      const response = await this.housekeepingClient.findTaskById(taskId, tenantId, hotelId);
-      
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Failed to get task',
-      };
-    }
+  async getTaskById(taskId: string, tenantId: string, hotelId: string) {
+    return this.housekeepingClient.findTaskById(taskId, tenantId, hotelId);
   }
 
-  async getRecentTasks(staffId: string, tenantId: string, hotelId: string, limit = 5): Promise<ServiceResponse<NatsResponse<MobileTaskResponse[]>>> {
-    try {
-      const response = await this.housekeepingClient.getRecentTasks(tenantId, hotelId, staffId, limit);
-
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Failed to get recent tasks',
-      };
-    }
+  async getRecentTasks(staffId: string, tenantId: string, hotelId: string, limit = 5): Promise<NatsResponse<CleaningTaskNatsResponse[]>> {
+    return this.housekeepingClient.getRecentTasks(tenantId, hotelId, staffId, limit);
   }
 
-  async getTaskStats(staffId: string, tenantId: string, hotelId: string): Promise<ServiceResponse<CleaningTaskStatsNatsResponse>> {
-    try {
-      const response = await this.housekeepingClient.getTaskStats(tenantId, hotelId, staffId);
-      
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Failed to get task stats',
-      };
-    }
+  async getTaskStats(staffId: string, tenantId: string, hotelId: string): Promise<CleaningTaskStatsNatsResponse> {
+    return this.housekeepingClient.getTaskStats(tenantId, hotelId, staffId);
   }
 
   async searchTasks(
@@ -235,110 +195,38 @@ export class StaffMobileService {
     hotelId: string,
     query: string,
     filters?: SearchTasksFilters
-  ): Promise<ServiceResponse<SearchTasksNatsResponse>> {
-    try {
-      const response = await this.housekeepingClient.searchTasks(tenantId, hotelId, query, {
-        assignedToId: staffId,
-        ...filters
-      });
-      
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Failed to search tasks',
-      };
-    }
+  ): Promise<SearchTasksNatsResponse> {
+    return this.housekeepingClient.searchTasks(tenantId, hotelId, query, {
+      assignedToId: staffId,
+      ...filters
+    });
   }
 
-  async getRoomTasks(roomNumber: string, tenantId: string, hotelId: string): Promise<ServiceResponse<NatsResponse<MobileTaskResponse[]>>> {
-    try {
-      const response = await this.housekeepingClient.getRoomTasks(tenantId, hotelId, roomNumber);
-      
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Failed to get room tasks',
-      };
-    }
+  async getRoomTasks(roomNumber: string, tenantId: string, hotelId: string, staffId?: string): Promise<NatsResponse<CleaningTaskNatsResponse[]>> {
+    return this.housekeepingClient.getRoomTasks(tenantId, hotelId, roomNumber, staffId);
   }
 
-  async startTask(taskId: string, staffId: string, tenantId: string, hotelId: string): Promise<ServiceResponse<StartTimerNatsResponse>> {
-    try {
-      const response = await this.housekeepingClient.startTimer(taskId, staffId, tenantId, hotelId);
-      
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Failed to start task',
-      };
-    }
+  async startTask(taskId: string, staffId: string, tenantId: string, hotelId: string): Promise<StartTimerNatsResponse> {
+    return this.housekeepingClient.startTimer(taskId, staffId, tenantId, hotelId);
   }
 
-  async pauseTask(taskId: string, staffId: string, tenantId: string, hotelId: string, notes?: string): Promise<ServiceResponse<PauseTimerNatsResponse>> {
-    try {
-      const response = await this.housekeepingClient.pauseTimer(taskId, staffId, tenantId, hotelId, notes);
-      
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Failed to pause task',
-      };
-    }
+  async pauseTask(taskId: string, staffId: string, tenantId: string, hotelId: string, notes?: string): Promise<PauseTimerNatsResponse> {
+    return this.housekeepingClient.pauseTimer(taskId, staffId, tenantId, hotelId, notes);
   }
 
-  async resumeTask(taskId: string, staffId: string, tenantId: string, hotelId: string): Promise<ServiceResponse<ResumeTimerNatsResponse>> {
-    try {
-      const response = await this.housekeepingClient.resumeTimer(taskId, staffId, tenantId, hotelId);
-      
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Failed to resume task',
-      };
-    }
+  async resumeTask(taskId: string, staffId: string, tenantId: string, hotelId: string): Promise<ResumeTimerNatsResponse> {
+    return this.housekeepingClient.resumeTimer(taskId, staffId, tenantId, hotelId);
   }
 
   async addTaskNotes(
-    taskId: string, 
-    staffId: string, 
-    tenantId: string, 
-    hotelId: string, 
-    notes: string, 
+    taskId: string,
+    staffId: string,
+    tenantId: string,
+    hotelId: string,
+    notes: string,
     photos?: string[]
-  ): Promise<ServiceResponse<AddTaskNotesNatsResponse>> {
-    try {
-      const response = await this.housekeepingClient.addTaskNotes(taskId, staffId, tenantId, hotelId, notes, photos);
-      
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Failed to add task notes',
-      };
-    }
+  ): Promise<AddTaskNotesNatsResponse> {
+    return this.housekeepingClient.addTaskNotes(taskId, staffId, tenantId, hotelId, notes, photos);
   }
 
   // ==================== CHECKOUT METHODS ====================
@@ -566,7 +454,7 @@ export class StaffMobileService {
         tenantId,
         hotelId,
         page,
-        limit
+        limit,
       });
 
       return {
@@ -705,52 +593,16 @@ export class StaffMobileService {
     }
   }
 
-  async getCurrentShift(staffId: string, tenantId: string, hotelId: string): Promise<ServiceResponse> {
-    try {
-      const response = await this.housekeepingClient.getCurrentShift(staffId, tenantId, hotelId);
-      
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Failed to get current shift',
-      };
-    }
+  async getCurrentShift(staffId: string, tenantId: string, hotelId: string): Promise<GetCurrentShiftNatsResponse> {
+    return this.housekeepingClient.getCurrentShift(staffId, tenantId, hotelId);
   }
 
-  async clockIn(staffId: string, tenantId: string, hotelId: string, clockData?: ClockInOutDto): Promise<ServiceResponse> {
-    try {
-      const response = await this.housekeepingClient.clockIn(staffId, tenantId, hotelId);
-      
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Failed to clock in',
-      };
-    }
+  async clockIn(staffId: string, tenantId: string, hotelId: string, clockData?: ClockInOutDto): Promise<ClockInNatsResponse> {
+    return this.housekeepingClient.clockIn(staffId, tenantId, hotelId);
   }
 
-  async clockOut(staffId: string, tenantId: string, hotelId: string, clockData?: ClockInOutDto): Promise<ServiceResponse> {
-    try {
-      const response = await this.housekeepingClient.clockOut(staffId, tenantId, hotelId);
-      
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Failed to clock out',
-      };
-    }
+  async clockOut(staffId: string, tenantId: string, hotelId: string, clockData?: ClockInOutDto): Promise<ClockOutNatsResponse> {
+    return this.housekeepingClient.clockOut(staffId, tenantId, hotelId);
   }
 
   async executeQuickAction(
@@ -998,21 +850,8 @@ export class StaffMobileService {
 
   // ==================== MISSING TASK/CHECKOUT METHODS ====================
 
-  async updateMobileTask(taskId: string, staffId: string, tenantId: string, hotelId: string, updateDto: any): Promise<ServiceResponse<any>> {
-    try {
-      // Update task via housekeeping service
-      const response = await this.housekeepingClient.updateTask(taskId, staffId, tenantId, hotelId, updateDto);
-      
-      return {
-        statusCode: 200,
-        data: response,
-      };
-    } catch (error) {
-      return {
-        statusCode: 500,
-        error: error.message || 'Failed to update task',
-      };
-    }
+  async updateMobileTask(taskId: string, staffId: string, tenantId: string, hotelId: string, updateDto: UpdateCleaningTaskFieldsDto): Promise<NatsResponse<CleaningTaskNatsResponse>> {
+    return this.housekeepingClient.updateTask(taskId, staffId, tenantId, hotelId, updateDto);
   }
 
   async getTodayCheckoutStats(tenantId: string, hotelId: string): Promise<ServiceResponse<CheckoutStatsData>> {
@@ -1383,33 +1222,25 @@ export class StaffMobileService {
 
   async quickCompleteTask(
     taskId: string,
-    staffId: string, 
-    tenantId: string, 
+    staffId: string,
+    tenantId: string,
     hotelId: string,
     quickCompleteDto: QuickCompleteTaskDto
-  ): Promise<ServiceResponse<QuickCompleteTaskResponseDto>> {
-    try {
-      // Send NATS message to housekeeping service
-      const result = await this.housekeepingClient.quickCompleteTask({
-        taskId,
-        staffId,
-        tenantId,
-        hotelId,
-        ...quickCompleteDto,
-      });
+  ): Promise<QuickCompleteTaskResponseDto> {
+    const result: QuickCompleteTaskNatsResponse = await this.housekeepingClient.quickCompleteTask({
+      taskId,
+      staffId,
+      tenantId,
+      hotelId,
+      ...quickCompleteDto,
+    });
 
-      return {
-        statusCode: 200,
-        data: {
-          success: true,
-          taskId: result.data?.taskId || '',
-          completedAt: result.data?.completedAt || new Date().toISOString(),
-          message: 'Task completed successfully',
-        },
-      };
-    } catch (error) {
-      throw new BadRequestException('Failed to complete task: ' + error.message);
-    }
+    return {
+      success: true,
+      taskId: result.data?.taskId || '',
+      completedAt: result.data?.completedAt || new Date().toISOString(),
+      message: 'Task completed successfully',
+    };
   }
 
 }

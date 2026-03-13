@@ -4,6 +4,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { IndividualProgramStats } from '@hotel/contracts';
+import { TaxConfigurationDto, HotelOperationSettingsDto } from '@hotel/contracts/inventory';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -57,7 +58,7 @@ async function bootstrap() {
     .build();
 
   const document = SwaggerModule.createDocument(app, config, {
-    extraModels: [IndividualProgramStats], // Include external contract classes
+    extraModels: [IndividualProgramStats, TaxConfigurationDto, HotelOperationSettingsDto], // Include external contract classes
   });
   SwaggerModule.setup(configService.get<string>('SWAGGER_PATH') || 'api/docs', app, document);
 

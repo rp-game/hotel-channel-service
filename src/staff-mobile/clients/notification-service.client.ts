@@ -1,41 +1,27 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom, timeout } from 'rxjs';
-import { NatsResponse } from '../dto/mobile-notification.dto';
-import { MarkAllNotificationsReadPayload, UnregisterDevicePayload } from '@hotel/contracts/notification/nats';
-
-export interface RegisterDeviceRequest {
-  staffId: string;
-  tenantId: string;
-  hotelId: string;
-  deviceToken: string;
-  platform: 'ios' | 'android';
-  deviceModel?: string;
-  appVersion?: string;
-  osVersion?: string;
-}
-
-export interface SendNotificationRequest {
-  tenantId: string;
-  hotelId: string;
-  staffId: string | string[];
-  type: string;
-  title: string;
-  body: string;
-  priority: string;
-  data?: any;
-  icon?: string;
-  imageUrl?: string;
-  scheduledFor?: Date;
-}
-
-export interface NotificationListRequest {
-  staffId: string;
-  tenantId: string;
-  hotelId: string;
-  page: number;
-  limit: number;
-}
+import { NatsResponse } from '@hotel/contracts/common';
+import {
+  MarkAllNotificationsReadPayload,
+  UnregisterDevicePayload,
+  RegisterDevicePayload,
+  DeviceRegistrationResponseDto,
+  GetMobileNotificationsPayload,
+  GetMobileNotificationsResponseDto,
+  MarkNotificationReadPayload,
+  MarkNotificationReadResponseDto,
+  GetUnreadCountPayload,
+  GetUnreadCountResponseDto,
+  MarkAllNotificationsResponseDto,
+  SendStaffNotificationMultiNatsRequest,
+  SendNotificationResponseDto,
+  UnregisterDeviceResponseDto,
+  UpdatePreferencesNatsRequest,
+  UpdatePreferencesNatsResponse,
+  GetPreferencesNatsRequest,
+  GetPreferencesNatsResponse,
+} from '@hotel/contracts/notification/nats';
 
 @Injectable()
 export class NotificationServiceClient {
@@ -45,12 +31,12 @@ export class NotificationServiceClient {
     @Inject('NOTIFICATION_SERVICE') private notificationClient: ClientProxy,
   ) {}
 
-  async registerDevice(request: RegisterDeviceRequest): Promise<any> {
+  async registerDevice(request: RegisterDevicePayload): Promise<NatsResponse<DeviceRegistrationResponseDto>> {
     try {
       this.logger.debug('Registering device via NATS', request);
       const result = await firstValueFrom(
         this.notificationClient
-          .send<NatsResponse<{ success: boolean; deviceId?: string; message?: string }>, RegisterDeviceRequest>('notification.register_device', request)
+          .send<NatsResponse<DeviceRegistrationResponseDto>, RegisterDevicePayload>('notification.register_device', request)
           .pipe(timeout(5000))
       );
       return result;
@@ -60,12 +46,12 @@ export class NotificationServiceClient {
     }
   }
 
-  async unregisterDevice(request: UnregisterDevicePayload): Promise<any> {
+  async unregisterDevice(request: UnregisterDevicePayload): Promise<NatsResponse<UnregisterDeviceResponseDto>> {
     try {
       this.logger.debug('Unregistering device via NATS', request);
       const result = await firstValueFrom(
         this.notificationClient
-          .send<NatsResponse<{ success: boolean; message: string }>, UnregisterDevicePayload>('notification.unregister_device', request)
+          .send<NatsResponse<UnregisterDeviceResponseDto>, UnregisterDevicePayload>('notification.unregister_device', request)
           .pipe(timeout(5000))
       );
       return result;
@@ -75,12 +61,12 @@ export class NotificationServiceClient {
     }
   }
 
-  async getMobileNotifications(request: NotificationListRequest): Promise<any> {
+  async getMobileNotifications(request: GetMobileNotificationsPayload): Promise<NatsResponse<GetMobileNotificationsResponseDto>> {
     try {
       this.logger.debug('Getting mobile notifications via NATS', request);
       const result = await firstValueFrom(
         this.notificationClient
-          .send<NatsResponse<{ notifications: any[]; total: number; page: number; limit: number; unreadCount: number }>, NotificationListRequest>('notification.get_mobile_notifications', request)
+          .send<NatsResponse<GetMobileNotificationsResponseDto>, GetMobileNotificationsPayload>('notification.get_mobile_notifications', request)
           .pipe(timeout(10000))
       );
       return result;
@@ -90,12 +76,12 @@ export class NotificationServiceClient {
     }
   }
 
-  async markNotificationsRead(staffId: string, tenantId: string, notificationIds: string[]): Promise<any> {
+  async markNotificationsRead(request: MarkNotificationReadPayload): Promise<NatsResponse<MarkNotificationReadResponseDto>> {
     try {
-      this.logger.debug('Marking notifications as read via NATS', { staffId, tenantId, notificationIds });
+      this.logger.debug('Marking notifications as read via NATS', request);
       const result = await firstValueFrom(
         this.notificationClient
-          .send<NatsResponse<{ success: boolean; message: string }>, { staffId: string; tenantId: string; notificationIds: string[] }>('notification.mark_read', { staffId, tenantId, notificationIds })
+          .send<NatsResponse<MarkNotificationReadResponseDto>, MarkNotificationReadPayload>('notification.mark_read', request)
           .pipe(timeout(5000))
       );
       return result;
@@ -105,12 +91,12 @@ export class NotificationServiceClient {
     }
   }
 
-  async sendNotification(request: SendNotificationRequest): Promise<any> {
+  async sendNotification(request: SendStaffNotificationMultiNatsRequest): Promise<NatsResponse<SendNotificationResponseDto>> {
     try {
       this.logger.debug('Sending notification via NATS', request);
       const result = await firstValueFrom(
         this.notificationClient
-          .send<NatsResponse<{ success: boolean; messageId?: string }>, SendNotificationRequest>('notification.send', request)
+          .send<NatsResponse<SendNotificationResponseDto>, SendStaffNotificationMultiNatsRequest>('notification.send', request)
           .pipe(timeout(5000))
       );
       return result;
@@ -120,12 +106,12 @@ export class NotificationServiceClient {
     }
   }
 
-  async getUnreadCount(staffId: string, tenantId: string, hotelId: string): Promise<any> {
+  async getUnreadCount(request: GetUnreadCountPayload): Promise<NatsResponse<GetUnreadCountResponseDto>> {
     try {
-      this.logger.debug('Getting unread count via NATS', { staffId, tenantId, hotelId });
+      this.logger.debug('Getting unread count via NATS', request);
       const result = await firstValueFrom(
         this.notificationClient
-          .send<NatsResponse<{ count: number }>, { staffId: string; tenantId: string; hotelId: string }>('notification.get_unread_count', { staffId, tenantId, hotelId })
+          .send<NatsResponse<GetUnreadCountResponseDto>, GetUnreadCountPayload>('notification.get_unread_count', request)
           .pipe(timeout(5000))
       );
       return result;
@@ -135,12 +121,42 @@ export class NotificationServiceClient {
     }
   }
 
-  async markAllNotificationsRead(request: MarkAllNotificationsReadPayload): Promise<any> {
+  async updatePreferences(request: UpdatePreferencesNatsRequest): Promise<NatsResponse<UpdatePreferencesNatsResponse>> {
+    try {
+      this.logger.debug('Updating preferences via NATS', request);
+      const result = await firstValueFrom(
+        this.notificationClient
+          .send<NatsResponse<UpdatePreferencesNatsResponse>, UpdatePreferencesNatsRequest>('notification.update_preferences', request)
+          .pipe(timeout(5000))
+      );
+      return result;
+    } catch (error) {
+      this.logger.error('Failed to update preferences via NATS:', error);
+      throw error;
+    }
+  }
+
+  async getPreferences(request: GetPreferencesNatsRequest): Promise<NatsResponse<GetPreferencesNatsResponse>> {
+    try {
+      this.logger.debug('Getting preferences via NATS', request);
+      const result = await firstValueFrom(
+        this.notificationClient
+          .send<NatsResponse<GetPreferencesNatsResponse>, GetPreferencesNatsRequest>('notification.get_preferences', request)
+          .pipe(timeout(5000))
+      );
+      return result;
+    } catch (error) {
+      this.logger.error('Failed to get preferences via NATS:', error);
+      throw error;
+    }
+  }
+
+  async markAllNotificationsRead(request: MarkAllNotificationsReadPayload): Promise<NatsResponse<MarkAllNotificationsResponseDto>> {
     try {
       this.logger.debug('Marking all notifications as read via NATS', request);
       const result = await firstValueFrom(
         this.notificationClient
-          .send<NatsResponse<{ success: boolean; message: string }>, MarkAllNotificationsReadPayload>('notification.mark_all_read', request)
+          .send<NatsResponse<MarkAllNotificationsResponseDto>, MarkAllNotificationsReadPayload>('notification.mark_all_read', request)
           .pipe(timeout(5000))
       );
       return result;

@@ -2609,7 +2609,10 @@ export class CmsController {
     try {
       const themeResponse = await this.rawNatsRequest('webshop.theme.get', { orgSlug: hotelSlug });
       const themeData = themeResponse?.data || themeResponse;
-      return { sectionTypes: themeData?.sectionTypes || themeData?.theme?.sectionTypes || {} };
+      return {
+        sectionTypes: themeData?.sectionTypes || themeData?.theme?.sectionTypes || {},
+        footerTypes: themeData?.footerTypes || themeData?.theme?.footerTypes || {},
+      };
     } catch (err) {
       this.logger.error(`Failed to fetch theme: ${err}`);
       throw new BadRequestException('Failed to load theme from webshop service');

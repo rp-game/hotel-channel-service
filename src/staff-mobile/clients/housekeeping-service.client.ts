@@ -1,51 +1,35 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
-
-// Response Types
-interface NatsResponse<T = any> {
-  data?: T;
-  status?: string;
-  message?: string;
-  error?: string;
-}
-
-interface TaskData {
-  id: string;
-  title?: string;
-  description?: string;
-  roomId: string;
-  status?: string;
-  assignedToId?: string;
-  tenantId: string;
-  hotelId: string;
-}
-
-interface TaskStatsData {
-  total: number;
-  completed: number;
-  pending: number;
-  inProgress: number;
-}
-
-interface ShiftData {
-  id: string;
-  staffId: string;
-  tenantId: string;
-  hotelId: string;
-  clockInTime?: string;
-  clockOutTime?: string;
-  status: string;
-  hoursWorked?: number;
-}
-
-interface TimerData {
-  taskId: string;
-  staffId: string;
-  startTime: string;
-  endTime?: string;
-  status: string;
-}
+import { NatsResponse } from '@hotel/contracts/common';
+import {
+  // Request types
+  FindTaskByIdNatsRequest,
+  FindAllCleaningTasksNatsRequest,
+  TaskStatsPayload,
+  GetRecentTasksNatsRequest,
+  SearchTasksNatsRequest,
+  GetRoomTasksNatsRequest,
+  AddTaskNotesNatsRequest,
+  GetCurrentShiftNatsRequest,
+  ClockInNatsRequest, ClockOutNatsRequest,
+  StartTimerNatsRequest, PauseTimerNatsRequest, ResumeTimerNatsRequest,
+  QuickCompleteTaskNatsRequest,
+  UpdateCleaningTaskNatsRequest,
+  UpdateCleaningTaskFieldsDto,
+  // Response types
+  FindAllCleaningTasksNatsResponseType,
+  CleaningTaskStatsNatsResponse,
+  SearchTasksNatsResponse,
+  AddTaskNotesNatsResponse,
+  GetCurrentShiftNatsResponse,
+  ClockInNatsResponse, ClockOutNatsResponse,
+  StartTimerNatsResponse, PauseTimerNatsResponse, ResumeTimerNatsResponse,
+  QuickCompleteTaskNatsResponse,
+  // Data types
+  CleaningTaskNatsResponse, ShiftData,
+  SearchTasksFilters,
+} from '@hotel/contracts/housekeeping';
 
 @Injectable()
 export class HousekeepingServiceClient {
@@ -57,7 +41,7 @@ export class HousekeepingServiceClient {
 
   async findTaskById(taskId: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send<NatsResponse<TaskData>, { id: string; tenantId: string; hotelId: string }>('housekeeping.cleaning-tasks.findOne', {
+      this.client.send<NatsResponse<CleaningTaskNatsResponse>, FindTaskByIdNatsRequest>('housekeeping.cleaning-tasks.findOne', {
         id: taskId,
         tenantId,
         hotelId,
@@ -65,19 +49,19 @@ export class HousekeepingServiceClient {
     );
   }
 
-  async findTasks(tenantId: string, hotelId: string, filters: any) {
+  async findTasks(tenantId: string, hotelId: string, filters: Record<string, unknown>) {
     return firstValueFrom(
-      this.client.send<NatsResponse<{ data: TaskData[]; total: number; page: number; limit: number }>, { tenantId: string; hotelId: string; [key: string]: any }>('housekeeping.cleaning-tasks.findAll', {
+      this.client.send<FindAllCleaningTasksNatsResponseType, FindAllCleaningTasksNatsRequest>('housekeeping.cleaning-tasks.findAll', {
         tenantId,
         hotelId,
         ...filters,
-      })
+      } as FindAllCleaningTasksNatsRequest)
     );
   }
 
   async getTaskStats(tenantId: string, hotelId: string, staffId?: string) {
     return firstValueFrom(
-      this.client.send<NatsResponse<TaskStatsData>, { tenantId: string; hotelId: string; staffId?: string }>('housekeeping.cleaning-tasks.stats', {
+      this.client.send<CleaningTaskStatsNatsResponse, TaskStatsPayload>('housekeeping.cleaning-tasks.stats', {
         tenantId,
         hotelId,
         staffId,
@@ -87,7 +71,7 @@ export class HousekeepingServiceClient {
 
   async getRecentTasks(tenantId: string, hotelId: string, staffId: string, limit: number = 5) {
     return firstValueFrom(
-      this.client.send<NatsResponse<TaskData[]>, { tenantId: string; hotelId: string; staffId: string; limit: number }>('housekeeping.tasks.recent', {
+      this.client.send<NatsResponse<CleaningTaskNatsResponse[]>, GetRecentTasksNatsRequest>('housekeeping.tasks.recent', {
         tenantId,
         hotelId,
         staffId,
@@ -96,23 +80,24 @@ export class HousekeepingServiceClient {
     );
   }
 
-  async searchTasks(tenantId: string, hotelId: string, query: string, filters: any) {
+  async searchTasks(tenantId: string, hotelId: string, query: string, filters: SearchTasksFilters) {
     return firstValueFrom(
-      this.client.send<NatsResponse<{ data: TaskData[]; total: number }>, { tenantId: string; hotelId: string; query: string; [key: string]: any }>('housekeeping.tasks.search', {
+      this.client.send<SearchTasksNatsResponse, SearchTasksNatsRequest>('housekeeping.tasks.search', {
         tenantId,
         hotelId,
         query,
-        ...filters,
+        filters,
       })
     );
   }
 
-  async getRoomTasks(tenantId: string, hotelId: string, roomNumber: string) {
+  async getRoomTasks(tenantId: string, hotelId: string, roomNumber: string, staffId?: string) {
     return firstValueFrom(
-      this.client.send<NatsResponse<TaskData[]>, { tenantId: string; hotelId: string; roomNumber: string }>('housekeeping.tasks.byRoom', {
+      this.client.send<NatsResponse<CleaningTaskNatsResponse[]>, GetRoomTasksNatsRequest>('housekeeping.tasks.byRoom', {
         tenantId,
         hotelId,
         roomNumber,
+        staffId,
       })
     );
   }
@@ -121,7 +106,7 @@ export class HousekeepingServiceClient {
 
   async startTimer(taskId: string, staffId: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send<NatsResponse<TimerData>, { taskId: string; staffId: string; tenantId: string; hotelId: string }>('housekeeping.timers.start', {
+      this.client.send<StartTimerNatsResponse, StartTimerNatsRequest>('housekeeping.timers.start', {
         taskId,
         staffId,
         tenantId,
@@ -132,7 +117,7 @@ export class HousekeepingServiceClient {
 
   async pauseTimer(taskId: string, staffId: string, tenantId: string, hotelId: string, notes?: string) {
     return firstValueFrom(
-      this.client.send<NatsResponse<TimerData>, { taskId: string; staffId: string; tenantId: string; hotelId: string; notes?: string }>('housekeeping.timers.pause', {
+      this.client.send<PauseTimerNatsResponse, PauseTimerNatsRequest>('housekeeping.timers.pause', {
         taskId,
         staffId,
         tenantId,
@@ -144,7 +129,7 @@ export class HousekeepingServiceClient {
 
   async resumeTimer(taskId: string, staffId: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send<NatsResponse<TimerData>, { taskId: string; staffId: string; tenantId: string; hotelId: string }>('housekeeping.timers.resume', {
+      this.client.send<ResumeTimerNatsResponse, ResumeTimerNatsRequest>('housekeeping.timers.resume', {
         taskId,
         staffId,
         tenantId,
@@ -155,7 +140,7 @@ export class HousekeepingServiceClient {
 
   async addTaskNotes(taskId: string, staffId: string, tenantId: string, hotelId: string, notes: string, photos?: string[]) {
     return firstValueFrom(
-      this.client.send<NatsResponse<{ success: boolean; message: string }>, { taskId: string; staffId: string; tenantId: string; hotelId: string; notes: string; photos?: string[] }>('housekeeping.tasks.addNotes', {
+      this.client.send<AddTaskNotesNatsResponse, AddTaskNotesNatsRequest>('housekeeping.tasks.addNotes', {
         taskId,
         staffId,
         tenantId,
@@ -170,7 +155,7 @@ export class HousekeepingServiceClient {
 
   async getCurrentShift(staffId: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send<NatsResponse<ShiftData>, { staffId: string; tenantId: string; hotelId: string }>('housekeeping.shifts.current', {
+      this.client.send<GetCurrentShiftNatsResponse, GetCurrentShiftNatsRequest>('housekeeping.shifts.current', {
         staffId,
         tenantId,
         hotelId,
@@ -180,49 +165,37 @@ export class HousekeepingServiceClient {
 
   async clockIn(staffId: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send<NatsResponse<ShiftData>, { staffId: string; tenantId: string; hotelId: string; clockInTime: Date }>('housekeeping.shifts.clockIn', {
+      this.client.send<ClockInNatsResponse, ClockInNatsRequest>('housekeeping.shifts.clockIn', {
         staffId,
         tenantId,
         hotelId,
-        clockInTime: new Date(),
       })
     );
   }
 
   async clockOut(staffId: string, tenantId: string, hotelId: string) {
     return firstValueFrom(
-      this.client.send<NatsResponse<ShiftData>, { staffId: string; tenantId: string; hotelId: string; clockOutTime: Date }>('housekeeping.shifts.clockOut', {
+      this.client.send<ClockOutNatsResponse, ClockOutNatsRequest>('housekeeping.shifts.clockOut', {
         staffId,
         tenantId,
         hotelId,
-        clockOutTime: new Date(),
       })
     );
   }
 
-  async quickCompleteTask(request: {
-    taskId: string;
-    staffId: string;
-    tenantId: string;
-    hotelId: string;
-    notes?: string;
-    qualityRating?: number;
-    photos?: string[];
-    completedAt?: string;
-  }) {
+  async quickCompleteTask(request: QuickCompleteTaskNatsRequest) {
     return firstValueFrom(
-      this.client.send<NatsResponse<{ success: boolean; taskId: string; completedAt: string; message: string }>, { taskId: string; staffId: string; tenantId: string; hotelId: string; notes?: string; qualityRating?: number; photos?: string[]; completedAt?: string }>('housekeeping.tasks.quickComplete', request)
+      this.client.send<QuickCompleteTaskNatsResponse, QuickCompleteTaskNatsRequest>('housekeeping.tasks.quickComplete', request)
     );
   }
 
-  async updateTask(taskId: string, staffId: string, tenantId: string, hotelId: string, updateData: any) {
+  async updateTask(taskId: string, staffId: string, tenantId: string, hotelId: string, updateData: UpdateCleaningTaskFieldsDto) {
     return firstValueFrom(
-      this.client.send<NatsResponse<TaskData>, { id: string; tenantId: string; hotelId: string; staffId: string; [key: string]: any }>('housekeeping.cleaning-tasks.update', {
+      this.client.send<NatsResponse<CleaningTaskNatsResponse>, UpdateCleaningTaskNatsRequest>('housekeeping.cleaning-tasks.update', {
         id: taskId,
         tenantId,
         hotelId,
-        staffId,
-        ...updateData,
+        updates: updateData,
       })
     );
   }

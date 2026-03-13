@@ -14,7 +14,10 @@ import {
   UploadedFile,
   UploadedFiles,
   HttpCode,
-  HttpStatus
+  HttpStatus,
+  HttpException,
+  DefaultValuePipe,
+  ParseIntPipe
 } from '@nestjs/common';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { 
@@ -40,7 +43,7 @@ import { StaffMobileService } from './staff-mobile.service';
 // DTOs — Auth
 import { ZaloAuthDto, LinkZaloAccountDto, SelectHotelDto, MobileAuthResponseDto, StaffHotelInfo } from '@hotel/contracts/auth';
 // DTOs — Housekeeping (tasks)
-import { MobileTaskDto, MobileTaskUpdateDto, MobileTaskListResponseDto, QuickCompleteTaskDto, QuickCompleteTaskResponseDto, MobileTaskResponse, CleaningTaskStatsData, AddNotesResult, AddTaskNotesBodyDto, ShiftData } from '@hotel/contracts/housekeeping';
+import { MobileTaskDto, MobileTaskListResponseDto, QuickCompleteTaskDto, QuickCompleteTaskResponseDto, CleaningTaskNatsResponse, CleaningTaskStatsData, AddNotesResult, AddTaskNotesBodyDto, ShiftData, UpdateCleaningTaskFieldsDto } from '@hotel/contracts/housekeeping';
 // DTOs — Booking (checkout)
 import {
   MobileCheckoutRequestDto, QRCheckoutRequestDto,
@@ -123,7 +126,7 @@ export class StaffMobileController {
   @ApiOperation({ summary: 'Get accessible hotels for staff member' })
   @ApiResponse({ status: 200, description: 'Staff hotels retrieved successfully', type: [StaffHotelInfo] })
   @Resource(CasbinResource.USER)
-  @Action(CasbinAction.READ)
+  @Action(CasbinAction.PROFILE)
   async getStaffHotels(
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string
@@ -193,8 +196,8 @@ export class StaffMobileController {
   async getUsersPublicList(
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
-    @Query('page') page = 1,
-    @Query('limit') limit = 20,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
     @Query('search') search?: string
   ) {
     const response = await this.staffMobileService.getUsersPublicList(tenantId, hotelId, page, limit, search);
@@ -396,16 +399,15 @@ export class StaffMobileController {
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
-    @Query('page') page = 1,
-    @Query('limit') limit = 20,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number,
     @Query('status') status?: string,
     @Query('priority') priority?: string,
     @Query('type') type?: string
   ) {
     const staffId = req.user?.sub || req.user?.id;
     const filters = { status, priority, type };
-    const response = await this.staffMobileService.getMobileTasks(staffId, tenantId, hotelId, page, limit, filters);
-    return handleNatsResponse(response, 'Failed to get mobile tasks', HttpStatus.INTERNAL_SERVER_ERROR);
+    return this.staffMobileService.getMobileTasks(staffId, tenantId, hotelId, page, limit, filters);
   }
 
   /**
@@ -418,15 +420,15 @@ export class StaffMobileController {
   @Get('tasks/recent')
   @ApiOperation({ summary: 'Get recent tasks for staff' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of recent tasks' })
-  @ApiResponse({ status: 200, description: 'Recent tasks retrieved successfully', type: [MobileTaskResponse] })
+  @ApiResponse({ status: 200, description: 'Recent tasks retrieved successfully', type: [CleaningTaskNatsResponse] })
   @Resource(CasbinResource.HOUSEKEEPING)
   @Action(CasbinAction.READ)
   async getRecentTasks(
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
-    @Query('limit') limit = 10
-  ) {
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number
+  ): Promise<CleaningTaskNatsResponse[]> {
     const staffId = req.user?.sub || req.user?.id;
     const response = await this.staffMobileService.getRecentTasks(staffId, tenantId, hotelId, limit);
     return handleNatsResponse(response, 'Failed to get recent tasks', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -442,7 +444,7 @@ export class StaffMobileController {
   @Get('tasks/:taskId')
   @ApiOperation({ summary: 'Get task details by ID' })
   @ApiParam({ name: 'taskId', description: 'Task ID to retrieve' })
-  @ApiResponse({ status: 200, description: 'Task details retrieved successfully', type: MobileTaskDto })
+  @ApiResponse({ status: 200, description: 'Task details retrieved successfully', type: CleaningTaskNatsResponse })
   @Resource(CasbinResource.HOUSEKEEPING)
   @Action(CasbinAction.READ)
   async getTaskById(
@@ -488,7 +490,7 @@ export class StaffMobileController {
   @ApiQuery({ name: 'q', required: true, description: 'Search query' })
   @ApiQuery({ name: 'status', required: false, description: 'Filter by status' })
   @ApiQuery({ name: 'type', required: false, description: 'Filter by type' })
-  @ApiResponse({ status: 200, description: 'Search results retrieved successfully', type: [MobileTaskResponse] })
+  @ApiResponse({ status: 200, description: 'Search results retrieved successfully', type: [CleaningTaskNatsResponse] })
   @Resource(CasbinResource.HOUSEKEEPING)
   @Action(CasbinAction.READ)
   async searchTasks(
@@ -514,21 +516,23 @@ export class StaffMobileController {
   @Get('tasks/room/:roomNumber')
   @ApiOperation({ summary: 'Get tasks for specific room' })
   @ApiParam({ name: 'roomNumber', description: 'Room number to get tasks for' })
-  @ApiResponse({ status: 200, description: 'Room tasks retrieved successfully', type: [MobileTaskResponse] })
+  @ApiResponse({ status: 200, description: 'Room tasks retrieved successfully', type: [CleaningTaskNatsResponse] })
   @Resource(CasbinResource.HOUSEKEEPING)
   @Action(CasbinAction.READ)
   async getRoomTasks(
+    @Req() req: any,
     @Param('roomNumber') roomNumber: string,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string
   ) {
-    const response = await this.staffMobileService.getRoomTasks(roomNumber, tenantId, hotelId);
+    const staffId = req.user?.sub || req.user?.id;
+    const response = await this.staffMobileService.getRoomTasks(roomNumber, tenantId, hotelId, staffId);
     return handleNatsResponse(response, 'Failed to get room tasks', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   /**
    * @gateway-request params — taskId param, staffId from JWT
-   * @gateway-response contracts — MobileTaskResponse (@hotel/contracts/housekeeping)
+   * @gateway-response contracts — CleaningTaskNatsResponse (@hotel/contracts/housekeeping)
    * @nats-pattern housekeeping.timers.start
    * @nats-client-request contracts — StartTimerNatsRequest (@hotel/contracts/housekeeping)
    * @nats-client-response contracts — StartTimerNatsResponse (@hotel/contracts/housekeeping)
@@ -537,7 +541,7 @@ export class StaffMobileController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Start a task' })
   @ApiParam({ name: 'taskId', description: 'Task ID to start' })
-  @ApiResponse({ status: 200, description: 'Task started successfully', type: MobileTaskResponse })
+  @ApiResponse({ status: 200, description: 'Task started successfully', type: CleaningTaskNatsResponse })
   @Resource(CasbinResource.HOUSEKEEPING)
   @Action(CasbinAction.UPDATE)
   async startTask(
@@ -553,7 +557,7 @@ export class StaffMobileController {
 
   /**
    * @gateway-request params — taskId param, staffId from JWT
-   * @gateway-response contracts — MobileTaskResponse (@hotel/contracts/housekeeping)
+   * @gateway-response contracts — CleaningTaskNatsResponse (@hotel/contracts/housekeeping)
    * @nats-pattern housekeeping.timers.pause
    * @nats-client-request contracts — PauseTimerNatsRequest (@hotel/contracts/housekeeping)
    * @nats-client-response contracts — PauseTimerNatsResponse (@hotel/contracts/housekeeping)
@@ -562,7 +566,7 @@ export class StaffMobileController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Pause a task' })
   @ApiParam({ name: 'taskId', description: 'Task ID to pause' })
-  @ApiResponse({ status: 200, description: 'Task paused successfully', type: MobileTaskResponse })
+  @ApiResponse({ status: 200, description: 'Task paused successfully', type: CleaningTaskNatsResponse })
   @Resource(CasbinResource.HOUSEKEEPING)
   @Action(CasbinAction.UPDATE)
   async pauseTask(
@@ -578,7 +582,7 @@ export class StaffMobileController {
 
   /**
    * @gateway-request params — taskId param, staffId from JWT
-   * @gateway-response contracts — MobileTaskResponse (@hotel/contracts/housekeeping)
+   * @gateway-response contracts — CleaningTaskNatsResponse (@hotel/contracts/housekeeping)
    * @nats-pattern housekeeping.timers.resume
    * @nats-client-request contracts — ResumeTimerNatsRequest (@hotel/contracts/housekeeping)
    * @nats-client-response contracts — ResumeTimerNatsResponse (@hotel/contracts/housekeeping)
@@ -587,7 +591,7 @@ export class StaffMobileController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Resume a task' })
   @ApiParam({ name: 'taskId', description: 'Task ID to resume' })
-  @ApiResponse({ status: 200, description: 'Task resumed successfully', type: MobileTaskResponse })
+  @ApiResponse({ status: 200, description: 'Task resumed successfully', type: CleaningTaskNatsResponse })
   @Resource(CasbinResource.HOUSEKEEPING)
   @Action(CasbinAction.UPDATE)
   async resumeTask(
@@ -649,16 +653,15 @@ export class StaffMobileController {
     @Body() quickCompleteDto: QuickCompleteTaskDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
-    const response = await this.staffMobileService.quickCompleteTask(taskId, staffId, tenantId, hotelId, quickCompleteDto);
-    return handleNatsResponse(response, 'Failed to quick complete task', HttpStatus.BAD_REQUEST);
+    return this.staffMobileService.quickCompleteTask(taskId, staffId, tenantId, hotelId, quickCompleteDto);
   }
 
   /**
-   * @gateway-request local — MobileTaskUpdateDto (mobile-task.dto.ts)
-   * @gateway-response notype — no ApiResponse type
+   * @gateway-request contracts — UpdateCleaningTaskFieldsDto (@hotel/contracts/housekeeping)
+   * @gateway-response contracts — CleaningTaskNatsResponse (@hotel/contracts/housekeeping)
    * @nats-pattern housekeeping.cleaning-tasks.update
-   * @nats-client-request inline — { id, tenantId, hotelId, staffId, ...updateData }
-   * @nats-client-response local — NatsResponse<TaskData> (TaskData local in housekeeping-service.client.ts)
+   * @nats-client-request contracts — UpdateCleaningTaskNatsRequest (@hotel/contracts/housekeeping)
+   * @nats-client-response contracts — NatsResponse<CleaningTaskNatsResponse>
    */
   @Put('tasks/:taskId/mobile-update')
   @ApiOperation({ summary: 'Update task with mobile-specific data' })
@@ -671,7 +674,7 @@ export class StaffMobileController {
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
-    @Body() updateDto: MobileTaskUpdateDto
+    @Body() updateDto: UpdateCleaningTaskFieldsDto
   ) {
     const staffId = req.user?.sub || req.user?.id;
     const response = await this.staffMobileService.updateMobileTask(taskId, staffId, tenantId, hotelId, updateDto);
@@ -817,8 +820,8 @@ export class StaffMobileController {
   async getCheckoutHistory(
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
-    @Query('page') page = 1,
-    @Query('limit') limit = 20
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number
   ) {
     const response = await this.staffMobileService.getCheckoutHistory('', tenantId, hotelId, page, limit);
     return handleNatsResponse(response, 'Failed to get checkout history', HttpStatus.INTERNAL_SERVER_ERROR);
@@ -1005,8 +1008,8 @@ export class StaffMobileController {
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
-    @Query('page') page = 1,
-    @Query('limit') limit = 20
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number
   ) {
     const staffId = req.user?.sub || req.user?.id;
     const response = await this.staffMobileService.getMobileNotifications(staffId, tenantId, hotelId, page, limit);
@@ -1032,8 +1035,8 @@ export class StaffMobileController {
     @Req() req: any,
     @Headers('X-Tenant-ID') tenantId: string,
     @Headers('X-Hotel-ID') hotelId: string,
-    @Query('page') page = 1,
-    @Query('limit') limit = 20
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(20), ParseIntPipe) limit: number
   ) {
     const staffId = req.user?.sub || req.user?.id;
     const response = await this.staffMobileService.getMobileNotifications(staffId, tenantId, hotelId, page, limit);

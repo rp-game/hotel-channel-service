@@ -29,6 +29,16 @@ import {
   CheckoutItemsData,
 } from '@hotel/contracts';
 import { CompleteCheckoutRequestDto } from '@hotel/contracts/booking';
+import {
+  GetHotelOccupancyNatsRequest,
+  GetHotelOccupancyNatsResponse,
+  GetRoomsByStatusNatsRequest,
+  GetRoomsByStatusNatsResponse,
+  FindBookingByIdNatsRequest,
+  FindBookingByIdNatsResponse,
+  FindGuestByIdNatsRequest,
+  FindGuestByIdNatsResponse,
+} from '@hotel/contracts/booking/nats';
 
 @Injectable()
 export class BookingServiceClient {
@@ -150,10 +160,10 @@ export class BookingServiceClient {
 
   // ==================== ROOM STATUS ====================
 
-  async getHotelOccupancy(tenantId: string, hotelId: string) {
+  async getHotelOccupancy(tenantId: string, hotelId: string): Promise<GetHotelOccupancyNatsResponse> {
     const tz = await hotelTimezoneCache.getTimezone(hotelId);
     return firstValueFrom(
-      this.client.send<NatsResponse<{ totalRooms: number; occupied: number; available: number; outOfOrder: number; checkingOut: number; checkingIn: number }>, { tenantId: string; hotelId: string; date: string }>('booking.occupancy.current', {
+      this.client.send<GetHotelOccupancyNatsResponse, GetHotelOccupancyNatsRequest>('booking.occupancy.current', {
         tenantId,
         hotelId,
         date: todayInTimezone(tz),
@@ -161,9 +171,9 @@ export class BookingServiceClient {
     );
   }
 
-  async getRoomsByStatus(tenantId: string, hotelId: string, status: string) {
+  async getRoomsByStatus(tenantId: string, hotelId: string, status: string): Promise<GetRoomsByStatusNatsResponse> {
     return firstValueFrom(
-      this.client.send<NatsResponse<{ data: unknown[]; total: number }>, { tenantId: string; hotelId: string; status: string }>('booking.rooms.byStatus', {
+      this.client.send<GetRoomsByStatusNatsResponse, GetRoomsByStatusNatsRequest>('booking.rooms.byStatus', {
         tenantId,
         hotelId,
         status,
@@ -173,9 +183,9 @@ export class BookingServiceClient {
 
   // ==================== BOOKING INFORMATION ====================
 
-  async getBookingById(bookingId: string, tenantId: string, hotelId: string) {
+  async getBookingById(bookingId: string, tenantId: string, hotelId: string): Promise<FindBookingByIdNatsResponse> {
     return firstValueFrom(
-      this.client.send<NatsResponse<{ id: string; tenantId: string; hotelId: string; roomId: string; guestId: string; checkInDate: string; checkOutDate: string; status: string }>, { id: string; tenantId: string; hotelId: string }>('booking.bookings.findOne', {
+      this.client.send<FindBookingByIdNatsResponse, FindBookingByIdNatsRequest>('booking.bookings.findOne', {
         id: bookingId,
         tenantId,
         hotelId,
@@ -183,9 +193,9 @@ export class BookingServiceClient {
     );
   }
 
-  async getGuestInfo(guestId: string, tenantId: string, hotelId: string) {
+  async getGuestInfo(guestId: string, tenantId: string, hotelId: string): Promise<FindGuestByIdNatsResponse> {
     return firstValueFrom(
-      this.client.send<NatsResponse<{ id: string; firstName: string; lastName: string; email: string; phone?: string; preferences?: unknown }>, { id: string; tenantId: string; hotelId: string }>('booking.guests.findOne', {
+      this.client.send<FindGuestByIdNatsResponse, FindGuestByIdNatsRequest>('booking.guests.findOne', {
         id: guestId,
         tenantId,
         hotelId,

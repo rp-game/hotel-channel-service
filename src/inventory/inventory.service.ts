@@ -5,6 +5,8 @@ import { Observable } from 'rxjs';
 
 // Import contract types from @hotel/contracts
 import {
+  SearchHotelsRequest,
+  SearchHotelsNatsResponse,
   FindAllRoomsRequest,
   FindOneRoomRequest,
   CreateRoomRequest as ContractCreateRoomRequest,
@@ -253,6 +255,14 @@ export class InventoryService {
     return this.natsClient.send<NatsResponse<GenerateAvailabilityRecordsResponse>, GenerateAvailabilityRecordsRequest>(
       'inventory.availability.generate',
       generateRequest,
+    );
+  }
+
+  searchHotels(params: SearchHotelsRequest): Observable<SearchHotelsNatsResponse> {
+    this.logger.log(`Searching hotels for chain ${params.chainId}, dates: ${params.checkInDate}-${params.checkOutDate}`);
+    return this.natsClient.send<SearchHotelsNatsResponse, SearchHotelsRequest>(
+      'inventory.hotels.search',
+      params,
     );
   }
 }

@@ -5,6 +5,7 @@ import {
   RoomTimelineItem,
   UnassignedBookingItemDto,
   GetUnassignedBookingsResponseDto,
+  TimelinePreferencesContract,
 } from '@hotel/contracts';
 
 export class RoomsBaseResponseDto {
@@ -527,87 +528,6 @@ export class UpdateRoomSettingsResponseDto extends RoomsBaseResponseDto {
   data: RoomSettingsDto;
 }
 
-/**
- * Timeline Preferences DTO (matches NATS contract TimelinePreferences)
- * Defines hotel-wide timeline management settings
- */
-export class TimelinePreferencesDto {
-  @ApiPropertyOptional({
-    description: 'Cleaning times configuration in minutes',
-    type: 'object',
-    properties: {
-      default: { type: 'number', description: 'Default cleaning time in minutes' },
-      checkout: { type: 'number', description: 'Checkout cleaning time in minutes' },
-      maintenance: { type: 'number', description: 'Maintenance cleaning time in minutes' },
-      deep: { type: 'number', description: 'Deep cleaning time in minutes' },
-      inspection: { type: 'number', description: 'Inspection time in minutes' },
-    }
-  })
-  cleaningTimes?: {
-    default?: number;
-    checkout?: number;
-    maintenance?: number;
-    deep?: number;
-    inspection?: number;
-  };
-
-  @ApiPropertyOptional({
-    description: 'Status colors mapping (e.g., AVAILABLE: #10b981)',
-    type: 'object',
-    additionalProperties: { type: 'string' },
-    example: { AVAILABLE: '#10b981', OCCUPIED: '#ef4444', CLEANING: '#f59e0b', MAINTENANCE: '#6366f1' }
-  })
-  statusColors?: Record<string, string>;
-
-  @ApiPropertyOptional({
-    description: 'Working hours for main reception',
-    type: 'object',
-    properties: {
-      start: { type: 'string', example: '06:00' },
-      end: { type: 'string', example: '23:00' },
-    }
-  })
-  workingHours?: {
-    start: string;
-    end: string;
-  };
-
-  @ApiPropertyOptional({
-    description: 'Working hours by department',
-    type: 'object',
-    properties: {
-      reception: { type: 'object', properties: { start: { type: 'string' }, end: { type: 'string' } } },
-      housekeeping: { type: 'object', properties: { start: { type: 'string' }, end: { type: 'string' } } },
-      maintenance: { type: 'object', properties: { start: { type: 'string' }, end: { type: 'string' } } },
-    }
-  })
-  workingHoursByDepartment?: {
-    reception?: { start: string; end: string };
-    housekeeping?: { start: string; end: string };
-    maintenance?: { start: string; end: string };
-  };
-
-  @ApiPropertyOptional({
-    description: 'View preferences for timeline display',
-    type: 'object',
-    additionalProperties: true
-  })
-  viewPreferences?: Record<string, any>;
-
-  @ApiPropertyOptional({
-    description: 'Notification settings for timeline events',
-    type: 'object',
-    additionalProperties: true
-  })
-  notificationSettings?: Record<string, any>;
-
-  @ApiPropertyOptional({
-    description: 'Auto status transition rules',
-    type: 'object',
-    additionalProperties: true
-  })
-  autoStatusTransitions?: Record<string, any>;
-}
 
 /**
  * Hotel Timeline Settings Data DTO (matches NATS contract RoomSettings)
@@ -629,8 +549,8 @@ export class HotelTimelineSettingsDataDto {
   @ApiProperty({ description: 'Overbooking policy setting' })
   overbookingPolicy: string;
 
-  @ApiProperty({ type: TimelinePreferencesDto, description: 'Timeline preferences configuration' })
-  preferences: TimelinePreferencesDto;
+  @ApiProperty({ type: TimelinePreferencesContract, description: 'Timeline preferences configuration' })
+  preferences: TimelinePreferencesContract;
 }
 
 /**
@@ -653,18 +573,6 @@ export class UpdateHotelTimelineSettingsResponseDto extends HotelTimelineSetting
   // This is the UNWRAPPED response format
 }
 
-/**
- * Update Room Settings Request DTO (matches NATS contract UpdateRoomSettingsRequest)
- * Request body for POST /api/rooms/settings
- * Accepts nested TimelinePreferences structure to match actual implementation
- */
-export class UpdateRoomSettingsDto {
-  @ApiProperty({ description: 'Hotel ID', format: 'uuid' })
-  hotelId: string;
-
-  @ApiProperty({ type: TimelinePreferencesDto, description: 'Timeline preferences configuration' })
-  settings: TimelinePreferencesDto;
-}
 
 export class RoomConflictDto {
   @ApiProperty({ description: 'Conflict type', enum: ['booking', 'maintenance', 'cleaning', 'block'] })

@@ -329,10 +329,10 @@ export class CheckOutBookingDto {
   @IsString()
   paymentMethod?: string;
 
-  @ApiPropertyOptional({ description: 'Deposit refund amount' })
+  @ApiPropertyOptional({ description: 'Payment amount collected at checkout' })
   @IsOptional()
   @IsNumber()
-  depositRefund?: number;
+  paymentAmount?: number;
 
   @ApiPropertyOptional({ description: 'Bill items breakdown', type: [BillItem] })
   @IsOptional()

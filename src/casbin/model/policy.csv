@@ -157,6 +157,8 @@ p, SERVICE_MANAGER, policy, read, *, *
 p, SERVICE_STAFF, policy, read, *, *
 p, MAINTENANCE_MANAGER, policy, read, *, *
 p, MAINTENANCE_STAFF, policy, read, *, *
+p, AGENCY_ADMIN, policy, read, *, *
+p, AGENCY_STAFF, policy, read, *, *
 p, SECURITY_MANAGER, policy, read, *, *
 p, SECURITY_STAFF, policy, read, *, *
 
@@ -283,6 +285,27 @@ p, CHAIN_OWNER, cms.pages, *, *, *
 p, CHAIN_OWNER, cms.media, *, *, *
 p, CHAIN_OWNER, cms.tags, *, *, *
 p, CHAIN_OWNER, cms.collections, *, *, *
+
+# === AGENCY LEVEL ROLES ===
+
+# AGENCY_ADMIN - Full CMS access for managing agency webshop content
+p, AGENCY_ADMIN, tenant, read, *, *
+p, AGENCY_ADMIN, tenant, update, *, *
+p, AGENCY_ADMIN, cms, *, *, *
+p, AGENCY_ADMIN, cms.articles, *, *, *
+p, AGENCY_ADMIN, cms.pages, *, *, *
+p, AGENCY_ADMIN, cms.media, *, *, *
+p, AGENCY_ADMIN, cms.tags, *, *, *
+p, AGENCY_ADMIN, cms.collections, *, *, *
+# Agency admin can view analytics for their own scope
+p, AGENCY_ADMIN, analytics, read, *, *
+
+# AGENCY_STAFF - Read-only CMS access
+p, AGENCY_STAFF, cms, read, *, *
+p, AGENCY_STAFF, cms.articles, read, *, *
+p, AGENCY_STAFF, cms.pages, read, *, *
+p, AGENCY_STAFF, cms.media, read, *, *
+p, AGENCY_STAFF, cms.tags, read, *, *
 
 # Chain-specific permissions (can only manage their own chain)
 p, CHAIN_OWNER, hotel_chain, read, *, *
@@ -609,6 +632,18 @@ p, FRONT_DESK, booking.quick, create, *, *
 p, FRONT_DESK, booking.move, *, *, *
 p, FRONT_DESK, booking.conflict, read, *, *
 p, FRONT_DESK, booking.smart, create, *, *
+# Mobile staff app resources
+p, FRONT_DESK, user, *, *, *
+p, FRONT_DESK, staff, *, *, *
+p, FRONT_DESK, guest, read, *, *
+p, FRONT_DESK, notification, read, *, *
+p, FRONT_DESK, notification, update, *, *
+p, FRONT_DESK, notification, delete, *, *
+p, FRONT_DESK, photo, create, *, *
+p, FRONT_DESK, housekeeping, read, *, *
+p, FRONT_DESK, dashboard, *, *, *
+p, FRONT_DESK, stats, *, *, *
+p, FRONT_DESK, shift, *, *, *
 
 # === OTHER ROLES ===
 
@@ -701,7 +736,18 @@ p, HOUSEKEEPING_MANAGER, rooms.timeline, read, *, *
 p, HOUSEKEEPING_MANAGER, rooms.status, update, *, *
 p, HOUSEKEEPING_MANAGER, rooms.cleaning, *, *, *
 p, HOUSEKEEPING_MANAGER, booking, read, *, *
+p, HOUSEKEEPING_MANAGER, booking, check_out, *, *
+p, HOUSEKEEPING_MANAGER, booking, checkout_items, *, *
 p, HOUSEKEEPING_MANAGER, customer, read, *, *
+p, HOUSEKEEPING_MANAGER, guest, read, *, *
+p, HOUSEKEEPING_MANAGER, notification, read, *, *
+p, HOUSEKEEPING_MANAGER, notification, update, *, *
+p, HOUSEKEEPING_MANAGER, notification, delete, *, *
+p, HOUSEKEEPING_MANAGER, photo, create, *, *
+p, HOUSEKEEPING_MANAGER, housekeeping, *, *, *
+p, HOUSEKEEPING_MANAGER, dashboard, *, *, *
+p, HOUSEKEEPING_MANAGER, stats, *, *, *
+p, HOUSEKEEPING_MANAGER, shift, *, *, *
 
 # HOUSEKEEPING_SUPERVISOR
 p, HOUSEKEEPING_SUPERVISOR, cleaning_task, *, *, *
@@ -718,6 +764,21 @@ p, HOUSEKEEPING_SUPERVISOR, amenity_definition, read, *, *
 p, HOUSEKEEPING_SUPERVISOR, amenity_definition, list, *, *
 p, HOUSEKEEPING_SUPERVISOR, rooms.timeline, read, *, *
 p, HOUSEKEEPING_SUPERVISOR, rooms.status, update, *, *
+p, HOUSEKEEPING_SUPERVISOR, user, *, *, *
+p, HOUSEKEEPING_SUPERVISOR, staff, *, *, *
+p, HOUSEKEEPING_SUPERVISOR, booking, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, booking, check_out, *, *
+p, HOUSEKEEPING_SUPERVISOR, booking, checkout_items, *, *
+p, HOUSEKEEPING_SUPERVISOR, customer, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, guest, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, notification, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, notification, update, *, *
+p, HOUSEKEEPING_SUPERVISOR, notification, delete, *, *
+p, HOUSEKEEPING_SUPERVISOR, photo, create, *, *
+p, HOUSEKEEPING_SUPERVISOR, housekeeping, *, *, *
+p, HOUSEKEEPING_SUPERVISOR, dashboard, *, *, *
+p, HOUSEKEEPING_SUPERVISOR, stats, *, *, *
+p, HOUSEKEEPING_SUPERVISOR, shift, *, *, *
 
 # HOUSEKEEPING_STAFF - Limited permissions for staff level + mobile app access
 p, HOUSEKEEPING_STAFF, cleaning_task, read, *, *
