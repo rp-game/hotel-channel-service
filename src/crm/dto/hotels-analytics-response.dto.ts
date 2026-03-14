@@ -383,59 +383,6 @@ export class CustomerRetentionAnalyticsDto {
   lastUpdated: string;
 }
 
-export class ProgramDetailDataDto {
-  @ApiProperty()
-  programId: string;
-
-  @ApiProperty()
-  hotelId: string;
-
-  @ApiProperty()
-  programName: string;
-
-  @ApiProperty()
-  syncStatus: string;
-
-  @ApiProperty()
-  memberCount: number;
-
-  @ApiProperty()
-  syncTimestamp: string;
-}
-
-export class SyncErrorDataDto {
-  @ApiProperty()
-  hotelId: string;
-
-  @ApiProperty()
-  errorMessage: string;
-
-  @ApiProperty()
-  timestamp: string;
-}
-
-export class LoyaltyProgramSyncDataDto {
-  @ApiProperty()
-  chainId: string;
-
-  @ApiProperty({ type: [String] })
-  hotelIds: string[];
-
-  @ApiProperty()
-  syncStatus: string;
-
-  @ApiProperty()
-  totalProgramsSynced: number;
-
-  @ApiProperty({ type: [ProgramDetailDataDto] })
-  programDetails: ProgramDetailDataDto[];
-
-  @ApiProperty()
-  syncTimestamp: string;
-
-  @ApiProperty({ type: [SyncErrorDataDto] })
-  errors: SyncErrorDataDto[];
-}
 
 export class DemographicDistributionDataDto {
   @ApiProperty()

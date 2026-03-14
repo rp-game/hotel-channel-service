@@ -5,9 +5,11 @@ import {
   Post,
   Param,
   Query,
+  Req,
   UseGuards,
   HttpStatus,
   ParseUUIDPipe,
+  BadRequestException,
 } from '@nestjs/common';
 import { Response } from 'express';
 import { handleNatsResponse, NatsResponse } from '../common/utils/nats-response.util';
@@ -41,6 +43,7 @@ import {
   GetCustomerRetentionAnalyticsNatsResponse,
   SyncLoyaltyProgramsAcrossChainNatsRequest,
   SyncLoyaltyProgramsAcrossChainNatsResponse,
+  LoyaltyProgramSyncData,
   GetCustomerDemographicsNatsRequest,
   GetCustomerDemographicsNatsResponse,
   GetCustomerJourneyAnalyticsNatsRequest,
@@ -55,7 +58,6 @@ import {
   HotelLoyaltyPerformanceDto,
   CustomerSatisfactionMetricsDto,
   CustomerRetentionAnalyticsDto,
-  LoyaltyProgramSyncDataDto,
   CustomerDemographicsDto,
   CustomerJourneyAnalyticsDto,
   MarketingCampaignPerformanceDto,
@@ -229,17 +231,20 @@ export class HotelsAnalyticsController {
   @ApiQuery({ name: 'hotelIds', required: true, description: 'Comma-separated hotel IDs to sync' })
   @ApiOkResponse({
     description: 'Loyalty programs synced successfully',
-    type: LoyaltyProgramSyncDataDto,
+    type: LoyaltyProgramSyncData,
   })
   async syncLoyaltyProgramsAcrossChain(
     @Query('chainId', ParseUUIDPipe) chainId: string,
     @Query('hotelIds') hotelIdsParam: string,
-  ): Promise<LoyaltyProgramSyncDataDto> {
+    @Req() req: { user?: { tenantId?: string } },
+  ): Promise<LoyaltyProgramSyncData> {
     const hotelIds = hotelIdsParam.split(',');
+    const tenantId = req.user?.tenantId;
+    if (!tenantId) throw new BadRequestException('tenantId is required');
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<LoyaltyProgramSyncDataDto>, SyncLoyaltyProgramsAcrossChainNatsRequest>(
+      this.client.send<NatsResponse<LoyaltyProgramSyncData>, SyncLoyaltyProgramsAcrossChainNatsRequest>(
         'loyalty.sync.chain',
-        { chainId, hotelIds },
+        { tenantId, chainId, hotelIds },
       ),
     );
     return handleNatsResponse(result, 'Error syncing loyalty programs', HttpStatus.BAD_REQUEST);

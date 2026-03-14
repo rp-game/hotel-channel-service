@@ -1878,7 +1878,7 @@ export class CrmController implements OnModuleInit {
     const result = await firstValueFrom(
       this.client.send<NatsResponse<FindAllLoyaltyTiersDto>, FindAllTiersNatsRequest>(
         'crm.loyalty_tier.findAll',
-        { tenantId },
+        { tenantId, programId },
       ),
     );
     return handleNatsResponse(result, 'Error getting loyalty program tiers', HttpStatus.BAD_REQUEST);

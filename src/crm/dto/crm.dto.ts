@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { TierBasis } from '@hotel/contracts/crm';
 import {
   IsString,
   IsEmail,
@@ -594,6 +595,15 @@ export class CreateLoyaltyProgramDto {
   @Min(1)
   pointsValidityPeriod?: number;
 
+  @ApiPropertyOptional({
+    description: 'Which points metric qualifies members for tier advancement',
+    enum: TierBasis,
+    default: TierBasis.LIFETIME_POINTS,
+  })
+  @IsOptional()
+  @IsEnum(TierBasis)
+  tierBasis?: TierBasis;
+
   @ApiPropertyOptional({ description: 'Tiers associated with this program', type: [CreateLoyaltyTierDto] })
   @IsOptional()
   @IsArray()
@@ -667,6 +677,14 @@ export class UpdateLoyaltyProgramDto {
   @IsInt()
   @Min(1)
   pointsValidityPeriod?: number;
+
+  @ApiPropertyOptional({
+    description: 'Which points metric qualifies members for tier advancement',
+    enum: TierBasis,
+  })
+  @IsOptional()
+  @IsEnum(TierBasis)
+  tierBasis?: TierBasis;
 }
 
 export class CreateLoyaltyMemberDto {

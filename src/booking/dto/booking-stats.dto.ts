@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsUUID, IsDateString, IsIn, IsNotEmpty } from 'class-validator';
 
+export { BookingStatsResponseDto } from '@hotel/contracts/booking';
+
 export class GetBookingStatsQueryDto {
   @ApiProperty({ description: 'Tenant ID' })
   @IsNotEmpty()
@@ -66,40 +68,3 @@ export class BookingStatsPeriodDto {
   endDate?: string;
 }
 
-export class BookingStatsResponseDto {
-  @ApiProperty({ 
-    description: 'Total number of bookings',
-    example: 35 
-  })
-  totalBookings: number;
-
-  @ApiProperty({ 
-    description: 'Total revenue from bookings',
-    example: 3565 
-  })
-  revenue: number;
-
-  @ApiProperty({ 
-    description: 'Number of confirmed bookings',
-    example: 28
-  })
-  confirmedBookings: number;
-
-  @ApiProperty({ 
-    description: 'Number of cancelled bookings',
-    example: 2
-  })
-  cancelledBookings: number;
-
-  @ApiProperty({ 
-    description: 'Occupancy rate as percentage',
-    example: 85.5
-  })
-  occupancyRate: number;
-
-  @ApiProperty({ 
-    description: 'Average stay duration in days',
-    example: 3.2
-  })
-  averageStay: number;
-}

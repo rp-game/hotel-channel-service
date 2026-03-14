@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, IsNumber, IsArray, ValidateNested, IsDateString, Matches, ArrayMaxSize, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
 import {
-  IndividualProgramStats,
+  LoyaltyProgramNatsResponse,
   PointsExpirationStatsDataNatsResponse,
   ExpirationOverviewNatsResponse,
   ExpirationScheduleItemNatsResponse,
@@ -394,69 +394,8 @@ export class RedemptionRulesDto {
   redemptionCategories?: string[];
 }
 
-export class LoyaltyProgramDto {
-  @ApiProperty({ description: 'Program ID' })
-  id: string;
-
-  @ApiProperty({ description: 'Tenant ID' })
-  tenantId: string;
-
-  @ApiPropertyOptional({ description: 'Hotel ID (optional, null if program is tenant-level)' })
-  hotelId?: string;
-
-  @ApiProperty({ description: 'Program name' })
-  name: string;
-
-  @ApiPropertyOptional({ description: 'Program description' })
-  description?: string;
-
-  @ApiPropertyOptional({ description: 'Program start date (ISO date string)', example: '2024-01-01T00:00:00.000Z' })
-  @IsOptional()
-  @IsDateString()
-  startDate?: string;
-
-  @ApiPropertyOptional({ description: 'Program end date (ISO date string)', example: '2024-12-31T23:59:59.999Z' })
-  @IsOptional()
-  @IsDateString()
-  endDate?: string;
-
-  @ApiProperty({ description: 'Active status' })
-  isActive: boolean;
-
-  @ApiPropertyOptional({ description: 'Point earning rules configuration' })
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => EarningRulesDto)
-  earningRules?: EarningRulesDto;
-
-  @ApiPropertyOptional({ description: 'Point redemption rules configuration' })
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => RedemptionRulesDto)
-  redemptionRules?: RedemptionRulesDto;
-
-  @ApiPropertyOptional({ description: 'Points validity period' })
-  pointsValidityPeriod?: number;
-
-  @ApiPropertyOptional({ description: 'Program tiers', type: [LoyaltyTierDto] })
-  tiers?: LoyaltyTierDto[];
-
-  @ApiProperty({ description: 'Creation timestamp' })
-  createdAt: string;
-
-  @ApiProperty({ description: 'Last update timestamp' })
-  updatedAt: string;
-
-  @ApiPropertyOptional({
-    description: 'Program statistics (calculated from loyalty_members and loyalty_transactions)',
-    type: () => IndividualProgramStats,
-    nullable: true
-  })
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => IndividualProgramStats)
-  stats?: IndividualProgramStats | null;
-}
+// Alias for LoyaltyProgramNatsResponse — use contracts type directly
+export type LoyaltyProgramDto = LoyaltyProgramNatsResponse;
 
 class LoyaltyProgramStatsProgramDto {
   @ApiProperty({ description: 'Program ID' })
@@ -493,7 +432,7 @@ export class LoyaltyProgramStatsDto {
 }
 
 export class LoyaltyProgramsListResponseDto {
-  @ApiProperty({ description: 'List of loyalty programs', type: [LoyaltyProgramDto] })
+  @ApiProperty({ description: 'List of loyalty programs', type: [LoyaltyProgramNatsResponse] })
   data: LoyaltyProgramDto[];
 
   @ApiProperty({ description: 'Total number of programs' })
