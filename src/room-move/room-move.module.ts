@@ -29,6 +29,13 @@ import { RoomMoveService } from './room-move.service';
           servers: [process.env.NATS_URL || 'nats://nats:4222'],
         },
       },
+      {
+        name: 'INVENTORY_SERVICE',
+        transport: Transport.NATS,
+        options: {
+          servers: [process.env.NATS_URL || 'nats://nats:4222'],
+        },
+      },
     ]),
   ],
   controllers: [RoomMoveController],

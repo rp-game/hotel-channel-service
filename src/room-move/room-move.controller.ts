@@ -18,15 +18,28 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBody } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { TenantGuard } from '../auth/guards/tenant.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
-import { Roles } from '../auth/decorators/roles.decorator';
+import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { RoomMoveService } from './room-move.service';
+import {
+  InitiateRoomMoveDto,
+  ApproveRoomMoveDto,
+  RejectRoomMoveDto,
+  ScheduleRoomMoveDto,
+  ExecuteRoomMoveDto,
+  CancelRoomMoveDto,
+  QuickTransferRoomDto,
+  CalculateMovePricingDto,
+  RoomMoveResponseDto as RoomMoveResponseDtoContract,
+  RoomMoveSearchResponseDto as RoomMoveSearchResponseDtoContract,
+  AvailableRoomResponseDto,
+  RoomMovePricingResponseDto,
+  RoomMoveDashboardStatsDto,
+} from '@hotel/contracts/room-move/rest';
 
 @ApiTags('Room Moves')
 @ApiBearerAuth()
 @Controller('room-moves')
-@UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
 export class RoomMoveController {
   private readonly logger = new Logger(RoomMoveController.name);
 
@@ -51,26 +64,14 @@ export class RoomMoveController {
    * @notes Initiates room move request; requires booking, room details, reason; optional priority (LOW/MEDIUM/HIGH/URGENT); enriched with user context
    */
   @Post('initiate')
-  @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
+
   @ApiOperation({ summary: 'Initiate a room move request' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        bookingId: { type: 'string', description: 'Booking ID' },
-        currentRoomId: { type: 'string', description: 'Current room ID' },
-        targetRoomId: { type: 'string', description: 'Target room ID' },
-        reason: { type: 'string', description: 'Reason for room move' },
-        priority: { type: 'string', enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'], description: 'Move priority level' }
-      },
-      required: ['bookingId', 'currentRoomId', 'targetRoomId', 'reason']
-    }
-  })
-  @ApiResponse({ status: 201, description: 'Room move request created successfully' })
+  @ApiBody({ type: InitiateRoomMoveDto })
+  @ApiResponse({ status: 201, description: 'Room move request created successfully', type: RoomMoveResponseDtoContract })
   @ApiResponse({ status: 400, description: 'Invalid request data' })
   @ApiResponse({ status: 404, description: 'Booking not found' })
   async initiateRoomMove(
-    @Body(ValidationPipe) dto: any,
+    @Body(ValidationPipe) dto: InitiateRoomMoveDto,
     @Headers('user-id') userId: string,
     @Headers('user-name') userName: string,
     @Headers('tenant-id') tenantId: string,
@@ -84,7 +85,7 @@ export class RoomMoveController {
         requestedBy: userId,
         requestedByName: userName,
         tenantId,
-        hotelId: dto.hotelId || hotelId
+        hotelId
       };
 
       return await this.roomMoveService.initiateRoomMove(enrichedDto);
@@ -117,14 +118,15 @@ export class RoomMoveController {
    * @notes Approves room move request; requires MANAGER/ADMIN/FRONT_DESK_SUPERVISOR role; enriched with approver details
    */
   @Put(':id/approve')
-  @Roles('MANAGER', 'ADMIN', 'FRONT_DESK_SUPERVISOR')
+
   @ApiOperation({ summary: 'Approve a room move request' })
   @ApiParam({ name: 'id', description: 'Room move request ID' })
-  @ApiResponse({ status: 200, description: 'Room move approved successfully' })
+  @ApiBody({ type: ApproveRoomMoveDto })
+  @ApiResponse({ status: 200, description: 'Room move approved successfully', type: RoomMoveResponseDtoContract })
   @ApiResponse({ status: 404, description: 'Room move request not found' })
   async approveRoomMove(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body(ValidationPipe) dto: any,
+    @Body(ValidationPipe) dto: ApproveRoomMoveDto,
     @Headers('user-id') userId: string,
     @Headers('user-name') userName: string,
     @Headers('tenant-id') tenantId: string,
@@ -169,14 +171,15 @@ export class RoomMoveController {
    * @notes Rejects room move request; requires MANAGER/ADMIN/FRONT_DESK_SUPERVISOR role; enriched with rejector details
    */
   @Put(':id/reject')
-  @Roles('MANAGER', 'ADMIN', 'FRONT_DESK_SUPERVISOR')
+
   @ApiOperation({ summary: 'Reject a room move request' })
   @ApiParam({ name: 'id', description: 'Room move request ID' })
-  @ApiResponse({ status: 200, description: 'Room move rejected successfully' })
+  @ApiBody({ type: RejectRoomMoveDto })
+  @ApiResponse({ status: 200, description: 'Room move rejected successfully', type: RoomMoveResponseDtoContract })
   @ApiResponse({ status: 404, description: 'Room move request not found' })
   async rejectRoomMove(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body(ValidationPipe) dto: any,
+    @Body(ValidationPipe) dto: RejectRoomMoveDto,
     @Headers('user-id') userId: string,
     @Headers('user-name') userName: string,
     @Headers('tenant-id') tenantId: string,
@@ -186,9 +189,10 @@ export class RoomMoveController {
       this.logger.log(`Rejecting room move ${id} by user ${userId}`);
 
       const enrichedDto = {
-        ...dto,
         rejectedBy: userId,
-        rejectedByName: userName
+        rejectedByName: userName,
+        rejectionReason: dto.reason,
+        rejectionNotes: dto.notes,
       };
 
       return await this.roomMoveService.rejectRoomMove(id, enrichedDto, tenantId, hotelId);
@@ -221,14 +225,15 @@ export class RoomMoveController {
    * @notes Schedules approved room move with time and optional duration/notes; updates status to SCHEDULED
    */
   @Put(':id/schedule')
-  @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
+
   @ApiOperation({ summary: 'Schedule an approved room move' })
   @ApiParam({ name: 'id', description: 'Room move request ID' })
-  @ApiResponse({ status: 200, description: 'Room move scheduled successfully' })
+  @ApiBody({ type: ScheduleRoomMoveDto })
+  @ApiResponse({ status: 200, description: 'Room move scheduled successfully', type: RoomMoveResponseDtoContract })
   @ApiResponse({ status: 404, description: 'Room move request not found' })
   async scheduleRoomMove(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body(ValidationPipe) dto: any,
+    @Body(ValidationPipe) dto: ScheduleRoomMoveDto,
     @Headers('user-id') userId: string,
     @Headers('user-name') userName: string,
     @Headers('tenant-id') tenantId: string,
@@ -243,7 +248,7 @@ export class RoomMoveController {
         tenantId,
         hotelId,
         dto.estimatedDurationMinutes,
-        dto.schedulingNotes
+        dto.notes
       );
 
     } catch (error) {
@@ -274,14 +279,15 @@ export class RoomMoveController {
    * @notes Executes scheduled room move; updates booking room assignment; enriched with executor details; status changes to IN_PROGRESS or COMPLETED
    */
   @Put(':id/execute')
-  @Roles('FRONT_DESK', 'PORTER', 'MANAGER', 'ADMIN')
+
   @ApiOperation({ summary: 'Execute a scheduled room move' })
   @ApiParam({ name: 'id', description: 'Room move request ID' })
-  @ApiResponse({ status: 200, description: 'Room move executed successfully' })
+  @ApiBody({ type: ExecuteRoomMoveDto })
+  @ApiResponse({ status: 200, description: 'Room move executed successfully', type: RoomMoveResponseDtoContract })
   @ApiResponse({ status: 404, description: 'Room move request not found' })
   async executeRoomMove(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body(ValidationPipe) dto: any,
+    @Body(ValidationPipe) dto: ExecuteRoomMoveDto,
     @Headers('user-id') userId: string,
     @Headers('user-name') userName: string,
     @Headers('tenant-id') tenantId: string,
@@ -293,7 +299,6 @@ export class RoomMoveController {
       const enrichedDto = {
         executedBy: userId,
         executionNotes: dto.notes,
-        actualTime: dto.executionStartTime
       };
 
       return await this.roomMoveService.executeRoomMove(id, enrichedDto, tenantId, hotelId);
@@ -326,14 +331,15 @@ export class RoomMoveController {
    * @notes Cancels room move request with optional reason; updates status to CANCELLED; reverts any scheduled changes
    */
   @Put(':id/cancel')
-  @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
+
   @ApiOperation({ summary: 'Cancel a room move request' })
   @ApiParam({ name: 'id', description: 'Room move request ID' })
-  @ApiResponse({ status: 200, description: 'Room move cancelled successfully' })
+  @ApiBody({ type: CancelRoomMoveDto })
+  @ApiResponse({ status: 200, description: 'Room move cancelled successfully', type: RoomMoveResponseDtoContract })
   @ApiResponse({ status: 404, description: 'Room move request not found' })
   async cancelRoomMove(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() body: { reason?: string; notes?: string },
+    @Body(ValidationPipe) body: CancelRoomMoveDto,
     @Headers('user-id') userId: string,
     @Headers('user-name') userName: string,
     @Headers('tenant-id') tenantId: string,
@@ -345,6 +351,7 @@ export class RoomMoveController {
       return await this.roomMoveService.cancelRoomMove(
         id,
         userId,
+        userName,
         body.reason || 'Cancelled by user',
         tenantId,
         hotelId
@@ -378,24 +385,15 @@ export class RoomMoveController {
    * @notes Quick room transfer without approval workflow; fetches current room from booking; immediately executes move; bypasses scheduling
    */
   @Post('transfer/:bookingId')
-  @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
+
   @ApiOperation({ summary: 'Quick room transfer (immediate move)' })
   @ApiParam({ name: 'bookingId', description: 'Booking ID to transfer' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        newRoomId: { type: 'string', description: 'New room ID to transfer to' },
-        notes: { type: 'string', description: 'Optional notes about the transfer' }
-      },
-      required: ['newRoomId']
-    }
-  })
-  @ApiResponse({ status: 201, description: 'Room transferred successfully' })
+  @ApiBody({ type: QuickTransferRoomDto })
+  @ApiResponse({ status: 201, description: 'Room transferred successfully', type: RoomMoveResponseDtoContract })
   @ApiResponse({ status: 400, description: 'Invalid transfer request' })
   async transferRoom(
     @Param('bookingId', ParseUUIDPipe) bookingId: string,
-    @Body(ValidationPipe) dto: any,
+    @Body(ValidationPipe) dto: QuickTransferRoomDto,
     @Headers('user-id') userId: string,
     @Headers('user-name') userName: string,
     @Headers('tenant-id') tenantId: string,
@@ -405,13 +403,14 @@ export class RoomMoveController {
       this.logger.log(`Quick transferring room for booking ${bookingId} by user ${userId}`);
 
       // Need to get current room ID from booking details
-      const bookingDetails = await this.roomMoveService.getBookingDetails(bookingId, tenantId);
+      const bookingDetails = await this.roomMoveService.getBookingDetails(bookingId, tenantId, hotelId);
 
       return await this.roomMoveService.quickTransferRoom(
         bookingId,
         bookingDetails.roomId,
         dto.newRoomId,
         userId,
+        userName,
         tenantId,
         hotelId,
         dto.notes
@@ -445,7 +444,7 @@ export class RoomMoveController {
    * @notes Returns room move details with optional timeline and related details (booking, guest, staff, room info); 404 if not found
    */
   @Get(':id')
-  @Roles('FRONT_DESK', 'PORTER', 'MANAGER', 'ADMIN', 'HOUSEKEEPING')
+
   @ApiOperation({ summary: 'Get room move details by ID' })
   @ApiParam({ name: 'id', description: 'Room move request ID' })
   @ApiQuery({ name: 'includeTimeline', required: false, type: 'boolean', description: 'Include timeline events' })
@@ -504,7 +503,7 @@ export class RoomMoveController {
    * @notes Returns all room move requests/history for specific booking; includes status, timestamps, reasons
    */
   @Get('booking/:bookingId')
-  @Roles('FRONT_DESK', 'MANAGER', 'ADMIN', 'HOUSEKEEPING')
+
   @ApiOperation({ summary: 'Get room moves for a specific booking' })
   @ApiParam({ name: 'bookingId', description: 'Booking ID' })
   @ApiResponse({ status: 200, description: 'Room moves retrieved successfully' })
@@ -546,7 +545,7 @@ export class RoomMoveController {
    * @notes Searches room moves with filters; supports status, priority, reason, date range; pagination (max 100/page); default sort by requestedAt DESC
    */
   @Get()
-  @Roles('FRONT_DESK', 'MANAGER', 'ADMIN', 'HOUSEKEEPING')
+
   @ApiOperation({ summary: 'Search and list room moves with filters' })
   @ApiQuery({ name: 'status', required: false, description: 'Filter by status' })
   @ApiQuery({ name: 'priority', required: false, description: 'Filter by priority' })
@@ -614,7 +613,7 @@ export class RoomMoveController {
    * @notes Returns available rooms for move based on booking dates; considers occupancy, room type compatibility, pricing; default limit 20
    */
   @Get('available-rooms/:bookingId')
-  @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
+
   @ApiOperation({ summary: 'Get available rooms for move' })
   @ApiParam({ name: 'bookingId', description: 'Booking ID to find alternative rooms for' })
   @ApiQuery({ name: 'moveType', required: false, description: 'Type of move' })
@@ -668,45 +667,40 @@ export class RoomMoveController {
    * @notes Calculates detailed pricing for room move; fetches booking details for missing fields; returns price difference, total cost, breakdown
    */
   @Post('pricing/calculate')
-  @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
+
   @ApiOperation({ summary: 'Calculate pricing for room move' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        bookingId: { type: 'string', description: 'Booking ID' },
-        targetRoomId: { type: 'string', description: 'Target room ID' },
-        checkInDate: { type: 'string', format: 'date-time', description: 'Check-in date (ISO 8601)' },
-        checkOutDate: { type: 'string', format: 'date-time', description: 'Check-out date (ISO 8601)' }
-      },
-      required: ['bookingId', 'targetRoomId']
-    }
-  })
-  @ApiResponse({ status: 200, description: 'Pricing calculated successfully' })
+  @ApiBody({ type: CalculateMovePricingDto })
+  @ApiResponse({ status: 200, description: 'Pricing calculated successfully', type: RoomMovePricingResponseDto })
   async calculateMovePricing(
-    @Body() request: {
-      bookingId: string;
-      targetRoomId: string;
-      moveReason: string;
-      loyaltyLevel?: string;
-    },
-    @Headers('tenant-id') tenantId: string
+    @Body(ValidationPipe) request: CalculateMovePricingDto,
+    @Headers('tenant-id') tenantId: string,
+    @Headers('hotel-id') hotelId: string
   ) {
     try {
       this.logger.log(`Calculating move pricing for booking ${request.bookingId}`);
 
-      // First get the booking details to get missing required fields
-      const bookingDetails = await this.roomMoveService.getBookingDetails(request.bookingId, tenantId);
-      
+      // Get booking details and resolve room type IDs for pricing
+      const bookingDetails = await this.roomMoveService.getBookingDetails(request.bookingId, tenantId, hotelId);
+
+      // Resolve room type IDs (pricing service needs these, not room IDs)
+      let currentRoomTypeId = bookingDetails.roomTypeId;
+      if (!currentRoomTypeId && bookingDetails.roomId) {
+        currentRoomTypeId = await this.roomMoveService.resolveRoomTypeId(bookingDetails.roomId, tenantId) || undefined;
+      }
+      const targetRoomTypeId = await this.roomMoveService.resolveRoomTypeId(request.targetRoomId, tenantId) || undefined;
+
       const pricingRequest = {
         bookingId: request.bookingId,
         currentRoomId: bookingDetails.roomId,
+        currentRoomTypeId,
         targetRoomId: request.targetRoomId,
+        targetRoomTypeId,
         nights: bookingDetails.nights,
-        checkInDate: bookingDetails.checkInDate,
-        checkOutDate: bookingDetails.checkOutDate,
+        checkIn: bookingDetails.checkInDate,
+        checkOut: bookingDetails.checkOutDate,
+        guests: 1,
         tenantId,
-        hotelId: bookingDetails.hotelId
+        hotelId: bookingDetails.hotelId || hotelId,
       };
 
       return await this.roomMoveService.calculateMovePricing(pricingRequest);
@@ -739,7 +733,7 @@ export class RoomMoveController {
    * @notes Returns quick pricing estimate for room move; based on room base rates; doesn't require full booking context
    */
   @Get('pricing/quick-estimate/:currentRoomId/:targetRoomId')
-  @Roles('FRONT_DESK', 'MANAGER', 'ADMIN')
+
   @ApiOperation({ summary: 'Get quick pricing estimate for room move' })
   @ApiParam({ name: 'currentRoomId', description: 'Current room ID' })
   @ApiParam({ name: 'targetRoomId', description: 'Target room ID' })
@@ -790,7 +784,7 @@ export class RoomMoveController {
    * @notes Returns room move dashboard statistics: total moves, by status, by priority, average duration, common reasons
    */
   @Get('dashboard/stats')
-  @Roles('MANAGER', 'ADMIN')
+
   @ApiOperation({ summary: 'Get room move dashboard statistics' })
   @ApiQuery({ name: 'fromDate', required: false, type: 'string', description: 'From date for stats' })
   @ApiQuery({ name: 'toDate', required: false, type: 'string', description: 'To date for stats' })
@@ -839,7 +833,7 @@ export class RoomMoveController {
    * @notes Returns room moves assigned to staff member; used by mobile app; default pagination 20/page; shows pending/in-progress moves
    */
   @Get('mobile/staff')
-  @Roles('PORTER', 'HOUSEKEEPING', 'FRONT_DESK', 'MANAGER', 'ADMIN')
+
   @ApiOperation({ summary: 'Get room moves assigned to current staff' })
   @ApiQuery({ name: 'staffId', required: true, type: 'string', description: 'Staff ID' })
   @ApiQuery({ name: 'page', required: false, type: 'number', description: 'Page number' })
@@ -891,7 +885,7 @@ export class RoomMoveController {
    * @notes Starts room move from mobile app; records start time, staff ID, optional location; updates status to IN_PROGRESS
    */
   @Post(':id/mobile/start')
-  @Roles('PORTER', 'HOUSEKEEPING', 'FRONT_DESK', 'MANAGER', 'ADMIN')
+
   @ApiOperation({ summary: 'Start a room move with location tracking' })
   @ApiParam({ name: 'id', description: 'Room move request ID' })
   @ApiBody({
@@ -958,7 +952,7 @@ export class RoomMoveController {
    * @notes Completes room move from mobile; records end time, duration, completion details, guest satisfaction; updates status to COMPLETED
    */
   @Post(':id/mobile/complete')
-  @Roles('PORTER', 'HOUSEKEEPING', 'FRONT_DESK', 'MANAGER', 'ADMIN')
+
   @ApiOperation({ summary: 'Complete a room move with location and completion details' })
   @ApiParam({ name: 'id', description: 'Room move request ID' })
   @ApiBody({
@@ -1031,7 +1025,7 @@ export class RoomMoveController {
    * @notes Updates room move status from mobile app; allows status transitions; records staff ID and optional notes
    */
   @Put(':id/mobile/status')
-  @Roles('PORTER', 'HOUSEKEEPING', 'FRONT_DESK', 'MANAGER', 'ADMIN')
+
   @ApiOperation({ summary: 'Update mobile room move status' })
   @ApiParam({ name: 'id', description: 'Room move request ID' })
   @ApiBody({

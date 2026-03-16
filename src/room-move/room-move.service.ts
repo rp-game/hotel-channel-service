@@ -1,7 +1,7 @@
 import { Injectable, HttpException, HttpStatus, Logger, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ClientProxy } from '@nestjs/microservices';
-import { firstValueFrom, timeout, catchError, throwError } from 'rxjs';
+import { firstValueFrom, timeout, catchError, throwError, of } from 'rxjs';
 import type { NatsResponse } from '@hotel/contracts/common';
 import {
   InitiateRoomMoveRequest,
@@ -30,42 +30,15 @@ import {
   CalculateRoomMovePricingNatsResponse,
   QuickRoomMovePricingEstimateRequest,
   QuickRoomMovePricingEstimateNatsResponse,
+  GetAvailableRoomsForMoveRequest,
+  GetAvailableRoomsForMoveNatsResponse,
   RoomMoveDetails,
+  RoomMovePriority,
 } from '@hotel/contracts/room-move';
-
-// Local DTOs for REST API input (these wrap the contracts)
-interface ApproveRoomMoveDto {
-  approvedBy: string;
-  approvalNotes?: string;
-  scheduledTime?: string;
-}
-
-interface RejectRoomMoveDto {
-  rejectedBy: string;
-  rejectionReason: string;
-  rejectionNotes?: string;
-}
-
-interface ExecuteRoomMoveDto {
-  executedBy: string;
-  executionNotes?: string;
-  actualTime?: string;
-}
-
-interface RoomMoveSearchDto {
-  tenantId: string;
-  hotelId: string;
-  status?: string;
-  priority?: string;
-  type?: string;
-  bookingId?: string;
-  staffId?: string;
-  page?: number;
-  limit?: number;
-}
 
 interface BookingDetails {
   roomId: string;
+  roomTypeId?: string;
   nights: number;
   checkInDate: string;
   checkOutDate: string;
@@ -79,7 +52,8 @@ export class RoomMoveService {
   constructor(
     private readonly configService: ConfigService,
     @Inject('BOOKING_SERVICE') private readonly bookingClient: ClientProxy,
-    @Inject('PRICING_SERVICE') private readonly pricingClient: ClientProxy
+    @Inject('PRICING_SERVICE') private readonly pricingClient: ClientProxy,
+    @Inject('INVENTORY_SERVICE') private readonly inventoryClient: ClientProxy,
   ) {}
 
   async initiateRoomMove(dto: InitiateRoomMoveRequest) {
@@ -98,14 +72,15 @@ export class RoomMoveService {
     }
   }
 
-  async approveRoomMove(id: string, dto: ApproveRoomMoveDto, tenantId: string, hotelId: string) {
+  async approveRoomMove(id: string, dto: { approvedBy: string; approvedByName?: string; notes?: string }, tenantId: string, hotelId: string) {
     try {
       this.logger.log(`Forwarding room move approval to booking service via NATS`);
 
       const request: ApproveRoomMoveRequest = {
         moveRequestId: id,
+        approved: true,
         approvedBy: dto.approvedBy,
-        notes: dto.approvalNotes,
+        notes: dto.notes,
         tenantId,
         hotelId,
       };
@@ -122,13 +97,14 @@ export class RoomMoveService {
     }
   }
 
-  async rejectRoomMove(id: string, dto: RejectRoomMoveDto, tenantId: string, hotelId: string) {
+  async rejectRoomMove(id: string, dto: { rejectedBy: string; rejectedByName?: string; rejectionReason: string; rejectionNotes?: string }, tenantId: string, hotelId: string) {
     try {
       this.logger.log(`Forwarding room move rejection to booking service via NATS`);
 
       const request: RejectRoomMoveRequest = {
         moveRequestId: id,
         rejectedBy: dto.rejectedBy,
+        rejectedByName: dto.rejectedByName,
         reason: dto.rejectionReason,
         tenantId,
         hotelId,
@@ -171,7 +147,7 @@ export class RoomMoveService {
     }
   }
 
-  async executeRoomMove(id: string, dto: ExecuteRoomMoveDto, tenantId: string, hotelId: string) {
+  async executeRoomMove(id: string, dto: { executedBy: string; executionNotes?: string }, tenantId: string, hotelId: string) {
     try {
       this.logger.log(`Forwarding room move execution to booking service via NATS`);
 
@@ -179,7 +155,6 @@ export class RoomMoveService {
         moveRequestId: id,
         executedBy: dto.executedBy,
         mode: 'standard',
-        actualDuration: dto.actualTime ? Math.round((new Date(dto.actualTime).getTime() - Date.now()) / 60000) : undefined,
         notes: dto.executionNotes,
         tenantId,
         hotelId,
@@ -197,13 +172,14 @@ export class RoomMoveService {
     }
   }
 
-  async cancelRoomMove(id: string, cancelledBy: string, reason: string, tenantId: string, hotelId: string, refundApplicable?: boolean) {
+  async cancelRoomMove(id: string, cancelledBy: string, cancelledByName: string, reason: string, tenantId: string, hotelId: string, refundApplicable?: boolean) {
     try {
       this.logger.log(`Forwarding room move cancellation to booking service via NATS`);
 
       const request: CancelRoomMoveRequest = {
         moveRequestId: id,
         cancelledBy,
+        cancelledByName,
         reason,
         refundApplicable,
         tenantId,
@@ -222,21 +198,75 @@ export class RoomMoveService {
     }
   }
 
-  async quickTransferRoom(bookingId: string, currentRoomId: string, targetRoomId: string, executedBy: string, tenantId: string, hotelId: string, notes?: string) {
+  async quickTransferRoom(bookingId: string, currentRoomId: string, targetRoomId: string, executedBy: string, executedByName: string, tenantId: string, hotelId: string, notes?: string) {
     try {
       this.logger.log(`Forwarding quick room transfer to booking service via NATS`);
 
-      const request: ExecuteRoomMoveRequest = {
-        moveRequestId: `quick-transfer-${bookingId}`,
+      // Step 1: Initiate room move request
+      const initiateRequest: InitiateRoomMoveRequest = {
+        bookingId,
+        currentRoomId,
+        targetRoomId,
+        reason: 'OTHER',
+        description: notes || 'Quick room transfer',
+        requestedBy: executedBy,
+        requestedByName: executedByName,
+        priority: RoomMovePriority.HIGH,
+        tenantId,
+        hotelId,
+      };
+
+      const initiateResponse = await firstValueFrom(
+        this.bookingClient.send<InitiateRoomMoveNatsResponse, InitiateRoomMoveRequest>('room-move.initiate', initiateRequest).pipe(
+          timeout(10000),
+          catchError(this.handleNatsError.bind(this))
+        )
+      );
+
+      if (!initiateResponse?.success || !initiateResponse?.data?.id) {
+        const msg = typeof initiateResponse?.message === 'object' ? initiateResponse.message?.en : initiateResponse?.message;
+        throw new Error(msg || 'Failed to initiate room move');
+      }
+
+      const moveRequestId = initiateResponse.data.id;
+      this.logger.log(`Room move initiated: ${moveRequestId}, proceeding to approve`);
+
+      // Step 2: Approve the move request
+      const approveRequest: ApproveRoomMoveRequest = {
+        moveRequestId,
+        approvedBy: executedBy,
+        approvedByName: executedByName,
+        approved: true,
+        tenantId,
+        hotelId,
+      };
+
+      const approveResponse = await firstValueFrom(
+        this.bookingClient.send<ApproveRoomMoveNatsResponse, ApproveRoomMoveRequest>('room-move.approve', approveRequest).pipe(
+          timeout(10000),
+          catchError(this.handleNatsError.bind(this))
+        )
+      );
+
+      if (!approveResponse?.success) {
+        const msg = typeof approveResponse?.message === 'object' ? approveResponse.message?.en : approveResponse?.message;
+        throw new Error(msg || 'Failed to approve room move');
+      }
+
+      this.logger.log(`Room move approved: ${moveRequestId}, proceeding to execute`);
+
+      // Step 3: Execute the move
+      const executeRequest: ExecuteRoomMoveRequest = {
+        moveRequestId,
         executedBy,
-        mode: 'quick-transfer',
+        moveCompleted: true,
         notes,
         tenantId,
         hotelId,
       };
 
       return await firstValueFrom(
-        this.bookingClient.send<ExecuteRoomMoveNatsResponse, ExecuteRoomMoveRequest>('room-move.execute', request).pipe(
+        this.bookingClient.send<ExecuteRoomMoveNatsResponse, ExecuteRoomMoveRequest>('room-move.execute', executeRequest).pipe(
           timeout(10000),
           catchError(this.handleNatsError.bind(this))
         )
@@ -316,17 +346,15 @@ export class RoomMoveService {
     try {
       this.logger.log(`Fetching available rooms from booking service via NATS`);
 
-      const request: SearchRoomMoveRequest = {
+      const request: GetAvailableRoomsForMoveRequest = {
         bookingId,
         tenantId,
         hotelId,
-        searchType: 'emergency-available-rooms',
-        page,
         limit,
       };
 
       return await firstValueFrom(
-        this.bookingClient.send<SearchRoomMoveNatsResponse, SearchRoomMoveRequest>('room-move.search', request).pipe(
+        this.bookingClient.send<GetAvailableRoomsForMoveNatsResponse, GetAvailableRoomsForMoveRequest>('room-move.get-available-rooms', request).pipe(
           timeout(10000),
           catchError(this.handleNatsError.bind(this))
         )
@@ -559,15 +587,15 @@ export class RoomMoveService {
     try {
       this.logger.log(`Fetching emergency available rooms`);
 
-      const request: SearchRoomMoveRequest = {
+      const request: GetAvailableRoomsForMoveRequest = {
         bookingId,
         tenantId,
         hotelId,
-        searchType: 'emergency-available-rooms',
+        emergency: true,
       };
 
       const response = await firstValueFrom(
-        this.bookingClient.send<SearchRoomMoveNatsResponse, SearchRoomMoveRequest>('room-move.search', request).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+        this.bookingClient.send<GetAvailableRoomsForMoveNatsResponse, GetAvailableRoomsForMoveRequest>('room-move.get-available-rooms', request).pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
       );
 
       return response.data;
@@ -577,14 +605,15 @@ export class RoomMoveService {
     }
   }
 
-  async getBookingDetails(bookingId: string, tenantId: string): Promise<BookingDetails> {
+  async getBookingDetails(bookingId: string, tenantId: string, hotelId: string): Promise<BookingDetails> {
     try {
       this.logger.log(`Getting booking details for ${bookingId}`);
-      
+
       const response = await firstValueFrom(
-        this.bookingClient.send<NatsResponse<any>, { bookingId: string; tenantId: string }>('booking.findOne', {
+        this.bookingClient.send<NatsResponse<any>, { bookingId: string; tenantId: string; hotelId: string }>('booking.find_one', {
           bookingId,
-          tenantId
+          tenantId,
+          hotelId
         }).pipe(
           timeout(10000),
           catchError(error => {
@@ -603,6 +632,7 @@ export class RoomMoveService {
 
       return {
         roomId: booking.roomId,
+        roomTypeId: booking.roomTypeId,
         nights,
         checkInDate: booking.checkInDate,
         checkOutDate: booking.checkOutDate,
@@ -611,6 +641,30 @@ export class RoomMoveService {
     } catch (error) {
       this.logger.error(`Failed to get booking details: ${error.message}`);
       throw this.handleServiceError(error);
+    }
+  }
+
+  /**
+   * Resolve room type ID from room ID via inventory service
+   */
+  async resolveRoomTypeId(roomId: string, tenantId: string): Promise<string | null> {
+    try {
+      const response = await firstValueFrom(
+        this.inventoryClient.send('inventory.rooms.findOne', {
+          id: roomId,
+          tenantId,
+        }).pipe(
+          timeout(5000),
+          catchError(() => of(null)),
+        ),
+      );
+      const room = response?.success !== false
+        ? (response?.data || response)
+        : null;
+      return room?.roomTypeId || null;
+    } catch {
+      this.logger.warn(`Could not resolve roomTypeId for room ${roomId}`);
+      return null;
     }
   }
 
