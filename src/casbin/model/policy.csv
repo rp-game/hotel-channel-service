@@ -424,6 +424,18 @@ p, HOTEL_MANAGER, booking.move, *, *, *
 p, HOTEL_MANAGER, booking.conflict, *, *, *
 p, HOTEL_MANAGER, booking.smart, *, *, *
 
+# Group Booking permissions
+p, HOTEL_MANAGER, group_block, *, *, *
+p, ASSISTANT_MANAGER, group_block, *, *, *
+p, FRONT_DESK_MANAGER, group_block, *, *, *
+p, FRONT_DESK, group_block, create, *, *
+p, FRONT_DESK, group_block, read, *, *
+p, FRONT_DESK, group_block, list, *, *
+p, SALES_MANAGER, group_block, *, *, *
+p, REVENUE_MANAGER, group_block, read, *, *
+p, REVENUE_MANAGER, group_block, list, *, *
+p, CHAIN_OWNER, group_block, *, *, *
+
 # Report permissions for HOTEL_MANAGER
 p, HOTEL_MANAGER, report.revenue, *, *, *
 p, HOTEL_MANAGER, report.occupancy, *, *, *

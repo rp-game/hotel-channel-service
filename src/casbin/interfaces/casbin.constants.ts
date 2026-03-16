@@ -97,6 +97,9 @@ export enum CasbinResource {
   GUEST_SERVICES_COORDINATION = 'guest_services.department_coordination',
   GUEST_SERVICES_PREFERENCES = 'guest_services.customer_preferences',
 
+  // Group Booking resources
+  GROUP_BLOCK = 'group_block',
+
   // Channel Management resources
   CHANNEL_MANAGEMENT = 'channel_management',
 }

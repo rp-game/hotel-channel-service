@@ -26,6 +26,7 @@ import { BillingModule } from './billing/billing.module';
 import { GuestServicesModule } from './guest-services/guest-services.module';
 import { StaffMobileModule } from './staff-mobile/staff-mobile.module';
 import { RoomMoveModule } from './room-move/room-move.module';
+import { GroupBookingModule } from './group-booking/group-booking.module';
 import { WebhooksController } from './webhooks/webhooks.controller';
 import { HttpModule } from '@nestjs/axios';
 import { WelcomePackageModule } from './welcome-package/welcome-package.module';
@@ -63,6 +64,7 @@ import { OnboardingModule } from './onboarding/onboarding.module';
     GuestServicesModule,
     StaffMobileModule,
     RoomMoveModule,
+    GroupBookingModule,
     WelcomePackageModule,
     ChannelManagementModule,
     CmsModule,

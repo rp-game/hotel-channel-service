@@ -182,6 +182,20 @@ export class CreateBookingDto {
   @IsOptional()
   @IsUUID()
   ratePlanId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Group block ID — links this booking to a group block (for group pickup)',
+  })
+  @IsOptional()
+  @IsUUID()
+  groupBlockId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Block allocation ID — tracks which allocation this pickup came from',
+  })
+  @IsOptional()
+  @IsUUID()
+  blockAllocationId?: string;
 }
 
 // UpdateBookingDto now imported/re-exported from @hotel/contracts/booking
