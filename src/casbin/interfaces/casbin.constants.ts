@@ -64,6 +64,9 @@ export enum CasbinResource {
   
   // Notification management
   NOTIFICATION = 'notification',
+  NOTIFICATION_CONFIG = 'notification_config',
+  NOTIFICATION_ADDON = 'notification_addon',
+  NOTIFICATION_TEMPLATES = 'notification_templates',
 
   // CRM resources
   CRM_CUSTOMER = 'crm.customer',

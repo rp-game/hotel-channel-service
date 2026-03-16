@@ -96,7 +96,7 @@ describe('[Tier Fix] A — LIFETIME_POINTS mode (earn upgrades, redeem does NOT 
       name: PROGRAM_NAME,
       isActive: true,
       tierBasis: 'LIFETIME_POINTS',
-      earningRules: { pointsPerDollar: '1' },
+      earningRules: { earnRate: 1, minSpendForEarning: 1 },
     });
     expect([200, 201]).toContain(prog.status);
     programId = prog.data.id ?? prog.data.programId;
@@ -339,7 +339,7 @@ describe('[Tier Fix] B — POINTS_BALANCE mode (redeem CAN downgrade)', () => {
       name: PROGRAM_NAME,
       isActive: true,
       tierBasis: 'POINTS_BALANCE',
-      earningRules: { pointsPerDollar: '1' },
+      earningRules: { earnRate: 1, minSpendForEarning: 1 },
     });
     expect([200, 201]).toContain(prog.status);
     programId = prog.data.id ?? prog.data.programId;

@@ -26,6 +26,9 @@ p, PLATFORM_ADMIN, logging, *, *, *
 p, PLATFORM_ADMIN, cross_tenant_analytics, *, *, *
 p, PLATFORM_ADMIN, platform_billing, *, *, *
 p, PLATFORM_ADMIN, platform_users, *, *, *
+p, PLATFORM_ADMIN, notification_addon, *, *, *
+p, PLATFORM_ADMIN, notification_config, read, *, *
+p, PLATFORM_ADMIN, notification_templates, read, *, *
 # NOTE: PLATFORM_ADMIN does NOT have access to:
 # - booking, reservation, customer, room, invoice, payment (hotel operations)
 # - cleaning_task, quality_standard (housekeeping operations)
@@ -197,6 +200,8 @@ p, CHAIN_OWNER, cleaning_task, *, *, *
 p, CHAIN_OWNER, housekeeping_staff, *, *, *
 p, CHAIN_OWNER, quality_standard, *, *, *
 p, CHAIN_OWNER, quality_standard_item, *, *, *
+p, CHAIN_OWNER, notification_config, *, *, *
+p, CHAIN_OWNER, notification_templates, *, *, *
 
 # CRM permissions
 p, CHAIN_OWNER, crm.customer, *, *, *
@@ -352,6 +357,8 @@ p, HOTEL_MANAGER, cleaning_task, *, *, *
 p, HOTEL_MANAGER, housekeeping_staff, *, *, *
 p, HOTEL_MANAGER, quality_standard, *, *, *
 p, HOTEL_MANAGER, quality_standard_item, *, *, *
+p, HOTEL_MANAGER, notification_config, *, *, *
+p, HOTEL_MANAGER, notification_templates, *, *, *
 
 # CRM permissions for HOTEL_MANAGER
 p, HOTEL_MANAGER, crm.customer, *, *, *
@@ -576,8 +583,17 @@ p, FRONT_DESK_MANAGER, booking.conflict, *, *, *
 p, FRONT_DESK_MANAGER, booking.smart, *, *, *
 
 # FRONT_DESK
-p, FRONT_DESK, booking, *, *, *
-p, FRONT_DESK, reservation, *, *, *
+p, FRONT_DESK, booking, create, *, *
+p, FRONT_DESK, booking, read, *, *
+p, FRONT_DESK, booking, list, *, *
+p, FRONT_DESK, booking, update, *, *
+p, FRONT_DESK, booking, check_in, *, *
+p, FRONT_DESK, booking, check_out, *, *
+p, FRONT_DESK, booking, checkout_items, *, *
+p, FRONT_DESK, reservation, create, *, *
+p, FRONT_DESK, reservation, read, *, *
+p, FRONT_DESK, reservation, list, *, *
+p, FRONT_DESK, reservation, update, *, *
 p, FRONT_DESK, customer, *, *, *
 p, FRONT_DESK, loyalty_program, read, *, *
 p, FRONT_DESK, room, read, *, *
@@ -595,7 +611,9 @@ p, FRONT_DESK, payment, read, *, *
 p, FRONT_DESK, payment, list, *, *
 p, FRONT_DESK, additional_service, read, *, *
 p, FRONT_DESK, additional_service, list, *, *
-p, FRONT_DESK, cleaning_task, *, *, *
+p, FRONT_DESK, cleaning_task, create, *, *
+p, FRONT_DESK, cleaning_task, read, *, *
+p, FRONT_DESK, cleaning_task, list, *, *
 p, FRONT_DESK, quality_standard, read, *, *
 p, FRONT_DESK, quality_standard_item, read, *, *
 
@@ -613,9 +631,15 @@ p, FRONT_DESK, rooms.checkin_interface, *, *, *
 p, FRONT_DESK, crm.customer, *, *, *
 p, FRONT_DESK, crm.interaction, *, *, *
 p, FRONT_DESK, crm.loyalty_program, read, *, *
-p, FRONT_DESK, crm.loyalty_member, *, *, *
-p, FRONT_DESK, crm.loyalty_transaction, *, *, *
-p, FRONT_DESK, crm.feedback, *, *, *
+p, FRONT_DESK, crm.loyalty_member, read, *, *
+p, FRONT_DESK, crm.loyalty_member, list, *, *
+p, FRONT_DESK, crm.loyalty_member, create, *, *
+p, FRONT_DESK, crm.loyalty_transaction, read, *, *
+p, FRONT_DESK, crm.loyalty_transaction, list, *, *
+p, FRONT_DESK, crm.loyalty_transaction, create, *, *
+p, FRONT_DESK, crm.feedback, create, *, *
+p, FRONT_DESK, crm.feedback, read, *, *
+p, FRONT_DESK, crm.feedback, list, *, *
 p, FRONT_DESK, crm.nps_responses, read, *, *
 p, FRONT_DESK, crm.loyalty_tiers, read, *, *
 p, FRONT_DESK, crm.guest_preferences, read, *, *
@@ -633,8 +657,10 @@ p, FRONT_DESK, booking.move, *, *, *
 p, FRONT_DESK, booking.conflict, read, *, *
 p, FRONT_DESK, booking.smart, create, *, *
 # Mobile staff app resources
-p, FRONT_DESK, user, *, *, *
-p, FRONT_DESK, staff, *, *, *
+p, FRONT_DESK, user, profile, *, *
+p, FRONT_DESK, user, public_read, *, *
+p, FRONT_DESK, staff, read, *, *
+p, FRONT_DESK, staff, list, *, *
 p, FRONT_DESK, guest, read, *, *
 p, FRONT_DESK, notification, read, *, *
 p, FRONT_DESK, notification, update, *, *
@@ -643,7 +669,15 @@ p, FRONT_DESK, photo, create, *, *
 p, FRONT_DESK, housekeeping, read, *, *
 p, FRONT_DESK, dashboard, *, *, *
 p, FRONT_DESK, stats, *, *, *
-p, FRONT_DESK, shift, *, *, *
+p, FRONT_DESK, shift, read, *, *
+p, FRONT_DESK, shift, list, *, *
+# Guest services resources
+p, FRONT_DESK, guest_services, read, *, *
+p, FRONT_DESK, guest_services, list, *, *
+p, FRONT_DESK, amenity_request, create, *, *
+p, FRONT_DESK, amenity_request, read, *, *
+p, FRONT_DESK, amenity_request, list, *, *
+p, FRONT_DESK, crm.guest_preferences, update, *, *
 
 # === OTHER ROLES ===
 

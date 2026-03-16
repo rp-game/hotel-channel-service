@@ -59,10 +59,11 @@ function addDays(d: Date, n: number): Date {
 
 const TODAY = new Date();
 
-// Use future non-overlapping date windows to avoid room conflicts between customers
-// Alice: +60..+61 (1 night)
-// Bob:   +62..+65 (3 nights)
-// Carol: +66..+67 (1 night)
+// Use < 7 days out to avoid advance booking discounts (7-29d = -10%, 30+d = -20%)
+// Non-overlapping date windows to avoid room conflicts between customers
+// Alice: +3..+4 (1 night)
+// Bob:   +4..+7 (3 nights)
+// Carol: +7..+8 (1 night)
 const PROFILES = [
   {
     firstName:   'Alice',
@@ -71,8 +72,8 @@ const PROFILES = [
     phoneNumber: `090${PHONE}1`,
     nationality: 'VN',
     nights:      1,
-    checkIn:     toDateStr(addDays(TODAY, 60)),
-    checkOut:    toDateStr(addDays(TODAY, 61)),
+    checkIn:     toDateStr(addDays(TODAY, 3)),
+    checkOut:    toDateStr(addDays(TODAY, 4)),
     label:       'Alice (VN, 1-night)',
     expectedSegments: ['BEHAVIORAL', 'DEMOGRAPHIC'],
   },
@@ -83,8 +84,8 @@ const PROFILES = [
     phoneNumber: `090${PHONE}2`,
     nationality: 'VN',
     nights:      3,
-    checkIn:     toDateStr(addDays(TODAY, 62)),
-    checkOut:    toDateStr(addDays(TODAY, 65)),
+    checkIn:     toDateStr(addDays(TODAY, 4)),
+    checkOut:    toDateStr(addDays(TODAY, 7)),
     label:       'Bob (VN, 3-night)',
     expectedSegments: ['BEHAVIORAL', 'DEMOGRAPHIC', 'VALUE_BASED'],
   },
@@ -95,8 +96,8 @@ const PROFILES = [
     phoneNumber: `090${PHONE}3`,
     nationality: 'US',
     nights:      1,
-    checkIn:     toDateStr(addDays(TODAY, 66)),
-    checkOut:    toDateStr(addDays(TODAY, 67)),
+    checkIn:     toDateStr(addDays(TODAY, 7)),
+    checkOut:    toDateStr(addDays(TODAY, 8)),
     label:       'Carol (US, 1-night)',
     expectedSegments: ['BEHAVIORAL'],
   },

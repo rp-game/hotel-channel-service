@@ -42,8 +42,10 @@ const BASE_RATE        = 1_200_000; // VND/night (base rate, no advance discount
 const NIGHTS           = 1;
 const ROOM_TOTAL       = BASE_RATE * NIGHTS; // 1_200_000 per booking
 
-// Points formula: earnRate=1, minSpend=1, Bronze tierMultiplier=1
-const EXPECTED_POINTS_PER_BOOKING = ROOM_TOTAL; // = 1_200_000
+// Points formula: earnRate=10, minSpend=1, Bronze tierMultiplier=1
+// Seeded Grand Rewards program has earnRate=10 (10 points per 1 VND spent)
+const EARN_RATE = 10;
+const EXPECTED_POINTS_PER_BOOKING = ROOM_TOTAL * EARN_RATE; // = 12_000_000
 
 function toDateStr(d: Date) { return d.toISOString().slice(0, 10); }
 

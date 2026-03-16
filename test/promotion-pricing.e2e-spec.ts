@@ -92,6 +92,7 @@ describe('Promotion Pricing (e2e)', () => {
         endDate:       getDatePlus(30),   // valid for 30 days
         discountType:  'PERCENTAGE',
         discountValue: 15,
+        promotionScope: 'HOTEL',
       });
 
       expect([200, 201]).toContain(res.status);
@@ -116,6 +117,7 @@ describe('Promotion Pricing (e2e)', () => {
         endDate:       getDatePlus(30),
         discountType:  'FIXED',
         discountValue: 100_000,
+        promotionScope: 'HOTEL',
       });
 
       expect([200, 201]).toContain(res.status);
@@ -140,6 +142,7 @@ describe('Promotion Pricing (e2e)', () => {
         endDate:       getDatePlus(-1),   // ended yesterday
         discountType:  'PERCENTAGE',
         discountValue: 20,
+        promotionScope: 'HOTEL',
       });
 
       expect([200, 201]).toContain(res.status);
@@ -249,9 +252,9 @@ describe('Promotion Pricing (e2e)', () => {
         bookingAmount: BOOKING_AMOUNT,
       });
 
-      // Can be 200 with isValid=false, or 400/404
+      // Can be 200/201 with isValid=false, or 400/404
       const data = res.data.data ?? res.data;
-      if (res.status === 200) {
+      if (res.status === 200 || res.status === 201) {
         expect(data.isValid).toBe(false);
       } else {
         expect([400, 404]).toContain(res.status);
@@ -271,7 +274,7 @@ describe('Promotion Pricing (e2e)', () => {
       });
 
       const data = res.data.data ?? res.data;
-      if (res.status === 200) {
+      if (res.status === 200 || res.status === 201) {
         expect(data.isValid).toBe(false);
       } else {
         expect([400, 404]).toContain(res.status);

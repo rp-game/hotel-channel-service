@@ -31,6 +31,9 @@ import { HttpModule } from '@nestjs/axios';
 import { WelcomePackageModule } from './welcome-package/welcome-package.module';
 import { ChannelManagementModule } from './channel-management/channel-management.module';
 import { CmsModule } from './cms/cms.module';
+import { NotificationWsModule } from './notification-ws/notification-ws.module';
+import { NotificationConfigModule } from './notification-config/notification-config.module';
+import { OnboardingModule } from './onboarding/onboarding.module';
 @Module({
   imports: [
     // Configuration
@@ -63,6 +66,9 @@ import { CmsModule } from './cms/cms.module';
     WelcomePackageModule,
     ChannelManagementModule,
     CmsModule,
+    NotificationWsModule,
+    NotificationConfigModule,
+    OnboardingModule,
   ],
   controllers: [AppController, WebhooksController],
   providers: [

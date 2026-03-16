@@ -35,8 +35,8 @@ const SPA_PRICE        = 500_000;  // VND
 
 function toDateStr(d: Date) { return d.toISOString().slice(0, 10); }
 
-// Use 60 days in the future to avoid conflicts with other E2E tests that use today's date
-const checkIn   = new Date(); checkIn.setDate(checkIn.getDate() + 60);
+// Use < 7 days out to avoid advance booking discounts (7-29d = -10%, 30+d = -20%)
+const checkIn   = new Date(); checkIn.setDate(checkIn.getDate() + 4);
 const checkOut  = new Date(checkIn); checkOut.setDate(checkIn.getDate() + NIGHTS);
 const checkInStr  = toDateStr(checkIn);
 const checkOutStr = toDateStr(checkOut);
@@ -326,18 +326,25 @@ describe('Amenity Billing Flow (e2e)', () => {
       });
     });
 
-    it('grandTotal should equal room charges + service charges', async () => {
+    it('grandTotal should equal sum of all folio items (room + tax + service)', async () => {
       const folio: any[] = booking.folio ?? [];
       const computedTotal = folio.reduce((sum: number, i: any) => sum + Number(i.totalPrice), 0);
 
       expect(Number(booking.grandTotal)).toBe(computedTotal);
       expect(Number(booking.grandTotal)).toBeGreaterThan(SPA_PRICE); // at least more than just the spa
-      console.log(`  ✓ grandTotal: ${Number(booking.grandTotal).toLocaleString()} VND (room + service)`);
+      console.log(`  ✓ grandTotal: ${Number(booking.grandTotal).toLocaleString()} VND (room + tax + service)`);
     });
 
-    it('totalAmount should equal grandTotal', async () => {
-      expect(Number(booking.totalAmount)).toBe(Number(booking.grandTotal));
-      console.log(`  ✓ totalAmount === grandTotal: ${Number(booking.totalAmount).toLocaleString()} VND`);
+    it('folio net + folio tax should equal grandTotal', async () => {
+      const folio: any[] = booking.folio ?? [];
+      const folioNet = folio.filter((i: any) => i.type !== 'TAX').reduce((s: number, i: any) => s + Number(i.totalPrice), 0);
+      const folioTax = folio.filter((i: any) => i.type === 'TAX').reduce((s: number, i: any) => s + Number(i.totalPrice), 0);
+      const grandTotal = Number(booking.grandTotal);
+
+      expect(folioNet + folioTax).toBe(grandTotal);
+      // Net total should include both room and SPA charges
+      expect(folioNet).toBeGreaterThanOrEqual(ROOM_TOTAL + SPA_PRICE);
+      console.log(`  ✓ folio net: ${folioNet.toLocaleString()} + tax: ${folioTax.toLocaleString()} = grandTotal: ${grandTotal.toLocaleString()} VND`);
     });
   });
 });

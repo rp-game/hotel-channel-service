@@ -3,12 +3,21 @@ import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 import { IndividualProgramStats } from '@hotel/contracts';
 import { TaxConfigurationDto, HotelOperationSettingsDto } from '@hotel/contracts/inventory';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const configService = app.get(ConfigService);
+
+  // Enable hybrid NATS microservice for @EventPattern handlers (WebSocket bridge)
+  app.connectMicroservice<MicroserviceOptions>({
+    transport: Transport.NATS,
+    options: {
+      servers: [configService.get<string>('NATS_URL') || 'nats://localhost:4222'],
+    },
+  });
 
   // Global prefix for all routes
   app.setGlobalPrefix('api');
@@ -60,7 +69,8 @@ async function bootstrap() {
   });
   SwaggerModule.setup(configService.get<string>('SWAGGER_PATH') || 'api/docs', app, document);
 
-  // Start the server
+  // Start all microservices (NATS hybrid), then HTTP server
+  await app.startAllMicroservices();
   const port = configService.get<number>('PORT') || 3000;
   await app.listen(port);
   console.log(`API Gateway is running on: http://localhost:${port}`);
