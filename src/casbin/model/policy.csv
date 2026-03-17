@@ -973,3 +973,21 @@ p, ASSISTANT_MANAGER, channel_management.rate_mapping, *, *, *
 p, ASSISTANT_MANAGER, channel_management.sync_operations, read, *, *
 p, ASSISTANT_MANAGER, channel_management.analytics, read, *, *
 p, ASSISTANT_MANAGER, channel_management.error_management, read, *, *
+
+# E-Invoice (Hóa đơn điện tử) permissions
+p, HOTEL_MANAGER, einvoice, *, *, *
+p, HOTEL_MANAGER, einvoice_config, *, *, *
+p, ASSISTANT_MANAGER, einvoice, *, *, *
+p, ASSISTANT_MANAGER, einvoice_config, *, *, *
+p, FINANCIAL_MANAGER, einvoice, *, *, *
+p, FINANCIAL_MANAGER, einvoice_config, *, *, *
+p, ACCOUNTING, einvoice, *, *, *
+p, ACCOUNTING, einvoice_config, *, *, *
+p, FRONT_DESK_MANAGER, einvoice, create, *, *
+p, FRONT_DESK_MANAGER, einvoice, read, *, *
+p, FRONT_DESK_MANAGER, einvoice, list, *, *
+p, FRONT_DESK_MANAGER, einvoice, update, *, *
+p, FRONT_DESK, einvoice, read, *, *
+p, FRONT_DESK, einvoice, list, *, *
+p, NIGHT_AUDITOR, einvoice, *, *, *
+p, NIGHT_AUDITOR, einvoice_config, read, *, *

@@ -102,6 +102,10 @@ export enum CasbinResource {
 
   // Channel Management resources
   CHANNEL_MANAGEMENT = 'channel_management',
+
+  // E-Invoice resources
+  EINVOICE = 'einvoice',
+  EINVOICE_CONFIG = 'einvoice_config',
 }
 
 export enum CasbinAction {
