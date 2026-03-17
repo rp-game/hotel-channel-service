@@ -15,6 +15,7 @@ import {
   GetGroupBlockBookingsNatsRequest,
   BatchCheckInNatsRequest,
   BatchRoomAssignNatsRequest,
+  BatchPickupNatsRequest,
   GetGroupMasterFolioNatsRequest,
 } from '@hotel/contracts/group-booking/nats';
 
@@ -177,6 +178,20 @@ export class GroupBookingService {
       );
     } catch (error) {
       this.logger.error(`Failed to batch room assign: ${error.message}`);
+      throw this.handleServiceError(error);
+    }
+  }
+
+  async batchPickup(dto: BatchPickupNatsRequest) {
+    try {
+      return await firstValueFrom(
+        this.bookingClient.send<NatsResponse, BatchPickupNatsRequest>('group-block.batch_pickup', dto).pipe(
+          timeout(30000),
+          catchError(this.handleNatsError.bind(this)),
+        ),
+      );
+    } catch (error) {
+      this.logger.error(`Failed to batch pickup: ${error.message}`);
       throw this.handleServiceError(error);
     }
   }

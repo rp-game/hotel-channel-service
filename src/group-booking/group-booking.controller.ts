@@ -36,6 +36,7 @@ import {
   FindGroupBlocksQueryDto,
   BatchCheckInDto,
   BatchRoomAssignDto,
+  BatchPickupDto,
 } from '@hotel/contracts/group-booking/rest';
 import {
   GroupBlockListResponseDto,
@@ -43,6 +44,7 @@ import {
   GroupBlockBookingSummaryDto,
   BatchCheckInResultDto,
   BatchRoomAssignResultDto,
+  BatchPickupResultDto,
   GroupMasterFolioDto,
 } from '@hotel/contracts/group-booking/rest';
 import type {
@@ -56,6 +58,7 @@ import type {
   GetGroupBlockBookingsNatsRequest,
   BatchCheckInNatsRequest,
   BatchRoomAssignNatsRequest,
+  BatchPickupNatsRequest,
   GetGroupMasterFolioNatsRequest,
 } from '@hotel/contracts/group-booking/nats';
 
@@ -300,6 +303,34 @@ export class GroupBookingController {
     };
     const response = await this.groupBookingService.batchRoomAssign(natsRequest);
     return handleNatsResponse(response, 'Failed to batch room assign');
+  }
+
+  // =================== BATCH PICKUP ===================
+
+  @Post(':id/batch-pickup')
+  @Resource(CasbinResource.GROUP_BLOCK)
+  @Action(CasbinAction.UPDATE)
+  @ApiOperation({ summary: 'Batch pickup — create multiple bookings from a group block allocation' })
+  @ApiParam({ name: 'id', description: 'Group block ID' })
+  @ApiBody({ type: BatchPickupDto })
+  @ApiResponse({ status: 201, type: BatchPickupResultDto })
+  async batchPickup(
+    @Param('id') id: string,
+    @Body(new ValidationPipe({ transform: true })) dto: BatchPickupDto,
+    @Req() req: any,
+  ) {
+    const natsRequest: BatchPickupNatsRequest = {
+      tenantId: req.user.tenantId,
+      hotelId: req.user.hotelId,
+      groupBlockId: id,
+      blockAllocationId: dto.blockAllocationId,
+      numberOfRooms: dto.numberOfRooms,
+      guests: dto.guests || [],
+      userId: req.user.sub || req.user.id,
+      userName: req.user.name || req.user.email,
+    };
+    const response = await this.groupBookingService.batchPickup(natsRequest);
+    return handleNatsResponse(response, 'Failed to batch pickup');
   }
 
   // =================== BATCH CHECK-IN ===================
