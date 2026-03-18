@@ -1,6 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BookingStatus } from './booking-query.dto';
 import type { Booking } from '../booking.service';
+import { CalendarEventDto } from '@hotel/contracts/booking/nats';
+
+export { CalendarEventDto };
 
 export class BookingDto {
   @ApiProperty({ description: 'Booking ID' })
@@ -213,69 +216,7 @@ export class BookingConflictsResponseDto {
   };
 }
 
-export class RoomTypeInfoDto {
-  @ApiProperty({ description: 'Room type name' })
-  name: string;
-
-  @ApiProperty({ description: 'Room type ID' })
-  id: string;
-}
-
-export class CalendarEventDto {
-  @ApiProperty({ description: 'Booking ID' })
-  id: string;
-
-  @ApiProperty({ description: 'Booking code (e.g., BK2024123456)' })
-  bookingCode: string;
-
-  @ApiProperty({ description: 'Event title (guest name) - for calendar display' })
-  title: string;
-
-  @ApiProperty({ description: 'Guest name' })
-  guestName: string;
-
-  @ApiPropertyOptional({ description: 'Guest email' })
-  guestEmail?: string;
-
-  @ApiProperty({ description: 'Room number (e.g., "101")' })
-  roomNumber: string;
-
-  @ApiProperty({ description: 'Room type information', type: () => RoomTypeInfoDto })
-  roomType: RoomTypeInfoDto;
-
-  @ApiProperty({ description: 'Check-in date (YYYY-MM-DD)' })
-  checkInDate: string;
-
-  @ApiProperty({ description: 'Check-out date (YYYY-MM-DD)' })
-  checkOutDate: string;
-
-  @ApiProperty({ description: 'Room ID for this booking' })
-  roomId: string;
-
-  @ApiProperty({ description: 'Booking status', enum: ['PENDING', 'CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT', 'CANCELLED'] })
-  status: 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'CHECKED_OUT' | 'CANCELLED';
-
-  @ApiProperty({ description: 'Total booking amount (as string for precision)' })
-  totalAmount: string;
-
-  @ApiProperty({ description: 'Number of adults' })
-  adultCount: number;
-
-  @ApiProperty({ description: 'Number of children' })
-  childCount: number;
-
-  @ApiPropertyOptional({ description: 'Room assignment status' })
-  assignmentStatus?: string;
-
-  @ApiPropertyOptional({ description: 'Special requests from guest' })
-  specialRequests?: string;
-
-  @ApiPropertyOptional({ description: 'Booking source (DIRECT, OTA, etc.)' })
-  source?: string;
-
-  @ApiPropertyOptional({ description: 'Creation timestamp' })
-  createdAt?: Date;
-}
+// CalendarEventDto is now imported and re-exported from @hotel/contracts/booking/nats (line 4-5)
 
 export class OccupancyMetricsDto {
   @ApiProperty({ description: 'Total rooms in the hotel' })
