@@ -5,11 +5,13 @@ import { ClientsModule, Transport } from '@nestjs/microservices';
 import { PaymentController, GatewaysController } from './payment.controller';
 import { CashierShiftController } from './cashier-shift.controller';
 import { PaymentService } from './payment.service';
+import { TenantsModule } from '../tenants/tenants.module';
 
 @Module({
   imports: [
     HttpModule,
     ConfigModule,
+    TenantsModule,
     ClientsModule.register([
       {
         name: 'PAYMENT_SERVICE',

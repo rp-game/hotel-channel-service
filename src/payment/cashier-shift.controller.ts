@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { PaymentService } from './payment.service';
+import { HotelsService } from '../tenants/hotels.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
 import { Resource } from '../casbin/decorators/resource.decorator';
@@ -22,18 +23,19 @@ import {
   OpenCashierShiftDto,
   CloseCashierShiftDto,
   ForceCloseCashierShiftDto,
-} from './dto/payment-request.dto';
-import {
   CashierShiftDto,
   CashierShiftDetailDto,
-} from './dto/payment-response.dto';
+} from '@hotel/contracts/payment';
 
 @ApiTags('Cashier Shifts')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
 @Controller('payment/cashier-shifts')
 export class CashierShiftController {
-  constructor(private readonly paymentService: PaymentService) {}
+  constructor(
+    private readonly paymentService: PaymentService,
+    private readonly hotelsService: HotelsService,
+  ) {}
 
   private getTenantAndHotelId(req: any, queryOrBody: any): { tenantId: string; hotelId: string } {
     const tenantId = queryOrBody.tenantId || req.user?.tenantId;
@@ -51,12 +53,29 @@ export class CashierShiftController {
     const staffId = req.user?.id || req.user?.sub;
     const staffName = req.user?.name || req.user?.email || 'Unknown';
 
+    // Fetch hotel settings for timezone and shift config
+    let timezone = 'Asia/Ho_Chi_Minh';
+    let shiftConfig: any;
+    if (hotelId) {
+      try {
+        const settingsResponse = await this.hotelsService.getSettings(hotelId);
+        if (settingsResponse?.success && settingsResponse?.data?.operationSettings) {
+          timezone = settingsResponse.data.operationSettings.timezone || timezone;
+          shiftConfig = settingsResponse.data.operationSettings.shiftConfig;
+        }
+      } catch {
+        // Use defaults if settings fetch fails
+      }
+    }
+
     const response = await this.paymentService.openCashierShift({
       tenantId,
       hotelId,
       staffId,
       staffName,
       openingBalance: body.openingBalance,
+      timezone,
+      shiftConfig,
     });
     return handleNatsResponse(response, 'Failed to open cashier shift', HttpStatus.BAD_REQUEST);
   }

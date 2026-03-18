@@ -307,34 +307,4 @@ export class RefundTransactionDto {
   reason: string;
 }
 
-// Cashier Shift DTOs
-export class OpenCashierShiftDto {
-  @ApiProperty({ description: 'Opening cash balance' })
-  @IsNumber()
-  @Min(0)
-  openingBalance: number;
-}
-
-export class CloseCashierShiftDto {
-  @ApiProperty({ description: 'Closing cash balance (counted by staff)' })
-  @IsNumber()
-  @Min(0)
-  closingBalance: number;
-
-  @ApiPropertyOptional({ description: 'Notes about the shift' })
-  @IsOptional()
-  @IsString()
-  notes?: string;
-}
-
-export class ForceCloseCashierShiftDto {
-  @ApiPropertyOptional({ description: 'Closing cash balance (optional for force-close)' })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  closingBalance?: number;
-
-  @ApiProperty({ description: 'Reason for force-closing' })
-  @IsString()
-  reason: string;
-}
+// Cashier Shift DTOs → imported from @hotel/contracts/payment
