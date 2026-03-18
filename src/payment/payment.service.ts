@@ -71,6 +71,19 @@ import {
   // Stats contracts
   GetPaymentStatsNatsRequest,
   GetPaymentStatsNatsResponse,
+  // Cashier Shift contracts
+  OpenCashierShiftNatsRequest,
+  OpenCashierShiftNatsResponse,
+  CloseCashierShiftNatsRequest,
+  CloseCashierShiftNatsResponse,
+  ForceCloseCashierShiftNatsRequest,
+  ForceCloseCashierShiftNatsResponse,
+  FindCashierShiftsNatsRequest,
+  FindCashierShiftsNatsResponse,
+  GetCashierShiftNatsRequest,
+  GetCashierShiftNatsResponse,
+  GetActiveCashierShiftNatsRequest,
+  GetActiveCashierShiftNatsResponse,
 } from '@hotel/contracts/payment';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
@@ -753,6 +766,88 @@ export class PaymentService {
   // ============================================================================
   // End OnePay Payment Methods
   // ============================================================================
+
+  // ============================================================================
+  // Cashier Shift Methods
+  // ============================================================================
+
+  async openCashierShift(data: OpenCashierShiftNatsRequest): Promise<OpenCashierShiftNatsResponse> {
+    try {
+      return await firstValueFrom(
+        this.paymentClient.send<OpenCashierShiftNatsResponse, OpenCashierShiftNatsRequest>(
+          'cashier-shift.open', data,
+        ),
+      );
+    } catch (error) {
+      this.logger.error(`Failed to open cashier shift: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
+  async closeCashierShift(data: CloseCashierShiftNatsRequest): Promise<CloseCashierShiftNatsResponse> {
+    try {
+      return await firstValueFrom(
+        this.paymentClient.send<CloseCashierShiftNatsResponse, CloseCashierShiftNatsRequest>(
+          'cashier-shift.close', data,
+        ),
+      );
+    } catch (error) {
+      this.logger.error(`Failed to close cashier shift: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
+  async forceCloseCashierShift(data: ForceCloseCashierShiftNatsRequest): Promise<ForceCloseCashierShiftNatsResponse> {
+    try {
+      return await firstValueFrom(
+        this.paymentClient.send<ForceCloseCashierShiftNatsResponse, ForceCloseCashierShiftNatsRequest>(
+          'cashier-shift.force-close', data,
+        ),
+      );
+    } catch (error) {
+      this.logger.error(`Failed to force-close cashier shift: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
+  async findCashierShifts(data: FindCashierShiftsNatsRequest): Promise<FindCashierShiftsNatsResponse> {
+    try {
+      return await firstValueFrom(
+        this.paymentClient.send<FindCashierShiftsNatsResponse, FindCashierShiftsNatsRequest>(
+          'cashier-shift.find', data,
+        ),
+      );
+    } catch (error) {
+      this.logger.error(`Failed to find cashier shifts: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
+  async getCashierShiftById(data: GetCashierShiftNatsRequest): Promise<GetCashierShiftNatsResponse> {
+    try {
+      return await firstValueFrom(
+        this.paymentClient.send<GetCashierShiftNatsResponse, GetCashierShiftNatsRequest>(
+          'cashier-shift.findById', data,
+        ),
+      );
+    } catch (error) {
+      this.logger.error(`Failed to get cashier shift: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
+  async getActiveCashierShift(data: GetActiveCashierShiftNatsRequest): Promise<GetActiveCashierShiftNatsResponse> {
+    try {
+      return await firstValueFrom(
+        this.paymentClient.send<GetActiveCashierShiftNatsResponse, GetActiveCashierShiftNatsRequest>(
+          'cashier-shift.findActive', data,
+        ),
+      );
+    } catch (error) {
+      this.logger.error(`Failed to get active cashier shift: ${(error as Error).message}`);
+      throw error;
+    }
+  }
 }
 
 // Offline Payment Interface
