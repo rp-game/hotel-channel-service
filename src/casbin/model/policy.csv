@@ -991,3 +991,95 @@ p, FRONT_DESK, einvoice, read, *, *
 p, FRONT_DESK, einvoice, list, *, *
 p, NIGHT_AUDITOR, einvoice, *, *, *
 p, NIGHT_AUDITOR, einvoice_config, read, *, *
+
+# === STOCK & MATERIALS PERMISSIONS ===
+
+# HOTEL_MANAGER & CHAIN_OWNER - Full stock access
+p, CHAIN_OWNER, stock.item, *, *, *
+p, CHAIN_OWNER, stock.supplier, *, *, *
+p, CHAIN_OWNER, stock.receipt, *, *, *
+p, CHAIN_OWNER, stock.issue, *, *, *
+p, CHAIN_OWNER, stock.adjustment, *, *, *
+p, CHAIN_OWNER, stock.supply_kit, *, *, *
+p, CHAIN_OWNER, stock.report, *, *, *
+p, CHAIN_OWNER, stock.alert, *, *, *
+p, CHAIN_OWNER, stock.override, *, *, *
+
+p, HOTEL_MANAGER, stock.item, *, *, *
+p, HOTEL_MANAGER, stock.supplier, *, *, *
+p, HOTEL_MANAGER, stock.receipt, *, *, *
+p, HOTEL_MANAGER, stock.issue, *, *, *
+p, HOTEL_MANAGER, stock.adjustment, *, *, *
+p, HOTEL_MANAGER, stock.supply_kit, *, *, *
+p, HOTEL_MANAGER, stock.report, *, *, *
+p, HOTEL_MANAGER, stock.alert, *, *, *
+p, HOTEL_MANAGER, stock.override, authorize, *, *
+
+p, ASSISTANT_MANAGER, stock.item, *, *, *
+p, ASSISTANT_MANAGER, stock.supplier, *, *, *
+p, ASSISTANT_MANAGER, stock.receipt, *, *, *
+p, ASSISTANT_MANAGER, stock.issue, *, *, *
+p, ASSISTANT_MANAGER, stock.adjustment, *, *, *
+p, ASSISTANT_MANAGER, stock.supply_kit, *, *, *
+p, ASSISTANT_MANAGER, stock.report, *, *, *
+p, ASSISTANT_MANAGER, stock.alert, *, *, *
+
+# HOUSEKEEPING roles - limited stock access
+p, HOUSEKEEPING_MANAGER, stock.item, read, *, *
+p, HOUSEKEEPING_MANAGER, stock.item, list, *, *
+p, HOUSEKEEPING_MANAGER, stock.issue, create, *, *
+p, HOUSEKEEPING_MANAGER, stock.issue, read, *, *
+p, HOUSEKEEPING_MANAGER, stock.issue, list, *, *
+p, HOUSEKEEPING_MANAGER, stock.adjustment, create, *, *
+p, HOUSEKEEPING_MANAGER, stock.adjustment, read, *, *
+p, HOUSEKEEPING_MANAGER, stock.adjustment, list, *, *
+p, HOUSEKEEPING_MANAGER, stock.supply_kit, read, *, *
+p, HOUSEKEEPING_MANAGER, stock.supply_kit, list, *, *
+p, HOUSEKEEPING_MANAGER, stock.alert, read, *, *
+
+p, HOUSEKEEPING_SUPERVISOR, stock.item, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, stock.item, list, *, *
+p, HOUSEKEEPING_SUPERVISOR, stock.issue, create, *, *
+p, HOUSEKEEPING_SUPERVISOR, stock.issue, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, stock.issue, list, *, *
+p, HOUSEKEEPING_SUPERVISOR, stock.adjustment, create, *, *
+p, HOUSEKEEPING_SUPERVISOR, stock.adjustment, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, stock.supply_kit, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, stock.supply_kit, list, *, *
+
+p, HOUSEKEEPING_STAFF, stock.item, read, *, *
+p, HOUSEKEEPING_STAFF, stock.item, list, *, *
+p, HOUSEKEEPING_STAFF, stock.issue, create, *, *
+p, HOUSEKEEPING_STAFF, stock.issue, read, *, *
+p, HOUSEKEEPING_STAFF, stock.adjustment, create, *, *
+p, HOUSEKEEPING_STAFF, stock.supply_kit, read, *, *
+p, HOUSEKEEPING_STAFF, stock.supply_kit, list, *, *
+
+# MAINTENANCE roles - limited stock access
+p, MAINTENANCE_MANAGER, stock.item, read, *, *
+p, MAINTENANCE_MANAGER, stock.item, list, *, *
+p, MAINTENANCE_MANAGER, stock.issue, create, *, *
+p, MAINTENANCE_MANAGER, stock.issue, read, *, *
+p, MAINTENANCE_MANAGER, stock.issue, list, *, *
+p, MAINTENANCE_MANAGER, stock.adjustment, create, *, *
+p, MAINTENANCE_MANAGER, stock.adjustment, read, *, *
+
+p, MAINTENANCE_STAFF, stock.item, read, *, *
+p, MAINTENANCE_STAFF, stock.item, list, *, *
+p, MAINTENANCE_STAFF, stock.issue, create, *, *
+p, MAINTENANCE_STAFF, stock.issue, read, *, *
+p, MAINTENANCE_STAFF, stock.adjustment, create, *, *
+
+# FINANCIAL roles - reports access
+p, FINANCIAL_MANAGER, stock.item, read, *, *
+p, FINANCIAL_MANAGER, stock.item, list, *, *
+p, FINANCIAL_MANAGER, stock.receipt, read, *, *
+p, FINANCIAL_MANAGER, stock.receipt, list, *, *
+p, FINANCIAL_MANAGER, stock.report, *, *, *
+p, FINANCIAL_MANAGER, stock.alert, read, *, *
+
+p, ACCOUNTING, stock.item, read, *, *
+p, ACCOUNTING, stock.item, list, *, *
+p, ACCOUNTING, stock.receipt, read, *, *
+p, ACCOUNTING, stock.receipt, list, *, *
+p, ACCOUNTING, stock.report, read, *, *

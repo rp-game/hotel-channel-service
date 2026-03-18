@@ -37,6 +37,12 @@ import {
   BatchCheckInDto,
   BatchRoomAssignDto,
   BatchPickupDto,
+  RecordGroupDepositDto,
+  VoidGroupDepositDto,
+  PostGroupMasterChargeDto,
+  VoidGroupMasterChargeDto,
+  RecordGroupPaymentDto,
+  VoidGroupPaymentDto,
 } from '@hotel/contracts/group-booking/rest';
 import {
   GroupBlockListResponseDto,
@@ -46,6 +52,8 @@ import {
   BatchRoomAssignResultDto,
   BatchPickupResultDto,
   GroupMasterFolioDto,
+  GroupDepositListResponseDto,
+  GroupPaymentListResponseDto,
 } from '@hotel/contracts/group-booking/rest';
 import type {
   CreateGroupBlockNatsRequest,
@@ -60,6 +68,14 @@ import type {
   BatchRoomAssignNatsRequest,
   BatchPickupNatsRequest,
   GetGroupMasterFolioNatsRequest,
+  RecordGroupDepositNatsRequest,
+  VoidGroupDepositNatsRequest,
+  ListGroupDepositsNatsRequest,
+  PostGroupMasterChargeNatsRequest,
+  VoidGroupMasterChargeNatsRequest,
+  RecordGroupPaymentNatsRequest,
+  VoidGroupPaymentNatsRequest,
+  ListGroupPaymentsNatsRequest,
 } from '@hotel/contracts/group-booking/nats';
 
 @ApiTags('Group Bookings')
@@ -118,6 +134,211 @@ export class GroupBookingController {
       hotelId: req.query?.hotelId || req.user.hotelId,
     });
     return handleNatsResponse(response, 'Failed to get group block stats');
+  }
+
+  // =================== DEPOSIT PAYMENTS ===================
+
+  @Post(':id/deposit-payment')
+  @Resource(CasbinResource.GROUP_BLOCK)
+  @Action(CasbinAction.UPDATE)
+  @ApiOperation({ summary: 'Record a deposit payment for a group block' })
+  @ApiParam({ name: 'id', description: 'Group block ID' })
+  @ApiBody({ type: RecordGroupDepositDto })
+  async recordDepositPayment(
+    @Param('id') id: string,
+    @Body(new ValidationPipe({ transform: true })) dto: RecordGroupDepositDto,
+    @Req() req: any,
+  ) {
+    const natsRequest: RecordGroupDepositNatsRequest = {
+      tenantId: req.user.tenantId,
+      hotelId: req.user.hotelId,
+      groupBlockId: id,
+      amount: dto.amount,
+      paymentMethod: dto.paymentMethod,
+      reference: dto.reference,
+      notes: dto.notes,
+      userId: req.user.sub || req.user.id,
+      userName: req.user.name || req.user.email,
+    };
+    const response = await this.groupBookingService.recordDepositPayment(natsRequest);
+    return handleNatsResponse(response, 'Failed to record deposit payment');
+  }
+
+  @Post(':id/deposit-payment/:pid/void')
+  @Resource(CasbinResource.GROUP_BLOCK)
+  @Action(CasbinAction.UPDATE)
+  @ApiOperation({ summary: 'Void a deposit payment' })
+  @ApiParam({ name: 'id', description: 'Group block ID' })
+  @ApiParam({ name: 'pid', description: 'Deposit payment ID' })
+  @ApiBody({ type: VoidGroupDepositDto })
+  async voidDepositPayment(
+    @Param('id') id: string,
+    @Param('pid') pid: string,
+    @Body(new ValidationPipe({ transform: true })) dto: VoidGroupDepositDto,
+    @Req() req: any,
+  ) {
+    const natsRequest: VoidGroupDepositNatsRequest = {
+      tenantId: req.user.tenantId,
+      hotelId: req.user.hotelId,
+      groupBlockId: id,
+      depositPaymentId: pid,
+      reason: dto.reason,
+      userId: req.user.sub || req.user.id,
+      userName: req.user.name || req.user.email,
+    };
+    const response = await this.groupBookingService.voidDepositPayment(natsRequest);
+    return handleNatsResponse(response, 'Failed to void deposit payment');
+  }
+
+  @Get(':id/deposit-payments')
+  @Resource(CasbinResource.GROUP_BLOCK)
+  @Action(CasbinAction.READ)
+  @ApiOperation({ summary: 'List deposit payments for a group block' })
+  @ApiParam({ name: 'id', description: 'Group block ID' })
+  @ApiResponse({ status: 200, type: GroupDepositListResponseDto })
+  async listDepositPayments(
+    @Param('id') id: string,
+    @Req() req: any,
+  ) {
+    const natsRequest: ListGroupDepositsNatsRequest = {
+      tenantId: req.user.tenantId,
+      hotelId: req.user.hotelId,
+      groupBlockId: id,
+    };
+    const response = await this.groupBookingService.listDepositPayments(natsRequest);
+    return handleNatsResponse(response, 'Failed to list deposit payments');
+  }
+
+  // =================== MASTER CHARGES ===================
+
+  @Post(':id/master-folio/charges')
+  @Resource(CasbinResource.GROUP_BLOCK)
+  @Action(CasbinAction.UPDATE)
+  @ApiOperation({ summary: 'Post a charge to the group master folio' })
+  @ApiParam({ name: 'id', description: 'Group block ID' })
+  @ApiBody({ type: PostGroupMasterChargeDto })
+  async postMasterCharge(
+    @Param('id') id: string,
+    @Body(new ValidationPipe({ transform: true })) dto: PostGroupMasterChargeDto,
+    @Req() req: any,
+  ) {
+    const natsRequest: PostGroupMasterChargeNatsRequest = {
+      tenantId: req.user.tenantId,
+      hotelId: req.user.hotelId,
+      groupBlockId: id,
+      category: dto.category,
+      description: dto.description,
+      amount: dto.amount,
+      date: dto.date,
+      taxRate: dto.taxRate,
+      reference: dto.reference,
+      userId: req.user.sub || req.user.id,
+      userName: req.user.name || req.user.email,
+    };
+    const response = await this.groupBookingService.postMasterCharge(natsRequest);
+    return handleNatsResponse(response, 'Failed to post master charge');
+  }
+
+  @Post(':id/master-folio/charges/:chargeId/void')
+  @Resource(CasbinResource.GROUP_BLOCK)
+  @Action(CasbinAction.UPDATE)
+  @ApiOperation({ summary: 'Void a master charge' })
+  @ApiParam({ name: 'id', description: 'Group block ID' })
+  @ApiParam({ name: 'chargeId', description: 'Charge ID' })
+  @ApiBody({ type: VoidGroupMasterChargeDto })
+  async voidMasterCharge(
+    @Param('id') id: string,
+    @Param('chargeId') chargeId: string,
+    @Body(new ValidationPipe({ transform: true })) dto: VoidGroupMasterChargeDto,
+    @Req() req: any,
+  ) {
+    const natsRequest: VoidGroupMasterChargeNatsRequest = {
+      tenantId: req.user.tenantId,
+      hotelId: req.user.hotelId,
+      groupBlockId: id,
+      chargeId,
+      reason: dto.reason,
+      userId: req.user.sub || req.user.id,
+      userName: req.user.name || req.user.email,
+    };
+    const response = await this.groupBookingService.voidMasterCharge(natsRequest);
+    return handleNatsResponse(response, 'Failed to void master charge');
+  }
+
+  // =================== UNIFIED PAYMENTS ===================
+
+  @Post(':id/payments')
+  @Resource(CasbinResource.GROUP_BLOCK)
+  @Action(CasbinAction.UPDATE)
+  @ApiOperation({ summary: 'Record a payment (deposit or settlement) for a group block' })
+  @ApiParam({ name: 'id', description: 'Group block ID' })
+  @ApiBody({ type: RecordGroupPaymentDto })
+  async recordPayment(
+    @Param('id') id: string,
+    @Body(new ValidationPipe({ transform: true })) dto: RecordGroupPaymentDto,
+    @Req() req: any,
+  ) {
+    const natsRequest: RecordGroupPaymentNatsRequest = {
+      tenantId: req.user.tenantId,
+      hotelId: req.user.hotelId,
+      groupBlockId: id,
+      amount: dto.amount,
+      paymentMethod: dto.paymentMethod,
+      type: dto.type || 'PAYMENT',
+      reference: dto.reference,
+      notes: dto.notes,
+      userId: req.user.sub || req.user.id,
+      userName: req.user.name || req.user.email,
+    };
+    const response = await this.groupBookingService.recordPayment(natsRequest);
+    return handleNatsResponse(response, 'Failed to record payment');
+  }
+
+  @Post(':id/payments/:pid/void')
+  @Resource(CasbinResource.GROUP_BLOCK)
+  @Action(CasbinAction.UPDATE)
+  @ApiOperation({ summary: 'Void a payment' })
+  @ApiParam({ name: 'id', description: 'Group block ID' })
+  @ApiParam({ name: 'pid', description: 'Payment ID' })
+  @ApiBody({ type: VoidGroupPaymentDto })
+  async voidPayment(
+    @Param('id') id: string,
+    @Param('pid') pid: string,
+    @Body(new ValidationPipe({ transform: true })) dto: VoidGroupPaymentDto,
+    @Req() req: any,
+  ) {
+    const natsRequest: VoidGroupPaymentNatsRequest = {
+      tenantId: req.user.tenantId,
+      hotelId: req.user.hotelId,
+      groupBlockId: id,
+      paymentId: pid,
+      reason: dto.reason,
+      userId: req.user.sub || req.user.id,
+      userName: req.user.name || req.user.email,
+    };
+    const response = await this.groupBookingService.voidPayment(natsRequest);
+    return handleNatsResponse(response, 'Failed to void payment');
+  }
+
+  @Get(':id/payments')
+  @Resource(CasbinResource.GROUP_BLOCK)
+  @Action(CasbinAction.READ)
+  @ApiOperation({ summary: 'List payments for a group block' })
+  @ApiParam({ name: 'id', description: 'Group block ID' })
+  @ApiResponse({ status: 200, type: GroupPaymentListResponseDto })
+  async listPayments(
+    @Param('id') id: string,
+    @Query('type') type: 'DEPOSIT' | 'PAYMENT' | undefined,
+    @Req() req: any,
+  ) {
+    const natsRequest: ListGroupPaymentsNatsRequest = {
+      tenantId: req.user.tenantId,
+      hotelId: req.user.hotelId,
+      groupBlockId: id,
+      type,
+    };
+    const response = await this.groupBookingService.listPayments(natsRequest);
+    return handleNatsResponse(response, 'Failed to list payments');
   }
 
   @Get(':id')

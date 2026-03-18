@@ -23,6 +23,7 @@ export class PlatformAdminDbService {
     'housekeeping-service',
     'channel-service',
     'cms-service',
+    'stock-service',
   ];
 
   constructor(

@@ -106,6 +106,17 @@ export enum CasbinResource {
   // E-Invoice resources
   EINVOICE = 'einvoice',
   EINVOICE_CONFIG = 'einvoice_config',
+
+  // Stock & Materials resources
+  STOCK_ITEM = 'stock.item',
+  STOCK_SUPPLIER = 'stock.supplier',
+  STOCK_RECEIPT = 'stock.receipt',
+  STOCK_ISSUE = 'stock.issue',
+  STOCK_ADJUSTMENT = 'stock.adjustment',
+  STOCK_SUPPLY_KIT = 'stock.supply_kit',
+  STOCK_REPORT = 'stock.report',
+  STOCK_ALERT = 'stock.alert',
+  STOCK_OVERRIDE = 'stock.override',
 }
 
 export enum CasbinAction {
@@ -135,4 +146,6 @@ export enum CasbinAction {
   VIEW_PREFERENCES = 'view_preferences',
   // Channel Management actions
   EXECUTE = 'execute',
+  // Stock override action
+  AUTHORIZE = 'authorize',
 }

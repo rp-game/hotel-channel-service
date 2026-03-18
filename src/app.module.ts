@@ -36,6 +36,7 @@ import { NotificationWsModule } from './notification-ws/notification-ws.module';
 import { NotificationConfigModule } from './notification-config/notification-config.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { EInvoiceModule } from './einvoice/einvoice.module';
+import { StockModule } from './stock/stock.module';
 @Module({
   imports: [
     // Configuration
@@ -73,6 +74,7 @@ import { EInvoiceModule } from './einvoice/einvoice.module';
     NotificationConfigModule,
     OnboardingModule,
     EInvoiceModule,
+    StockModule,
   ],
   controllers: [AppController, WebhooksController],
   providers: [

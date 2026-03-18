@@ -17,6 +17,14 @@ import {
   BatchRoomAssignNatsRequest,
   BatchPickupNatsRequest,
   GetGroupMasterFolioNatsRequest,
+  RecordGroupDepositNatsRequest,
+  VoidGroupDepositNatsRequest,
+  ListGroupDepositsNatsRequest,
+  PostGroupMasterChargeNatsRequest,
+  VoidGroupMasterChargeNatsRequest,
+  RecordGroupPaymentNatsRequest,
+  VoidGroupPaymentNatsRequest,
+  ListGroupPaymentsNatsRequest,
 } from '@hotel/contracts/group-booking/nats';
 
 @Injectable()
@@ -220,6 +228,122 @@ export class GroupBookingService {
       );
     } catch (error) {
       this.logger.error(`Failed to get master folio: ${error.message}`);
+      throw this.handleServiceError(error);
+    }
+  }
+
+  async recordDepositPayment(dto: RecordGroupDepositNatsRequest) {
+    try {
+      return await firstValueFrom(
+        this.bookingClient.send<NatsResponse, RecordGroupDepositNatsRequest>('group-block.deposit_payment', dto).pipe(
+          timeout(10000),
+          catchError(this.handleNatsError.bind(this)),
+        ),
+      );
+    } catch (error) {
+      this.logger.error(`Failed to record deposit: ${error.message}`);
+      throw this.handleServiceError(error);
+    }
+  }
+
+  async voidDepositPayment(dto: VoidGroupDepositNatsRequest) {
+    try {
+      return await firstValueFrom(
+        this.bookingClient.send<NatsResponse, VoidGroupDepositNatsRequest>('group-block.deposit_void', dto).pipe(
+          timeout(10000),
+          catchError(this.handleNatsError.bind(this)),
+        ),
+      );
+    } catch (error) {
+      this.logger.error(`Failed to void deposit: ${error.message}`);
+      throw this.handleServiceError(error);
+    }
+  }
+
+  async listDepositPayments(dto: ListGroupDepositsNatsRequest) {
+    try {
+      return await firstValueFrom(
+        this.bookingClient.send<NatsResponse, ListGroupDepositsNatsRequest>('group-block.deposit_list', dto).pipe(
+          timeout(10000),
+          catchError(this.handleNatsError.bind(this)),
+        ),
+      );
+    } catch (error) {
+      this.logger.error(`Failed to list deposits: ${error.message}`);
+      throw this.handleServiceError(error);
+    }
+  }
+
+  // =================== MASTER CHARGES ===================
+
+  async postMasterCharge(dto: PostGroupMasterChargeNatsRequest) {
+    try {
+      return await firstValueFrom(
+        this.bookingClient.send<NatsResponse, PostGroupMasterChargeNatsRequest>('group-block.master_charge.create', dto).pipe(
+          timeout(10000),
+          catchError(this.handleNatsError.bind(this)),
+        ),
+      );
+    } catch (error) {
+      this.logger.error(`Failed to post master charge: ${error.message}`);
+      throw this.handleServiceError(error);
+    }
+  }
+
+  async voidMasterCharge(dto: VoidGroupMasterChargeNatsRequest) {
+    try {
+      return await firstValueFrom(
+        this.bookingClient.send<NatsResponse, VoidGroupMasterChargeNatsRequest>('group-block.master_charge.void', dto).pipe(
+          timeout(10000),
+          catchError(this.handleNatsError.bind(this)),
+        ),
+      );
+    } catch (error) {
+      this.logger.error(`Failed to void master charge: ${error.message}`);
+      throw this.handleServiceError(error);
+    }
+  }
+
+  // =================== UNIFIED PAYMENTS ===================
+
+  async recordPayment(dto: RecordGroupPaymentNatsRequest) {
+    try {
+      return await firstValueFrom(
+        this.bookingClient.send<NatsResponse, RecordGroupPaymentNatsRequest>('group-block.payment.create', dto).pipe(
+          timeout(10000),
+          catchError(this.handleNatsError.bind(this)),
+        ),
+      );
+    } catch (error) {
+      this.logger.error(`Failed to record payment: ${error.message}`);
+      throw this.handleServiceError(error);
+    }
+  }
+
+  async voidPayment(dto: VoidGroupPaymentNatsRequest) {
+    try {
+      return await firstValueFrom(
+        this.bookingClient.send<NatsResponse, VoidGroupPaymentNatsRequest>('group-block.payment.void', dto).pipe(
+          timeout(10000),
+          catchError(this.handleNatsError.bind(this)),
+        ),
+      );
+    } catch (error) {
+      this.logger.error(`Failed to void payment: ${error.message}`);
+      throw this.handleServiceError(error);
+    }
+  }
+
+  async listPayments(dto: ListGroupPaymentsNatsRequest) {
+    try {
+      return await firstValueFrom(
+        this.bookingClient.send<NatsResponse, ListGroupPaymentsNatsRequest>('group-block.payment.list', dto).pipe(
+          timeout(10000),
+          catchError(this.handleNatsError.bind(this)),
+        ),
+      );
+    } catch (error) {
+      this.logger.error(`Failed to list payments: ${error.message}`);
       throw this.handleServiceError(error);
     }
   }
