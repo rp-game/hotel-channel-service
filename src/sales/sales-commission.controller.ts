@@ -36,6 +36,7 @@ import {
   DeleteSalesCommissionRuleResponse,
   SalesCommissionRecordListResponse,
   SalesCommissionSummaryResponse,
+  SalesProductionResponse,
 } from '@hotel/contracts/sales/rest';
 
 @ApiTags('Sales - Commission')
@@ -165,6 +166,32 @@ export class SalesCommissionController {
     };
     const response = await this.salesService.findCommissionRecords(natsRequest);
     return handleNatsResponse(response, 'Failed to find commission records');
+  }
+
+  // ========================
+  // Sales Production Report
+  // ========================
+
+  @Get('production')
+  @Resource(CasbinResource.SALES_COMMISSION)
+  @Action(CasbinAction.READ)
+  @ApiOperation({ summary: 'Get sales production report (on-the-fly revenue per sales person)' })
+  @ApiResponse({ status: 200, description: 'Sales production report', type: SalesProductionResponse })
+  async getSalesProduction(
+    @Query('salesPersonId') salesPersonId: string,
+    @Query('dateFrom') dateFrom: string,
+    @Query('dateTo') dateTo: string,
+    @Req() req: any,
+  ) {
+    const natsRequest = {
+      tenantId: req.user.tenantId,
+      hotelId: req.user.hotelId,
+      salesPersonId: salesPersonId || undefined,
+      dateFrom,
+      dateTo,
+    };
+    const response = await this.salesService.getSalesProduction(natsRequest);
+    return handleNatsResponse(response, 'Failed to get sales production report');
   }
 
   // ========================

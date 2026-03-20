@@ -37,6 +37,7 @@ import type {
   DeleteSalesCommissionRuleRequest,
   FindSalesCommissionRecordsRequest,
   SalesCommissionSummaryRequest,
+  SalesProductionRequest,
 } from '@hotel/contracts/sales/nats';
 
 @Injectable()
@@ -209,6 +210,10 @@ export class SalesService {
 
   async getCommissionSummary(dto: SalesCommissionSummaryRequest) {
     return this.send('sales-commission.summary', dto);
+  }
+
+  async getSalesProduction(dto: SalesProductionRequest) {
+    return this.send('sales-production.summary', dto);
   }
 
   // ========================
