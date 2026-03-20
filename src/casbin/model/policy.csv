@@ -369,6 +369,8 @@ p, HOTEL_MANAGER, commission, list, *, *
 p, HOTEL_MANAGER, sales_activity, *, *, *
 p, HOTEL_MANAGER, sales_target, *, *, *
 p, HOTEL_MANAGER, sales_dashboard, *, *, *
+p, HOTEL_MANAGER, sales_lead, *, *, *
+p, HOTEL_MANAGER, sales_commission, *, *, *
 
 # CRM permissions for HOTEL_MANAGER
 p, HOTEL_MANAGER, crm.customer, *, *, *
@@ -452,6 +454,8 @@ p, CHAIN_OWNER, commission, *, *, *
 p, CHAIN_OWNER, sales_activity, *, *, *
 p, CHAIN_OWNER, sales_target, *, *, *
 p, CHAIN_OWNER, sales_dashboard, *, *, *
+p, CHAIN_OWNER, sales_lead, *, *, *
+p, CHAIN_OWNER, sales_commission, *, *, *
 
 # Report permissions for HOTEL_MANAGER
 p, HOTEL_MANAGER, report.revenue, *, *, *
@@ -892,6 +896,8 @@ p, FINANCIAL_MANAGER, pricing, *, *, *
 p, FINANCIAL_MANAGER, corporate_account, read, *, *
 p, FINANCIAL_MANAGER, corporate_account, list, *, *
 p, FINANCIAL_MANAGER, corporate_ar, *, *, *
+p, FINANCIAL_MANAGER, sales_commission, read, *, *
+p, FINANCIAL_MANAGER, sales_commission, list, *, *
 
 # ACCOUNTING
 p, ACCOUNTING, booking, read, *, *
@@ -911,8 +917,12 @@ p, ACCOUNTING, pricing, read, *, *
 p, ACCOUNTING, corporate_account, read, *, *
 p, ACCOUNTING, corporate_account, list, *, *
 p, ACCOUNTING, corporate_ar, *, *, *
+p, ACCOUNTING, sales_commission, read, *, *
+p, ACCOUNTING, sales_commission, list, *, *
 
 # REVENUE_MANAGER
+p, REVENUE_MANAGER, sales_lead, read, *, *
+p, REVENUE_MANAGER, sales_lead, list, *, *
 p, REVENUE_MANAGER, analytics, read, *, *
 p, REVENUE_MANAGER, booking, read, *, *
 p, REVENUE_MANAGER, customer, read, *, *
@@ -953,6 +963,8 @@ p, SALES_MANAGER, commission, *, *, *
 p, SALES_MANAGER, sales_activity, *, *, *
 p, SALES_MANAGER, sales_target, *, *, *
 p, SALES_MANAGER, sales_dashboard, *, *, *
+p, SALES_MANAGER, sales_lead, *, *, *
+p, SALES_MANAGER, sales_commission, *, *, *
 
 # SALES_EXECUTIVE
 g, SALES_EXECUTIVE, guest
@@ -963,6 +975,12 @@ p, SALES_EXECUTIVE, sales_activity, update, *, *
 p, SALES_EXECUTIVE, sales_target, read, *, *
 p, SALES_EXECUTIVE, sales_target, list, *, *
 p, SALES_EXECUTIVE, sales_dashboard, read, *, *
+p, SALES_EXECUTIVE, sales_lead, create, *, *
+p, SALES_EXECUTIVE, sales_lead, read, *, *
+p, SALES_EXECUTIVE, sales_lead, list, *, *
+p, SALES_EXECUTIVE, sales_lead, update, *, *
+p, SALES_EXECUTIVE, sales_commission, read, *, *
+p, SALES_EXECUTIVE, sales_commission, list, *, *
 p, SALES_EXECUTIVE, corporate_account, read, *, *
 p, SALES_EXECUTIVE, corporate_account, list, *, *
 p, SALES_EXECUTIVE, corporate_ar, read, *, *

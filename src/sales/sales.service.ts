@@ -23,6 +23,20 @@ import type {
   FindARTransactionsNatsRequest,
   GetARSummaryNatsRequest,
   GenerateARStatementNatsRequest,
+  CreateSalesLeadRequest,
+  UpdateSalesLeadRequest,
+  FindSalesLeadsRequest,
+  GetSalesLeadRequest,
+  DeleteSalesLeadRequest,
+  ConvertSalesLeadRequest,
+  PipelineSummaryRequest,
+  CreateSalesCommissionRuleRequest,
+  UpdateSalesCommissionRuleRequest,
+  FindSalesCommissionRulesRequest,
+  GetSalesCommissionRuleRequest,
+  DeleteSalesCommissionRuleRequest,
+  FindSalesCommissionRecordsRequest,
+  SalesCommissionSummaryRequest,
 } from '@hotel/contracts/sales/nats';
 
 @Injectable()
@@ -131,6 +145,70 @@ export class SalesService {
 
   async generateARStatement(dto: GenerateARStatementNatsRequest) {
     return this.send('ar-statement.generate', dto);
+  }
+
+  // ========================
+  // Sales Lead
+  // ========================
+
+  async createSalesLead(dto: CreateSalesLeadRequest) {
+    return this.send('sales-lead.create', dto);
+  }
+
+  async findSalesLeads(dto: FindSalesLeadsRequest) {
+    return this.send('sales-lead.find_all', dto);
+  }
+
+  async getSalesLead(dto: GetSalesLeadRequest) {
+    return this.send('sales-lead.find_one', dto);
+  }
+
+  async updateSalesLead(dto: UpdateSalesLeadRequest) {
+    return this.send('sales-lead.update', dto);
+  }
+
+  async deleteSalesLead(dto: DeleteSalesLeadRequest) {
+    return this.send('sales-lead.delete', dto);
+  }
+
+  async convertSalesLead(dto: ConvertSalesLeadRequest) {
+    return this.send('sales-lead.convert', dto);
+  }
+
+  async getSalesLeadPipelineSummary(dto: PipelineSummaryRequest) {
+    return this.send('sales-lead.pipeline-summary', dto);
+  }
+
+  // ========================
+  // Sales Commission
+  // ========================
+
+  async createCommissionRule(dto: CreateSalesCommissionRuleRequest) {
+    return this.send('sales-commission-rule.create', dto);
+  }
+
+  async updateCommissionRule(dto: UpdateSalesCommissionRuleRequest) {
+    return this.send('sales-commission-rule.update', dto);
+  }
+
+  async findCommissionRules(dto: FindSalesCommissionRulesRequest) {
+    return this.send('sales-commission-rule.find_all', dto);
+  }
+
+  async getCommissionRule(dto: GetSalesCommissionRuleRequest) {
+    return this.send('sales-commission-rule.find_one', dto);
+  }
+
+  async deleteCommissionRule(dto: DeleteSalesCommissionRuleRequest) {
+    return this.send('sales-commission-rule.delete', dto);
+  }
+
+  async findCommissionRecords(dto: FindSalesCommissionRecordsRequest) {
+    return this.send('sales-commission-record.find_all', dto);
+  }
+
+  async getCommissionSummary(dto: SalesCommissionSummaryRequest) {
+    return this.send('sales-commission.summary', dto);
   }
 
   // ========================
