@@ -359,6 +359,16 @@ p, HOTEL_MANAGER, quality_standard, *, *, *
 p, HOTEL_MANAGER, quality_standard_item, *, *, *
 p, HOTEL_MANAGER, notification_config, *, *, *
 p, HOTEL_MANAGER, notification_templates, *, *, *
+p, HOTEL_MANAGER, corporate_account, read, *, *
+p, HOTEL_MANAGER, corporate_account, list, *, *
+p, HOTEL_MANAGER, corporate_ar, *, *, *
+p, HOTEL_MANAGER, travel_agent, read, *, *
+p, HOTEL_MANAGER, travel_agent, list, *, *
+p, HOTEL_MANAGER, commission, read, *, *
+p, HOTEL_MANAGER, commission, list, *, *
+p, HOTEL_MANAGER, sales_activity, *, *, *
+p, HOTEL_MANAGER, sales_target, *, *, *
+p, HOTEL_MANAGER, sales_dashboard, *, *, *
 
 # CRM permissions for HOTEL_MANAGER
 p, HOTEL_MANAGER, crm.customer, *, *, *
@@ -435,6 +445,13 @@ p, SALES_MANAGER, group_block, *, *, *
 p, REVENUE_MANAGER, group_block, read, *, *
 p, REVENUE_MANAGER, group_block, list, *, *
 p, CHAIN_OWNER, group_block, *, *, *
+p, CHAIN_OWNER, corporate_account, *, *, *
+p, CHAIN_OWNER, corporate_ar, *, *, *
+p, CHAIN_OWNER, travel_agent, *, *, *
+p, CHAIN_OWNER, commission, *, *, *
+p, CHAIN_OWNER, sales_activity, *, *, *
+p, CHAIN_OWNER, sales_target, *, *, *
+p, CHAIN_OWNER, sales_dashboard, *, *, *
 
 # Report permissions for HOTEL_MANAGER
 p, HOTEL_MANAGER, report.revenue, *, *, *
@@ -554,6 +571,8 @@ p, FRONT_DESK_MANAGER, staff, *, *, *
 p, FRONT_DESK_MANAGER, cleaning_task, *, *, *
 p, FRONT_DESK_MANAGER, quality_standard, read, *, *
 p, FRONT_DESK_MANAGER, quality_standard_item, read, *, *
+p, FRONT_DESK_MANAGER, corporate_ar, read, *, *
+p, FRONT_DESK_MANAGER, corporate_ar, list, *, *
 
 # Room Management permissions for FRONT_DESK_MANAGER
 p, FRONT_DESK_MANAGER, rooms.timeline, read, *, *
@@ -870,6 +889,9 @@ p, FINANCIAL_MANAGER, report.revenue, *, *, *
 p, FINANCIAL_MANAGER, report.financial, *, *, *
 p, FINANCIAL_MANAGER, report.export, *, *, *
 p, FINANCIAL_MANAGER, pricing, *, *, *
+p, FINANCIAL_MANAGER, corporate_account, read, *, *
+p, FINANCIAL_MANAGER, corporate_account, list, *, *
+p, FINANCIAL_MANAGER, corporate_ar, *, *, *
 
 # ACCOUNTING
 p, ACCOUNTING, booking, read, *, *
@@ -886,6 +908,9 @@ p, ACCOUNTING, report.revenue, *, *, *
 p, ACCOUNTING, report.financial, *, *, *
 p, ACCOUNTING, report.export, *, *, *
 p, ACCOUNTING, pricing, read, *, *
+p, ACCOUNTING, corporate_account, read, *, *
+p, ACCOUNTING, corporate_account, list, *, *
+p, ACCOUNTING, corporate_ar, *, *, *
 
 # REVENUE_MANAGER
 p, REVENUE_MANAGER, analytics, read, *, *
@@ -921,6 +946,32 @@ p, SALES_MANAGER, report.export, *, *, *
 p, SALES_MANAGER, pricing, *, *, *
 p, SALES_MANAGER, pricing.room_rates, *, *, *
 p, SALES_MANAGER, promotion, *, *, *
+p, SALES_MANAGER, corporate_account, *, *, *
+p, SALES_MANAGER, corporate_ar, *, *, *
+p, SALES_MANAGER, travel_agent, *, *, *
+p, SALES_MANAGER, commission, *, *, *
+p, SALES_MANAGER, sales_activity, *, *, *
+p, SALES_MANAGER, sales_target, *, *, *
+p, SALES_MANAGER, sales_dashboard, *, *, *
+
+# SALES_EXECUTIVE
+g, SALES_EXECUTIVE, guest
+p, SALES_EXECUTIVE, sales_activity, create, *, *
+p, SALES_EXECUTIVE, sales_activity, read, *, *
+p, SALES_EXECUTIVE, sales_activity, list, *, *
+p, SALES_EXECUTIVE, sales_activity, update, *, *
+p, SALES_EXECUTIVE, sales_target, read, *, *
+p, SALES_EXECUTIVE, sales_target, list, *, *
+p, SALES_EXECUTIVE, sales_dashboard, read, *, *
+p, SALES_EXECUTIVE, corporate_account, read, *, *
+p, SALES_EXECUTIVE, corporate_account, list, *, *
+p, SALES_EXECUTIVE, corporate_ar, read, *, *
+p, SALES_EXECUTIVE, corporate_ar, list, *, *
+p, SALES_EXECUTIVE, travel_agent, read, *, *
+p, SALES_EXECUTIVE, travel_agent, list, *, *
+p, SALES_EXECUTIVE, booking, read, *, *
+p, SALES_EXECUTIVE, booking, list, *, *
+p, SALES_EXECUTIVE, customer, read, *, *
 
 # MARKETING_MANAGER
 p, MARKETING_MANAGER, analytics, read, *, *
@@ -1083,3 +1134,10 @@ p, ACCOUNTING, stock.item, list, *, *
 p, ACCOUNTING, stock.receipt, read, *, *
 p, ACCOUNTING, stock.receipt, list, *, *
 p, ACCOUNTING, stock.report, read, *, *
+
+# === AUDIT LOG POLICIES ===
+p, CHAIN_OWNER, audit_log, *, *, *
+p, HOTEL_MANAGER, audit_log, list, *, *
+p, HOTEL_MANAGER, audit_log, read, *, *
+p, ACCOUNTING, audit_log, list, *, *
+p, ACCOUNTING, audit_log, read, *, *

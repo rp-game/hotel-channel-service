@@ -82,6 +82,10 @@ export class RatePlansController {
   @ApiOperation({ summary: 'Get all rate plans for a hotel' })
   @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiQuery({ name: 'corporateAccountId', required: false, description: 'Filter: include corporate plans for this account (plus public plans). If omitted, only public plans returned.' })
+  @ApiQuery({ name: 'includeAllCorporate', required: false, type: Boolean, description: 'If true, include ALL plans (corporate + public). For admin/management views only.' })
+  @ApiQuery({ name: 'checkInDate', required: false, description: 'Check-in date (YYYY-MM-DD) — filters out expired and blacked-out rate plans' })
+  @ApiQuery({ name: 'checkOutDate', required: false, description: 'Check-out date (YYYY-MM-DD) — used with checkInDate for blackout overlap check' })
   @ApiResponse({
     status: 200,
     description: 'Rate plans retrieved successfully',
@@ -99,6 +103,7 @@ export class RatePlansController {
             derivationType: null,
             derivationValue: null,
             description: 'Standard rate for all channels',
+            corporateAccountId: null,
             isActive: true,
             createdAt: '2025-01-01T00:00:00.000Z',
             updatedAt: '2025-01-01T00:00:00.000Z',
@@ -114,6 +119,7 @@ export class RatePlansController {
             derivationType: 'PERCENTAGE',
             derivationValue: 4,
             description: '4% markup for Booking.com',
+            corporateAccountId: null,
             isActive: true,
             createdAt: '2025-01-01T00:00:00.000Z',
             updatedAt: '2025-01-01T00:00:00.000Z',
@@ -128,6 +134,10 @@ export class RatePlansController {
   async findAll(
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
+    @Query('corporateAccountId') corporateAccountId?: string,
+    @Query('includeAllCorporate') includeAllCorporate?: string,
+    @Query('checkInDate') checkInDate?: string,
+    @Query('checkOutDate') checkOutDate?: string,
   ): Promise<ListRatePlansResponse> {
     this.logger.log(`Getting rate plans for hotel: ${hotelId}`);
 
@@ -135,8 +145,14 @@ export class RatePlansController {
       throw new HttpException('tenantId and hotelId are required', HttpStatus.BAD_REQUEST);
     }
 
+    const natsPayload: ListRatePlansRequest = { tenantId, hotelId };
+    if (corporateAccountId) natsPayload.corporateAccountId = corporateAccountId;
+    if (includeAllCorporate === 'true') natsPayload.includeAllCorporate = true;
+    if (checkInDate) natsPayload.checkInDate = checkInDate;
+    if (checkOutDate) natsPayload.checkOutDate = checkOutDate;
+
     const response = await firstValueFrom(
-      this.pricingClient.send<ListRatePlansNatsResponse, ListRatePlansRequest>('pricing.rate-plan.list', { tenantId, hotelId }),
+      this.pricingClient.send<ListRatePlansNatsResponse, ListRatePlansRequest>('pricing.rate-plan.list', natsPayload),
     );
 
     return handleNatsResponse(response, 'Failed to get rate plans', HttpStatus.INTERNAL_SERVER_ERROR) as any;

@@ -100,12 +100,26 @@ export enum CasbinResource {
   // Group Booking resources
   GROUP_BLOCK = 'group_block',
 
+  // Travel Agent resources
+  TRAVEL_AGENT = 'travel_agent',
+  COMMISSION = 'commission',
+
+  // Sales resources
+  CORPORATE_ACCOUNT = 'corporate_account',
+  CORPORATE_AR = 'corporate_ar',
+  SALES_ACTIVITY = 'sales_activity',
+  SALES_TARGET = 'sales_target',
+  SALES_DASHBOARD = 'sales_dashboard',
+
   // Channel Management resources
   CHANNEL_MANAGEMENT = 'channel_management',
 
   // E-Invoice resources
   EINVOICE = 'einvoice',
   EINVOICE_CONFIG = 'einvoice_config',
+
+  // Audit resources
+  AUDIT_LOG = 'audit_log',
 
   // Stock & Materials resources
   STOCK_ITEM = 'stock.item',

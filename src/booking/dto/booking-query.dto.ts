@@ -159,7 +159,7 @@ export class FindBookingsQueryDto {
   @IsEnum(['createdAt', 'checkIn', 'checkOut', 'guestName', 'bookingReference', 'status'])
   sortBy?: string;
 
-  @ApiPropertyOptional({ 
+  @ApiPropertyOptional({
     description: 'Sort order',
     enum: ['ASC', 'DESC'],
     default: 'DESC'
@@ -167,6 +167,11 @@ export class FindBookingsQueryDto {
   @IsOptional()
   @IsEnum(['ASC', 'DESC'])
   sortOrder?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by Corporate Account ID' })
+  @IsOptional()
+  @IsUUID()
+  corporateId?: string;
 }
 
 export class PendingCheckinsQueryDto {

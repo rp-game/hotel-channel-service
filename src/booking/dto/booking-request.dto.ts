@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsUUID, IsString, IsNumber, IsDateString, IsOptional, IsEnum, IsArray, ValidateNested, Min, IsNumberString, IsNotEmpty, ValidateIf, Matches, IsEmail } from 'class-validator';
 import { Type } from 'class-transformer';
 import { BookingStatus } from './booking-query.dto';
-import { BookingType, BillItem, UpdateBookingDto as ContractUpdateBookingDto } from '@hotel/contracts/booking';
+import { BookingType, BookingSource, BillItem, UpdateBookingDto as ContractUpdateBookingDto } from '@hotel/contracts/booking';
 
 // Re-export unified UpdateBookingDto from contracts (single source of truth for both REST and NATS)
 export { UpdateBookingDto } from '@hotel/contracts/booking';
@@ -111,9 +111,9 @@ export class BookingDetailsDto {
   @IsString()
   currency?: string;
 
-  @ApiProperty({ description: 'Booking source', enum: ['DIRECT', 'ONLINE', 'PHONE', 'WALK_IN', 'AGENT'] })
-  @IsEnum(['DIRECT', 'ONLINE', 'PHONE', 'WALK_IN', 'AGENT'])
-  source: string;
+  @ApiProperty({ description: 'Booking source', enum: BookingSource })
+  @IsEnum(BookingSource)
+  source: BookingSource;
 
   @ApiProperty({ description: 'User ID who created the booking' })
   @IsString()

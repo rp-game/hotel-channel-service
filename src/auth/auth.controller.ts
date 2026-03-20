@@ -60,8 +60,13 @@ export class AuthController {
     status: HttpStatus.UNAUTHORIZED,
     description: 'Invalid credentials',
   })
-  async login(@Body() authUserDto: AuthUserDto): Promise<LoginResponse> {
-    const response = await firstValueFrom(this.authService.login(authUserDto));
+  async login(@Body() authUserDto: AuthUserDto, @Req() req: any): Promise<LoginResponse> {
+    const enrichedDto = {
+      ...authUserDto,
+      ipAddress: req.ip || req.connection?.remoteAddress || '',
+      userAgent: req.headers?.['user-agent'] || '',
+    };
+    const response = await firstValueFrom(this.authService.login(enrichedDto));
     return handleNatsResponse(response, 'Login failed', HttpStatus.UNAUTHORIZED);
   }
 

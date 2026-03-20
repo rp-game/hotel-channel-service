@@ -37,6 +37,9 @@ import { NotificationConfigModule } from './notification-config/notification-con
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { EInvoiceModule } from './einvoice/einvoice.module';
 import { StockModule } from './stock/stock.module';
+import { TravelAgentModule } from './travel-agent/travel-agent.module';
+import { SalesModule } from './sales/sales.module';
+import { AuditModule } from './audit/audit.module';
 @Module({
   imports: [
     // Configuration
@@ -75,6 +78,9 @@ import { StockModule } from './stock/stock.module';
     OnboardingModule,
     EInvoiceModule,
     StockModule,
+    TravelAgentModule,
+    SalesModule,
+    AuditModule,
   ],
   controllers: [AppController, WebhooksController],
   providers: [

@@ -50,6 +50,12 @@ export function handleNatsResponse<T = unknown>(
       errorMessage = (natsResponse as any).message.en || (natsResponse as any).message.vi || defaultErrorMessage;
     }
 
+    // Preserve structured error data (e.g. CREDIT_LIMIT_EXCEEDED with details)
+    const errorData = (natsResponse as any).data;
+    if (errorData?.code) {
+      throw new HttpException(errorData, HttpStatus.BAD_REQUEST);
+    }
+
     throw new HttpException(errorMessage || defaultErrorMessage, defaultStatusCode);
   }
 

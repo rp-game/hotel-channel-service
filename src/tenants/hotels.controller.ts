@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuards, HttpStatus, HttpException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Req, UseGuards, HttpStatus, HttpException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 import { firstValueFrom } from 'rxjs';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -75,9 +75,12 @@ export class HotelsController {
     @Query('city') city?: string,
     @Query('country') country?: string,
     @Query('status') status?: string,
+    @Req() req?: any,
   ): Promise<HotelWithRoomCountDto[]> {
+    const tenantId = req?.user?.tenantId;
+    const hotelId = req?.user?.hotelId;
     const response = await firstValueFrom(
-      this.hotelsService.findAll({ chainId, city, country, status })
+      this.hotelsService.findAll({ chainId, city, country, status, tenantId, hotelId })
     );
     return handleNatsResponse(
       response,
