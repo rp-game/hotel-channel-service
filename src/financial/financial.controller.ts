@@ -60,6 +60,7 @@ import {
   GetPaymentInvoicesData,
   InvoiceDataItem,
   InvoiceItemData,
+  VoidInvoiceBodyDto,
 } from '@hotel/contracts/payment';
 import {
   CreateFinancialInvoiceDto,
@@ -518,6 +519,46 @@ export class FinancialController {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.financialService.markInvoiceAsPaid(id, paidAmount, { ...query, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to mark invoice as paid', HttpStatus.BAD_REQUEST);
+  }
+
+  /**
+   * @endpoint POST /financial/invoices/:id/void
+   * @summary Void an issued invoice
+   *
+   * @swagger_request Path param: id (UUID, required); Query params: tenantId?, hotelId?; Body: { reason: string }
+   * @swagger_response InvoiceResponseDto (200, 400)
+   *
+   * @nats_pattern payment.invoice.void
+   * @nats_request VoidInvoiceNatsRequest { id, tenantId, hotelId, reason, performedBy?, performedByName? }
+   * @nats_response NatsResponse<PaymentInvoice>
+   */
+  @Post('invoices/:id/void')
+  @ApiOperation({ summary: 'Void an issued invoice' })
+  @ApiParam({ name: 'id', description: 'Invoice ID' })
+  @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID (defaults to user context)' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID (defaults to user context)' })
+  @ApiResponse({ status: 200, description: 'Invoice voided successfully' })
+  @ApiResponse({ status: 400, description: 'Invoice cannot be voided (wrong status)' })
+  @Resource(CasbinResource.INVOICE)
+  @Action(CasbinAction.UPDATE)
+  async voidInvoice(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: VoidInvoiceBodyDto,
+    @Query() query: BaseFinancialQueryDto,
+    @Req() req: any,
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    const userId = req.user?.userId || req.user?.id;
+    const userName = req.user?.name || req.user?.fullName;
+    const response = await this.financialService.voidInvoice({
+      id,
+      tenantId,
+      hotelId,
+      reason: body.reason,
+      performedBy: userId,
+      performedByName: userName,
+    });
+    return handleNatsResponse(response, 'Failed to void invoice', HttpStatus.BAD_REQUEST);
   }
 
   /**

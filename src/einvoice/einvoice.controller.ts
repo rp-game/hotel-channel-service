@@ -26,6 +26,9 @@ import {
   UpdateEInvoiceDto,
   FindEInvoicesQueryDto,
   SaveProviderConfigDto,
+  CancelEInvoiceBodyDto,
+  AdjustEInvoiceBodyDto,
+  ReplaceEInvoiceBodyDto,
 } from '@hotel/contracts/einvoice/rest';
 
 @ApiTags('E-Invoice')
@@ -223,5 +226,82 @@ export class EInvoiceController {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, {});
     const response = await this.einvoiceService.getHtml({ id, tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to get e-invoice HTML', HttpStatus.BAD_REQUEST);
+  }
+
+  @Post(':id/cancel')
+  @ApiOperation({ summary: 'Cancel an issued e-invoice' })
+  @ApiParam({ name: 'id', description: 'E-Invoice ID' })
+  @ApiResponse({ status: 200, description: 'E-invoice cancelled successfully' })
+  @ApiResponse({ status: 400, description: 'E-invoice cannot be cancelled' })
+  @Resource(CasbinResource.EINVOICE)
+  @Action(CasbinAction.UPDATE)
+  async cancel(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: CancelEInvoiceBodyDto,
+    @Req() req: any,
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, {});
+    const response = await this.einvoiceService.cancel({
+      id,
+      tenantId,
+      hotelId,
+      reason: body.reason,
+      userId: req.user?.userId,
+      userName: req.user?.userName || req.user?.fullName,
+    });
+    return handleNatsResponse(response, 'Failed to cancel e-invoice', HttpStatus.BAD_REQUEST);
+  }
+
+  @Post(':id/adjust')
+  @ApiOperation({ summary: 'Create adjustment e-invoice for an issued e-invoice' })
+  @ApiParam({ name: 'id', description: 'Original E-Invoice ID' })
+  @ApiResponse({ status: 200, description: 'Adjustment e-invoice created successfully' })
+  @ApiResponse({ status: 400, description: 'E-invoice cannot be adjusted' })
+  @Resource(CasbinResource.EINVOICE)
+  @Action(CasbinAction.UPDATE)
+  async adjust(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: AdjustEInvoiceBodyDto,
+    @Req() req: any,
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, {});
+    const response = await this.einvoiceService.adjust({
+      originalEInvoiceId: id,
+      tenantId,
+      hotelId,
+      reason: body.reason,
+      items: body.items,
+      userId: req.user?.userId,
+      userName: req.user?.userName || req.user?.fullName,
+    });
+    return handleNatsResponse(response, 'Failed to adjust e-invoice', HttpStatus.BAD_REQUEST);
+  }
+
+  @Post(':id/replace')
+  @ApiOperation({ summary: 'Create replacement e-invoice for an issued e-invoice' })
+  @ApiParam({ name: 'id', description: 'Original E-Invoice ID' })
+  @ApiResponse({ status: 200, description: 'Replacement e-invoice created successfully' })
+  @ApiResponse({ status: 400, description: 'E-invoice cannot be replaced' })
+  @Resource(CasbinResource.EINVOICE)
+  @Action(CasbinAction.UPDATE)
+  async replace(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: ReplaceEInvoiceBodyDto,
+    @Req() req: any,
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, {});
+    const response = await this.einvoiceService.replace({
+      originalEInvoiceId: id,
+      tenantId,
+      hotelId,
+      reason: body.reason,
+      items: body.items,
+      customerName: body.customerName,
+      customerTaxCode: body.customerTaxCode,
+      customerAddress: body.customerAddress,
+      userId: req.user?.userId,
+      userName: req.user?.userName || req.user?.fullName,
+    });
+    return handleNatsResponse(response, 'Failed to replace e-invoice', HttpStatus.BAD_REQUEST);
   }
 }

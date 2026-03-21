@@ -26,6 +26,12 @@ import {
   GetEInvoiceHtmlNatsResponse,
   SaveProviderConfigNatsResponse,
   GetProviderConfigNatsResponse,
+  CancelEInvoiceNatsRequest,
+  CancelEInvoiceNatsResponse,
+  AdjustEInvoiceNatsRequest,
+  AdjustEInvoiceNatsResponse,
+  ReplaceEInvoiceNatsRequest,
+  ReplaceEInvoiceNatsResponse,
 } from '@hotel/contracts/einvoice/nats';
 
 @Injectable()
@@ -97,6 +103,24 @@ export class EInvoiceService {
   async getProviderConfig(req: GetProviderConfigNatsRequest): Promise<GetProviderConfigNatsResponse> {
     return firstValueFrom(
       this.paymentClient.send<GetProviderConfigNatsResponse>(EINVOICE_PATTERNS.PROVIDER_CONFIG_GET, req),
+    );
+  }
+
+  async cancel(req: CancelEInvoiceNatsRequest): Promise<CancelEInvoiceNatsResponse> {
+    return firstValueFrom(
+      this.paymentClient.send<CancelEInvoiceNatsResponse>(EINVOICE_PATTERNS.CANCEL, req),
+    );
+  }
+
+  async adjust(req: AdjustEInvoiceNatsRequest): Promise<AdjustEInvoiceNatsResponse> {
+    return firstValueFrom(
+      this.paymentClient.send<AdjustEInvoiceNatsResponse>(EINVOICE_PATTERNS.ADJUST, req),
+    );
+  }
+
+  async replace(req: ReplaceEInvoiceNatsRequest): Promise<ReplaceEInvoiceNatsResponse> {
+    return firstValueFrom(
+      this.paymentClient.send<ReplaceEInvoiceNatsResponse>(EINVOICE_PATTERNS.REPLACE, req),
     );
   }
 }

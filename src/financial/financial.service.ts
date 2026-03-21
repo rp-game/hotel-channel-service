@@ -29,6 +29,9 @@ import {
   CreateInvoiceData,
   GetPaymentInvoicesData,
   PaymentStatsDataNatsResponse,
+  VoidInvoiceNatsRequest,
+  VoidInvoiceNatsResponse,
+  PaymentInvoice,
 } from '@hotel/contracts/payment';
 
 // Additional services and booking contracts from financial module
@@ -299,6 +302,20 @@ export class FinancialService {
       return response || natsMessageError<FinancialInvoice>('No response', 'No response from payment service');
     } catch (error) {
       return natsMessageError<FinancialInvoice>(error, 'Failed to mark invoice as paid');
+    }
+  }
+
+  async voidInvoice(request: VoidInvoiceNatsRequest): Promise<VoidInvoiceNatsResponse> {
+    try {
+      const response = await firstValueFrom(
+        this.natsClient.send<VoidInvoiceNatsResponse, VoidInvoiceNatsRequest>(
+          'payment.invoice.void',
+          request,
+        ),
+      );
+      return response || natsMessageError<PaymentInvoice>('No response', 'No response from payment service');
+    } catch (error) {
+      return natsMessageError<PaymentInvoice>(error, 'Failed to void invoice');
     }
   }
 
