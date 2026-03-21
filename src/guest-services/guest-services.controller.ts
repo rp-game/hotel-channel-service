@@ -19,6 +19,10 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBody, ApiParam, ApiQuery, ApiBea
 import { GuestServicesService } from './guest-services.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { TenantGuard } from '../auth/guards/tenant.guard';
+import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
+import { Resource } from '../casbin/decorators/resource.decorator';
+import { Action } from '../casbin/decorators/action.decorator';
+import { CasbinResource, CasbinAction } from '../casbin/interfaces/casbin.constants';
 import {
   ServiceBookingStatsData,
   CreateServiceBookingDto,
@@ -89,7 +93,9 @@ import {
 @ApiTags('Guest Services')
 @ApiBearerAuth()
 @Controller('guest-services')
-@UseGuards(JwtAuthGuard, TenantGuard)
+@UseGuards(JwtAuthGuard, TenantGuard, CasbinAuthorizationGuard)
+@Resource(CasbinResource.SERVICE)
+@Action(CasbinAction.READ)
 export class GuestServicesController {
   private readonly logger = new Logger(GuestServicesController.name);
 
@@ -303,6 +309,7 @@ export class GuestServicesController {
    * @verification_method Read actual controller code (lines 290-298), service code (lines 333-353)
    * @notes Creates new amenity request with guest preferences, special requirements
    */
+  @Action(CasbinAction.CREATE)
   @Post('amenity-requests')
   @ApiOperation({ summary: 'Create a new amenity request' })
   @ApiResponse({ status: 201, description: 'Amenity request created successfully', type: AmenityRequestDto })
@@ -358,6 +365,7 @@ export class GuestServicesController {
    * @verification_method Read actual controller code (lines 341-355), service code (lines 385-407)
    * @notes Partial update of amenity request properties
    */
+  @Action(CasbinAction.UPDATE)
   @Patch('amenity-requests/:id')
   @ApiOperation({ summary: 'Update an amenity request' })
   @ApiResponse({ status: 200, description: 'Amenity request updated successfully', type: AmenityRequestDto })
@@ -420,6 +428,7 @@ export class GuestServicesController {
    * @verification_method Read actual controller code (lines 402-415), service code (lines 414-431)
    * @notes Soft delete of amenity request
    */
+  @Action(CasbinAction.DELETE)
   @Delete('amenity-requests/:id')
   @ApiOperation({ summary: 'Delete amenity request' })
   @ApiResponse({ status: 200, description: 'Amenity request deleted successfully' })
@@ -476,6 +485,7 @@ export class GuestServicesController {
    * @verification_method Read actual controller code (lines 463-477), service code (lines 443-459)
    * @notes Assigns request to staff member, updates status to ASSIGNED
    */
+  @Action(CasbinAction.CREATE)
   @Post('amenity-requests/:id/assign')
   @ApiOperation({ summary: 'Assign amenity request to staff member' })
   @ApiResponse({ status: 200, description: 'Amenity request assigned successfully', type: AmenityRequestDto })
@@ -531,6 +541,7 @@ export class GuestServicesController {
    * @verification_method Read actual controller code (lines 520-544), service code (lines 461-477)
    * @notes Changes status from ASSIGNED to IN_PROGRESS; converts Date objects to ISO strings
    */
+  @Action(CasbinAction.CREATE)
   @Post('amenity-requests/:id/start')
   @ApiOperation({ summary: 'Start working on an amenity request (change status from ASSIGNED to IN_PROGRESS)' })
   @ApiParam({ name: 'id', description: 'Amenity request ID', type: 'string' })
@@ -617,6 +628,7 @@ export class GuestServicesController {
    * @verification_method Read actual controller code (lines 585-599), read actual service code (lines 402-418), verified NATS pattern and payload structure
    * @notes Updates status to COMPLETED, records completion time and notes from completeDto
    */
+  @Action(CasbinAction.CREATE)
   @Post('amenity-requests/:id/complete')
   @ApiOperation({ summary: 'Mark amenity request as completed' })
   @ApiResponse({ status: 200, description: 'Amenity request completed successfully', type: AmenityRequestDto })
@@ -693,6 +705,7 @@ export class GuestServicesController {
    * @verification_method Read actual controller code (lines 661-675), read actual service code (lines 420-433), verified NATS pattern and payload structure
    * @notes Updates status to CANCELLED, records cancellation reason from cancelDto
    */
+  @Action(CasbinAction.CREATE)
   @Post('amenity-requests/:id/cancel')
   @ApiOperation({ summary: 'Cancel amenity request' })
   @ApiResponse({ status: 200, description: 'Amenity request cancelled successfully', type: AmenityRequestDto })
@@ -880,6 +893,7 @@ export class GuestServicesController {
    * @verification_method Read controller code (lines 865-879), service code (lines 454-480)
    * @notes Assesses whether request can be fulfilled, provides cost and time estimates
    */
+  @Action(CasbinAction.CREATE)
   @Post('amenity-requests/:id/feasibility-assessment')
   @ApiOperation({ summary: 'Assess feasibility of amenity request' })
   @ApiResponse({ status: 200, description: 'Feasibility assessment completed successfully', type: AmenityRequestDto })
@@ -948,6 +962,7 @@ export class GuestServicesController {
    * @verification_method Read controller code (lines 924-938), service code (lines 482-508)
    * @notes Performs quality validation before completion, records checklist results and pass/fail status
    */
+  @Action(CasbinAction.CREATE)
   @Post('amenity-requests/:id/quality-check')
   @ApiOperation({ summary: 'Perform quality check on amenity request' })
   @ApiResponse({ status: 200, description: 'Quality check completed successfully', type: AmenityRequestDto })
@@ -1014,6 +1029,7 @@ export class GuestServicesController {
    * @verification_method Read controller code (lines 992-1006), service code (lines 510-536)
    * @notes Sends approval request to guest for special requests requiring consent, triggers notification
    */
+  @Action(CasbinAction.CREATE)
   @Post('amenity-requests/:id/guest-approval')
   @ApiOperation({ summary: 'Request guest approval for amenity request' })
   @ApiResponse({ status: 200, description: 'Guest approval request sent successfully', type: AmenityRequestDto })
@@ -1081,6 +1097,7 @@ export class GuestServicesController {
    * @verification_method Read controller code (lines 1058-1072), service code (lines 538-564)
    * @notes Coordinates multiple departments (housekeeping, front desk, maintenance) for complex requests
    */
+  @Action(CasbinAction.CREATE)
   @Post('amenity-requests/:id/coordinate-departments')
   @ApiOperation({ summary: 'Coordinate departments for amenity request fulfillment' })
   @ApiResponse({ status: 200, description: 'Department coordination initiated successfully', type: AmenityRequestDto })
@@ -1595,6 +1612,7 @@ export class GuestServicesController {
    * @verification_method Read controller code (lines 1580-1588), service code (lines 694-697)
    * @notes Creates new booking service with pricing, availability, capacity configuration
    */
+  @Action(CasbinAction.CREATE)
   @Post('booking-services')
   @ApiOperation({ summary: 'Create a new booking service' })
   @ApiBody({ type: CreateServiceNatsRequest })
@@ -1667,6 +1685,7 @@ export class GuestServicesController {
    * @code_quality BEST IN CLASS+ - Comprehensive decorators with MULTIPLE @ApiBody examples (3 use cases), complete documentation
    * @notes Partial update of service properties; converts Date objects; extensive swagger documentation with priceUpdate, scheduleUpdate, and fullUpdate examples
    */
+  @Action(CasbinAction.UPDATE)
   @Patch('booking-services/:id')
   @ApiOperation({
     summary: 'Update booking service',
@@ -1862,6 +1881,7 @@ export class GuestServicesController {
    * @code_quality EXCELLENT - Comprehensive decorators with examples, includes 409 Conflict for active bookings
    * @notes Permanent deletion; checks for active bookings via 409 response; cannot be undone; extensive swagger documentation
    */
+  @Action(CasbinAction.DELETE)
   @Delete('booking-services/:id')
   @ApiOperation({
     summary: 'Delete booking service',
@@ -2453,6 +2473,7 @@ export class GuestServicesController {
    * @code_quality EXCELLENT - Comprehensive decorators, complex error handling, enhanced logging
    * @notes Creates booking with validation, slot availability, capacity checks; COMPLEX datetime/timezone transformations in service; converts Date objects; enhanced logging with traceability; uses crmClient
    */
+  @Action(CasbinAction.CREATE)
   @Post('bookings')
   @ApiOperation({
     summary: 'Create a new service booking',
@@ -2611,6 +2632,7 @@ export class GuestServicesController {
    * @code_quality EXCELLENT - All decorators, input validation, very complex error handling with specific status codes
    * @notes Partial update with availability validation; input validation; converts Date objects; enhanced error handling with 404, 409, 400, 500; uses crmClient
    */
+  @Action(CasbinAction.UPDATE)
   @Patch('bookings/:id')
   @ApiOperation({
     summary: 'Update an existing service booking',
@@ -2774,6 +2796,7 @@ export class GuestServicesController {
    * @code_quality EXCELLENT - All decorators, enum validation, workflow error handling
    * @notes Status workflow validation (PENDING → CONFIRMED → IN_PROGRESS → COMPLETED/CANCELLED); input + enum validation; converts Date; comprehensive error handling
    */
+  @Action(CasbinAction.UPDATE)
   @Patch('bookings/:id/status')
   @ApiOperation({
     summary: 'Update service booking status',
@@ -2948,6 +2971,7 @@ export class GuestServicesController {
    * @code_quality EXCELLENT
    * @notes Cancels booking with optional reason; may trigger refund; Date conversion; comprehensive error handling
    */
+  @Action(CasbinAction.CREATE)
   @Post('bookings/:id/cancel')
   @ApiOperation({
     summary: 'Cancel a service booking',
@@ -3227,6 +3251,7 @@ export class GuestServicesController {
    * - Custom response format: {success, message} instead of full booking object
    * - Comprehensive error messages for different failure scenarios
    */
+  @Action(CasbinAction.DELETE)
   @Delete('bookings/:id')
   @ApiOperation({
     summary: 'Delete a service booking (soft delete)',
@@ -3509,6 +3534,7 @@ export class GuestServicesController {
    * 4. Add @ApiResponse for 500 error
    * 5. Add specific error handlers (validation, conflict, etc.)
    */
+  @Action(CasbinAction.CREATE)
   @Post('services')
   @ApiOperation({ summary: 'Create a new guest service' })
   @ApiResponse({ status: 201, description: 'Guest service created successfully' })
@@ -4060,6 +4086,7 @@ export class GuestServicesController {
    * 5. Add @ApiResponse for 500 error
    * 6. Add specific error handlers (NOT_FOUND, validation)
    */
+  @Action(CasbinAction.UPDATE)
   @Patch('services/:id')
   @ApiOperation({ summary: 'Update guest service' })
   @ApiResponse({ status: 200, description: 'Guest service updated successfully' })
@@ -4199,6 +4226,7 @@ export class GuestServicesController {
    * - Clean response structure
    * Use this as a template for other endpoints!
    */
+  @Action(CasbinAction.DELETE)
   @Delete('services/:id')
   @ApiOperation({
     summary: 'Delete a guest service',

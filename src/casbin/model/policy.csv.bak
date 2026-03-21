@@ -1,0 +1,1218 @@
+# Casbin Policies - SaziHotel Management System  
+# Format: p, subject, object, action, tenant, hotel
+# Based on model.conf: p = sub, obj, act, tenant, hotel
+
+# === PLATFORM LEVEL ROLES ===
+
+# SYSTEM_ADMIN - Full system access across all tenants (Emergency only)
+p, SYSTEM_ADMIN, *, *, *, *
+
+# PLATFORM_ADMIN - Full platform administrative access
+# Platform-level resources only (NO hotel operation resources)
+p, PLATFORM_ADMIN, platform, *, *, *
+p, PLATFORM_ADMIN, tenant, *, *, *
+p, PLATFORM_ADMIN, tenant_subscription, *, *, *
+p, PLATFORM_ADMIN, tenant_onboarding, *, *, *
+p, PLATFORM_ADMIN, tenant_hierarchy, *, *, *
+p, PLATFORM_ADMIN, hotel_chain, *, *, *
+p, PLATFORM_ADMIN, hotel, read, *, *
+p, PLATFORM_ADMIN, hotel, create, *, *
+p, PLATFORM_ADMIN, hotel, update, *, *
+p, PLATFORM_ADMIN, platform_config, *, *, *
+p, PLATFORM_ADMIN, system_monitoring, *, *, *
+p, PLATFORM_ADMIN, monitoring, *, *, *
+p, PLATFORM_ADMIN, system_logs, *, *, *
+p, PLATFORM_ADMIN, logging, *, *, *
+p, PLATFORM_ADMIN, cross_tenant_analytics, *, *, *
+p, PLATFORM_ADMIN, platform_billing, *, *, *
+p, PLATFORM_ADMIN, platform_users, *, *, *
+p, PLATFORM_ADMIN, notification_addon, *, *, *
+p, PLATFORM_ADMIN, notification_config, read, *, *
+p, PLATFORM_ADMIN, notification_templates, read, *, *
+# NOTE: PLATFORM_ADMIN does NOT have access to:
+# - booking, reservation, customer, room, invoice, payment (hotel operations)
+# - cleaning_task, quality_standard (housekeeping operations)
+# - pricing, promotion (hotel pricing)
+
+# PLATFORM_OPERATIONS - Operations and support
+p, PLATFORM_OPERATIONS, platform, read, *, *
+p, PLATFORM_OPERATIONS, tenant, read, *, *
+p, PLATFORM_OPERATIONS, tenant_onboarding, *, *, *
+p, PLATFORM_OPERATIONS, hotel_chain, read, *, *
+p, PLATFORM_OPERATIONS, hotel, read, *, *
+p, PLATFORM_OPERATIONS, customer, update, *, *
+p, PLATFORM_OPERATIONS, booking, update, *, *
+p, PLATFORM_OPERATIONS, booking, cancel, *, *
+p, PLATFORM_OPERATIONS, system_monitoring, *, *, *
+p, PLATFORM_OPERATIONS, monitoring, *, *, *
+p, PLATFORM_OPERATIONS, system_logs, *, *, *
+p, PLATFORM_OPERATIONS, logging, *, *, *
+p, PLATFORM_OPERATIONS, cross_tenant_analytics, read, *, *
+p, PLATFORM_OPERATIONS, analytics, read, *, *
+p, PLATFORM_OPERATIONS, platform_config, read, *, *
+
+# PLATFORM_BILLING - Billing and subscription management
+p, PLATFORM_BILLING, platform, read, *, *
+p, PLATFORM_BILLING, tenant, read, *, *
+p, PLATFORM_BILLING, tenant_subscription, *, *, *
+p, PLATFORM_BILLING, platform_billing, *, *, *
+p, PLATFORM_BILLING, payment, read, *, *
+p, PLATFORM_BILLING, invoice, *, *, *
+p, PLATFORM_BILLING, report, read, *, *
+p, PLATFORM_BILLING, cross_tenant_analytics, read, *, *
+p, PLATFORM_BILLING, system_monitoring, read, *, *
+p, PLATFORM_BILLING, monitoring, read, *, *
+
+# PLATFORM_ANALYTICS - Analytics and reporting
+p, PLATFORM_ANALYTICS, platform, read, *, *
+p, PLATFORM_ANALYTICS, tenant, read, *, *
+p, PLATFORM_ANALYTICS, hotel_chain, read, *, *
+p, PLATFORM_ANALYTICS, hotel, read, *, *
+p, PLATFORM_ANALYTICS, customer, read, *, *
+p, PLATFORM_ANALYTICS, booking, read, *, *
+p, PLATFORM_ANALYTICS, cross_tenant_analytics, *, *, *
+p, PLATFORM_ANALYTICS, analytics, *, *, *
+p, PLATFORM_ANALYTICS, report, read, *, *
+p, PLATFORM_ANALYTICS, analytics, read, *, *
+p, PLATFORM_ANALYTICS, system_monitoring, read, *, *
+p, PLATFORM_ANALYTICS, monitoring, read, *, *
+p, PLATFORM_ANALYTICS, system_logs, read, *, *
+p, PLATFORM_ANALYTICS, logging, read, *, *
+
+# PLATFORM_SUPPORT - Legacy support role (read/list everything + specific updates)
+p, PLATFORM_SUPPORT, *, read, *, *
+p, PLATFORM_SUPPORT, *, list, *, *
+p, PLATFORM_SUPPORT, customer, update, *, *
+p, PLATFORM_SUPPORT, booking, update, *, *
+p, PLATFORM_SUPPORT, booking, cancel, *, *
+p, PLATFORM_SUPPORT, platform, read, *, *
+p, PLATFORM_SUPPORT, system_monitoring, read, *, *
+p, PLATFORM_SUPPORT, monitoring, read, *, *
+p, PLATFORM_SUPPORT, system_logs, read, *, *
+p, PLATFORM_SUPPORT, logging, read, *, *
+
+# === GUEST ROLE (Unauthenticated Users) ===
+# Guest users can only access public authentication endpoints
+p, guest, auth, login, *, *
+p, guest, auth, refresh, *, *
+
+# === ROLE GROUP ASSIGNMENTS ===
+# All roles inherit from guest to access public endpoints
+g, SYSTEM_ADMIN, guest
+g, PLATFORM_ADMIN, guest
+g, PLATFORM_OPERATIONS, guest
+g, PLATFORM_BILLING, guest
+g, PLATFORM_ANALYTICS, guest
+g, PLATFORM_SUPPORT, guest
+g, CHAIN_OWNER, guest
+g, CHAIN_MANAGER, guest
+g, HOTEL_MANAGER, guest
+g, ASSISTANT_MANAGER, guest
+g, FRONT_DESK_MANAGER, guest
+g, FRONT_DESK, guest
+g, NIGHT_AUDITOR, guest
+g, GUEST_SERVICES_MANAGER, guest
+g, CONCIERGE, guest
+g, HOUSEKEEPING_MANAGER, guest
+g, HOUSEKEEPING_SUPERVISOR, guest
+g, HOUSEKEEPING_STAFF, guest
+g, FINANCIAL_MANAGER, guest
+g, ACCOUNTING, guest
+g, REVENUE_MANAGER, guest
+g, SALES_MANAGER, guest
+g, MARKETING_MANAGER, guest
+g, CRM_MANAGER, guest
+g, CRM_SPECIALIST, guest
+g, SERVICE_MANAGER, guest
+g, SERVICE_STAFF, guest
+g, MAINTENANCE_MANAGER, guest
+g, MAINTENANCE_STAFF, guest
+g, SECURITY_MANAGER, guest
+g, SECURITY_STAFF, guest
+
+# === POLICY ACCESS FOR ALL AUTHENTICATED ROLES ===
+p, SYSTEM_ADMIN, policy, read, *, *
+p, PLATFORM_ADMIN, policy, read, *, *
+p, PLATFORM_OPERATIONS, policy, read, *, *
+p, PLATFORM_BILLING, policy, read, *, *
+p, PLATFORM_ANALYTICS, policy, read, *, *
+p, PLATFORM_SUPPORT, policy, read, *, *
+p, CHAIN_OWNER, policy, read, *, *
+p, CHAIN_MANAGER, policy, read, *, *
+p, HOTEL_MANAGER, policy, read, *, *
+p, ASSISTANT_MANAGER, policy, read, *, *
+p, FRONT_DESK_MANAGER, policy, read, *, *
+p, FRONT_DESK, policy, read, *, *
+p, NIGHT_AUDITOR, policy, read, *, *
+p, GUEST_SERVICES_MANAGER, policy, read, *, *
+p, CONCIERGE, policy, read, *, *
+p, HOUSEKEEPING_MANAGER, policy, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, policy, read, *, *
+p, HOUSEKEEPING_STAFF, policy, read, *, *
+p, FINANCIAL_MANAGER, policy, read, *, *
+p, ACCOUNTING, policy, read, *, *
+p, REVENUE_MANAGER, policy, read, *, *
+p, SALES_MANAGER, policy, read, *, *
+p, MARKETING_MANAGER, policy, read, *, *
+p, CRM_MANAGER, policy, read, *, *
+p, CRM_SPECIALIST, policy, read, *, *
+p, SERVICE_MANAGER, policy, read, *, *
+p, SERVICE_STAFF, policy, read, *, *
+p, MAINTENANCE_MANAGER, policy, read, *, *
+p, MAINTENANCE_STAFF, policy, read, *, *
+p, AGENCY_ADMIN, policy, read, *, *
+p, AGENCY_STAFF, policy, read, *, *
+p, SECURITY_MANAGER, policy, read, *, *
+p, SECURITY_STAFF, policy, read, *, *
+
+# === TENANT/CHAIN LEVEL ROLES ===
+
+# CHAIN_OWNER - Manages hotels within their chain (inherits all HOTEL_MANAGER permissions + chain management)
+# Policy read access
+p, CHAIN_OWNER, policy, read, *, *
+
+# Hotel operations (same as HOTEL_MANAGER)
+p, CHAIN_OWNER, analytics, read, *, *
+p, CHAIN_OWNER, hotel, *, *, *
+p, CHAIN_OWNER, room, *, *, *
+p, CHAIN_OWNER, room_type, *, *, *
+p, CHAIN_OWNER, booking, *, *, *
+p, CHAIN_OWNER, reservation, *, *, *
+p, CHAIN_OWNER, customer, *, *, *
+p, CHAIN_OWNER, customer_group, *, *, *
+p, CHAIN_OWNER, loyalty_program, *, *, *
+p, CHAIN_OWNER, service, *, *, *
+p, CHAIN_OWNER, service_category, *, *, *
+p, CHAIN_OWNER, additional_service, *, *, *
+p, CHAIN_OWNER, invoice, *, *, *
+p, CHAIN_OWNER, payment, *, *, *
+p, CHAIN_OWNER, cashier_shift, *, *, *
+p, CHAIN_OWNER, payment_gateway, *, *, *
+p, CHAIN_OWNER, pricing, *, *, *
+p, CHAIN_OWNER, promotion, *, *, *
+p, CHAIN_OWNER, report, *, *, *
+p, CHAIN_OWNER, user, *, *, *
+p, CHAIN_OWNER, staff, *, *, *
+p, CHAIN_OWNER, role, assign, *, *
+p, CHAIN_OWNER, role, unassign, *, *
+p, CHAIN_OWNER, tenant, read, *, *
+p, CHAIN_OWNER, tenant, update, *, *
+p, CHAIN_OWNER, amenity_definition, *, *, *
+p, CHAIN_OWNER, cleaning_task, *, *, *
+p, CHAIN_OWNER, housekeeping_staff, *, *, *
+p, CHAIN_OWNER, quality_standard, *, *, *
+p, CHAIN_OWNER, quality_standard_item, *, *, *
+p, CHAIN_OWNER, notification_config, *, *, *
+p, CHAIN_OWNER, notification_templates, *, *, *
+
+# CRM permissions
+p, CHAIN_OWNER, crm.customer, *, *, *
+p, CHAIN_OWNER, crm.interaction, *, *, *
+p, CHAIN_OWNER, crm.loyalty_program, *, *, *
+p, CHAIN_OWNER, crm.loyalty_member, *, *, *
+p, CHAIN_OWNER, crm.loyalty_transaction, *, *, *
+p, CHAIN_OWNER, crm.customer_segments, *, *, *
+p, CHAIN_OWNER, crm.marketing, *, *, *
+p, CHAIN_OWNER, crm.email_campaigns, *, *, *
+p, CHAIN_OWNER, crm.sms_campaigns, *, *, *
+p, CHAIN_OWNER, crm.automation_rules, *, *, *
+p, CHAIN_OWNER, crm.feedback, *, *, *
+p, CHAIN_OWNER, crm.nps_responses, *, *, *
+p, CHAIN_OWNER, crm.customer_analytics, *, *, *
+p, CHAIN_OWNER, crm.loyalty_tiers, *, *, *
+p, CHAIN_OWNER, crm.loyalty_analytics, *, *, *
+p, CHAIN_OWNER, crm.loyalty_campaigns, *, *, *
+p, CHAIN_OWNER, crm.points_expiration, *, *, *
+p, CHAIN_OWNER, crm.guest_preferences, *, *, *
+
+# Room management permissions
+p, CHAIN_OWNER, rooms.timeline, *, *, *
+p, CHAIN_OWNER, rooms.status, *, *, *
+p, CHAIN_OWNER, rooms.availability, *, *, *
+p, CHAIN_OWNER, rooms.assignment, *, *, *
+p, CHAIN_OWNER, rooms.analytics, *, *, *
+p, CHAIN_OWNER, rooms.maintenance, *, *, *
+p, CHAIN_OWNER, rooms.cleaning, *, *, *
+p, CHAIN_OWNER, rooms.settings, *, *, *
+p, CHAIN_OWNER, rooms.booking_conflict, *, *, *
+p, CHAIN_OWNER, rooms.smart_booking, *, *, *
+p, CHAIN_OWNER, rooms.housekeeping_scheduler, *, *, *
+p, CHAIN_OWNER, rooms.checkin_interface, *, *, *
+p, CHAIN_OWNER, rooms.timeline_settings, *, *, *
+
+# Pricing permissions
+p, CHAIN_OWNER, pricing.room_rates, *, *, *
+p, CHAIN_OWNER, pricing.rate_plans, *, *, *
+p, CHAIN_OWNER, pricing.extra_person_charges, *, *, *
+p, CHAIN_OWNER, pricing.meal_plan_rates, *, *, *
+p, CHAIN_OWNER, pricing.los_discounts, *, *, *
+p, CHAIN_OWNER, pricing.seasonal_adjustments, *, *, *
+p, CHAIN_OWNER, pricing.date_rates, *, *, *
+p, CHAIN_OWNER, pricing.channel_config, *, *, *
+p, CHAIN_OWNER, pricing.hourly_rules, *, *, *
+
+# Settings permissions
+p, CHAIN_OWNER, hotel_settings, read, *, *
+p, CHAIN_OWNER, hotel_settings, update, *, *
+
+# Payment permissions
+p, CHAIN_OWNER, payment.gateway, *, *, *
+p, CHAIN_OWNER, payment.transaction, *, *, *
+p, CHAIN_OWNER, invoice.create, *, *, *
+p, CHAIN_OWNER, invoice.update, *, *, *
+p, CHAIN_OWNER, invoice.send, *, *, *
+
+# Booking advanced permissions
+p, CHAIN_OWNER, booking.calendar, *, *, *
+p, CHAIN_OWNER, booking.quick, *, *, *
+p, CHAIN_OWNER, booking.move, *, *, *
+p, CHAIN_OWNER, booking.conflict, *, *, *
+p, CHAIN_OWNER, booking.smart, *, *, *
+
+# Report permissions
+p, CHAIN_OWNER, report.revenue, *, *, *
+p, CHAIN_OWNER, report.occupancy, *, *, *
+p, CHAIN_OWNER, report.guest_analytics, *, *, *
+p, CHAIN_OWNER, report.financial, *, *, *
+p, CHAIN_OWNER, report.export, *, *, *
+
+# Channel management permissions
+p, CHAIN_OWNER, channel_management, *, *, *
+p, CHAIN_OWNER, channel_management.provider, *, *, *
+p, CHAIN_OWNER, channel_management.room_mapping, *, *, *
+p, CHAIN_OWNER, channel_management.rate_mapping, *, *, *
+p, CHAIN_OWNER, channel_management.sync_operations, *, *, *
+p, CHAIN_OWNER, channel_management.analytics, *, *, *
+p, CHAIN_OWNER, channel_management.error_management, *, *, *
+
+# CMS (Content Management System) permissions
+p, CHAIN_OWNER, cms, *, *, *
+p, CHAIN_OWNER, cms.articles, *, *, *
+p, CHAIN_OWNER, cms.pages, *, *, *
+p, CHAIN_OWNER, cms.media, *, *, *
+p, CHAIN_OWNER, cms.tags, *, *, *
+p, CHAIN_OWNER, cms.collections, *, *, *
+
+# === AGENCY LEVEL ROLES ===
+
+# AGENCY_ADMIN - Full CMS access for managing agency webshop content
+p, AGENCY_ADMIN, tenant, read, *, *
+p, AGENCY_ADMIN, tenant, update, *, *
+p, AGENCY_ADMIN, cms, *, *, *
+p, AGENCY_ADMIN, cms.articles, *, *, *
+p, AGENCY_ADMIN, cms.pages, *, *, *
+p, AGENCY_ADMIN, cms.media, *, *, *
+p, AGENCY_ADMIN, cms.tags, *, *, *
+p, AGENCY_ADMIN, cms.collections, *, *, *
+# Agency admin can view analytics for their own scope
+p, AGENCY_ADMIN, analytics, read, *, *
+
+# AGENCY_STAFF - Read-only CMS access
+p, AGENCY_STAFF, cms, read, *, *
+p, AGENCY_STAFF, cms.articles, read, *, *
+p, AGENCY_STAFF, cms.pages, read, *, *
+p, AGENCY_STAFF, cms.media, read, *, *
+p, AGENCY_STAFF, cms.tags, read, *, *
+
+# Chain-specific permissions (can only manage their own chain)
+p, CHAIN_OWNER, hotel_chain, read, *, *
+p, CHAIN_OWNER, hotel_chain, update, *, *
+
+# NOTE: CHAIN_OWNER does NOT have access to:
+# - platform, platform_config, system_monitoring, system_logs (platform management)
+# - tenant (create/delete tenants)
+# - tenant_subscription, tenant_onboarding (platform billing/onboarding)
+# - cross_tenant_analytics (cross-tenant operations)
+# - hotel_chain create/delete (cannot create new chains or delete chains)
+
+# CHAIN_MANAGER - Full tenant access (same as CHAIN_OWNER for now)
+p, CHAIN_MANAGER, *, *, *, *
+
+# === HOTEL LEVEL ROLES ===
+
+# HOTEL_MANAGER - Full hotel access
+p, HOTEL_MANAGER, analytics, read, *, *
+p, HOTEL_MANAGER, hotel, *, *, *
+p, HOTEL_MANAGER, room, *, *, *
+p, HOTEL_MANAGER, room_type, *, *, *
+p, HOTEL_MANAGER, booking, *, *, *
+p, HOTEL_MANAGER, reservation, *, *, *
+p, HOTEL_MANAGER, customer, *, *, *
+p, HOTEL_MANAGER, customer_group, *, *, *
+p, HOTEL_MANAGER, loyalty_program, *, *, *
+p, HOTEL_MANAGER, service, *, *, *
+p, HOTEL_MANAGER, service_category, *, *, *
+p, HOTEL_MANAGER, additional_service, *, *, *
+p, HOTEL_MANAGER, invoice, *, *, *
+p, HOTEL_MANAGER, payment, *, *, *
+p, HOTEL_MANAGER, cashier_shift, *, *, *
+p, HOTEL_MANAGER, payment_gateway, *, *, *
+p, HOTEL_MANAGER, pricing, *, *, *
+p, HOTEL_MANAGER, promotion, *, *, *
+p, HOTEL_MANAGER, report, *, *, *
+p, HOTEL_MANAGER, user, *, *, *
+p, HOTEL_MANAGER, staff, *, *, *
+p, HOTEL_MANAGER, role, assign, *, *
+p, HOTEL_MANAGER, role, unassign, *, *
+p, HOTEL_MANAGER, tenant, read, *, *
+p, HOTEL_MANAGER, tenant, update, *, *
+p, HOTEL_MANAGER, amenity_definition, *, *, *
+p, HOTEL_MANAGER, cleaning_task, *, *, *
+p, HOTEL_MANAGER, housekeeping_staff, *, *, *
+p, HOTEL_MANAGER, quality_standard, *, *, *
+p, HOTEL_MANAGER, quality_standard_item, *, *, *
+p, HOTEL_MANAGER, notification_config, *, *, *
+p, HOTEL_MANAGER, notification_templates, *, *, *
+p, HOTEL_MANAGER, corporate_account, read, *, *
+p, HOTEL_MANAGER, corporate_account, list, *, *
+p, HOTEL_MANAGER, corporate_ar, *, *, *
+p, HOTEL_MANAGER, travel_agent, read, *, *
+p, HOTEL_MANAGER, travel_agent, list, *, *
+p, HOTEL_MANAGER, commission, read, *, *
+p, HOTEL_MANAGER, commission, list, *, *
+p, HOTEL_MANAGER, sales_activity, *, *, *
+p, HOTEL_MANAGER, sales_target, *, *, *
+p, HOTEL_MANAGER, sales_dashboard, *, *, *
+p, HOTEL_MANAGER, sales_lead, *, *, *
+p, HOTEL_MANAGER, sales_commission, *, *, *
+
+# CRM permissions for HOTEL_MANAGER
+p, HOTEL_MANAGER, crm.customer, *, *, *
+p, HOTEL_MANAGER, crm.interaction, *, *, *
+p, HOTEL_MANAGER, crm.loyalty_program, *, *, *
+p, HOTEL_MANAGER, crm.loyalty_member, *, *, *
+p, HOTEL_MANAGER, crm.loyalty_transaction, *, *, *
+p, HOTEL_MANAGER, crm.customer_segments, *, *, *
+p, HOTEL_MANAGER, crm.marketing, *, *, *
+p, HOTEL_MANAGER, crm.email_campaigns, *, *, *
+p, HOTEL_MANAGER, crm.sms_campaigns, *, *, *
+p, HOTEL_MANAGER, crm.automation_rules, *, *, *
+p, HOTEL_MANAGER, crm.feedback, *, *, *
+p, HOTEL_MANAGER, crm.nps_responses, *, *, *
+p, HOTEL_MANAGER, crm.customer_analytics, *, *, *
+p, HOTEL_MANAGER, crm.loyalty_tiers, *, *, *
+p, HOTEL_MANAGER, crm.loyalty_analytics, *, *, *
+p, HOTEL_MANAGER, crm.loyalty_campaigns, *, *, *
+p, HOTEL_MANAGER, crm.points_expiration, *, *, *
+p, HOTEL_MANAGER, crm.guest_preferences, *, *, *
+
+# Room Management permissions for HOTEL_MANAGER
+p, HOTEL_MANAGER, rooms.timeline, *, *, *
+p, HOTEL_MANAGER, rooms.status, *, *, *
+p, HOTEL_MANAGER, rooms.availability, *, *, *
+p, HOTEL_MANAGER, rooms.assignment, *, *, *
+p, HOTEL_MANAGER, rooms.analytics, *, *, *
+p, HOTEL_MANAGER, rooms.maintenance, *, *, *
+p, HOTEL_MANAGER, rooms.cleaning, *, *, *
+p, HOTEL_MANAGER, rooms.settings, *, *, *
+p, HOTEL_MANAGER, rooms.booking_conflict, *, *, *
+p, HOTEL_MANAGER, rooms.smart_booking, *, *, *
+p, HOTEL_MANAGER, rooms.housekeeping_scheduler, *, *, *
+p, HOTEL_MANAGER, rooms.checkin_interface, *, *, *
+p, HOTEL_MANAGER, rooms.timeline_settings, *, *, *
+
+# Pricing permissions for HOTEL_MANAGER
+p, HOTEL_MANAGER, pricing.room_rates, *, *, *
+p, HOTEL_MANAGER, pricing.rate_plans, *, *, *
+p, HOTEL_MANAGER, pricing.extra_person_charges, *, *, *
+p, HOTEL_MANAGER, pricing.meal_plan_rates, *, *, *
+p, HOTEL_MANAGER, pricing.los_discounts, *, *, *
+p, HOTEL_MANAGER, pricing.seasonal_adjustments, *, *, *
+p, HOTEL_MANAGER, pricing.date_rates, *, *, *
+p, HOTEL_MANAGER, pricing.channel_config, *, *, *
+p, HOTEL_MANAGER, pricing.hourly_rules, *, *, *
+
+# Hotel settings permissions for HOTEL_MANAGER
+p, HOTEL_MANAGER, hotel_settings, read, *, *
+p, HOTEL_MANAGER, hotel_settings, update, *, *
+
+# Payment Gateway permissions for HOTEL_MANAGER
+p, HOTEL_MANAGER, payment.gateway, *, *, *
+p, HOTEL_MANAGER, payment.transaction, *, *, *
+p, HOTEL_MANAGER, invoice.create, *, *, *
+p, HOTEL_MANAGER, invoice.update, *, *, *
+p, HOTEL_MANAGER, invoice.send, *, *, *
+
+# Advanced Booking permissions for HOTEL_MANAGER
+p, HOTEL_MANAGER, booking.calendar, *, *, *
+p, HOTEL_MANAGER, booking.quick, *, *, *
+p, HOTEL_MANAGER, booking.move, *, *, *
+p, HOTEL_MANAGER, booking.conflict, *, *, *
+p, HOTEL_MANAGER, booking.smart, *, *, *
+
+# Group Booking permissions
+p, HOTEL_MANAGER, group_block, *, *, *
+p, ASSISTANT_MANAGER, group_block, *, *, *
+p, FRONT_DESK_MANAGER, group_block, *, *, *
+p, FRONT_DESK, group_block, create, *, *
+p, FRONT_DESK, group_block, read, *, *
+p, FRONT_DESK, group_block, list, *, *
+p, SALES_MANAGER, group_block, *, *, *
+p, REVENUE_MANAGER, group_block, read, *, *
+p, REVENUE_MANAGER, group_block, list, *, *
+p, CHAIN_OWNER, group_block, *, *, *
+p, CHAIN_OWNER, corporate_account, *, *, *
+p, CHAIN_OWNER, corporate_ar, *, *, *
+p, CHAIN_OWNER, travel_agent, *, *, *
+p, CHAIN_OWNER, commission, *, *, *
+p, CHAIN_OWNER, sales_activity, *, *, *
+p, CHAIN_OWNER, sales_target, *, *, *
+p, CHAIN_OWNER, sales_dashboard, *, *, *
+p, CHAIN_OWNER, sales_lead, *, *, *
+p, CHAIN_OWNER, sales_commission, *, *, *
+
+# Report permissions for HOTEL_MANAGER
+p, HOTEL_MANAGER, report.revenue, *, *, *
+p, HOTEL_MANAGER, report.occupancy, *, *, *
+p, HOTEL_MANAGER, report.guest_analytics, *, *, *
+p, HOTEL_MANAGER, report.financial, *, *, *
+p, HOTEL_MANAGER, report.export, *, *, *
+
+# ASSISTANT_MANAGER - Similar permissions to HOTEL_MANAGER
+p, ASSISTANT_MANAGER, analytics, read, *, *
+p, ASSISTANT_MANAGER, hotel, *, *, *
+p, ASSISTANT_MANAGER, room, *, *, *
+p, ASSISTANT_MANAGER, room_type, *, *, *
+p, ASSISTANT_MANAGER, booking, *, *, *
+p, ASSISTANT_MANAGER, reservation, *, *, *
+p, ASSISTANT_MANAGER, customer, *, *, *
+p, ASSISTANT_MANAGER, customer_group, *, *, *
+p, ASSISTANT_MANAGER, loyalty_program, *, *, *
+p, ASSISTANT_MANAGER, service, *, *, *
+p, ASSISTANT_MANAGER, service_category, *, *, *
+p, ASSISTANT_MANAGER, additional_service, *, *, *
+p, ASSISTANT_MANAGER, invoice, *, *, *
+p, ASSISTANT_MANAGER, payment, *, *, *
+p, ASSISTANT_MANAGER, pricing, *, *, *
+p, ASSISTANT_MANAGER, promotion, *, *, *
+p, ASSISTANT_MANAGER, report, *, *, *
+p, ASSISTANT_MANAGER, user, *, *, *
+p, ASSISTANT_MANAGER, staff, *, *, *
+p, ASSISTANT_MANAGER, amenity_definition, *, *, *
+p, ASSISTANT_MANAGER, cleaning_task, *, *, *
+p, ASSISTANT_MANAGER, housekeeping_staff, *, *, *
+p, ASSISTANT_MANAGER, quality_standard, *, *, *
+p, ASSISTANT_MANAGER, quality_standard_item, *, *, *
+
+# CRM permissions for ASSISTANT_MANAGER
+p, ASSISTANT_MANAGER, crm.customer, *, *, *
+p, ASSISTANT_MANAGER, crm.interaction, *, *, *
+p, ASSISTANT_MANAGER, crm.loyalty_program, *, *, *
+p, ASSISTANT_MANAGER, crm.loyalty_member, *, *, *
+p, ASSISTANT_MANAGER, crm.loyalty_transaction, *, *, *
+p, ASSISTANT_MANAGER, crm.customer_segments, *, *, *
+p, ASSISTANT_MANAGER, crm.marketing, *, *, *
+p, ASSISTANT_MANAGER, crm.email_campaigns, *, *, *
+p, ASSISTANT_MANAGER, crm.sms_campaigns, *, *, *
+p, ASSISTANT_MANAGER, crm.automation_rules, *, *, *
+p, ASSISTANT_MANAGER, crm.feedback, *, *, *
+p, ASSISTANT_MANAGER, crm.nps_responses, *, *, *
+p, ASSISTANT_MANAGER, crm.customer_analytics, *, *, *
+p, ASSISTANT_MANAGER, crm.loyalty_tiers, *, *, *
+p, ASSISTANT_MANAGER, crm.loyalty_analytics, *, *, *
+p, ASSISTANT_MANAGER, crm.loyalty_campaigns, *, *, *
+p, ASSISTANT_MANAGER, crm.points_expiration, *, *, *
+p, ASSISTANT_MANAGER, crm.guest_preferences, *, *, *
+
+# Room Management permissions for ASSISTANT_MANAGER
+p, ASSISTANT_MANAGER, rooms.timeline, *, *, *
+p, ASSISTANT_MANAGER, rooms.status, *, *, *
+p, ASSISTANT_MANAGER, rooms.availability, *, *, *
+p, ASSISTANT_MANAGER, rooms.assignment, *, *, *
+p, ASSISTANT_MANAGER, rooms.analytics, *, *, *
+p, ASSISTANT_MANAGER, rooms.maintenance, *, *, *
+p, ASSISTANT_MANAGER, rooms.cleaning, *, *, *
+p, ASSISTANT_MANAGER, rooms.settings, *, *, *
+p, ASSISTANT_MANAGER, rooms.booking_conflict, *, *, *
+p, ASSISTANT_MANAGER, rooms.smart_booking, *, *, *
+p, ASSISTANT_MANAGER, rooms.housekeeping_scheduler, *, *, *
+p, ASSISTANT_MANAGER, rooms.checkin_interface, *, *, *
+p, ASSISTANT_MANAGER, rooms.timeline_settings, *, *, *
+
+# Pricing permissions for ASSISTANT_MANAGER
+p, ASSISTANT_MANAGER, pricing.room_rates, *, *, *
+p, ASSISTANT_MANAGER, pricing.hourly_rules, read, *, *
+
+# Hotel settings permissions for ASSISTANT_MANAGER
+p, ASSISTANT_MANAGER, hotel_settings, read, *, *
+p, ASSISTANT_MANAGER, hotel_settings, update, *, *
+
+# Payment Gateway permissions for ASSISTANT_MANAGER
+p, ASSISTANT_MANAGER, payment.gateway, *, *, *
+p, ASSISTANT_MANAGER, payment.transaction, *, *, *
+p, ASSISTANT_MANAGER, invoice.create, *, *, *
+p, ASSISTANT_MANAGER, invoice.update, *, *, *
+p, ASSISTANT_MANAGER, invoice.send, *, *, *
+
+# Advanced Booking permissions for ASSISTANT_MANAGER
+p, ASSISTANT_MANAGER, booking.calendar, *, *, *
+p, ASSISTANT_MANAGER, booking.quick, *, *, *
+p, ASSISTANT_MANAGER, booking.move, *, *, *
+p, ASSISTANT_MANAGER, booking.conflict, *, *, *
+p, ASSISTANT_MANAGER, booking.smart, *, *, *
+
+# Report permissions for ASSISTANT_MANAGER
+p, ASSISTANT_MANAGER, report.revenue, *, *, *
+p, ASSISTANT_MANAGER, report.occupancy, *, *, *
+p, ASSISTANT_MANAGER, report.guest_analytics, *, *, *
+p, ASSISTANT_MANAGER, report.financial, *, *, *
+p, ASSISTANT_MANAGER, report.export, *, *, *
+
+# === FRONT OFFICE ROLES ===
+
+# FRONT_DESK_MANAGER
+p, FRONT_DESK_MANAGER, booking, *, *, *
+p, FRONT_DESK_MANAGER, reservation, *, *, *
+p, FRONT_DESK_MANAGER, customer, *, *, *
+p, FRONT_DESK_MANAGER, loyalty_program, *, *, *
+p, FRONT_DESK_MANAGER, room, read, *, *
+p, FRONT_DESK_MANAGER, room, list, *, *
+p, FRONT_DESK_MANAGER, room, update, *, *
+p, FRONT_DESK_MANAGER, room_type, read, *, *
+p, FRONT_DESK_MANAGER, room_type, list, *, *
+p, FRONT_DESK_MANAGER, service, *, *, *
+p, FRONT_DESK_MANAGER, additional_service, *, *, *
+p, FRONT_DESK_MANAGER, invoice, *, *, *
+p, FRONT_DESK_MANAGER, payment, *, *, *
+p, FRONT_DESK_MANAGER, cashier_shift, *, *, *
+p, FRONT_DESK_MANAGER, payment_gateway, read, *, *
+p, FRONT_DESK_MANAGER, user, *, *, *
+p, FRONT_DESK_MANAGER, staff, *, *, *
+p, FRONT_DESK_MANAGER, cleaning_task, *, *, *
+p, FRONT_DESK_MANAGER, quality_standard, read, *, *
+p, FRONT_DESK_MANAGER, quality_standard_item, read, *, *
+p, FRONT_DESK_MANAGER, corporate_ar, read, *, *
+p, FRONT_DESK_MANAGER, corporate_ar, list, *, *
+
+# Room Management permissions for FRONT_DESK_MANAGER
+p, FRONT_DESK_MANAGER, rooms.timeline, read, *, *
+p, FRONT_DESK_MANAGER, rooms.status, *, *, *
+p, FRONT_DESK_MANAGER, rooms.availability, *, *, *
+p, FRONT_DESK_MANAGER, rooms.assignment, *, *, *
+p, FRONT_DESK_MANAGER, rooms.booking_conflict, *, *, *
+p, FRONT_DESK_MANAGER, rooms.smart_booking, create, *, *
+p, FRONT_DESK_MANAGER, rooms.checkin_interface, *, *, *
+p, FRONT_DESK_MANAGER, rooms.timeline_settings, read, *, *
+
+# CRM permissions for FRONT_DESK_MANAGER  
+p, FRONT_DESK_MANAGER, crm.customer, *, *, *
+p, FRONT_DESK_MANAGER, crm.interaction, *, *, *
+p, FRONT_DESK_MANAGER, crm.loyalty_program, read, *, *
+p, FRONT_DESK_MANAGER, crm.loyalty_member, *, *, *
+p, FRONT_DESK_MANAGER, crm.loyalty_transaction, *, *, *
+p, FRONT_DESK_MANAGER, crm.customer_segments, read, *, *
+p, FRONT_DESK_MANAGER, crm.feedback, *, *, *
+p, FRONT_DESK_MANAGER, crm.nps_responses, read, *, *
+p, FRONT_DESK_MANAGER, crm.loyalty_tiers, read, *, *
+p, FRONT_DESK_MANAGER, crm.guest_preferences, *, *, *
+
+# Pricing permissions for FRONT_DESK_MANAGER
+p, FRONT_DESK_MANAGER, pricing.room_rates, read, *, *
+
+# Payment permissions for FRONT_DESK_MANAGER (limited)
+p, FRONT_DESK_MANAGER, payment.transaction, read, *, *
+p, FRONT_DESK_MANAGER, payment.transaction, retry, *, *
+p, FRONT_DESK_MANAGER, invoice.create, *, *, *
+p, FRONT_DESK_MANAGER, invoice.update, *, *, *
+p, FRONT_DESK_MANAGER, invoice.send, *, *, *
+
+# Advanced Booking permissions for FRONT_DESK_MANAGER
+p, FRONT_DESK_MANAGER, booking.calendar, *, *, *
+p, FRONT_DESK_MANAGER, booking.quick, *, *, *
+p, FRONT_DESK_MANAGER, booking.move, *, *, *
+p, FRONT_DESK_MANAGER, booking.conflict, *, *, *
+p, FRONT_DESK_MANAGER, booking.smart, *, *, *
+
+# FRONT_DESK (Receptionist — no payment/invoice creation, no checkout)
+p, FRONT_DESK, booking, create, *, *
+p, FRONT_DESK, booking, read, *, *
+p, FRONT_DESK, booking, list, *, *
+p, FRONT_DESK, booking, update, *, *
+p, FRONT_DESK, booking, check_in, *, *
+p, FRONT_DESK, reservation, create, *, *
+p, FRONT_DESK, reservation, read, *, *
+p, FRONT_DESK, reservation, list, *, *
+p, FRONT_DESK, reservation, update, *, *
+p, FRONT_DESK, customer, *, *, *
+p, FRONT_DESK, loyalty_program, read, *, *
+p, FRONT_DESK, room, read, *, *
+p, FRONT_DESK, room, list, *, *
+p, FRONT_DESK, room, update, *, *
+p, FRONT_DESK, room_type, read, *, *
+p, FRONT_DESK, room_type, list, *, *
+p, FRONT_DESK, service, read, *, *
+p, FRONT_DESK, service, list, *, *
+p, FRONT_DESK, invoice, read, *, *
+p, FRONT_DESK, invoice, list, *, *
+p, FRONT_DESK, payment, read, *, *
+p, FRONT_DESK, payment, list, *, *
+p, FRONT_DESK, additional_service, read, *, *
+p, FRONT_DESK, additional_service, list, *, *
+p, FRONT_DESK, travel_agent, read, *, *
+p, FRONT_DESK, travel_agent, list, *, *
+p, FRONT_DESK, corporate_account, read, *, *
+p, FRONT_DESK, corporate_account, list, *, *
+p, FRONT_DESK, cleaning_task, create, *, *
+p, FRONT_DESK, cleaning_task, read, *, *
+p, FRONT_DESK, cleaning_task, list, *, *
+p, FRONT_DESK, quality_standard, read, *, *
+p, FRONT_DESK, quality_standard_item, read, *, *
+
+# Room Management permissions for FRONT_DESK
+p, FRONT_DESK, rooms.timeline, read, *, *
+p, FRONT_DESK, rooms.status, *, *, *
+p, FRONT_DESK, rooms.availability, *, *, *
+p, FRONT_DESK, rooms.assignment, view, *, *
+p, FRONT_DESK, rooms.assignment, manual, *, *
+p, FRONT_DESK, rooms.booking_conflict, read, *, *
+p, FRONT_DESK, rooms.smart_booking, create, *, *
+p, FRONT_DESK, rooms.checkin_interface, *, *, *
+
+# CRM permissions for FRONT_DESK
+p, FRONT_DESK, crm.customer, *, *, *
+p, FRONT_DESK, crm.interaction, *, *, *
+p, FRONT_DESK, crm.loyalty_program, read, *, *
+p, FRONT_DESK, crm.loyalty_member, read, *, *
+p, FRONT_DESK, crm.loyalty_member, list, *, *
+p, FRONT_DESK, crm.loyalty_member, create, *, *
+p, FRONT_DESK, crm.loyalty_transaction, read, *, *
+p, FRONT_DESK, crm.loyalty_transaction, list, *, *
+p, FRONT_DESK, crm.loyalty_transaction, create, *, *
+p, FRONT_DESK, crm.feedback, create, *, *
+p, FRONT_DESK, crm.feedback, read, *, *
+p, FRONT_DESK, crm.feedback, list, *, *
+p, FRONT_DESK, crm.nps_responses, read, *, *
+p, FRONT_DESK, crm.loyalty_tiers, read, *, *
+p, FRONT_DESK, crm.guest_preferences, read, *, *
+
+# Pricing permissions for FRONT_DESK
+p, FRONT_DESK, pricing.room_rates, read, *, *
+
+# Payment permissions for FRONT_DESK (very limited)
+p, FRONT_DESK, payment.transaction, read, *, *
+
+# Advanced Booking permissions for FRONT_DESK
+p, FRONT_DESK, booking.calendar, read, *, *
+p, FRONT_DESK, booking.quick, create, *, *
+p, FRONT_DESK, booking.move, *, *, *
+p, FRONT_DESK, booking.conflict, read, *, *
+p, FRONT_DESK, booking.smart, create, *, *
+# Mobile staff app resources
+p, FRONT_DESK, user, profile, *, *
+p, FRONT_DESK, user, public_read, *, *
+p, FRONT_DESK, staff, read, *, *
+p, FRONT_DESK, staff, list, *, *
+p, FRONT_DESK, guest, read, *, *
+p, FRONT_DESK, notification, read, *, *
+p, FRONT_DESK, notification, update, *, *
+p, FRONT_DESK, notification, delete, *, *
+p, FRONT_DESK, photo, create, *, *
+p, FRONT_DESK, housekeeping, read, *, *
+p, FRONT_DESK, dashboard, *, *, *
+p, FRONT_DESK, stats, *, *, *
+p, FRONT_DESK, shift, read, *, *
+p, FRONT_DESK, shift, list, *, *
+# Guest services resources
+p, FRONT_DESK, guest_services, read, *, *
+p, FRONT_DESK, guest_services, list, *, *
+p, FRONT_DESK, amenity_request, create, *, *
+p, FRONT_DESK, amenity_request, read, *, *
+p, FRONT_DESK, amenity_request, list, *, *
+p, FRONT_DESK, crm.guest_preferences, update, *, *
+
+# FRONT_DESK_CASHIER (Cashier — checkout, payment, invoice, e-invoice)
+g, FRONT_DESK_CASHIER, guest
+p, FRONT_DESK_CASHIER, policy, read, *, *
+p, FRONT_DESK_CASHIER, booking, read, *, *
+p, FRONT_DESK_CASHIER, booking, list, *, *
+p, FRONT_DESK_CASHIER, booking, check_out, *, *
+p, FRONT_DESK_CASHIER, booking, checkout_items, *, *
+p, FRONT_DESK_CASHIER, reservation, read, *, *
+p, FRONT_DESK_CASHIER, reservation, list, *, *
+p, FRONT_DESK_CASHIER, customer, read, *, *
+p, FRONT_DESK_CASHIER, customer, list, *, *
+p, FRONT_DESK_CASHIER, room, read, *, *
+p, FRONT_DESK_CASHIER, room, list, *, *
+p, FRONT_DESK_CASHIER, room_type, read, *, *
+p, FRONT_DESK_CASHIER, room_type, list, *, *
+p, FRONT_DESK_CASHIER, service, read, *, *
+p, FRONT_DESK_CASHIER, service, list, *, *
+p, FRONT_DESK_CASHIER, invoice, create, *, *
+p, FRONT_DESK_CASHIER, invoice, read, *, *
+p, FRONT_DESK_CASHIER, invoice, list, *, *
+p, FRONT_DESK_CASHIER, payment, create, *, *
+p, FRONT_DESK_CASHIER, payment, read, *, *
+p, FRONT_DESK_CASHIER, payment, list, *, *
+p, FRONT_DESK_CASHIER, cashier_shift, *, *, *
+p, FRONT_DESK_CASHIER, payment.transaction, read, *, *
+p, FRONT_DESK_CASHIER, payment.transaction, retry, *, *
+p, FRONT_DESK_CASHIER, invoice.create, *, *, *
+p, FRONT_DESK_CASHIER, invoice.update, *, *, *
+p, FRONT_DESK_CASHIER, invoice.send, *, *, *
+p, FRONT_DESK_CASHIER, einvoice, create, *, *
+p, FRONT_DESK_CASHIER, einvoice, read, *, *
+p, FRONT_DESK_CASHIER, einvoice, list, *, *
+p, FRONT_DESK_CASHIER, additional_service, read, *, *
+p, FRONT_DESK_CASHIER, additional_service, list, *, *
+p, FRONT_DESK_CASHIER, corporate_ar, read, *, *
+p, FRONT_DESK_CASHIER, corporate_ar, list, *, *
+p, FRONT_DESK_CASHIER, pricing.room_rates, read, *, *
+# Mobile/common resources for FRONT_DESK_CASHIER
+p, FRONT_DESK_CASHIER, user, profile, *, *
+p, FRONT_DESK_CASHIER, user, public_read, *, *
+p, FRONT_DESK_CASHIER, staff, read, *, *
+p, FRONT_DESK_CASHIER, staff, list, *, *
+p, FRONT_DESK_CASHIER, notification, read, *, *
+p, FRONT_DESK_CASHIER, notification, update, *, *
+p, FRONT_DESK_CASHIER, dashboard, *, *, *
+p, FRONT_DESK_CASHIER, stats, *, *, *
+p, FRONT_DESK_CASHIER, shift, read, *, *
+p, FRONT_DESK_CASHIER, shift, list, *, *
+
+# === OTHER ROLES ===
+
+# NIGHT_AUDITOR
+p, NIGHT_AUDITOR, booking, read, *, *
+p, NIGHT_AUDITOR, booking, list, *, *
+p, NIGHT_AUDITOR, booking, check_in, *, *
+p, NIGHT_AUDITOR, booking, check_out, *, *
+p, NIGHT_AUDITOR, customer, read, *, *
+p, NIGHT_AUDITOR, customer, list, *, *
+p, NIGHT_AUDITOR, loyalty_program, read, *, *
+p, NIGHT_AUDITOR, room, read, *, *
+p, NIGHT_AUDITOR, room, list, *, *
+p, NIGHT_AUDITOR, room_type, read, *, *
+p, NIGHT_AUDITOR, invoice, read, *, *
+p, NIGHT_AUDITOR, invoice, list, *, *
+p, NIGHT_AUDITOR, payment, read, *, *
+p, NIGHT_AUDITOR, payment, list, *, *
+p, NIGHT_AUDITOR, report, create, *, *
+p, NIGHT_AUDITOR, report, read, *, *
+p, NIGHT_AUDITOR, rooms.timeline, read, *, *
+p, NIGHT_AUDITOR, rooms.availability, *, *, *
+p, NIGHT_AUDITOR, rooms.assignment, view, *, *
+
+# Advanced Booking permissions for NIGHT_AUDITOR (limited)
+p, NIGHT_AUDITOR, booking.calendar, read, *, *
+p, NIGHT_AUDITOR, booking.quick, create, *, *
+p, NIGHT_AUDITOR, booking.conflict, read, *, *
+
+# Report permissions for NIGHT_AUDITOR
+p, NIGHT_AUDITOR, report.revenue, read, *, *
+p, NIGHT_AUDITOR, report.occupancy, read, *, *
+p, NIGHT_AUDITOR, report.financial, read, *, *
+
+# CRM_MANAGER
+p, CRM_MANAGER, analytics, read, *, *
+p, CRM_MANAGER, customer, *, *, *
+p, CRM_MANAGER, customer_group, *, *, *
+p, CRM_MANAGER, loyalty_program, *, *, *
+p, CRM_MANAGER, booking, read, *, *
+p, CRM_MANAGER, booking, list, *, *
+p, CRM_MANAGER, promotion, *, *, *
+p, CRM_MANAGER, report, *, *, *
+p, CRM_MANAGER, crm.customer, *, *, *
+p, CRM_MANAGER, crm.interaction, *, *, *
+p, CRM_MANAGER, crm.loyalty_program, *, *, *
+p, CRM_MANAGER, crm.loyalty_member, *, *, *
+p, CRM_MANAGER, crm.loyalty_transaction, *, *, *
+p, CRM_MANAGER, crm.customer_segments, *, *, *
+p, CRM_MANAGER, crm.marketing, *, *, *
+p, CRM_MANAGER, crm.email_campaigns, *, *, *
+p, CRM_MANAGER, crm.sms_campaigns, *, *, *
+p, CRM_MANAGER, crm.automation_rules, *, *, *
+p, CRM_MANAGER, crm.feedback, *, *, *
+p, CRM_MANAGER, crm.nps_responses, *, *, *
+p, CRM_MANAGER, crm.customer_analytics, *, *, *
+p, CRM_MANAGER, crm.loyalty_tiers, *, *, *
+p, CRM_MANAGER, crm.loyalty_analytics, *, *, *
+p, CRM_MANAGER, crm.loyalty_campaigns, *, *, *
+p, CRM_MANAGER, crm.points_expiration, *, *, *
+p, CRM_MANAGER, crm.guest_preferences, *, *, *
+
+# Report permissions for CRM_MANAGER
+p, CRM_MANAGER, report.guest_analytics, *, *, *
+p, CRM_MANAGER, report.export, *, *, *
+
+# CRM_SPECIALIST
+p, CRM_SPECIALIST, customer, *, *, *
+p, CRM_SPECIALIST, customer_group, read, *, *
+p, CRM_SPECIALIST, customer_group, list, *, *
+p, CRM_SPECIALIST, booking, read, *, *
+p, CRM_SPECIALIST, booking, list, *, *
+p, CRM_SPECIALIST, crm.customer, *, *, *
+p, CRM_SPECIALIST, crm.interaction, *, *, *
+p, CRM_SPECIALIST, crm.loyalty_member, read, *, *
+p, CRM_SPECIALIST, crm.loyalty_member, update, *, *
+
+# HOUSEKEEPING_MANAGER
+p, HOUSEKEEPING_MANAGER, amenity_definition, *, *, *
+p, HOUSEKEEPING_MANAGER, cleaning_task, *, *, *
+p, HOUSEKEEPING_MANAGER, housekeeping_staff, *, *, *
+p, HOUSEKEEPING_MANAGER, quality_standard, *, *, *
+p, HOUSEKEEPING_MANAGER, quality_standard_item, *, *, *
+p, HOUSEKEEPING_MANAGER, room, read, *, *
+p, HOUSEKEEPING_MANAGER, room, list, *, *
+p, HOUSEKEEPING_MANAGER, room, update, *, *
+p, HOUSEKEEPING_MANAGER, user, *, *, *
+p, HOUSEKEEPING_MANAGER, staff, *, *, *
+p, HOUSEKEEPING_MANAGER, rooms.timeline, read, *, *
+p, HOUSEKEEPING_MANAGER, rooms.status, update, *, *
+p, HOUSEKEEPING_MANAGER, rooms.cleaning, *, *, *
+p, HOUSEKEEPING_MANAGER, booking, read, *, *
+p, HOUSEKEEPING_MANAGER, booking, check_out, *, *
+p, HOUSEKEEPING_MANAGER, booking, checkout_items, *, *
+p, HOUSEKEEPING_MANAGER, customer, read, *, *
+p, HOUSEKEEPING_MANAGER, guest, read, *, *
+p, HOUSEKEEPING_MANAGER, notification, read, *, *
+p, HOUSEKEEPING_MANAGER, notification, update, *, *
+p, HOUSEKEEPING_MANAGER, notification, delete, *, *
+p, HOUSEKEEPING_MANAGER, photo, create, *, *
+p, HOUSEKEEPING_MANAGER, housekeeping, *, *, *
+p, HOUSEKEEPING_MANAGER, dashboard, *, *, *
+p, HOUSEKEEPING_MANAGER, stats, *, *, *
+p, HOUSEKEEPING_MANAGER, shift, *, *, *
+
+# HOUSEKEEPING_SUPERVISOR
+p, HOUSEKEEPING_SUPERVISOR, cleaning_task, *, *, *
+p, HOUSEKEEPING_SUPERVISOR, quality_standard, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, quality_standard, update, *, *
+p, HOUSEKEEPING_SUPERVISOR, quality_standard_item, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, quality_standard_item, update, *, *
+p, HOUSEKEEPING_SUPERVISOR, housekeeping_staff, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, housekeeping_staff, update, *, *
+p, HOUSEKEEPING_SUPERVISOR, room, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, room, list, *, *
+p, HOUSEKEEPING_SUPERVISOR, room, update, *, *
+p, HOUSEKEEPING_SUPERVISOR, amenity_definition, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, amenity_definition, list, *, *
+p, HOUSEKEEPING_SUPERVISOR, rooms.timeline, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, rooms.status, update, *, *
+p, HOUSEKEEPING_SUPERVISOR, user, *, *, *
+p, HOUSEKEEPING_SUPERVISOR, staff, *, *, *
+p, HOUSEKEEPING_SUPERVISOR, booking, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, booking, check_out, *, *
+p, HOUSEKEEPING_SUPERVISOR, booking, checkout_items, *, *
+p, HOUSEKEEPING_SUPERVISOR, customer, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, guest, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, notification, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, notification, update, *, *
+p, HOUSEKEEPING_SUPERVISOR, notification, delete, *, *
+p, HOUSEKEEPING_SUPERVISOR, photo, create, *, *
+p, HOUSEKEEPING_SUPERVISOR, housekeeping, *, *, *
+p, HOUSEKEEPING_SUPERVISOR, dashboard, *, *, *
+p, HOUSEKEEPING_SUPERVISOR, stats, *, *, *
+p, HOUSEKEEPING_SUPERVISOR, shift, *, *, *
+
+# HOUSEKEEPING_STAFF - Limited permissions for staff level + mobile app access
+p, HOUSEKEEPING_STAFF, cleaning_task, read, *, *
+p, HOUSEKEEPING_STAFF, cleaning_task, update, *, *
+p, HOUSEKEEPING_STAFF, quality_standard, read, *, *
+p, HOUSEKEEPING_STAFF, quality_standard_item, read, *, *
+p, HOUSEKEEPING_STAFF, room, read, *, *
+p, HOUSEKEEPING_STAFF, housekeeping_staff, read, *, *
+# Personal operations for mobile app  
+p, HOUSEKEEPING_STAFF, user, profile, *, *
+p, HOUSEKEEPING_STAFF, user, public_read, *, *
+p, HOUSEKEEPING_STAFF, notification, read, *, *
+p, HOUSEKEEPING_STAFF, notification, update, *, *
+p, HOUSEKEEPING_STAFF, notification, delete, *, *
+p, HOUSEKEEPING_STAFF, photo, create, *, *
+# Mobile app dashboard and stats access - TEMPORARY WILDCARD FOR TESTING
+p, HOUSEKEEPING_STAFF, housekeeping, *, *, *
+p, HOUSEKEEPING_STAFF, dashboard, *, *, *
+p, HOUSEKEEPING_STAFF, stats, *, *, *
+p, HOUSEKEEPING_STAFF, shift, *, *, *
+# Booking and checkout permissions for mobile app functionality
+p, HOUSEKEEPING_STAFF, booking, read, *, *
+p, HOUSEKEEPING_STAFF, booking, check_out, *, *
+p, HOUSEKEEPING_STAFF, booking, checkout_items, *, *
+p, HOUSEKEEPING_STAFF, customer, read, *, *
+p, HOUSEKEEPING_STAFF, guest, read, *, *
+
+# === FINANCIAL ROLES ===
+
+# FINANCIAL_MANAGER
+p, FINANCIAL_MANAGER, analytics, read, *, *
+p, FINANCIAL_MANAGER, booking, read, *, *
+p, FINANCIAL_MANAGER, customer, read, *, *
+p, FINANCIAL_MANAGER, invoice, *, *, *
+p, FINANCIAL_MANAGER, payment, *, *, *
+p, FINANCIAL_MANAGER, cashier_shift, *, *, *
+p, FINANCIAL_MANAGER, payment_gateway, *, *, *
+p, FINANCIAL_MANAGER, payment.gateway, *, *, *
+p, FINANCIAL_MANAGER, payment.transaction, *, *, *
+p, FINANCIAL_MANAGER, invoice.create, *, *, *
+p, FINANCIAL_MANAGER, invoice.update, *, *, *
+p, FINANCIAL_MANAGER, invoice.send, *, *, *
+p, FINANCIAL_MANAGER, report, *, *, *
+p, FINANCIAL_MANAGER, report.revenue, *, *, *
+p, FINANCIAL_MANAGER, report.financial, *, *, *
+p, FINANCIAL_MANAGER, report.export, *, *, *
+p, FINANCIAL_MANAGER, pricing, *, *, *
+p, FINANCIAL_MANAGER, corporate_account, read, *, *
+p, FINANCIAL_MANAGER, corporate_account, list, *, *
+p, FINANCIAL_MANAGER, corporate_ar, *, *, *
+p, FINANCIAL_MANAGER, sales_commission, read, *, *
+p, FINANCIAL_MANAGER, sales_commission, list, *, *
+
+# ACCOUNTING
+p, ACCOUNTING, booking, read, *, *
+p, ACCOUNTING, customer, read, *, *
+p, ACCOUNTING, invoice, *, *, *
+p, ACCOUNTING, payment, *, *, *
+p, ACCOUNTING, cashier_shift, *, *, *
+p, ACCOUNTING, payment_gateway, read, *, *
+p, ACCOUNTING, payment.transaction, read, *, *
+p, ACCOUNTING, payment.transaction, retry, *, *
+p, ACCOUNTING, invoice.create, *, *, *
+p, ACCOUNTING, invoice.update, *, *, *
+p, ACCOUNTING, invoice.send, *, *, *
+p, ACCOUNTING, report, *, *, *
+p, ACCOUNTING, report.revenue, *, *, *
+p, ACCOUNTING, report.financial, *, *, *
+p, ACCOUNTING, report.export, *, *, *
+p, ACCOUNTING, pricing, read, *, *
+p, ACCOUNTING, corporate_account, read, *, *
+p, ACCOUNTING, corporate_account, list, *, *
+p, ACCOUNTING, corporate_ar, *, *, *
+p, ACCOUNTING, sales_commission, read, *, *
+p, ACCOUNTING, sales_commission, list, *, *
+
+# REVENUE_MANAGER
+p, REVENUE_MANAGER, sales_lead, read, *, *
+p, REVENUE_MANAGER, sales_lead, list, *, *
+p, REVENUE_MANAGER, analytics, read, *, *
+p, REVENUE_MANAGER, booking, read, *, *
+p, REVENUE_MANAGER, customer, read, *, *
+p, REVENUE_MANAGER, room, read, *, *
+p, REVENUE_MANAGER, invoice, read, *, *
+p, REVENUE_MANAGER, payment, read, *, *
+p, REVENUE_MANAGER, payment.transaction, read, *, *
+p, REVENUE_MANAGER, report, *, *, *
+p, REVENUE_MANAGER, report.revenue, *, *, *
+p, REVENUE_MANAGER, report.occupancy, *, *, *
+p, REVENUE_MANAGER, report.guest_analytics, *, *, *
+p, REVENUE_MANAGER, report.financial, *, *, *
+p, REVENUE_MANAGER, report.export, *, *, *
+p, REVENUE_MANAGER, pricing, *, *, *
+p, REVENUE_MANAGER, pricing.room_rates, *, *, *
+p, REVENUE_MANAGER, promotion, *, *, *
+
+# SALES_MANAGER
+p, SALES_MANAGER, analytics, read, *, *
+p, SALES_MANAGER, booking, *, *, *
+p, SALES_MANAGER, customer, *, *, *
+p, SALES_MANAGER, room, read, *, *
+p, SALES_MANAGER, invoice, read, *, *
+p, SALES_MANAGER, payment, read, *, *
+p, SALES_MANAGER, report, *, *, *
+p, SALES_MANAGER, report.revenue, *, *, *
+p, SALES_MANAGER, report.occupancy, *, *, *
+p, SALES_MANAGER, report.guest_analytics, *, *, *
+p, SALES_MANAGER, report.financial, *, *, *
+p, SALES_MANAGER, report.export, *, *, *
+p, SALES_MANAGER, pricing, *, *, *
+p, SALES_MANAGER, pricing.room_rates, *, *, *
+p, SALES_MANAGER, promotion, *, *, *
+p, SALES_MANAGER, corporate_account, *, *, *
+p, SALES_MANAGER, corporate_ar, *, *, *
+p, SALES_MANAGER, travel_agent, *, *, *
+p, SALES_MANAGER, commission, *, *, *
+p, SALES_MANAGER, sales_activity, *, *, *
+p, SALES_MANAGER, sales_target, *, *, *
+p, SALES_MANAGER, sales_dashboard, *, *, *
+p, SALES_MANAGER, sales_lead, *, *, *
+p, SALES_MANAGER, sales_commission, *, *, *
+
+# SALES_EXECUTIVE
+g, SALES_EXECUTIVE, guest
+p, SALES_EXECUTIVE, sales_activity, create, *, *
+p, SALES_EXECUTIVE, sales_activity, read, *, *
+p, SALES_EXECUTIVE, sales_activity, list, *, *
+p, SALES_EXECUTIVE, sales_activity, update, *, *
+p, SALES_EXECUTIVE, sales_target, read, *, *
+p, SALES_EXECUTIVE, sales_target, list, *, *
+p, SALES_EXECUTIVE, sales_dashboard, read, *, *
+p, SALES_EXECUTIVE, sales_lead, create, *, *
+p, SALES_EXECUTIVE, sales_lead, read, *, *
+p, SALES_EXECUTIVE, sales_lead, list, *, *
+p, SALES_EXECUTIVE, sales_lead, update, *, *
+p, SALES_EXECUTIVE, sales_commission, read, *, *
+p, SALES_EXECUTIVE, sales_commission, list, *, *
+p, SALES_EXECUTIVE, corporate_account, read, *, *
+p, SALES_EXECUTIVE, corporate_account, list, *, *
+p, SALES_EXECUTIVE, corporate_ar, read, *, *
+p, SALES_EXECUTIVE, corporate_ar, list, *, *
+p, SALES_EXECUTIVE, travel_agent, read, *, *
+p, SALES_EXECUTIVE, travel_agent, list, *, *
+p, SALES_EXECUTIVE, booking, read, *, *
+p, SALES_EXECUTIVE, booking, list, *, *
+p, SALES_EXECUTIVE, customer, read, *, *
+
+# MARKETING_MANAGER
+p, MARKETING_MANAGER, analytics, read, *, *
+p, MARKETING_MANAGER, booking, read, *, *
+p, MARKETING_MANAGER, customer, *, *, *
+p, MARKETING_MANAGER, promotion, *, *, *
+p, MARKETING_MANAGER, report, *, *, *
+p, MARKETING_MANAGER, report.occupancy, *, *, *
+p, MARKETING_MANAGER, report.guest_analytics, *, *, *
+p, MARKETING_MANAGER, report.export, *, *, *
+p, MARKETING_MANAGER, pricing, read, *, *
+p, MARKETING_MANAGER, crm.customer, *, *, *
+p, MARKETING_MANAGER, crm.marketing, *, *, *
+p, MARKETING_MANAGER, crm.customer_segments, *, *, *
+p, MARKETING_MANAGER, crm.loyalty_campaigns, *, *, *
+
+# === CHANNEL MANAGEMENT PERMISSIONS ===
+
+# SYSTEM_ADMIN already has * permissions, but adding explicit ones for clarity
+p, SYSTEM_ADMIN, channel_management, *, *, *
+p, SYSTEM_ADMIN, channel_management.provider, *, *, *
+p, SYSTEM_ADMIN, channel_management.room_mapping, *, *, *
+p, SYSTEM_ADMIN, channel_management.rate_mapping, *, *, *
+p, SYSTEM_ADMIN, channel_management.sync_operations, *, *, *
+p, SYSTEM_ADMIN, channel_management.analytics, *, *, *
+p, SYSTEM_ADMIN, channel_management.error_management, *, *, *
+
+# HOTEL_MANAGER - Full Channel Management access
+p, HOTEL_MANAGER, channel_management, *, *, *
+p, HOTEL_MANAGER, channel_management.provider, *, *, *
+p, HOTEL_MANAGER, channel_management.room_mapping, *, *, *
+p, HOTEL_MANAGER, channel_management.rate_mapping, *, *, *
+p, HOTEL_MANAGER, channel_management.sync_operations, *, *, *
+p, HOTEL_MANAGER, channel_management.analytics, *, *, *
+p, HOTEL_MANAGER, channel_management.error_management, *, *, *
+
+# CMS (Content Management System) permissions for HOTEL_MANAGER
+p, HOTEL_MANAGER, cms, *, *, *
+p, HOTEL_MANAGER, cms.articles, *, *, *
+p, HOTEL_MANAGER, cms.pages, *, *, *
+p, HOTEL_MANAGER, cms.media, *, *, *
+p, HOTEL_MANAGER, cms.tags, *, *, *
+p, HOTEL_MANAGER, cms.collections, *, *, *
+
+# ASSISTANT_MANAGER - Limited Channel Management access
+p, ASSISTANT_MANAGER, channel_management, read, *, *
+p, ASSISTANT_MANAGER, channel_management.provider, read, *, *
+p, ASSISTANT_MANAGER, channel_management.room_mapping, *, *, *
+p, ASSISTANT_MANAGER, channel_management.rate_mapping, *, *, *
+p, ASSISTANT_MANAGER, channel_management.sync_operations, read, *, *
+p, ASSISTANT_MANAGER, channel_management.analytics, read, *, *
+p, ASSISTANT_MANAGER, channel_management.error_management, read, *, *
+
+# E-Invoice (Hóa đơn điện tử) permissions
+p, HOTEL_MANAGER, einvoice, *, *, *
+p, HOTEL_MANAGER, einvoice_config, *, *, *
+p, ASSISTANT_MANAGER, einvoice, *, *, *
+p, ASSISTANT_MANAGER, einvoice_config, *, *, *
+p, FINANCIAL_MANAGER, einvoice, *, *, *
+p, FINANCIAL_MANAGER, einvoice_config, *, *, *
+p, ACCOUNTING, einvoice, *, *, *
+p, ACCOUNTING, einvoice_config, *, *, *
+p, FRONT_DESK_MANAGER, einvoice, create, *, *
+p, FRONT_DESK_MANAGER, einvoice, read, *, *
+p, FRONT_DESK_MANAGER, einvoice, list, *, *
+p, FRONT_DESK_MANAGER, einvoice, update, *, *
+p, NIGHT_AUDITOR, einvoice, *, *, *
+p, NIGHT_AUDITOR, einvoice_config, read, *, *
+
+# === STOCK & MATERIALS PERMISSIONS ===
+
+# HOTEL_MANAGER & CHAIN_OWNER - Full stock access
+p, CHAIN_OWNER, stock.item, *, *, *
+p, CHAIN_OWNER, stock.supplier, *, *, *
+p, CHAIN_OWNER, stock.receipt, *, *, *
+p, CHAIN_OWNER, stock.issue, *, *, *
+p, CHAIN_OWNER, stock.adjustment, *, *, *
+p, CHAIN_OWNER, stock.supply_kit, *, *, *
+p, CHAIN_OWNER, stock.report, *, *, *
+p, CHAIN_OWNER, stock.alert, *, *, *
+p, CHAIN_OWNER, stock.override, *, *, *
+
+p, HOTEL_MANAGER, stock.item, *, *, *
+p, HOTEL_MANAGER, stock.supplier, *, *, *
+p, HOTEL_MANAGER, stock.receipt, *, *, *
+p, HOTEL_MANAGER, stock.issue, *, *, *
+p, HOTEL_MANAGER, stock.adjustment, *, *, *
+p, HOTEL_MANAGER, stock.supply_kit, *, *, *
+p, HOTEL_MANAGER, stock.report, *, *, *
+p, HOTEL_MANAGER, stock.alert, *, *, *
+p, HOTEL_MANAGER, stock.override, authorize, *, *
+
+p, ASSISTANT_MANAGER, stock.item, *, *, *
+p, ASSISTANT_MANAGER, stock.supplier, *, *, *
+p, ASSISTANT_MANAGER, stock.receipt, *, *, *
+p, ASSISTANT_MANAGER, stock.issue, *, *, *
+p, ASSISTANT_MANAGER, stock.adjustment, *, *, *
+p, ASSISTANT_MANAGER, stock.supply_kit, *, *, *
+p, ASSISTANT_MANAGER, stock.report, *, *, *
+p, ASSISTANT_MANAGER, stock.alert, *, *, *
+
+# HOUSEKEEPING roles - limited stock access
+p, HOUSEKEEPING_MANAGER, stock.item, read, *, *
+p, HOUSEKEEPING_MANAGER, stock.item, list, *, *
+p, HOUSEKEEPING_MANAGER, stock.issue, create, *, *
+p, HOUSEKEEPING_MANAGER, stock.issue, read, *, *
+p, HOUSEKEEPING_MANAGER, stock.issue, list, *, *
+p, HOUSEKEEPING_MANAGER, stock.adjustment, create, *, *
+p, HOUSEKEEPING_MANAGER, stock.adjustment, read, *, *
+p, HOUSEKEEPING_MANAGER, stock.adjustment, list, *, *
+p, HOUSEKEEPING_MANAGER, stock.supply_kit, read, *, *
+p, HOUSEKEEPING_MANAGER, stock.supply_kit, list, *, *
+p, HOUSEKEEPING_MANAGER, stock.alert, read, *, *
+
+p, HOUSEKEEPING_SUPERVISOR, stock.item, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, stock.item, list, *, *
+p, HOUSEKEEPING_SUPERVISOR, stock.issue, create, *, *
+p, HOUSEKEEPING_SUPERVISOR, stock.issue, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, stock.issue, list, *, *
+p, HOUSEKEEPING_SUPERVISOR, stock.adjustment, create, *, *
+p, HOUSEKEEPING_SUPERVISOR, stock.adjustment, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, stock.supply_kit, read, *, *
+p, HOUSEKEEPING_SUPERVISOR, stock.supply_kit, list, *, *
+
+p, HOUSEKEEPING_STAFF, stock.item, read, *, *
+p, HOUSEKEEPING_STAFF, stock.item, list, *, *
+p, HOUSEKEEPING_STAFF, stock.issue, create, *, *
+p, HOUSEKEEPING_STAFF, stock.issue, read, *, *
+p, HOUSEKEEPING_STAFF, stock.adjustment, create, *, *
+p, HOUSEKEEPING_STAFF, stock.supply_kit, read, *, *
+p, HOUSEKEEPING_STAFF, stock.supply_kit, list, *, *
+
+# MAINTENANCE roles - limited stock access
+p, MAINTENANCE_MANAGER, stock.item, read, *, *
+p, MAINTENANCE_MANAGER, stock.item, list, *, *
+p, MAINTENANCE_MANAGER, stock.issue, create, *, *
+p, MAINTENANCE_MANAGER, stock.issue, read, *, *
+p, MAINTENANCE_MANAGER, stock.issue, list, *, *
+p, MAINTENANCE_MANAGER, stock.adjustment, create, *, *
+p, MAINTENANCE_MANAGER, stock.adjustment, read, *, *
+
+p, MAINTENANCE_STAFF, stock.item, read, *, *
+p, MAINTENANCE_STAFF, stock.item, list, *, *
+p, MAINTENANCE_STAFF, stock.issue, create, *, *
+p, MAINTENANCE_STAFF, stock.issue, read, *, *
+p, MAINTENANCE_STAFF, stock.adjustment, create, *, *
+
+# FINANCIAL roles - reports access
+p, FINANCIAL_MANAGER, stock.item, read, *, *
+p, FINANCIAL_MANAGER, stock.item, list, *, *
+p, FINANCIAL_MANAGER, stock.receipt, read, *, *
+p, FINANCIAL_MANAGER, stock.receipt, list, *, *
+p, FINANCIAL_MANAGER, stock.report, *, *, *
+p, FINANCIAL_MANAGER, stock.alert, read, *, *
+
+p, ACCOUNTING, stock.item, read, *, *
+p, ACCOUNTING, stock.item, list, *, *
+p, ACCOUNTING, stock.receipt, read, *, *
+p, ACCOUNTING, stock.receipt, list, *, *
+p, ACCOUNTING, stock.report, read, *, *
+
+# === AUDIT LOG POLICIES ===
+p, CHAIN_OWNER, audit_log, *, *, *
+p, HOTEL_MANAGER, audit_log, list, *, *
+p, HOTEL_MANAGER, audit_log, read, *, *
+p, ACCOUNTING, audit_log, list, *, *
+p, ACCOUNTING, audit_log, read, *, *

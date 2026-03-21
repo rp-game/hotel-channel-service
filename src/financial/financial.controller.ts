@@ -250,6 +250,7 @@ export class FinancialController {
       status: query.status as string | undefined,
       page: query.page,
       limit: query.limit,
+      ...(req.isOwnerOnly ? { createdBy: req.user.sub } : {}),
     };
     const response = await this.financialService.getInvoices(invoicesRequest);
     return handleNatsResponse(response, 'Failed to get invoices', HttpStatus.INTERNAL_SERVER_ERROR);

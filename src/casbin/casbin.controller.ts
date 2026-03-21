@@ -2,15 +2,19 @@ import { Controller, Post, Body, Delete, Get, UseGuards, Param, Query } from '@n
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiParam, ApiQuery } from '@nestjs/swagger';
 import { CasbinService } from './casbin.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { Resource } from '../auth/decorators/resource.decorator';
-import { Action } from '../auth/decorators/action.decorator';
+import { CasbinAuthorizationGuard } from './guards/casbin-authorization.guard';
+import { Resource } from './decorators/resource.decorator';
+import { Action } from './decorators/action.decorator';
+import { CasbinResource, CasbinAction } from './interfaces/casbin.constants';
 import { CasbinPolicyDto } from './dto/policy.dto';
 import { CasbinUserRoleDto } from './dto/user-role.dto';
 
 @ApiTags('casbin')
 @ApiBearerAuth('JWT-auth')
 @Controller('casbin')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
+@Resource(CasbinResource.POLICY)
+@Action(CasbinAction.READ)
 export class CasbinController {
   constructor(private readonly casbinService: CasbinService) {}
 

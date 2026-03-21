@@ -198,7 +198,7 @@ export class PaymentService {
   async getInvoices(params: GetInvoicesNatsRequest): Promise<GetInvoicesNatsResponse> {
     try {
       const result = await firstValueFrom(
-        this.paymentClient.send<GetInvoicesNatsResponse, GetInvoicesNatsRequest>('invoice.findAll', params),
+        this.paymentClient.send<GetInvoicesNatsResponse, GetInvoicesNatsRequest>('payment.invoice.findAll', params),
       );
       return result;
     } catch (error) {

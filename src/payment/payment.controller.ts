@@ -124,7 +124,11 @@ export class PaymentController {
   @Action(CasbinAction.CREATE)
   async createInvoice(@Body() invoiceData: CreatePaymentInvoiceDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, invoiceData);
-    const response = await this.paymentService.createInvoice({ ...invoiceData, tenantId, hotelId });
+    const response = await this.paymentService.createInvoice({
+      ...invoiceData, tenantId, hotelId,
+      createdBy: req.user?.sub || req.user?.id,
+      createdByName: req.user?.name || req.user?.email,
+    });
     return handleNatsResponse(response, 'Failed to create invoice', HttpStatus.BAD_REQUEST);
   }
 
@@ -159,7 +163,11 @@ export class PaymentController {
   @Action(CasbinAction.CREATE)
   async createManualInvoice(@Body() invoiceData: CreateManualInvoiceDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, invoiceData);
-    const response = await this.paymentService.createManualInvoice({ ...invoiceData, tenantId, hotelId });
+    const response = await this.paymentService.createManualInvoice({
+      ...invoiceData, tenantId, hotelId,
+      createdBy: req.user?.sub || req.user?.id,
+      createdByName: req.user?.name || req.user?.email,
+    });
     return handleNatsResponse(response, 'Failed to create manual invoice', HttpStatus.BAD_REQUEST);
   }
 
@@ -197,7 +205,10 @@ export class PaymentController {
   @Action(CasbinAction.READ)
   async getInvoices(@Query() query: GetInvoicesQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    const response = await this.paymentService.getInvoices({ ...query, tenantId, hotelId });
+    const response = await this.paymentService.getInvoices({
+      ...query, tenantId, hotelId,
+      ...(req.isOwnerOnly ? { createdBy: req.user.sub } : {}),
+    });
     return handleNatsResponse(response, 'Failed to get invoices', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 

@@ -1,6 +1,10 @@
 import { Controller, Get, Query, Req, UseGuards, Logger } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
+import { Resource } from '../casbin/decorators/resource.decorator';
+import { Action } from '../casbin/decorators/action.decorator';
+import { CasbinResource, CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { WelcomePackageQueryDto } from './dto/welcome-package-query.dto';
 import { WelcomePackageResponseDto } from './dto/welcome-package-response.dto';
 import { Inject } from '@nestjs/common';
@@ -28,7 +32,9 @@ interface HotelData {
 
 @ApiTags('Welcome Package')
 @Controller('welcome-package')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
+@Resource(CasbinResource.SERVICE)
+@Action(CasbinAction.READ)
 @ApiBearerAuth()
 export class WelcomePackageController {
   private readonly logger = new Logger(WelcomePackageController.name);

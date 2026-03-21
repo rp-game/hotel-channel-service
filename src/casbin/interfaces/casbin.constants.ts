@@ -48,8 +48,11 @@ export enum CasbinResource {
   // Finance management
   INVOICE = 'invoice',
   PAYMENT = 'payment',
+  CASHIER_SHIFT = 'cashier_shift',
+  PAYMENT_GATEWAY = 'payment_gateway',
   PRICING = 'pricing',
   PROMOTION = 'promotion',
+  VOUCHER = 'voucher',
   REPORT = 'report',
 
   // Analytics

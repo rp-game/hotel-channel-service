@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query, UseGuards, HttpStatus, HttpException, HttpCode } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, UseGuards, HttpStatus, HttpException, HttpCode } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import { PricingService } from './pricing.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -699,6 +699,25 @@ export class PricingController {
     return handleNatsResponse(response, 'Failed to get promotions', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  @Get('promotions/analytics')
+  @ApiOperation({ summary: 'Get promotion usage analytics' })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
+  @ApiQuery({ name: 'dateFrom', required: false, description: 'Date from (ISO)' })
+  @ApiQuery({ name: 'dateTo', required: false, description: 'Date to (ISO)' })
+  @ApiQuery({ name: 'promotionId', required: false, description: 'Filter by promotion ID' })
+  @ApiResponse({ status: 200, description: 'Promotion analytics data' })
+  @Resource(CasbinResource.PROMOTION)
+  @Action(CasbinAction.READ)
+  async getPromotionAnalytics(@Query() query: any, @Req() req: any) {
+    const tenantId = query.tenantId || req.user?.tenantId;
+    const response = await this.pricingService.getPromotionAnalytics({
+      ...query,
+      tenantId,
+    });
+    return handleNatsResponse(response, 'Failed to get promotion analytics');
+  }
+
   /**
    * @endpoint GET /pricing/promotions/:id
    * @summary Get promotion by ID
@@ -879,6 +898,23 @@ export class PricingController {
    * @verified_by Claude Sonnet 4.5
    * @notes tenantId from query not documented in Swagger
    */
+  @Get('promotions/:id/usage')
+  @ApiOperation({ summary: 'Get promotion usage history' })
+  @ApiParam({ name: 'id', description: 'Promotion ID' })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiQuery({ name: 'page', required: false, description: 'Page number' })
+  @ApiQuery({ name: 'limit', required: false, description: 'Items per page' })
+  @ApiResponse({ status: 200, description: 'Promotion usage history' })
+  async getPromotionUsage(
+    @Param('id') id: string,
+    @Query('tenantId') tenantId: string,
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+  ) {
+    const response = await this.pricingService.getPromotionUsage(tenantId, id, page, limit);
+    return handleNatsResponse(response, 'Failed to get promotion usage');
+  }
+
   @Delete('promotions/:id')
   @ApiOperation({ summary: 'Delete (deactivate) a promotion' })
   @ApiParam({ name: 'id', description: 'Promotion ID' })

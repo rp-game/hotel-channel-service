@@ -3,8 +3,9 @@
  */
 
 export interface CasbinInfo {
-  resource: string;  // Resource being accessed
-  action: string;    // Action being performed
-  tenant?: string;   // Tenant ID if applicable
-  hotel?: string;    // Hotel ID if applicable
+  resource: string;
+  action: string;
+  tenant?: string;
+  hotel?: string;
+  isOwnerOnly?: boolean;
 }

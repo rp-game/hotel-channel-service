@@ -466,6 +466,56 @@ export class PricingService {
   }
 
   /**
+   * Get promotion usage history
+   */
+  async getPromotionUsage(tenantId: string, promotionId: string, page?: number, limit?: number): Promise<NatsResponse<any>> {
+    try {
+      const response = await firstValueFrom(
+        this.pricingClient.send('pricing.promotions.usage', { tenantId, promotionId, page, limit })
+          .pipe(timeout(10000), catchError(this.handleNatsError.bind(this)))
+      );
+      return response;
+    } catch (error) {
+      this.logger.error(`Error getting promotion usage: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  async getPromotionAnalytics(req: any): Promise<any> {
+    return firstValueFrom(this.pricingClient.send('pricing.promotions.analytics', req).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
+  }
+
+  // ==================== VOUCHER METHODS ====================
+
+  async createVoucher(req: any): Promise<any> {
+    return firstValueFrom(this.pricingClient.send('pricing.vouchers.create', req).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
+  }
+
+  async createVoucherBatch(req: any): Promise<any> {
+    return firstValueFrom(this.pricingClient.send('pricing.vouchers.create_batch', req).pipe(timeout(30000), catchError(this.handleNatsError.bind(this))));
+  }
+
+  async getVouchers(req: any): Promise<any> {
+    return firstValueFrom(this.pricingClient.send('pricing.vouchers.find_all', req).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
+  }
+
+  async getVoucherById(req: any): Promise<any> {
+    return firstValueFrom(this.pricingClient.send('pricing.vouchers.find_one', req).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
+  }
+
+  async updateVoucher(req: any): Promise<any> {
+    return firstValueFrom(this.pricingClient.send('pricing.vouchers.update', req).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
+  }
+
+  async deleteVoucher(req: any): Promise<any> {
+    return firstValueFrom(this.pricingClient.send('pricing.vouchers.delete', req).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
+  }
+
+  async validateVoucher(req: any): Promise<any> {
+    return firstValueFrom(this.pricingClient.send('pricing.vouchers.validate', req).pipe(timeout(10000), catchError(this.handleNatsError.bind(this))));
+  }
+
+  /**
    * Get specific rate by ID
    */
   async getRateById(tenantId: string, id: string) {

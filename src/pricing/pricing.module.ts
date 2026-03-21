@@ -9,6 +9,7 @@ import { ExtraPersonChargesController } from './extra-person-charges.controller'
 import { MealPlanRatesController } from './meal-plan-rates.controller';
 import { LosDiscountsController } from './los-discounts.controller';
 import { ChannelPricingController } from './channel-pricing.controller';
+import { VouchersController } from './vouchers.controller';
 import { PricingService } from './pricing.service';
 
 @Module({
@@ -33,6 +34,7 @@ import { PricingService } from './pricing.service';
     MealPlanRatesController,
     LosDiscountsController,
     ChannelPricingController,
+    VouchersController,
   ],
   providers: [PricingService],
   exports: [PricingService], // Export PricingService for use in other modules

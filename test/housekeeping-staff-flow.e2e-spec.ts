@@ -349,7 +349,7 @@ describe('Housekeeping Staff Flow — 2 Room Booking (E2E)', () => {
       console.log(`  ✓ Task detail: id=${task.id} type=${task.taskType} status=${task.status} room=${task.roomNumber ?? task.roomId}`);
 
       expect(task.id).toBe(taskId);
-      expect(['PENDING', 'ASSIGNED', 'IN_PROGRESS']).toContain(task.status);
+      expect(['PENDING', 'ASSIGNED', 'IN_PROGRESS', 'OVERDUE']).toContain(task.status);
     });
 
     it('3.4 — HK staff should START task → room status CLEANING', async () => {

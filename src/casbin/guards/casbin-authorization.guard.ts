@@ -1,10 +1,8 @@
-import { Injectable, CanActivate, ExecutionContext, Inject, Logger, ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, CanActivate, ExecutionContext, Inject, Logger, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { CASBIN_ENFORCER } from '../casbin.constants';
 import { Enforcer } from 'casbin';
 import { JwtPayload } from '../../auth/interfaces/jwt-payload.interface';
-import { CasbinInfo } from '../interfaces/casbin-info.interface';
-import { Request } from 'express';
 
 @Injectable()
 export class CasbinAuthorizationGuard implements CanActivate {
@@ -16,7 +14,6 @@ export class CasbinAuthorizationGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    // Lấy resource và action từ metadata
     const resource = this.reflector.getAllAndOverride<string>('resource', [
       context.getHandler(),
       context.getClass(),
@@ -27,7 +24,6 @@ export class CasbinAuthorizationGuard implements CanActivate {
       context.getClass(),
     ]);
 
-    // Nếu không có resource hoặc action, cho phép truy cập
     if (!resource || !action) {
       return true;
     }
@@ -35,81 +31,58 @@ export class CasbinAuthorizationGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
     const user = request.user as JwtPayload;
 
-    // Nếu không có thông tin người dùng, tạo guest user
-    let effectiveUser: JwtPayload;
+    // No user (public endpoints like login) — create guest context
     if (!user) {
-      this.logger.debug('No user information found, creating guest user context');
-      effectiveUser = {
+      const guestUser: JwtPayload = {
         sub: 'guest',
         email: 'guest@system',
         roles: ['guest'],
         tenantId: '*',
         hotelId: '*',
         iat: Math.floor(Date.now() / 1000),
-        exp: Math.floor(Date.now() / 1000) + 3600
+        exp: Math.floor(Date.now() / 1000) + 3600,
       };
-      // Add guest user to request for downstream use
-      request.user = effectiveUser;
-    } else {
-      effectiveUser = user;
+      request.user = guestUser;
+      // Guest enforces with wildcard — casbin policy for 'guest' role handles access
+      const allowed = await this.enforcer.enforce('guest', resource, action, '*', '*');
+      if (allowed) {
+        request.isOwnerOnly = false;
+        return true;
+      }
+      throw new ForbiddenException('Authentication required');
     }
 
-    // Lấy tenant ID và hotel ID từ effectiveUser
-    const tenant = effectiveUser.tenantId;
-    const hotel = effectiveUser.hotelId;
-
-    // Thêm thông tin Casbin vào request để các middleware và controller có thể sử dụng
-    request.casbinInfo = {
-      resource,
-      action,
-      tenant,
-      hotel,
-    } as CasbinInfo;
-
-    // Nếu không có roles, từ chối truy cập
-    if (!effectiveUser.roles || effectiveUser.roles.length === 0) {
-      this.logger.warn(`User ${effectiveUser.sub} has no roles assigned`);
+    if (!user.roles || user.roles.length === 0) {
       throw new ForbiddenException('User has no roles assigned');
     }
 
-    // Kiểm tra quyền truy cập cho từng role của effectiveUser
-    for (const role of effectiveUser.roles) {
-      // Trường hợp 1: Kiểm tra quyền với tenant và hotel cụ thể
-      if (tenant && hotel) {
-        const allowedWithBoth = await this.enforcer.enforce(role, resource, action, tenant, hotel);
-        if (allowedWithBoth) {
-          this.logger.log(`User with role ${role} is allowed to ${action} ${resource} in tenant ${tenant} and hotel ${hotel}`);
-          return true;
-        }
-      }
+    // Resolve 'my' keyword for tenant/hotel
+    const reqTenantId = request.query?.tenantId || request.body?.tenantId || request.params?.tenantId;
+    const reqHotelId = request.query?.hotelId || request.body?.hotelId || request.params?.hotelId;
+    const rTenant = (!reqTenantId || user.tenantId === reqTenantId) ? 'my' : 'no';
+    const rHotel = (!reqHotelId || user.hotelId === reqHotelId) ? 'my' : 'no';
 
-      // Trường hợp 2: Kiểm tra quyền chỉ với tenant
-      if (tenant) {
-        const allowedWithTenant = await this.enforcer.enforce(role, resource, action, tenant, '*');
-        if (allowedWithTenant) {
-          this.logger.log(`User with role ${role} is allowed to ${action} ${resource} in tenant ${tenant}`);
-          return true;
-        }
-      }
+    // Enforce: 1 call per role
+    for (const role of user.roles) {
+      const allowed = await this.enforcer.enforce(role, resource, action, rTenant, rHotel);
+      if (allowed) {
+        // Read scope from matched policy (column 6) to set isOwnerOnly
+        const policies = await this.enforcer.getFilteredPolicy(0, role, resource);
+        const matchedPolicy = policies.find(p =>
+          (p[2] === action || p[2] === '*'),
+        );
+        request.isOwnerOnly = matchedPolicy?.[5] === 'own';
 
-      // Trường hợp 3: Kiểm tra quyền chỉ với hotel
-      if (hotel) {
-        const allowedWithHotel = await this.enforcer.enforce(role, resource, action, '*', hotel);
-        if (allowedWithHotel) {
-          this.logger.log(`User with role ${role} is allowed to ${action} ${resource} in hotel ${hotel}`);
-          return true;
-        }
-      }
-
-      // Trường hợp 4: Kiểm tra quyền global (wildcard cho cả tenant và hotel)
-      const allowedGlobally = await this.enforcer.enforce(role, resource, action, '*', '*');
-      if (allowedGlobally) {
-        this.logger.log(`User with role ${role} is allowed to ${action} ${resource} globally`);
+        this.logger.log(
+          `${role} allowed ${action} ${resource} (tenant=${rTenant}, hotel=${rHotel}, ownerOnly=${request.isOwnerOnly})`,
+        );
         return true;
       }
     }
 
-    this.logger.warn(`User ${effectiveUser.sub} with roles ${effectiveUser.roles.join(', ')} is not allowed to ${action} ${resource}`);
+    this.logger.warn(
+      `User ${user.sub} [${user.roles.join(',')}] denied ${action} ${resource} (tenant=${rTenant}, hotel=${rHotel})`,
+    );
     throw new ForbiddenException(`You do not have permission to ${action} ${resource}`);
   }
 }

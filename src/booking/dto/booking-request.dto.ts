@@ -184,6 +184,14 @@ export class CreateBookingDto {
   ratePlanId?: string;
 
   @ApiPropertyOptional({
+    description: 'Promotion/voucher code to apply discount',
+    example: 'SUMMER20',
+  })
+  @IsOptional()
+  @IsString()
+  promoCode?: string;
+
+  @ApiPropertyOptional({
     description: 'Group block ID — links this booking to a group block (for group pickup)',
   })
   @IsOptional()

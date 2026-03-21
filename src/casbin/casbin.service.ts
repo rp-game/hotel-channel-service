@@ -46,8 +46,9 @@ export class CasbinService implements OnModuleInit {
 
   async checkPermission(sub: string, obj: string, act: string, tenant?: string, hotel?: string): Promise<boolean> {
     try {
-      const tenantValue = tenant || '*';
-      const hotelValue = hotel || '*';
+      // Pass 'my' for tenant/hotel — policies use 'my' keyword, not UUIDs
+      const tenantValue = tenant ? 'my' : '*';
+      const hotelValue = hotel ? 'my' : '*';
       return await this.enforcer.enforce(sub, obj, act, tenantValue, hotelValue);
     } catch (error) {
       this.logger.error(`Error checking permission: ${error.message}`, error.stack);
@@ -55,18 +56,18 @@ export class CasbinService implements OnModuleInit {
     }
   }
 
-  async addPolicy(sub: string, obj: string, act: string, tenant: string = '*', hotel: string = '*'): Promise<boolean> {
+  async addPolicy(sub: string, obj: string, act: string, tenant: string = '*', hotel: string = '*', scope: string = '*'): Promise<boolean> {
     try {
-      return await this.enforcer.addPolicy(sub, obj, act, tenant, hotel);
+      return await this.enforcer.addPolicy(sub, obj, act, tenant, hotel, scope);
     } catch (error) {
       this.logger.error(`Error adding policy: ${error.message}`, error.stack);
       return false;
     }
   }
 
-  async removePolicy(sub: string, obj: string, act: string, tenant: string = '*', hotel: string = '*'): Promise<boolean> {
+  async removePolicy(sub: string, obj: string, act: string, tenant: string = '*', hotel: string = '*', scope: string = '*'): Promise<boolean> {
     try {
-      return await this.enforcer.removePolicy(sub, obj, act, tenant, hotel);
+      return await this.enforcer.removePolicy(sub, obj, act, tenant, hotel, scope);
     } catch (error) {
       this.logger.error(`Error removing policy: ${error.message}`, error.stack);
       return false;

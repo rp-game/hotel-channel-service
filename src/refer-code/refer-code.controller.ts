@@ -19,6 +19,10 @@ import {
   ApiBearerAuth,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
+import { Resource } from '../casbin/decorators/resource.decorator';
+import { Action } from '../casbin/decorators/action.decorator';
+import { CasbinResource, CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { ReferCodeService } from './refer-code.service';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import {
@@ -33,7 +37,9 @@ import {
 
 @ApiTags('Refer Codes')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
+@Resource(CasbinResource.BOOKING)
+@Action(CasbinAction.READ)
 @Controller('refer-codes')
 export class ReferCodeController {
   constructor(private readonly referCodeService: ReferCodeService) {}
@@ -69,6 +75,7 @@ export class ReferCodeController {
   }
 
   @Post()
+  @Action(CasbinAction.CREATE)
   @ApiOperation({ summary: 'Create a custom refer code' })
   @ApiBody({ type: CreateReferCodeRequest })
   @ApiResponse({ status: 201, description: 'Refer code created', type: ReferCodeResponse })
@@ -85,6 +92,7 @@ export class ReferCodeController {
   }
 
   @Delete(':id')
+  @Action(CasbinAction.DELETE)
   @ApiOperation({ summary: 'Delete a custom refer code (auto-generated codes cannot be deleted)' })
   @ApiParam({ name: 'id', description: 'Refer Code ID' })
   @ApiResponse({ status: 200, description: 'Refer code deleted', type: DeleteReferCodeResponse })
