@@ -305,22 +305,27 @@ export class CreateInteractionDto {
   @IsUUID()
   customerId: string;
 
-  @ApiProperty({ 
-    description: 'Type of interaction', 
-    enum: ['INQUIRY', 'COMPLAINT', 'COMPLIMENT', 'BOOKING', 'CANCELLATION', 'SUPPORT', 'FEEDBACK', 'FOLLOW_UP'],
-    example: 'INQUIRY'
+  @ApiPropertyOptional({ description: 'Hotel ID (injected from JWT if not provided)' })
+  @IsOptional()
+  @IsUUID()
+  hotelId?: string;
+
+  @ApiProperty({
+    description: 'Type of interaction',
+    enum: ['NOTE', 'INQUIRY', 'COMPLAINT', 'FEEDBACK', 'STAY', 'SERVICE_USAGE', 'LOYALTY_ACTION', 'MARKETING_ENGAGEMENT'],
+    example: 'NOTE'
   })
   @IsNotEmpty()
-  @IsEnum(['INQUIRY', 'COMPLAINT', 'COMPLIMENT', 'BOOKING', 'CANCELLATION', 'SUPPORT', 'FEEDBACK', 'FOLLOW_UP'])
+  @IsEnum(['NOTE', 'INQUIRY', 'COMPLAINT', 'FEEDBACK', 'STAY', 'SERVICE_USAGE', 'LOYALTY_ACTION', 'MARKETING_ENGAGEMENT'])
   interactionType: string;
 
-  @ApiProperty({ 
-    description: 'Channel through which the interaction occurred', 
-    enum: ['EMAIL', 'PHONE', 'IN_PERSON', 'WEBSITE', 'SOCIAL_MEDIA', 'CHAT', 'MOBILE_APP'],
-    example: 'EMAIL'
+  @ApiProperty({
+    description: 'Channel through which the interaction occurred',
+    enum: ['PHONE_CALL', 'EMAIL', 'WALK_IN', 'IN_PERSON', 'CHAT', 'SOCIAL_MEDIA', 'SMS'],
+    example: 'PHONE_CALL'
   })
   @IsNotEmpty()
-  @IsEnum(['EMAIL', 'PHONE', 'IN_PERSON', 'WEBSITE', 'SOCIAL_MEDIA', 'CHAT', 'MOBILE_APP'])
+  @IsEnum(['PHONE_CALL', 'EMAIL', 'WALK_IN', 'IN_PERSON', 'CHAT', 'SOCIAL_MEDIA', 'SMS'])
   channel: string;
 
   @ApiProperty({ description: 'Date and time of the interaction', type: 'string', format: 'date-time' })
@@ -417,29 +422,64 @@ export class UpdateInteractionDto {
   @IsUUID()
   tenantId?: string;
 
-  @ApiPropertyOptional({ description: 'Type of interaction', enum: ['STAY', 'BOOKING', 'COMPLAINT', 'INQUIRY', 'FEEDBACK', 'SERVICE_REQUEST', 'CANCELLATION'] })
+  @ApiPropertyOptional({
+    description: 'Type of interaction',
+    enum: ['NOTE', 'INQUIRY', 'COMPLAINT', 'FEEDBACK', 'STAY', 'SERVICE_USAGE', 'LOYALTY_ACTION', 'MARKETING_ENGAGEMENT'],
+  })
   @IsOptional()
-  @IsEnum(['STAY', 'BOOKING', 'COMPLAINT', 'INQUIRY', 'FEEDBACK', 'SERVICE_REQUEST', 'CANCELLATION'])
+  @IsEnum(['NOTE', 'INQUIRY', 'COMPLAINT', 'FEEDBACK', 'STAY', 'SERVICE_USAGE', 'LOYALTY_ACTION', 'MARKETING_ENGAGEMENT'])
   interactionType?: string;
 
-  @ApiPropertyOptional({ description: 'Channel through which the interaction occurred', enum: ['WEBSITE_BOOKING', 'PHONE_CALL', 'EMAIL', 'IN_PERSON', 'MOBILE_APP', 'SOCIAL_MEDIA'] })
+  @ApiPropertyOptional({
+    description: 'Channel through which the interaction occurred',
+    enum: ['PHONE_CALL', 'EMAIL', 'WALK_IN', 'IN_PERSON', 'CHAT', 'SOCIAL_MEDIA', 'SMS'],
+  })
   @IsOptional()
-  @IsEnum(['WEBSITE_BOOKING', 'PHONE_CALL', 'EMAIL', 'IN_PERSON', 'MOBILE_APP', 'SOCIAL_MEDIA'])
-  interactionChannel?: string;
+  @IsEnum(['PHONE_CALL', 'EMAIL', 'WALK_IN', 'IN_PERSON', 'CHAT', 'SOCIAL_MEDIA', 'SMS'])
+  channel?: string;
 
-  @ApiPropertyOptional({ description: 'Detailed content of the interaction' })
+  @ApiPropertyOptional({ description: 'Subject/title of the interaction', maxLength: 500 })
   @IsOptional()
   @IsString()
-  content?: string;
+  @MaxLength(500)
+  subject?: string;
 
-  @ApiPropertyOptional({ description: 'Sentiment score for feedback/complaints (-1.00 to 1.00)', minimum: -1, maximum: 1 })
+  @ApiPropertyOptional({ description: 'Detailed notes about the interaction' })
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(-1)
-  @Max(1)
-  sentimentScore?: number;
+  @IsString()
+  notes?: string;
 
-  @ApiPropertyOptional({ description: 'Tags for custom categorization', type: [String] })
+  @ApiPropertyOptional({ description: 'Customer satisfaction rating (1-5)', minimum: 1, maximum: 5 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 0 })
+  @Min(1)
+  @Max(5)
+  satisfactionRating?: number;
+
+  @ApiPropertyOptional({
+    description: 'Resolution status',
+    enum: ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'],
+  })
+  @IsOptional()
+  @IsEnum(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'])
+  resolutionStatus?: string;
+
+  @ApiPropertyOptional({ description: 'Resolution notes' })
+  @IsOptional()
+  @IsString()
+  resolutionNotes?: string;
+
+  @ApiPropertyOptional({ description: 'Whether follow-up is required' })
+  @IsOptional()
+  @IsBoolean()
+  followUpRequired?: boolean;
+
+  @ApiPropertyOptional({ description: 'Follow-up date', type: 'string', format: 'date' })
+  @IsOptional()
+  @IsDateString()
+  followUpDate?: string;
+
+  @ApiPropertyOptional({ description: 'Tags for categorization', type: [String] })
   @IsOptional()
   @IsArray()
   @IsString({ each: true })

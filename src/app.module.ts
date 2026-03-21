@@ -39,6 +39,7 @@ import { EInvoiceModule } from './einvoice/einvoice.module';
 import { StockModule } from './stock/stock.module';
 import { TravelAgentModule } from './travel-agent/travel-agent.module';
 import { SalesModule } from './sales/sales.module';
+import { ReferCodeModule } from './refer-code/refer-code.module';
 import { AuditModule } from './audit/audit.module';
 @Module({
   imports: [
@@ -80,6 +81,7 @@ import { AuditModule } from './audit/audit.module';
     StockModule,
     TravelAgentModule,
     SalesModule,
+    ReferCodeModule,
     AuditModule,
   ],
   controllers: [AppController, WebhooksController],

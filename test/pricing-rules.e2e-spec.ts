@@ -192,47 +192,39 @@ describe('Pricing Rules (e2e)', () => {
   });
 
   // ── Test 2: Seasonal Pricing ───────────────────────────────────────────
+  // All dates use RELATIVE OFFSETS from today to keep advance booking discount
+  // tiers stable regardless of when the test runs.
+  //
+  // Layout (days from today):
+  //   Low season rule:      +45  to  +74   (30 days, check-in at +60 = 60 days advance = 20%)
+  //   Shoulder season rule: +90  to +119   (30 days, check-in at +105 = 105 days advance = 20%)
+  //   Peak season rule A:   +150 to +179   (30 days, check-in at +165 = 165 days advance = 20%)
+  //   Peak season rule B:   +210 to +239   (30 days, check-in at +225 = 225 days advance = 20%)
+  //
+  // All test check-in dates are 30+ days in advance → always hit the 20% advance tier.
   describe('Scenario 2 – Seasonal Pricing', () => {
-    // Seasonal rule IDs for cleanup
     const createdRuleIds: string[] = [];
 
-    // Create seasonal rules before tests
+    // Seasonal rules with relative date ranges
+    const seasonalRuleDefs = [
+      { name: 'Low Season',       startOffset: 45,  endOffset: 74,  adjustmentValue: -15 },
+      { name: 'Shoulder Season',  startOffset: 90,  endOffset: 119, adjustmentValue: 0   },
+      { name: 'Peak Season A',    startOffset: 150, endOffset: 179, adjustmentValue: 25  },
+      { name: 'Peak Season B',    startOffset: 210, endOffset: 239, adjustmentValue: 25  },
+    ];
+
     beforeAll(async () => {
-      console.log('\n🔧 Creating seasonal rules via API...');
+      console.log('\n🔧 Creating seasonal rules via API (relative offsets from today)...');
 
-      const seasonalRules = [
-        {
-          name: 'Low Season (February)',
-          startDate: '2026-02-01',
-          endDate: '2026-02-28',
-          adjustmentValue: -15, // 15% discount
-        },
-        {
-          name: 'Shoulder Season (April)',
-          startDate: '2026-04-01',
-          endDate: '2026-04-30',
-          adjustmentValue: 0, // No adjustment for shoulder season
-        },
-        {
-          name: 'Peak Season (July-August)',
-          startDate: '2026-07-01',
-          endDate: '2026-08-31',
-          adjustmentValue: 25, // 25% premium
-        },
-        {
-          name: 'Peak Season (December)',
-          startDate: '2026-12-01',
-          endDate: '2026-12-31',
-          adjustmentValue: 25, // 25% premium
-        },
-      ];
+      for (const rule of seasonalRuleDefs) {
+        const startDate = toDateStr(getDatePlus(rule.startOffset));
+        const endDate   = toDateStr(getDatePlus(rule.endOffset));
 
-      for (const rule of seasonalRules) {
         const createRes = await client.post('/pricing/seasonal-adjustments', {
           roomTypeId: ROOM_TYPE_ID,
           seasonName: rule.name,
-          startDate: rule.startDate,
-          endDate: rule.endDate,
+          startDate,
+          endDate,
           adjustmentType: 'PERCENTAGE',
           adjustmentValue: rule.adjustmentValue,
           description: `E2E test seasonal rule: ${rule.name}`,
@@ -242,20 +234,17 @@ describe('Pricing Rules (e2e)', () => {
         if (createRes.status === 201) {
           const ruleId = createRes.data.data.id;
           createdRuleIds.push(ruleId);
-          console.log(`   ✓ Created: ${rule.name} (ID: ${ruleId})`);
+          console.log(`   ✓ Created: ${rule.name} (${startDate} ~ ${endDate}, ${rule.adjustmentValue}%) ID: ${ruleId}`);
         } else {
           console.error(`   ✗ Failed to create ${rule.name}:`, createRes.data);
         }
       }
     });
 
-    // Delete seasonal rules after tests
     afterAll(async () => {
       console.log('\n🧹 Cleaning up seasonal rules...');
-
       for (const ruleId of createdRuleIds) {
         const deleteRes = await client.delete(`/pricing/seasonal-adjustments/${ruleId}?tenantId=${TENANT_ID}`);
-
         if (deleteRes.status === 200) {
           console.log(`   ✓ Deleted rule ${ruleId}`);
         } else {
@@ -264,43 +253,48 @@ describe('Pricing Rules (e2e)', () => {
       }
     });
 
+    // Test cases: check-in dates land inside each seasonal rule range.
+    //
+    // ENGINE RULE: When seasonalAdjustment !== 0, advance booking and LOS discounts
+    // are SKIPPED. Only when seasonalAdjustment === 0 (shoulder) do advance+LOS apply.
+    // This is intentional: seasonal pricing overrides dynamic discounts.
     const seasonalTestCases = [
       {
-        name: 'Low season (February)',
-        checkInDate: new Date(2026, 1, 15), // Feb 15
+        name: 'Low season (-15%)',
+        checkInOffset: 60,   // lands in Low Season rule (45-74)
         expectedSeason: 'LOW',
-        seasonMultiplier: 0.85, // 15% discount in low season
+        seasonMultiplier: 0.85,
+        includeAdvanceLOS: false, // seasonal != 0 → advance+LOS skipped
       },
       {
-        name: 'Peak season (July)',
-        checkInDate: new Date(2026, 6, 15), // Jul 15
-        expectedSeason: 'PEAK',
-        seasonMultiplier: 1.25, // 25% premium in peak season
-      },
-      {
-        name: 'Peak season (December)',
-        checkInDate: new Date(2026, 11, 20), // Dec 20
-        expectedSeason: 'PEAK',
-        seasonMultiplier: 1.25, // 25% premium in peak season
-      },
-      {
-        name: 'Shoulder season (April)',
-        checkInDate: new Date(2026, 3, 15), // Apr 15 (50+ days advance, 3 nights LOS)
+        name: 'Shoulder season (0%)',
+        checkInOffset: 105,  // lands in Shoulder Season rule (90-119)
         expectedSeason: 'SHOULDER',
-        seasonMultiplier: 1.0, // No seasonal adjustment, but advance booking (20%) + LOS (5%) still apply
-        // Calculation: base * (1 - 0.20 advance) * (1 - 0.05 LOS) = base * 0.76
-        advanceMultiplier: 0.80, // 20% advance discount
-        losMultiplier: 0.95, // 5% LOS discount for 3 nights
+        seasonMultiplier: 1.0,
+        includeAdvanceLOS: true, // seasonal == 0 → advance+LOS applied
+      },
+      {
+        name: 'Peak season A (+25%)',
+        checkInOffset: 165,  // lands in Peak Season A rule (150-179)
+        expectedSeason: 'PEAK',
+        seasonMultiplier: 1.25,
+        includeAdvanceLOS: false,
+      },
+      {
+        name: 'Peak season B (+25%)',
+        checkInOffset: 225,  // lands in Peak Season B rule (210-239)
+        expectedSeason: 'PEAK',
+        seasonMultiplier: 1.25,
+        includeAdvanceLOS: false,
       },
     ];
 
     seasonalTestCases.forEach((testCase) => {
       it(`should apply correct seasonal rate: ${testCase.name}`, async () => {
-        const checkInDate = testCase.checkInDate;
-        const checkOutDate = new Date(checkInDate);
-        checkOutDate.setDate(checkOutDate.getDate() + 3); // 3 nights
+        const checkInDate  = getDatePlus(testCase.checkInOffset);
+        const checkOutDate = getDatePlus(testCase.checkInOffset + 3); // 3 nights
 
-        const checkIn = toDateStr(checkInDate);
+        const checkIn  = toDateStr(checkInDate);
         const checkOut = toDateStr(checkOutDate);
 
         const res = await client.post('/pricing/rates/calculate', {
@@ -317,20 +311,26 @@ describe('Pricing Rules (e2e)', () => {
         const nightsCount = 3;
         const actualPerNightRate = res.data.calculatedRate;
         const actualTotalPrice = actualPerNightRate * res.data.nights;
-        // Apply seasonal, advance booking, and LOS multipliers in sequence
-        const seasonMultiplier = testCase.seasonMultiplier || 1.0;
-        const advanceMultiplier = testCase.advanceMultiplier || 1.0;
-        const losMultiplier = testCase.losMultiplier || 1.0;
-        const expectedPrice = BASE_RATE * nightsCount * seasonMultiplier * advanceMultiplier * losMultiplier;
+        const daysAdvance = testCase.checkInOffset;
 
-        console.log(`\n📊 ${testCase.name}`);
-        console.log(`   Season: ${testCase.expectedSeason}`);
-        console.log(`   Base Rate per Night: ${BASE_RATE.toLocaleString()} VND`);
-        console.log(`   Actual Rate per Night: ${actualPerNightRate?.toLocaleString() ?? 'N/A'} VND`);
-        console.log(`   Season Multiplier: ${testCase.seasonMultiplier}x`);
+        // When seasonal != 0: only seasonal applies (advance+LOS skipped)
+        // When seasonal == 0: advance (20%) + LOS (5%) apply
+        let expectedPrice: number;
+        if (testCase.includeAdvanceLOS) {
+          // base * seasonal * advance * LOS
+          expectedPrice = BASE_RATE * nightsCount * testCase.seasonMultiplier * 0.80 * 0.95;
+        } else {
+          // base * seasonal only
+          expectedPrice = BASE_RATE * nightsCount * testCase.seasonMultiplier;
+        }
+
+        console.log(`\n📊 ${testCase.name} (check-in: ${checkIn}, ${daysAdvance} days advance)`);
+        console.log(`   Season: ${testCase.expectedSeason}, Multiplier: ${testCase.seasonMultiplier}x`);
+        console.log(`   Advance+LOS applied: ${testCase.includeAdvanceLOS}`);
         console.log(`   Base Total: ${(BASE_RATE * nightsCount).toLocaleString()} VND`);
         console.log(`   Expected Total: ${expectedPrice.toLocaleString()} VND`);
         console.log(`   Actual Total: ${actualTotalPrice?.toLocaleString() ?? 'N/A'} VND`);
+        console.log(`   Actual Rate/Night: ${actualPerNightRate?.toLocaleString() ?? 'N/A'} VND`);
 
         expect(Math.abs(actualTotalPrice - expectedPrice)).toBeLessThan(5000); // 5k VND tolerance
       });

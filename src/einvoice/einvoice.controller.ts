@@ -11,6 +11,7 @@ import {
   Req,
   ParseUUIDPipe,
   HttpStatus,
+  ForbiddenException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -59,19 +60,57 @@ export class EInvoiceController {
     return handleNatsResponse(response, 'Failed to get provider config');
   }
 
+  @Get('config/status')
+  @ApiOperation({ summary: 'Get e-invoice provider config status (hotel vs chain)' })
+  @ApiResponse({ status: 200, description: 'Provider config status retrieved' })
+  @Resource(CasbinResource.EINVOICE_CONFIG)
+  @Action(CasbinAction.READ)
+  async getConfigStatus(@Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, {});
+    const response = await this.einvoiceService.getConfigStatus({ tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to get provider config status');
+  }
+
   @Put('config/provider')
   @ApiOperation({ summary: 'Save e-invoice provider configuration' })
+  @ApiQuery({ name: 'scope', required: false, enum: ['chain'], description: 'Set to "chain" to save as chain-level config' })
   @ApiResponse({ status: 200, description: 'Provider config saved' })
   @Resource(CasbinResource.EINVOICE_CONFIG)
   @Action(CasbinAction.UPDATE)
-  async saveProviderConfig(@Body() dto: SaveProviderConfigDto, @Req() req: any) {
+  async saveProviderConfig(
+    @Body() dto: SaveProviderConfigDto,
+    @Query('scope') scope: string | undefined,
+    @Req() req: any,
+  ) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, {});
+
+    // Chain-level config requires CHAIN_OWNER or CHAIN_MANAGER role
+    if (scope === 'chain') {
+      const userRoles: string[] = req.user?.roles || [];
+      const isChainUser = userRoles.some(r => ['CHAIN_OWNER', 'CHAIN_MANAGER'].includes(r));
+      if (!isChainUser) {
+        throw new ForbiddenException('Only chain owners/managers can save chain-level configuration');
+      }
+    }
+
     const response = await this.einvoiceService.saveProviderConfig({
       ...dto,
       tenantId,
       hotelId,
+      scope: scope === 'chain' ? 'chain' : undefined,
     });
     return handleNatsResponse(response, 'Failed to save provider config', HttpStatus.BAD_REQUEST);
+  }
+
+  @Delete('config/provider')
+  @ApiOperation({ summary: 'Delete hotel-specific provider config (revert to chain config)' })
+  @ApiResponse({ status: 200, description: 'Hotel config deleted, now using chain config' })
+  @Resource(CasbinResource.EINVOICE_CONFIG)
+  @Action(CasbinAction.DELETE)
+  async deleteProviderConfig(@Req() req: any) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, {});
+    const response = await this.einvoiceService.deleteProviderConfig({ tenantId, hotelId });
+    return handleNatsResponse(response, 'Failed to delete provider config', HttpStatus.BAD_REQUEST);
   }
 
   // =========================================================================

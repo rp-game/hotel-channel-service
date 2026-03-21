@@ -1275,12 +1275,19 @@ export class CrmController implements OnModuleInit {
   async createInteraction(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Body() createInteractionDto: CreateInteractionDto,
+    @Req() req: any,
   ): Promise<CustomerInteractionNatsResponse> {
     if (createInteractionDto.tenantId !== tenantId) throw new BadRequestException('Tenant ID mismatch');
+    const dtoWithContext = {
+      ...createInteractionDto,
+      hotelId: createInteractionDto.hotelId || req.user?.hotelId || '',
+      staffId: createInteractionDto.staffId || req.user?.sub || req.user?.id,
+      staffName: (createInteractionDto as any).staffName || req.user?.name || req.user?.email,
+    };
     const result = await firstValueFrom(
-      this.client.send<NatsResponse<CustomerInteractionNatsResponse>, CreateInteractionDto>(
+      this.client.send<NatsResponse<CustomerInteractionNatsResponse>, any>(
         'crm.interaction.create',
-        createInteractionDto,
+        dtoWithContext,
       ),
     );
     return handleNatsResponse(result, 'Error creating interaction', HttpStatus.BAD_REQUEST);

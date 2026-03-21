@@ -15,6 +15,8 @@ import {
   GetEInvoiceHtmlNatsRequest,
   SaveProviderConfigNatsRequest,
   GetProviderConfigNatsRequest,
+  GetProviderConfigStatusNatsRequest,
+  DeleteProviderConfigNatsRequest,
   CreateEInvoiceNatsResponse,
   CreateEInvoiceFromInvoiceNatsResponse,
   UpdateEInvoiceNatsResponse,
@@ -26,6 +28,8 @@ import {
   GetEInvoiceHtmlNatsResponse,
   SaveProviderConfigNatsResponse,
   GetProviderConfigNatsResponse,
+  GetProviderConfigStatusNatsResponse,
+  DeleteProviderConfigNatsResponse,
   CancelEInvoiceNatsRequest,
   CancelEInvoiceNatsResponse,
   AdjustEInvoiceNatsRequest,
@@ -103,6 +107,18 @@ export class EInvoiceService {
   async getProviderConfig(req: GetProviderConfigNatsRequest): Promise<GetProviderConfigNatsResponse> {
     return firstValueFrom(
       this.paymentClient.send<GetProviderConfigNatsResponse>(EINVOICE_PATTERNS.PROVIDER_CONFIG_GET, req),
+    );
+  }
+
+  async getConfigStatus(req: GetProviderConfigStatusNatsRequest): Promise<GetProviderConfigStatusNatsResponse> {
+    return firstValueFrom(
+      this.paymentClient.send<GetProviderConfigStatusNatsResponse>(EINVOICE_PATTERNS.PROVIDER_CONFIG_STATUS, req),
+    );
+  }
+
+  async deleteProviderConfig(req: DeleteProviderConfigNatsRequest): Promise<DeleteProviderConfigNatsResponse> {
+    return firstValueFrom(
+      this.paymentClient.send<DeleteProviderConfigNatsResponse>(EINVOICE_PATTERNS.PROVIDER_CONFIG_DELETE, req),
     );
   }
 
