@@ -314,24 +314,11 @@ export class OnboardingService {
 
     this.logger.log(`Processing sub-hotel: ${sub.hotel.name}`);
 
-    try {
-      // Create sub-hotel tenant
-      const subTenantId = await this.tenantStep.createSubHotelTenant(
-        sub.hotel,
-        parentCtx.chainTenantId!,
-        ctx,
-      );
-      ctx.tenantId = subTenantId;
-    } catch (e) {
-      parentCtx.errors.push({
-        step: 'tenant',
-        message: `Failed to create sub-hotel tenant "${sub.hotel.name}": ${e.message}`,
-      });
-      return;
-    }
+    // Sub-hotel belongs to the chain tenant — no separate tenant
+    ctx.tenantId = parentCtx.chainTenantId!;
 
     try {
-      // Create hotel entity
+      // Create hotel entity under chain tenant
       await this.hotelStep.execute(sub.hotel, ctx, parentCtx.chainTenantId);
     } catch (e) {
       parentCtx.errors.push({

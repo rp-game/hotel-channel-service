@@ -23,13 +23,14 @@ export class HotelStep {
 
     this.logger.log(`Creating hotel: ${hotelYaml.name}`);
 
+    // hotels.create in inventory-service does upsert by tenantId —
+    // if tenant.hotel.sync event already created the hotel, it will update instead
     const response = await firstValueFrom(
       this.natsClient.send('hotels.create', hotelData),
     );
 
     if (!response?.success || !response?.data) {
       const msg = response?.message?.en || response?.message?.vi || response?.message || response?.error || JSON.stringify(response);
-      this.logger.error(`Hotel creation failed. Response: ${JSON.stringify(response)}`);
       throw new Error(`Failed to create hotel: ${msg}`);
     }
 
@@ -42,26 +43,17 @@ export class HotelStep {
       name: hotelYaml.name,
     });
 
-    this.logger.log(`Hotel created: ${hotelId}`);
-
-    // Resolve hotel code for CMS (numeric code from tenant)
+    // Resolve hotel code for CMS
     await this.resolveHotelCode(ctx);
 
-    return hotelId;
+    return ctx.hotelId;
   }
 
-  /**
-   * After hotel creation, fetch the tenant to get numeric code for CMS
-   */
   private async resolveHotelCode(ctx: OnboardingContext): Promise<void> {
     try {
-      // Small delay to allow cache propagation
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
       const response = await firstValueFrom(
         this.natsClient.send('tenant.findBySlug', { slug: ctx.tenantSlug }),
       );
-
       if (response?.success && response?.data?.code) {
         ctx.hotelCode = response.data.code;
         this.logger.log(`Resolved hotel code: ${ctx.hotelCode}`);

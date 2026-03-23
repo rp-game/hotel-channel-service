@@ -24,6 +24,41 @@ export class OnboardingMapperService {
   }
 
   /**
+   * Convert YAML features object to string array (matching seeder format)
+   * e.g. { square_meters: 28, view: "City", balcony: true } → ["28 sqm", "City View", "Balcony"]
+   */
+  private featuresToArray(features: Record<string, any>): string[] {
+    const result: string[] = [];
+    for (const [key, value] of Object.entries(features)) {
+      if (value === false || value === null || value === undefined) continue;
+      if (value === true) {
+        result.push(this.featureKeyToLabel(key));
+      } else {
+        result.push(`${this.featureKeyToLabel(key)}: ${value}`);
+      }
+    }
+    return result;
+  }
+
+  private featureKeyToLabel(key: string): string {
+    const labels: Record<string, string> = {
+      square_meters: 'Square Meters',
+      bedroom_count: 'Bedrooms',
+      bathroom_count: 'Bathrooms',
+      floor_type: 'Floor',
+      view: 'View',
+      balcony: 'Balcony',
+      smoking: 'Smoking',
+      connecting_room: 'Connecting Room',
+      separate_living_area: 'Separate Living Area',
+      jacuzzi: 'Jacuzzi',
+      dining_area: 'Dining Area',
+      private_pool: 'Private Pool',
+    };
+    return labels[key] || key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  }
+
+  /**
    * Map YAML adjustment_type values to contract enum values
    * YAML uses FIXED_AMOUNT, contract uses FIXED
    */
@@ -50,7 +85,7 @@ export class OnboardingMapperService {
       capacity: yaml.capacity,
       numberOfBeds: yaml.number_of_beds || 1,
       amenities: yaml.amenities || [],
-      features: yaml.features ? this.snakeToCamelDeep(yaml.features) : undefined,
+      features: yaml.features ? this.featuresToArray(yaml.features) : undefined,
       images: yaml.images || [],
     };
   }
@@ -599,6 +634,7 @@ export class OnboardingMapperService {
       address: yaml.address || undefined,
       city: yaml.city || undefined,
       country: yaml.country || undefined,
+      skipHotelSync: true, // Import pipeline creates hotel separately via hotelStep
     };
 
     if (chainId) {
