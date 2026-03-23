@@ -138,6 +138,8 @@ export class RatePlansController {
     @Query('includeAllCorporate') includeAllCorporate?: string,
     @Query('checkInDate') checkInDate?: string,
     @Query('checkOutDate') checkOutDate?: string,
+    @Query('accountId') accountId?: string,
+    @Query('accountType') accountType?: string,
   ): Promise<ListRatePlansResponse> {
     this.logger.log(`Getting rate plans for hotel: ${hotelId}`);
 
@@ -150,6 +152,8 @@ export class RatePlansController {
     if (includeAllCorporate === 'true') natsPayload.includeAllCorporate = true;
     if (checkInDate) natsPayload.checkInDate = checkInDate;
     if (checkOutDate) natsPayload.checkOutDate = checkOutDate;
+    if (accountId) (natsPayload as any).accountId = accountId;
+    if (accountType) (natsPayload as any).accountType = accountType;
 
     const response = await firstValueFrom(
       this.pricingClient.send<ListRatePlansNatsResponse, ListRatePlansRequest>('pricing.rate-plan.list', natsPayload),

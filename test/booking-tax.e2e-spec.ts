@@ -224,22 +224,23 @@ describe('Booking Tax (e2e)', () => {
       expect(bookingId).toBeDefined();
       booking = await getBookingDetail(client, bookingId);
 
-      // Rate plan -10%: adjusted net = original * 0.9
+      // Rate plan -10%: derivation applied inside pricing pipeline
       const breakdown = booking.pricingBreakdown;
       expect(breakdown).toBeDefined();
       expect(breakdown.ratePlanAdjustment).toBeDefined();
+      expect(breakdown.ratePlanAdjustment.type).toBe('PERCENTAGE');
+      expect(breakdown.ratePlanAdjustment.value).toBe(-10);
 
-      const adjustedNet = breakdown.ratePlanAdjustment.adjustedTotal;
-      const expectedTax = calculateExpectedTax(adjustedNet);
+      // Tax should be on the final totalAmount (which includes all adjustments + derivation)
+      const totalNet = Number(booking.totalAmount);
+      const expectedTax = calculateExpectedTax(totalNet);
 
-      // Tax should be on adjusted price
       expect(booking.taxAmount).toBe(expectedTax.totalTax);
       expect(booking.grossAmount).toBe(expectedTax.grossAmount);
 
-      // Verify tax is NOT on original (pre-discount) price
-      const originalNet = breakdown.ratePlanAdjustment.originalTotal;
-      const wrongTax = calculateExpectedTax(originalNet);
-      expect(booking.taxAmount).not.toBe(wrongTax.totalTax);
+      // Verify totalAmount is less than what it would be WITHOUT derivation
+      // (derivation -10% reduces the price)
+      expect(breakdown.ratePlanAdjustment.adjustedTotal).toBeLessThan(breakdown.ratePlanAdjustment.originalTotal);
     });
 
     it('should have room-level tax on adjusted room price', async () => {

@@ -49,8 +49,9 @@ import {
   BulkCreateRatesRequestDto,
   BulkUpdateRatesRequestDto,
   UpsertRoomTypeBaseRateRequestDto,
-  BulkUpsertRoomTypeBaseRatesRequestDto
+  BulkUpsertRoomTypeBaseRatesRequestDto,
 } from '@hotel/contracts/pricing';
+import { CalculateRateForPlansRequest, CalculateRateForPlansResponse } from '@hotel/contracts/pricing/nats';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -242,6 +243,20 @@ export class PricingController {
     const response = await this.pricingService.calculateRate(tenantId, calculateRateDto);
     const result = handleNatsResponse<{ data: DynamicRateCalculation }>(response, 'Failed to calculate rate', HttpStatus.INTERNAL_SERVER_ERROR);
     return result.data;
+  }
+
+  /**
+   * @endpoint POST /pricing/rates/calculate-for-plans
+   * @summary Batch calculate rates for multiple rate plans
+   */
+  @Post('rates/calculate-for-plans')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Batch calculate rates for multiple rate plans (for rate plan selector UI)' })
+  @ApiBody({ type: CalculateRateForPlansRequest })
+  @ApiResponse({ status: 200, description: 'Rates per plan', type: CalculateRateForPlansResponse })
+  async calculateRateForPlans(@Body() body: CalculateRateForPlansRequest) {
+    const response = await this.pricingService.sendNatsMessage('pricing.rates.calculateForPlans', body);
+    return handleNatsResponse(response, 'Failed to calculate rates for plans', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
   /**
