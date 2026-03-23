@@ -17,6 +17,13 @@ import { LoyaltyStep } from './steps/loyalty.step';
 import { StaffStep } from './steps/staff.step';
 import { CmsStep } from './steps/cms.step';
 import { SegmentationStep } from './steps/segmentation.step';
+import { EInvoiceStep } from './steps/einvoice.step';
+import { PaymentMethodStep } from './steps/payment-method.step';
+import { CorporateAccountStep } from './steps/corporate-account.step';
+import { StockItemStep } from './steps/stock-item.step';
+import { PromotionStep } from './steps/promotion.step';
+import { GuestServiceStep } from './steps/guest-service.step';
+import { NotificationTemplateStep } from './steps/notification-template.step';
 
 @Module({
   imports: [
@@ -53,6 +60,13 @@ import { SegmentationStep } from './steps/segmentation.step';
     StaffStep,
     CmsStep,
     SegmentationStep,
+    EInvoiceStep,
+    PaymentMethodStep,
+    CorporateAccountStep,
+    StockItemStep,
+    PromotionStep,
+    GuestServiceStep,
+    NotificationTemplateStep,
   ],
 })
 export class OnboardingModule {}

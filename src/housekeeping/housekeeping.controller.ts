@@ -530,7 +530,7 @@ export class HousekeepingController {
     const finalType = type || taskType;
     const response = await this.housekeepingService.findAllCleaningTasks(tenantId, hotelId, {
       roomId,
-      assignedToId,
+      assignedToId: req.isOwnerOnly ? (req.user?.sub || req.user?.id) : assignedToId,
       status,
       type: finalType,
       priority,

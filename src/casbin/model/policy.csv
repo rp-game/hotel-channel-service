@@ -811,6 +811,8 @@ p, NIGHT_AUDITOR, report.occupancy, read, my, my, *
 p, NIGHT_AUDITOR, report.financial, read, my, my, *
 
 # CRM_MANAGER
+p, CRM_MANAGER, hotel_chain, read, my, *, *
+p, CRM_MANAGER, hotel, read, my, *, *
 p, CRM_MANAGER, analytics, read, my, my, *
 p, CRM_MANAGER, customer, *, my, my, *
 p, CRM_MANAGER, customer_group, *, my, my, *
@@ -844,6 +846,8 @@ p, CRM_MANAGER, report.guest_analytics, *, my, my, *
 p, CRM_MANAGER, report.export, *, my, my, *
 
 # CRM_SPECIALIST
+p, CRM_SPECIALIST, hotel_chain, read, my, *, *
+p, CRM_SPECIALIST, hotel, read, my, *, *
 p, CRM_SPECIALIST, customer, *, my, my, *
 p, CRM_SPECIALIST, customer_group, read, my, my, *
 p, CRM_SPECIALIST, customer_group, list, my, my, *
@@ -863,15 +867,9 @@ p, HOUSEKEEPING_MANAGER, quality_standard_item, *, my, my, *
 p, HOUSEKEEPING_MANAGER, room, read, my, my, *
 p, HOUSEKEEPING_MANAGER, room, list, my, my, *
 p, HOUSEKEEPING_MANAGER, room, update, my, my, *
-p, HOUSEKEEPING_MANAGER, user, *, my, my, *
-p, HOUSEKEEPING_MANAGER, staff, *, my, my, *
 p, HOUSEKEEPING_MANAGER, rooms.timeline, read, my, my, *
 p, HOUSEKEEPING_MANAGER, rooms.status, update, my, my, *
 p, HOUSEKEEPING_MANAGER, rooms.cleaning, *, my, my, *
-p, HOUSEKEEPING_MANAGER, booking, read, my, my, *
-p, HOUSEKEEPING_MANAGER, booking, check_out, my, my, *
-p, HOUSEKEEPING_MANAGER, booking, checkout_items, my, my, *
-p, HOUSEKEEPING_MANAGER, customer, read, my, my, *
 p, HOUSEKEEPING_MANAGER, guest, read, my, my, *
 p, HOUSEKEEPING_MANAGER, notification, read, my, my, *
 p, HOUSEKEEPING_MANAGER, notification, update, my, my, *
@@ -897,12 +895,6 @@ p, HOUSEKEEPING_SUPERVISOR, amenity_definition, read, my, my, *
 p, HOUSEKEEPING_SUPERVISOR, amenity_definition, list, my, my, *
 p, HOUSEKEEPING_SUPERVISOR, rooms.timeline, read, my, my, *
 p, HOUSEKEEPING_SUPERVISOR, rooms.status, update, my, my, *
-p, HOUSEKEEPING_SUPERVISOR, user, *, my, my, *
-p, HOUSEKEEPING_SUPERVISOR, staff, *, my, my, *
-p, HOUSEKEEPING_SUPERVISOR, booking, read, my, my, *
-p, HOUSEKEEPING_SUPERVISOR, booking, check_out, my, my, *
-p, HOUSEKEEPING_SUPERVISOR, booking, checkout_items, my, my, *
-p, HOUSEKEEPING_SUPERVISOR, customer, read, my, my, *
 p, HOUSEKEEPING_SUPERVISOR, guest, read, my, my, *
 p, HOUSEKEEPING_SUPERVISOR, notification, read, my, my, *
 p, HOUSEKEEPING_SUPERVISOR, notification, update, my, my, *
@@ -914,11 +906,11 @@ p, HOUSEKEEPING_SUPERVISOR, stats, *, my, my, *
 p, HOUSEKEEPING_SUPERVISOR, shift, *, my, my, *
 
 # HOUSEKEEPING_STAFF - Limited permissions for staff level + mobile app access
-p, HOUSEKEEPING_STAFF, cleaning_task, read, my, my, *
-p, HOUSEKEEPING_STAFF, cleaning_task, update, my, my, *
+p, HOUSEKEEPING_STAFF, cleaning_task, read, my, my, own
+p, HOUSEKEEPING_STAFF, cleaning_task, list, my, my, own
+p, HOUSEKEEPING_STAFF, cleaning_task, update, my, my, own
 p, HOUSEKEEPING_STAFF, quality_standard, read, my, my, *
 p, HOUSEKEEPING_STAFF, quality_standard_item, read, my, my, *
-p, HOUSEKEEPING_STAFF, room, read, my, my, *
 p, HOUSEKEEPING_STAFF, housekeeping_staff, read, my, my, *
 # Personal operations for mobile app  
 p, HOUSEKEEPING_STAFF, user, profile, my, my, *
@@ -933,11 +925,6 @@ p, HOUSEKEEPING_STAFF, dashboard, *, my, my, *
 p, HOUSEKEEPING_STAFF, stats, *, my, my, *
 p, HOUSEKEEPING_STAFF, shift, *, my, my, *
 # Booking and checkout permissions for mobile app functionality
-p, HOUSEKEEPING_STAFF, booking, read, my, my, *
-p, HOUSEKEEPING_STAFF, booking, check_out, my, my, *
-p, HOUSEKEEPING_STAFF, booking, checkout_items, my, my, *
-p, HOUSEKEEPING_STAFF, customer, read, my, my, *
-p, HOUSEKEEPING_STAFF, guest, read, my, my, *
 
 # === FINANCIAL ROLES ===
 
@@ -1010,6 +997,10 @@ p, REVENUE_MANAGER, promotion, *, my, my, *
 p, REVENUE_MANAGER, voucher, *, my, my, *
 
 # SALES_MANAGER
+p, SALES_MANAGER, user, read, my, *, *
+p, SALES_MANAGER, user, list, my, *, *
+p, SALES_MANAGER, hotel_chain, read, my, *, *
+p, SALES_MANAGER, hotel, read, my, *, *
 p, SALES_MANAGER, analytics, read, my, *, *
 p, SALES_MANAGER, booking, *, my, *, *
 p, SALES_MANAGER, customer, *, my, *, *
@@ -1038,6 +1029,10 @@ p, SALES_MANAGER, sales_commission, *, my, *, *
 
 # SALES_EXECUTIVE
 g, SALES_EXECUTIVE, guest
+p, SALES_EXECUTIVE, user, read, my, *, *
+p, SALES_EXECUTIVE, user, list, my, *, *
+p, SALES_EXECUTIVE, hotel_chain, read, my, *, *
+p, SALES_EXECUTIVE, hotel, read, my, *, *
 p, SALES_EXECUTIVE, sales_activity, create, my, *, *
 p, SALES_EXECUTIVE, sales_activity, read, my, *, *
 p, SALES_EXECUTIVE, sales_activity, list, my, *, *
@@ -1062,6 +1057,8 @@ p, SALES_EXECUTIVE, booking, list, my, *, *
 p, SALES_EXECUTIVE, customer, read, my, *, *
 
 # MARKETING_MANAGER
+p, MARKETING_MANAGER, hotel_chain, read, my, *, *
+p, MARKETING_MANAGER, hotel, read, my, *, *
 p, MARKETING_MANAGER, analytics, read, my, my, *
 p, MARKETING_MANAGER, booking, read, my, my, *
 p, MARKETING_MANAGER, customer, *, my, my, *
@@ -1185,13 +1182,6 @@ p, HOUSEKEEPING_SUPERVISOR, stock.adjustment, read, my, my, *
 p, HOUSEKEEPING_SUPERVISOR, stock.supply_kit, read, my, my, *
 p, HOUSEKEEPING_SUPERVISOR, stock.supply_kit, list, my, my, *
 
-p, HOUSEKEEPING_STAFF, stock.item, read, my, my, *
-p, HOUSEKEEPING_STAFF, stock.item, list, my, my, *
-p, HOUSEKEEPING_STAFF, stock.issue, create, my, my, *
-p, HOUSEKEEPING_STAFF, stock.issue, read, my, my, *
-p, HOUSEKEEPING_STAFF, stock.adjustment, create, my, my, *
-p, HOUSEKEEPING_STAFF, stock.supply_kit, read, my, my, *
-p, HOUSEKEEPING_STAFF, stock.supply_kit, list, my, my, *
 
 # MAINTENANCE roles - limited stock access
 p, MAINTENANCE_MANAGER, stock.item, read, my, my, *

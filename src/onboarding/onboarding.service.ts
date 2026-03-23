@@ -9,6 +9,13 @@ import { LoyaltyStep } from './steps/loyalty.step';
 import { StaffStep } from './steps/staff.step';
 import { CmsStep } from './steps/cms.step';
 import { SegmentationStep } from './steps/segmentation.step';
+import { EInvoiceStep } from './steps/einvoice.step';
+import { PaymentMethodStep } from './steps/payment-method.step';
+import { CorporateAccountStep } from './steps/corporate-account.step';
+import { StockItemStep } from './steps/stock-item.step';
+import { PromotionStep } from './steps/promotion.step';
+import { GuestServiceStep } from './steps/guest-service.step';
+import { NotificationTemplateStep } from './steps/notification-template.step';
 import {
   OnboardingContext,
   OnboardingResult,
@@ -31,6 +38,13 @@ export class OnboardingService {
     private readonly staffStep: StaffStep,
     private readonly cmsStep: CmsStep,
     private readonly segmentationStep: SegmentationStep,
+    private readonly einvoiceStep: EInvoiceStep,
+    private readonly paymentMethodStep: PaymentMethodStep,
+    private readonly corporateAccountStep: CorporateAccountStep,
+    private readonly stockItemStep: StockItemStep,
+    private readonly promotionStep: PromotionStep,
+    private readonly guestServiceStep: GuestServiceStep,
+    private readonly notificationTemplateStep: NotificationTemplateStep,
   ) {}
 
   async importOnboarding(
@@ -151,8 +165,8 @@ export class OnboardingService {
     // Step 3: Room types + rooms
     await this.roomTypeStep.execute(data.room_types, ctx);
 
-    // Step 4: Pricing
-    await this.pricingStep.execute(data.pricing, ctx);
+    // Step 4: Pricing (base rates + rate plans + seasonal rates)
+    await this.pricingStep.execute(data.pricing, ctx, data.room_types);
 
     // Step 5: Housekeeping
     if (data.housekeeping) {
@@ -169,12 +183,47 @@ export class OnboardingService {
       await this.segmentationStep.execute(data.customer_segments, ctx);
     }
 
-    // Step 7: Staff
-    if (data.staff) {
-      await this.staffStep.execute(data.staff, ctx);
+    // Step 7: E-Invoice settings
+    if (data.einvoice_settings) {
+      await this.einvoiceStep.execute(data.einvoice_settings, ctx);
     }
 
-    // Step 8: CMS
+    // Step 8: Payment methods
+    if (data.payment_methods) {
+      await this.paymentMethodStep.execute(data.payment_methods, ctx);
+    }
+
+    // Step 9: Corporate accounts
+    if (data.corporate_accounts) {
+      await this.corporateAccountStep.execute(data.corporate_accounts, ctx);
+    }
+
+    // Step 10: Stock items
+    if (data.stock_items) {
+      await this.stockItemStep.execute(data.stock_items, ctx);
+    }
+
+    // Step 11: Promotions
+    if (data.promotions) {
+      await this.promotionStep.execute(data.promotions, ctx);
+    }
+
+    // Step 12: Guest services
+    if (data.guest_services) {
+      await this.guestServiceStep.execute(data.guest_services, ctx);
+    }
+
+    // Step 13: Notification templates
+    if (data.notification_templates) {
+      await this.notificationTemplateStep.execute(data.notification_templates, ctx);
+    }
+
+    // Step 14: Staff
+    if (data.staff) {
+      await this.staffStep.execute(data.staff, ctx, data.default_password);
+    }
+
+    // Step 15: CMS
     if (data.website) {
       await this.cmsStep.execute(data.website, ctx);
     }
@@ -206,11 +255,10 @@ export class OnboardingService {
       return this.buildResult('chain', ctx, e.message);
     }
 
-    // Step 2: Chain-level staff
+    // Step 2: Chain-level staff (hotelId = empty → mapper sends null → chain-level)
     if (data.staff) {
-      // Chain staff needs a placeholder hotelId — use tenantId
-      ctx.hotelId = ctx.chainTenantId!;
-      await this.staffStep.execute(data.staff, ctx);
+      ctx.hotelId = '';
+      await this.staffStep.execute(data.staff, ctx, data.default_password);
     }
 
     // Step 3: Chain-level loyalty program
@@ -223,9 +271,19 @@ export class OnboardingService {
       await this.segmentationStep.execute(data.customer_segments, ctx);
     }
 
-    // Step 4: Sub-hotels
+    // Step 4: Chain-level corporate accounts
+    if (data.corporate_accounts) {
+      await this.corporateAccountStep.execute(data.corporate_accounts, ctx);
+    }
+
+    // Step 5: Chain-level promotions
+    if (data.promotions) {
+      await this.promotionStep.execute(data.promotions, ctx, true);
+    }
+
+    // Step 6: Sub-hotels
     for (const sub of data.sub_hotels) {
-      await this.executeSubHotelImport(sub, ctx);
+      await this.executeSubHotelImport(sub, ctx, data.default_password);
     }
 
     this.logger.log(
@@ -238,6 +296,7 @@ export class OnboardingService {
   private async executeSubHotelImport(
     sub: any,
     parentCtx: OnboardingContext,
+    defaultPassword?: string,
   ): Promise<void> {
     // Create a sub-context for this hotel but share the parent's result arrays
     const ctx: OnboardingContext = {
@@ -289,7 +348,7 @@ export class OnboardingService {
 
     // Pricing
     if (sub.pricing) {
-      await this.pricingStep.execute(sub.pricing, ctx);
+      await this.pricingStep.execute(sub.pricing, ctx, sub.room_types);
     }
 
     // Housekeeping
@@ -297,9 +356,34 @@ export class OnboardingService {
       await this.housekeepingStep.execute(sub.housekeeping, ctx);
     }
 
+    // E-Invoice settings
+    if (sub.einvoice_settings) {
+      await this.einvoiceStep.execute(sub.einvoice_settings, ctx);
+    }
+
+    // Payment methods
+    if (sub.payment_methods) {
+      await this.paymentMethodStep.execute(sub.payment_methods, ctx);
+    }
+
+    // Stock items
+    if (sub.stock_items) {
+      await this.stockItemStep.execute(sub.stock_items, ctx);
+    }
+
+    // Guest services
+    if (sub.guest_services) {
+      await this.guestServiceStep.execute(sub.guest_services, ctx);
+    }
+
+    // Notification templates
+    if (sub.notification_templates) {
+      await this.notificationTemplateStep.execute(sub.notification_templates, ctx);
+    }
+
     // Staff
     if (sub.staff) {
-      await this.staffStep.execute(sub.staff, ctx);
+      await this.staffStep.execute(sub.staff, ctx, sub.default_password || defaultPassword);
     }
 
     // CMS

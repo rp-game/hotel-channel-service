@@ -34,7 +34,7 @@ export class LoyaltyStep {
       );
 
       if (!response?.success || !response?.data) {
-        throw new Error(response?.error || 'Unknown error');
+        throw new Error(response?.message?.en || response?.message?.vi || response?.message || response?.error || JSON.stringify(response));
       }
 
       const programId = response.data.id;
@@ -79,7 +79,7 @@ export class LoyaltyStep {
       );
 
       if (!response?.success || !response?.data) {
-        throw new Error(response?.error || 'Unknown error');
+        throw new Error(response?.message?.en || response?.message?.vi || response?.message || response?.error || JSON.stringify(response));
       }
 
       ctx.created.push({

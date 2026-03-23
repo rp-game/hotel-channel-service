@@ -6,12 +6,20 @@
 
 export interface OnboardingHotelYaml {
   version: string;
+  default_password?: string; // "random" or a fixed password
   hotel: HotelYaml;
   room_types: RoomTypeYaml[];
   pricing: PricingYaml;
   housekeeping?: HousekeepingYaml;
   loyalty_program?: LoyaltyProgramYaml;
   customer_segments?: CustomerSegmentYaml[];
+  einvoice_settings?: EInvoiceSettingsYaml;
+  payment_methods?: PaymentMethodYaml[];
+  corporate_accounts?: CorporateAccountYaml[];
+  stock_items?: StockItemYaml[];
+  promotions?: PromotionYaml[];
+  guest_services?: GuestServiceYaml[];
+  notification_templates?: NotificationTemplateYaml[];
   staff?: StaffYaml[];
   website?: WebsiteYaml;
 }
@@ -20,9 +28,12 @@ export interface OnboardingHotelYaml {
 
 export interface OnboardingChainYaml {
   version: string;
+  default_password?: string; // "random" or a fixed password
   chain: ChainYaml;
   loyalty_program?: LoyaltyProgramYaml;
   customer_segments?: CustomerSegmentYaml[];
+  corporate_accounts?: CorporateAccountYaml[];
+  promotions?: PromotionYaml[];
   staff?: StaffYaml[];
   sub_hotels: SubHotelYaml[];
 }
@@ -45,6 +56,11 @@ export interface SubHotelYaml {
   room_types: RoomTypeYaml[];
   pricing: PricingYaml;
   housekeeping?: HousekeepingYaml;
+  einvoice_settings?: EInvoiceSettingsYaml;
+  payment_methods?: PaymentMethodYaml[];
+  stock_items?: StockItemYaml[];
+  guest_services?: GuestServiceYaml[];
+  notification_templates?: NotificationTemplateYaml[];
   staff?: StaffYaml[];
   website?: WebsiteYaml;
 }
@@ -96,6 +112,11 @@ export interface RoomYaml {
 export interface PricingYaml {
   rate_plans: RatePlanYaml[];
   seasonal_rates?: SeasonalRateYaml[];
+  room_type_base_rates?: RoomTypeBaseRateYaml[];
+  hourly_pricing_rules?: HourlyPricingRuleYaml[];
+  los_discounts?: LosDiscountYaml[];
+  meal_plan_rates?: MealPlanRateYaml[];
+  extra_person_charges?: ExtraPersonChargeYaml[];
 }
 
 export interface RatePlanYaml {
@@ -120,6 +141,81 @@ export interface SeasonalRateYaml {
   adjustment_type: string;
   adjustment_value: number;
   description?: string;
+  is_active?: boolean;
+}
+
+export interface RoomTypeBaseRateYaml {
+  room_type: string;
+  base_rate: number;
+  weekday_rate?: number;
+  weekend_rate?: number;
+  hourly_rate?: number;
+  use_weekday_weekend?: boolean;
+  currency?: string;
+}
+
+export interface HourlyPricingRuleYaml {
+  room_type: string;
+  min_hours: number;
+  max_hours: number;
+  pricing_strategy: string;
+  fallback_hourly_rate?: number;
+  enable_dynamic_adjustments?: boolean;
+  currency?: string;
+  priority?: number;
+  description?: string;
+  hourly_blocks: HourlyBlockYaml[];
+  peak_periods?: HourlyPeakPeriodYaml[];
+}
+
+export interface HourlyBlockYaml {
+  block_name: string;
+  from_hour: number;
+  to_hour: number;
+  rate_per_hour: number;
+  is_flat?: boolean;
+  flat_amount?: number;
+}
+
+export interface HourlyPeakPeriodYaml {
+  period_name: string;
+  start_time: string;
+  end_time: string;
+  days_of_week: number[];
+  adjustment_type: string;
+  multiplier?: number;
+  fixed_adjustment?: number;
+  priority?: number;
+}
+
+export interface LosDiscountYaml {
+  room_type?: string;
+  min_nights: number;
+  max_nights?: number;
+  discount_type: string;
+  discount_value: number;
+  description?: string;
+  currency?: string;
+  is_active?: boolean;
+}
+
+export interface MealPlanRateYaml {
+  room_type: string;
+  meal_plan_type: string;
+  description?: string;
+  additional_charge: number;
+  currency?: string;
+  is_active?: boolean;
+}
+
+export interface ExtraPersonChargeYaml {
+  room_type: string;
+  standard_occupancy: number;
+  max_occupancy: number;
+  extra_adult_charge: number;
+  extra_child_charge?: number;
+  child_max_age?: number;
+  currency?: string;
   is_active?: boolean;
 }
 
@@ -163,6 +259,7 @@ export interface StaffYaml {
   first_name: string;
   last_name: string;
   email: string;
+  password?: string; // "random" or a fixed password; falls back to default_password
   employee_id?: string;
   position?: string;
   staff_status?: string;
@@ -217,6 +314,123 @@ export interface WebsiteGalleryYaml {
   collection?: string;
 }
 
+// --- New Sections (7–13) ---
+
+export interface EInvoiceSettingsYaml {
+  provider_type: string; // HILO | VIETTEL | VNPT | MISA
+  api_url: string;
+  username?: string;
+  password?: string;
+  api_key?: string;
+  serial_cert?: string;
+  tax_code: string;
+  company_name: string;
+  company_address: string;
+  pattern: string;
+  serial: string;
+  default_currency?: string;
+  default_vat_rate?: number;
+  is_active?: boolean;
+}
+
+export interface PaymentMethodYaml {
+  name: string;
+  description?: string;
+  is_active?: boolean;
+}
+
+export interface CorporateAccountYaml {
+  account_code: string;
+  company_name: string;
+  industry?: string;
+  tax_code?: string;
+  address?: string;
+  contact_person?: string;
+  contact_email?: string;
+  contact_phone?: string;
+  payment_method?: string;
+  payment_term_days?: number;
+  credit_limit?: number;
+  contract_number?: string;
+  contract_start_date?: string;
+  contract_end_date?: string;
+  projected_room_nights?: number;
+  status?: string;
+  contract_status?: string;
+  renewal_reminder_days?: number;
+  notes?: string;
+}
+
+export interface StockItemYaml {
+  code?: string;
+  name: string;
+  category: string; // AMENITY | F_AND_B | HOUSEKEEPING | MAINTENANCE | LINEN | OTHER
+  sub_category?: string;
+  unit: string; // piece | bottle | kg | liter | pack | roll | set
+  selling_price?: number;
+  reorder_level?: number;
+  current_stock?: number;
+  storage_location?: string;
+  is_active?: boolean;
+  is_minibar_item?: boolean;
+  is_per_guest_amenity?: boolean;
+  has_expiry?: boolean;
+  image_url?: string;
+  notes?: string;
+}
+
+export interface PromotionYaml {
+  name: string;
+  code: string;
+  description?: string;
+  start_date: string;
+  end_date: string;
+  discount_type: string; // PERCENTAGE | FIXED | FREE_NIGHT
+  discount_value: number;
+  free_night_stay_required?: number;
+  free_night_count?: number;
+  applicable_room_types?: string[];
+  applicable_channels?: string[];
+  minimum_stay?: number;
+  maximum_stay?: number;
+  minimum_advance_booking_days?: number;
+  maximum_advance_booking_days?: number;
+  blackout_dates?: string[];
+  usage_limit?: number;
+  max_usage_per_customer?: number;
+  flash_sale_start_time?: string;
+  flash_sale_end_time?: string;
+  is_active?: boolean;
+}
+
+export interface GuestServiceYaml {
+  name: string;
+  description?: string;
+  service_type: string; // SPA | RESTAURANT | ROOM_SERVICE | LAUNDRY | TRANSPORTATION | TOUR | CONCIERGE | FITNESS | BUSINESS_CENTER | OTHER
+  status?: string; // ACTIVE | INACTIVE | MAINTENANCE
+  price?: number;
+  currency?: string;
+  duration_minutes?: number;
+  max_capacity?: number;
+  requires_booking?: boolean;
+  advance_booking_hours?: number;
+  operating_hours?: string;
+  location?: string;
+  contact_info?: string;
+  amenities?: string[];
+  special_requirements?: string;
+}
+
+export interface NotificationTemplateYaml {
+  name: string;
+  channel: string; // IN_APP | PUSH | SMS | EMAIL | WEBSOCKET
+  provider: string; // email | sms | zalo
+  provider_template_id: string;
+  description?: string;
+  variables?: string[];
+  is_active?: boolean;
+}
+
 // ============================================================================
 // Execution Context — accumulates IDs and maps as steps execute
 // ============================================================================
@@ -230,7 +444,7 @@ export interface OnboardingContext {
   roomTypeMap: Map<string, string>;   // room type name → UUID
   ratePlanMap: Map<string, string>;   // rate plan name → UUID
   generatedPasswords: Array<{ email: string; tempPassword: string }>;
-  created: Array<{ step: string; entityType: string; id: string; name: string }>;
+  created: Array<{ step: string; entityType: string; id: string; name: string; details?: Record<string, any> }>;
   errors: Array<{ step: string; message: string; details?: any }>;
   warnings: string[];
 }
@@ -248,6 +462,7 @@ export interface OnboardingResult {
     entityType: string;
     id: string;
     name: string;
+    details?: Record<string, any>;
   }>;
   errors: Array<{
     step: string;

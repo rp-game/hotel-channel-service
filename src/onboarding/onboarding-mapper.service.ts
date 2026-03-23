@@ -121,6 +121,171 @@ export class OnboardingMapperService {
   }
 
   /**
+   * Map room type base rate YAML → UpsertRoomTypeBaseRateRequest
+   */
+  mapRoomTypeBaseRate(
+    yaml: any,
+    tenantId: string,
+    hotelId: string,
+    roomTypeMap: Map<string, string>,
+  ): any | null {
+    const roomTypeId = roomTypeMap.get(yaml.room_type);
+    if (!roomTypeId) return null;
+
+    return {
+      tenantId,
+      hotelId,
+      roomTypeId,
+      baseRate: yaml.base_rate,
+      weekdayRate: yaml.weekday_rate || undefined,
+      weekendRate: yaml.weekend_rate || undefined,
+      hourlyRate: yaml.hourly_rate || undefined,
+      useWeekdayWeekend: yaml.use_weekday_weekend || false,
+      currency: yaml.currency || 'VND',
+      isActive: true,
+    };
+  }
+
+  /**
+   * Map hourly pricing rule YAML → CreateHourlyPricingRuleRequest
+   */
+  mapHourlyPricingRule(
+    yaml: any,
+    tenantId: string,
+    hotelId: string,
+    roomTypeMap: Map<string, string>,
+  ): any | null {
+    const roomTypeId = roomTypeMap.get(yaml.room_type);
+    if (!roomTypeId) return null;
+
+    return {
+      tenantId,
+      hotelId,
+      dto: {
+        roomTypeId,
+        hourlyBlocks: (yaml.hourly_blocks || []).map((b: any) => ({
+          blockName: b.block_name,
+          fromHour: b.from_hour,
+          toHour: b.to_hour,
+          ratePerHour: b.rate_per_hour,
+          isFlat: b.is_flat || undefined,
+          flatAmount: b.flat_amount || undefined,
+        })),
+        minHours: yaml.min_hours,
+        maxHours: yaml.max_hours,
+        pricingStrategy: yaml.pricing_strategy,
+        fallbackHourlyRate: yaml.fallback_hourly_rate || undefined,
+        enableDynamicAdjustments: yaml.enable_dynamic_adjustments || false,
+        currency: yaml.currency || 'VND',
+        priority: yaml.priority || 0,
+        description: yaml.description || undefined,
+      },
+    };
+  }
+
+  /**
+   * Map hourly peak period YAML → CreatePeakPeriodRequest
+   */
+  mapHourlyPeakPeriod(
+    yaml: any,
+    tenantId: string,
+    hotelId: string,
+    ruleId: string,
+  ): any {
+    return {
+      tenantId,
+      hotelId,
+      ruleId,
+      dto: {
+        periodName: yaml.period_name,
+        startTime: yaml.start_time,
+        endTime: yaml.end_time,
+        daysOfWeek: yaml.days_of_week,
+        adjustmentType: yaml.adjustment_type,
+        multiplier: yaml.multiplier,
+        fixedAdjustment: yaml.fixed_adjustment || undefined,
+        priority: yaml.priority || 0,
+      },
+    };
+  }
+
+  /**
+   * Map LOS discount YAML → CreateLosDiscountRequest
+   */
+  mapLosDiscount(
+    yaml: any,
+    tenantId: string,
+    hotelId: string,
+    roomTypeMap: Map<string, string>,
+  ): any | null {
+    const roomTypeId = yaml.room_type ? roomTypeMap.get(yaml.room_type) : undefined;
+    if (yaml.room_type && !roomTypeId) return null;
+
+    return {
+      tenantId,
+      hotelId,
+      roomTypeId: roomTypeId || undefined,
+      minNights: yaml.min_nights,
+      maxNights: yaml.max_nights || undefined,
+      discountType: yaml.discount_type,
+      discountValue: yaml.discount_value,
+      description: yaml.description || undefined,
+      currency: yaml.currency || 'VND',
+      isActive: yaml.is_active !== false,
+    };
+  }
+
+  /**
+   * Map meal plan rate YAML → CreateMealPlanRateRequest
+   */
+  mapMealPlanRate(
+    yaml: any,
+    tenantId: string,
+    hotelId: string,
+    roomTypeMap: Map<string, string>,
+  ): any | null {
+    const roomTypeId = roomTypeMap.get(yaml.room_type);
+    if (!roomTypeId) return null;
+
+    return {
+      tenantId,
+      hotelId,
+      roomTypeId,
+      mealPlanType: yaml.meal_plan_type,
+      description: yaml.description || undefined,
+      additionalCharge: yaml.additional_charge,
+      currency: yaml.currency || 'VND',
+      isActive: yaml.is_active !== false,
+    };
+  }
+
+  /**
+   * Map extra person charge YAML → CreateExtraPersonChargeRequest
+   */
+  mapExtraPersonCharge(
+    yaml: any,
+    tenantId: string,
+    hotelId: string,
+    roomTypeMap: Map<string, string>,
+  ): any | null {
+    const roomTypeId = roomTypeMap.get(yaml.room_type);
+    if (!roomTypeId) return null;
+
+    return {
+      tenantId,
+      hotelId,
+      roomTypeId,
+      standardOccupancy: yaml.standard_occupancy,
+      maxOccupancy: yaml.max_occupancy,
+      extraAdultCharge: yaml.extra_adult_charge,
+      extraChildCharge: yaml.extra_child_charge || undefined,
+      childMaxAge: yaml.child_max_age || 12,
+      currency: yaml.currency || 'VND',
+      isActive: yaml.is_active !== false,
+    };
+  }
+
+  /**
    * Map housekeeping amenity YAML → CreateAmenityNatsRequest
    */
   mapHousekeepingAmenity(
@@ -209,7 +374,7 @@ export class OnboardingMapperService {
       firstName: yaml.first_name,
       lastName: yaml.last_name,
       tenantId,
-      hotelId,
+      hotelId: hotelId || null, // empty → null for chain-level staff
       roles: yaml.roles,
       phone: yaml.phone || undefined,
       position: yaml.position || undefined,
@@ -254,6 +419,172 @@ export class OnboardingMapperService {
   }
 
   /**
+   * Map e-invoice settings YAML → SaveProviderConfigNatsRequest
+   */
+  mapEInvoiceSettings(yaml: any, tenantId: string, hotelId: string): any {
+    return {
+      tenantId,
+      hotelId: hotelId || undefined,
+      providerType: yaml.provider_type,
+      apiUrl: yaml.api_url,
+      username: yaml.username || '',
+      password: yaml.password || '',
+      apiKey: yaml.api_key || undefined,
+      serialCert: yaml.serial_cert || undefined,
+      taxCode: yaml.tax_code,
+      companyName: yaml.company_name,
+      companyAddress: yaml.company_address,
+      pattern: yaml.pattern,
+      serial: yaml.serial,
+      defaultCurrency: yaml.default_currency || 'VND',
+      defaultVatRate: yaml.default_vat_rate ?? 8,
+    };
+  }
+
+  /**
+   * Map payment method YAML → CreatePaymentMethodNatsRequest
+   */
+  mapPaymentMethod(yaml: any, tenantId: string, hotelId: string): any {
+    return {
+      tenantId,
+      hotelId,
+      name: yaml.name,
+      description: yaml.description || undefined,
+      isActive: yaml.is_active !== false,
+    };
+  }
+
+  /**
+   * Map corporate account YAML → CreateCorporateAccountNatsRequest
+   */
+  mapCorporateAccount(yaml: any, tenantId: string): any {
+    return {
+      tenantId,
+      companyName: yaml.company_name,
+      industry: yaml.industry || undefined,
+      taxCode: yaml.tax_code || undefined,
+      address: yaml.address || undefined,
+      contactPerson: yaml.contact_person || undefined,
+      contactEmail: yaml.contact_email || undefined,
+      contactPhone: yaml.contact_phone || undefined,
+      paymentMethod: yaml.payment_method || undefined,
+      paymentTermDays: yaml.payment_term_days ?? 30,
+      creditLimit: yaml.credit_limit || undefined,
+      contractNumber: yaml.contract_number || undefined,
+      contractStartDate: yaml.contract_start_date || undefined,
+      contractEndDate: yaml.contract_end_date || undefined,
+      projectedRoomNights: yaml.projected_room_nights || undefined,
+      contractStatus: yaml.contract_status || undefined,
+      renewalReminderDays: yaml.renewal_reminder_days ?? 30,
+      notes: yaml.notes || undefined,
+      createdBy: '00000000-0000-0000-0000-000000000000', // system import
+      createdByName: 'System Import',
+    };
+  }
+
+  /**
+   * Map stock item YAML → CreateItemRequest
+   */
+  mapStockItem(yaml: any, tenantId: string, hotelId: string): any {
+    return {
+      tenantId,
+      hotelId,
+      code: yaml.code || undefined,
+      name: yaml.name,
+      category: yaml.category,
+      subCategory: yaml.sub_category || undefined,
+      unit: yaml.unit,
+      sellingPrice: yaml.selling_price || undefined,
+      reorderLevel: yaml.reorder_level || undefined,
+      currentStock: yaml.current_stock ?? 0,
+      storageLocation: yaml.storage_location || undefined,
+      isMinibarItem: yaml.is_minibar_item || false,
+      isPerGuestAmenity: yaml.is_per_guest_amenity || false,
+      hasExpiry: yaml.has_expiry || false,
+      imageUrl: yaml.image_url || undefined,
+      notes: yaml.notes || undefined,
+    };
+  }
+
+  /**
+   * Map promotion YAML → CreatePromotionRequest
+   */
+  mapPromotion(
+    yaml: any,
+    tenantId: string,
+    hotelId?: string,
+    isChainLevel: boolean = false,
+  ): any {
+    return {
+      tenantId,
+      hotelId: hotelId || undefined,
+      promotionScope: isChainLevel ? 'CHAIN' : 'HOTEL',
+      name: yaml.name,
+      code: yaml.code,
+      description: yaml.description || undefined,
+      startDate: yaml.start_date,
+      endDate: yaml.end_date,
+      discountType: yaml.discount_type,
+      discountValue: yaml.discount_value,
+      freeNightStayRequired: yaml.free_night_stay_required || undefined,
+      freeNightCount: yaml.free_night_count || undefined,
+      applicableRoomTypes: yaml.applicable_room_types || undefined,
+      applicableChannels: yaml.applicable_channels || undefined,
+      minimumStay: yaml.minimum_stay || undefined,
+      maximumStay: yaml.maximum_stay || undefined,
+      minimumAdvanceBookingDays: yaml.minimum_advance_booking_days || undefined,
+      maximumAdvanceBookingDays: yaml.maximum_advance_booking_days || undefined,
+      blackoutDates: yaml.blackout_dates || undefined,
+      usageLimit: yaml.usage_limit ?? 0,
+      maxUsagePerCustomer: yaml.max_usage_per_customer || undefined,
+      flashSaleStartTime: yaml.flash_sale_start_time || undefined,
+      flashSaleEndTime: yaml.flash_sale_end_time || undefined,
+      isActive: yaml.is_active !== false,
+    };
+  }
+
+  /**
+   * Map guest service YAML → CreateGuestServiceNatsRequest
+   */
+  mapGuestService(yaml: any, tenantId: string, hotelId: string): any {
+    return {
+      tenantId,
+      hotelId,
+      name: yaml.name,
+      description: yaml.description || undefined,
+      serviceType: yaml.service_type,
+      status: yaml.status || 'ACTIVE',
+      price: yaml.price || undefined,
+      currency: yaml.currency || undefined,
+      durationMinutes: yaml.duration_minutes || undefined,
+      maxCapacity: yaml.max_capacity || undefined,
+      requiresBooking: yaml.requires_booking || false,
+      advanceBookingHours: yaml.advance_booking_hours || undefined,
+      operatingHours: yaml.operating_hours || undefined,
+      location: yaml.location || undefined,
+      contactInfo: yaml.contact_info || undefined,
+      amenities: yaml.amenities || undefined,
+      specialRequirements: yaml.special_requirements || undefined,
+    };
+  }
+
+  /**
+   * Map notification template YAML → CreateNotificationTemplateNatsRequest
+   */
+  mapNotificationTemplate(yaml: any, tenantId: string): any {
+    return {
+      tenantId,
+      name: yaml.name,
+      channel: yaml.channel,
+      provider: yaml.provider,
+      providerTemplateId: yaml.provider_template_id,
+      description: yaml.description || undefined,
+      variables: yaml.variables || [],
+      isActive: yaml.is_active !== false,
+    };
+  }
+
+  /**
    * Map hotel YAML → tenant creation payload
    */
   mapTenantCreate(yaml: any, type: string, chainId?: string): any {
@@ -261,6 +592,7 @@ export class OnboardingMapperService {
       name: yaml.name,
       type,
       slug: yaml.slug,
+      // code: auto-generated by user-service (max existing + 1)
       description: yaml.description || undefined,
       contactEmail: yaml.contact_email,
       contactPhone: yaml.contact_phone || undefined,

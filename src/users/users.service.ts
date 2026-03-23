@@ -15,6 +15,7 @@ import {
   UserListResponseDto,
   UserStatsResponseDto
 } from '@hotel/contracts/user/rest';
+import { FindStaffRequestDto } from '@hotel/contracts/user/nats';
 
 // Types from user-service
 export { NatsResponse } from '@hotel/contracts/common';
@@ -103,18 +104,15 @@ export class UsersService {
     page?: number;
     limit?: number;
   }): Observable<NatsResponse<{ data: UserDto[]; total: number; page: number; limit: number }>> {
-    const payload = {
-      hotelId: params.hotelId,
+    const payload: FindStaffRequestDto & { staffStatus?: string } = {
+      hotelId: params.hotelId, // null = chain-level (IS NULL), undefined = skip filter
       roles: params.roles ? params.roles.split(',') : undefined,
-      staffStatus: params.status,
+      staffStatus: params.status as any,
       page: params.page || 1,
       limit: params.limit || 10,
     };
 
-    return this.natsClient.send<
-      NatsResponse<{ data: UserDto[]; total: number; page: number; limit: number }>,
-      { hotelId?: string; roles?: string[]; staffStatus?: string; page: number; limit: number }
-    >('user.staff.findAll', payload);
+    return this.natsClient.send('user.staff.findAll', payload);
   }
 
   async getUserStats(params: { tenantId?: string; hotelId?: string }) {

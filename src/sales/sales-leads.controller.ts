@@ -26,6 +26,7 @@ import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource, CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { SalesService } from './sales.service';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
+import { parseOptionalId } from '../common/utils/parse-optional-id.util';
 import {
   CreateSalesLeadRequest,
   UpdateSalesLeadDto,
@@ -57,7 +58,7 @@ export class SalesLeadsController {
     const natsRequest = {
       ...dto,
       tenantId: req.user.tenantId,
-      hotelId: dto.hotelId || req.user.hotelId,
+      hotelId: parseOptionalId(dto.hotelId) ?? parseOptionalId(req.user.hotelId),
       createdBy: req.user.sub || req.user.id,
       createdByName: req.user.name || req.user.email,
     };
@@ -77,7 +78,7 @@ export class SalesLeadsController {
     const natsRequest = {
       ...query,
       tenantId: req.user.tenantId,
-      hotelId: query.hotelId || req.user.hotelId,
+      hotelId: parseOptionalId(query.hotelId) ?? parseOptionalId(req.user.hotelId),
     };
     const response = await this.salesService.findSalesLeads(natsRequest);
     return handleNatsResponse(response, 'Failed to find sales leads');
@@ -94,7 +95,7 @@ export class SalesLeadsController {
   ) {
     const natsRequest = {
       tenantId: req.user.tenantId,
-      hotelId: hotelId || req.user.hotelId,
+      hotelId: parseOptionalId(hotelId) ?? parseOptionalId(req.user.hotelId),
     };
     const response = await this.salesService.getSalesLeadPipelineSummary(natsRequest);
     return handleNatsResponse(response, 'Failed to get pipeline summary');

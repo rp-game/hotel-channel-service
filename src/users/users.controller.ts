@@ -8,6 +8,7 @@ import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource } from '../casbin/interfaces/casbin.constants';
 import { CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { Public } from '../auth/decorators/public.decorator';
+import { parseOptionalId } from '../common/utils/parse-optional-id.util';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { firstValueFrom } from 'rxjs';
 
@@ -76,7 +77,7 @@ export class UsersController {
     @Query('page') page?: number,
     @Query('limit') limit?: number
   ) {
-    const response = await firstValueFrom(this.usersService.getStaff({ hotelId, roles, status, page, limit }));
+    const response = await firstValueFrom(this.usersService.getStaff({ hotelId: parseOptionalId(hotelId), roles, status, page, limit }));
     return handleNatsResponse(response, 'Failed to get staff', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 

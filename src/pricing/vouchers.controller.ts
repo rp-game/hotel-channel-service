@@ -27,7 +27,7 @@ export class VouchersController {
     const tenantId = dto.tenantId || req.user?.tenantId;
     const hotelId = dto.hotelId || req.user?.hotelId;
     const response = await this.pricingService.createVoucher({
-      ...dto, tenantId, hotelId, createdBy: req.user?.userId || req.user?.id,
+      ...dto, tenantId, hotelId, createdBy: req.user?.sub || req.user?.id,
     });
     return handleNatsResponse(response, 'Failed to create voucher', HttpStatus.BAD_REQUEST);
   }
@@ -41,7 +41,7 @@ export class VouchersController {
     const tenantId = dto.tenantId || req.user?.tenantId;
     const hotelId = dto.hotelId || req.user?.hotelId;
     const response = await this.pricingService.createVoucherBatch({
-      ...dto, tenantId, hotelId, createdBy: req.user?.userId || req.user?.id,
+      ...dto, tenantId, hotelId, createdBy: req.user?.sub || req.user?.id,
     });
     return handleNatsResponse(response, 'Failed to create voucher batch', HttpStatus.BAD_REQUEST);
   }

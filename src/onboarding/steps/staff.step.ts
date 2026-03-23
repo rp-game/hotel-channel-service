@@ -18,12 +18,13 @@ export class StaffStep {
   async execute(
     staffList: StaffYaml[],
     ctx: OnboardingContext,
+    defaultPassword?: string,
   ): Promise<void> {
     if (!staffList) return;
 
     for (const staff of staffList) {
       try {
-        await this.createStaff(staff, ctx);
+        await this.createStaff(staff, ctx, defaultPassword);
       } catch (e) {
         ctx.errors.push({
           step: 'staff',
@@ -33,12 +34,20 @@ export class StaffStep {
     }
   }
 
+  private resolvePassword(staff: StaffYaml, defaultPassword?: string): { password: string; isRandom: boolean } {
+    const raw = staff.password || defaultPassword || 'random';
+    if (raw === 'random') {
+      return { password: crypto.randomBytes(12).toString('base64url'), isRandom: true };
+    }
+    return { password: raw, isRandom: false };
+  }
+
   private async createStaff(
     staff: StaffYaml,
     ctx: OnboardingContext,
+    defaultPassword?: string,
   ): Promise<void> {
-    // Generate unique temp password
-    const tempPassword = crypto.randomBytes(12).toString('base64url');
+    const { password: tempPassword, isRandom } = this.resolvePassword(staff, defaultPassword);
 
     const payload = this.mapper.mapStaff(
       staff,
@@ -54,7 +63,7 @@ export class StaffStep {
     );
 
     if (!response?.success || !response?.data) {
-      throw new Error(response?.error || 'Unknown error');
+      throw new Error(response?.message?.en || response?.message?.vi || response?.message || response?.error || JSON.stringify(response));
     }
 
     const userId = response.data.data?.id || response.data.id;
@@ -63,6 +72,7 @@ export class StaffStep {
       entityType: 'Staff',
       id: userId,
       name: `${staff.first_name} ${staff.last_name}`,
+      details: { email: staff.email, roles: staff.roles, position: staff.position, department: staff.department },
     });
 
     // Store generated password for response

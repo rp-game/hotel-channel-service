@@ -24,13 +24,13 @@ export class HotelStep {
     this.logger.log(`Creating hotel: ${hotelYaml.name}`);
 
     const response = await firstValueFrom(
-      this.natsClient.send('hotels.create', { hotelData }),
+      this.natsClient.send('hotels.create', hotelData),
     );
 
     if (!response?.success || !response?.data) {
-      throw new Error(
-        `Failed to create hotel: ${response?.error || 'Unknown error'}`,
-      );
+      const msg = response?.message?.en || response?.message?.vi || response?.message || response?.error || JSON.stringify(response);
+      this.logger.error(`Hotel creation failed. Response: ${JSON.stringify(response)}`);
+      throw new Error(`Failed to create hotel: ${msg}`);
     }
 
     const hotelId = response.data.id;

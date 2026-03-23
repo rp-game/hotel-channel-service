@@ -36,7 +36,10 @@ export class SegmentationStep {
     segment: CustomerSegmentYaml,
     ctx: OnboardingContext,
   ): Promise<void> {
-    const payload = this.mapper.mapCustomerSegment(segment, ctx.tenantId);
+    const payload = {
+      ...this.mapper.mapCustomerSegment(segment, ctx.tenantId),
+      userId: '00000000-0000-0000-0000-000000000000', // system import
+    };
 
     this.logger.log(`Creating customer segment: ${segment.name}`);
 
@@ -45,7 +48,7 @@ export class SegmentationStep {
     );
 
     if (!response?.success || !response?.data) {
-      throw new Error(response?.error || 'Unknown error');
+      throw new Error(response?.message?.en || response?.message?.vi || response?.message || response?.error || JSON.stringify(response));
     }
 
     ctx.created.push({

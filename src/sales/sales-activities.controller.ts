@@ -26,6 +26,7 @@ import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource, CasbinAction } from '../casbin/interfaces/casbin.constants';
 import { SalesService } from './sales.service';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
+import { parseOptionalId } from '../common/utils/parse-optional-id.util';
 import {
   CreateSalesActivityDto,
   UpdateSalesActivityDto,
@@ -80,6 +81,7 @@ export class SalesActivitiesController {
     const natsRequest: FindSalesActivitiesNatsRequest = {
       ...query,
       tenantId: req.user.tenantId,
+      hotelId: parseOptionalId(query.hotelId) ?? parseOptionalId(req.user.hotelId),
     };
     const response = await this.salesService.findSalesActivities(natsRequest);
     return handleNatsResponse(response, 'Failed to find sales activities');

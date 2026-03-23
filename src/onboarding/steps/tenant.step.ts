@@ -24,16 +24,16 @@ export class TenantStep {
     const type = hotelYaml.type || 'INDIVIDUAL_HOTEL';
     const payload = this.mapper.mapTenantCreate(hotelYaml, type);
 
-    this.logger.log(`Creating tenant: ${hotelYaml.name} (${type})`);
+    this.logger.log(`Creating tenant: ${hotelYaml.name} (${type}), payload: ${JSON.stringify(payload)}`);
 
     const response = await firstValueFrom(
       this.natsClient.send('tenants.create', payload),
     );
 
     if (!response?.success || !response?.data) {
-      throw new Error(
-        `Failed to create tenant: ${response?.error || 'Unknown error'}`,
-      );
+      const msg = response?.message?.en || response?.message?.vi || response?.message || response?.error || JSON.stringify(response);
+      this.logger.error(`Tenant creation failed. Response: ${JSON.stringify(response)}`);
+      throw new Error(`Failed to create tenant: ${msg}`);
     }
 
     const tenantId = response.data.id;
@@ -67,7 +67,7 @@ export class TenantStep {
 
     if (!response?.success || !response?.data) {
       throw new Error(
-        `Failed to create chain tenant: ${response?.error || 'Unknown error'}`,
+        `Failed to create chain tenant: ${response?.message?.en || response?.message?.vi || response?.message || response?.error || JSON.stringify(response)}`,
       );
     }
 
@@ -106,7 +106,7 @@ export class TenantStep {
 
     if (!response?.success || !response?.data) {
       throw new Error(
-        `Failed to create sub-hotel tenant: ${response?.error || 'Unknown error'}`,
+        `Failed to create sub-hotel tenant: ${response?.message?.en || response?.message?.vi || response?.message || response?.error || JSON.stringify(response)}`,
       );
     }
 
