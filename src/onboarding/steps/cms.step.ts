@@ -102,9 +102,8 @@ export class CmsStep {
         slug: page.slug,
         title: page.title || {},
         content: page.content || {},
-        excerpt: page.excerpt || {},
         status: page.status || 'draft',
-        metadata: page.metadata ? JSON.stringify(this.mapper.snakeToCamelDeep(page.metadata)) : undefined,
+        metadata: page.metadata ? this.mapper.snakeToCamelDeep(page.metadata) : {},
       };
 
       const response = await this.cmsProtobuf.createPage(pageData as any);

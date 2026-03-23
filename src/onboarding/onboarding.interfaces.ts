@@ -423,7 +423,7 @@ export interface GuestServiceYaml {
 
 export interface NotificationTemplateYaml {
   name: string;
-  channel: string; // IN_APP | PUSH | SMS | EMAIL | WEBSOCKET
+  channel: string; // in_app | push | sms | email | websocket
   provider: string; // email | sms | zalo
   provider_template_id: string;
   description?: string;
