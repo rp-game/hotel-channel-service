@@ -441,6 +441,11 @@ export class AddPaymentDto {
   @IsOptional()
   @IsUUID()
   addedBy?: string;
+
+  @ApiPropertyOptional({ description: 'Payer display name (auto-injected from JWT)' })
+  @IsOptional()
+  @IsString()
+  payerName?: string;
 }
 
 export class RoomReassignDto {

@@ -1,0 +1,978 @@
+# =============================================================================
+# Hotel Chain Export — {{{chain.name}}}
+# Exported: {{export_date}}
+# =============================================================================
+#
+# Complete chain export including chain-level identity, shared loyalty program,
+# customer segments, corporate accounts, promotions, chain staff,
+# and all sub-hotel configurations.
+#
+# This file can be re-imported via POST /onboarding/import/chain
+#
+# Field markers:
+#   [REQUIRED]     — must be filled in, import will fail without it
+#   [RECOMMENDED]  — strongly suggested; website/dashboard will look incomplete
+#   Options: ...   — exhaustive list of valid values
+#
+# All field names use snake_case.
+#
+# =============================================================================
+
+version: "1.0"
+
+# Default password for all staff accounts (chain + sub-hotel staff).
+# Options: "random" = auto-generate unique password per staff (shown in import result)
+#          "MyPassword123!" = use this exact password for all staff (unless overridden per staff)
+# Each staff entry can override with its own `password` field.
+# Sub-hotels can also override with their own `default_password`.
+default_password: "random"
+
+
+# =============================================================================
+# 1. CHAIN — Corporate identity (Tenant entity, type=HOTEL_CHAIN)
+# =============================================================================
+
+{{#chain}}
+chain:
+
+  # ---------------------------------------------------------------------------
+  # Identity
+  # ---------------------------------------------------------------------------
+
+  name: "{{{name}}}"              # [REQUIRED] Tenant.name
+  slug: "{{slug}}"                # [REQUIRED] Tenant.slug (unique system-wide)
+  description: "{{{description}}}"
+
+  # ---------------------------------------------------------------------------
+  # Contact
+  # ---------------------------------------------------------------------------
+
+  contact_email: "{{contact_email}}"   # [REQUIRED]
+  contact_phone: "{{contact_phone}}"
+
+  # ---------------------------------------------------------------------------
+  # Location
+  # ---------------------------------------------------------------------------
+
+  address: "{{{address}}}"
+  city: "{{{city}}}"
+  country: "{{{country}}}"
+
+  # ---------------------------------------------------------------------------
+  # Operation Settings — chain-wide brand standards
+  # ---------------------------------------------------------------------------
+  {{#operation_settings}}
+  operation_settings:
+    {{#brand}}brand: "{{{brand}}}"{{/brand}}
+    {{#type}}type: "{{type}}"{{/type}}                # Options: BUDGET | MIDSCALE | UPSCALE | UPPER_UPSCALE | LUXURY
+    {{#logo_url}}logo_url: "{{logo_url}}"{{/logo_url}}
+
+    {{#corporate_info}}
+    corporate_info:
+      {{#registration_number}}registration_number: "{{registration_number}}"{{/registration_number}}
+      {{#tax_id}}tax_id: "{{tax_id}}"{{/tax_id}}
+      {{#founding_year}}founding_year: {{founding_year}}{{/founding_year}}
+      {{#headquarters}}headquarters: "{{{headquarters}}}"{{/headquarters}}
+      {{#total_properties}}total_properties: {{total_properties}}{{/total_properties}}
+      {{#website}}website: "{{website}}"{{/website}}
+    {{/corporate_info}}
+
+    {{#brand_standards}}
+    brand_standards:
+      {{#minimum_stars}}minimum_stars: {{minimum_stars}}{{/minimum_stars}}
+      {{#required_amenities}}
+      required_amenities:
+      {{#required_amenities}}
+        - "{{{.}}}"
+      {{/required_amenities}}
+      {{/required_amenities}}
+      {{#quality_audit_frequency}}quality_audit_frequency: "{{quality_audit_frequency}}"{{/quality_audit_frequency}}
+      {{#sustainability_program}}sustainability_program: {{sustainability_program}}{{/sustainability_program}}
+    {{/brand_standards}}
+
+    {{#tax_configuration}}
+    tax_configuration:
+      vat_rate: {{vat_rate}}                     # VAT percentage
+      service_charge_rate: {{service_charge_rate}}          # Service charge percentage
+      tax_display_mode: "{{tax_display_mode}}"   # Options: inclusive | exclusive
+    {{/tax_configuration}}
+  {{/operation_settings}}
+
+  # ---------------------------------------------------------------------------
+  # Tenant-level settings
+  # ---------------------------------------------------------------------------
+  {{#tenant_settings}}
+  tenant_settings:
+    logo_url: "{{logo_url}}"
+  {{/tenant_settings}}
+{{/chain}}
+
+
+# =============================================================================
+# 2. LOYALTY PROGRAM — Chain-wide (shared across all sub-hotels)
+# =============================================================================
+# Creates: LoyaltyProgram + LoyaltyTier entities (crm-service)
+#
+# Entity refs:
+#   LoyaltyProgram -> crm-service/loyalty/entities/loyalty-program.entity.ts
+#   LoyaltyTier    -> crm-service/loyalty/entities/loyalty-tier.entity.ts
+
+{{#loyalty_program}}
+loyalty_program:
+
+  name: "{{{name}}}"
+  description: "{{{description}}}"
+  is_active: {{is_active}}
+  tier_basis: "{{tier_basis}}"       # Options: LIFETIME_POINTS | POINTS_BALANCE
+  points_validity_period: {{points_validity_period}}          # Months
+
+  {{#earning_rules}}
+  earning_rules:
+    points_per_dollar: "{{points_per_dollar}}"
+    points_per_visit: {{points_per_visit}}
+    minimum_spend_for_points: "{{minimum_spend_for_points}}"
+    referral_bonus: {{referral_bonus}}
+    bonus_multiplier: "{{bonus_multiplier}}"
+  {{/earning_rules}}
+
+  {{#redemption_rules}}
+  redemption_rules:
+    minimum_points_for_redemption: {{minimum_points_for_redemption}}
+    point_value: "{{point_value}}"
+    max_redemption_percentage: "{{max_redemption_percentage}}"
+    redemption_categories:
+    {{#redemption_categories}}
+      - "{{.}}"
+    {{/redemption_categories}}
+  {{/redemption_rules}}
+
+  {{#tiers}}
+  tiers:
+  {{#items}}
+
+    - name: "{{{name}}}"
+      description: "{{{description}}}"
+      min_points: {{min_points}}
+      max_points: {{#max_points}}{{max_points}}{{/max_points}}{{^max_points}}null{{/max_points}}
+      points_multiplier: {{points_multiplier}}
+      tier_order: {{tier_order}}
+      color: "{{color}}"
+      icon: "{{icon}}"
+      {{#benefits}}
+      benefits:
+        room_upgrade: {{room_upgrade}}
+        late_checkout: {{late_checkout}}
+        discount_percentage: "{{discount_percentage}}"
+        free_services:
+        {{#free_services}}
+          - "{{{.}}}"
+        {{/free_services}}
+        priority_support: {{priority_support}}
+        welcome_gift: {{welcome_gift}}
+        airport_transfer: {{airport_transfer}}
+        {{#max_guests}}max_guests: {{max_guests}}{{/max_guests}}
+      {{/benefits}}
+  {{/items}}
+  {{/tiers}}
+{{/loyalty_program}}
+{{^loyalty_program}}
+# loyalty_program: (not configured)
+{{/loyalty_program}}
+
+
+# =============================================================================
+# 3. CUSTOMER SEGMENTS — Chain-wide guest classification
+# =============================================================================
+# Creates: CustomerSegment entities (crm-service) at chain tenant level.
+# Segments are shared across all sub-hotels in the chain.
+#
+# Segment types:
+#   RFM          - Recency, Frequency, Monetary analysis
+#   BEHAVIORAL   - Based on booking patterns and preferences
+#   DEMOGRAPHIC  - Based on guest demographics (age, nationality, etc.)
+#   VALUE_BASED  - Based on customer lifetime value (CLV)
+#   LIFECYCLE    - Based on guest lifecycle stage
+#   CUSTOM       - Free-form criteria
+#
+# Entity ref: CustomerSegment -> crm-service/segmentation/entities/customer-segment.entity.ts
+# NATS pattern: crm.segmentation.segments.create
+
+{{#customer_segments}}
+customer_segments:
+{{#items}}
+
+  - name: "{{{name}}}"
+    description: "{{{description}}}"
+    type: "{{type}}"               # Options: RFM | BEHAVIORAL | DEMOGRAPHIC | VALUE_BASED | LIFECYCLE | CUSTOM
+    status: "{{status}}"                   # Options: ACTIVE | INACTIVE | ARCHIVED
+    auto_update: {{auto_update}}
+    {{#update_frequency}}update_frequency: "{{update_frequency}}"{{/update_frequency}}
+    {{#value_rules}}
+    value_rules:
+      {{#total_spent_min}}total_spent_min: {{total_spent_min}}{{/total_spent_min}}
+      {{#avg_booking_value_min}}avg_booking_value_min: {{avg_booking_value_min}}{{/avg_booking_value_min}}
+      {{#clv_min}}clv_min: {{clv_min}}{{/clv_min}}
+    {{/value_rules}}
+    {{#behavioral_rules}}
+    behavioral_rules:
+      {{#booking_frequency}}booking_frequency: "{{booking_frequency}}"{{/booking_frequency}}
+      {{#preferred_seasons}}
+      preferred_seasons:
+      {{#preferred_seasons}}
+        - "{{.}}"
+      {{/preferred_seasons}}
+      {{/preferred_seasons}}
+      {{#room_preferences}}
+      room_preferences:
+      {{#room_preferences}}
+        - "{{.}}"
+      {{/room_preferences}}
+      {{/room_preferences}}
+      {{#service_preferences}}
+      service_preferences:
+      {{#service_preferences}}
+        - "{{.}}"
+      {{/service_preferences}}
+      {{/service_preferences}}
+      {{#last_booking_days}}last_booking_days: {{last_booking_days}}{{/last_booking_days}}
+    {{/behavioral_rules}}
+    {{#rfm_rules}}
+    rfm_rules:
+      {{#recency_min}}recency_min: {{recency_min}}{{/recency_min}}
+      {{#frequency_min}}frequency_min: {{frequency_min}}{{/frequency_min}}
+      {{#monetary_min}}monetary_min: {{monetary_min}}{{/monetary_min}}
+    {{/rfm_rules}}
+    {{#demographic_rules}}
+    demographic_rules:
+      {{#age_min}}age_min: {{age_min}}{{/age_min}}
+      {{#age_max}}age_max: {{age_max}}{{/age_max}}
+      {{#nationality}}
+      nationality:
+      {{#nationality}}
+        - "{{.}}"
+      {{/nationality}}
+      {{/nationality}}
+      {{#language_preferences}}
+      language_preferences:
+      {{#language_preferences}}
+        - "{{.}}"
+      {{/language_preferences}}
+      {{/language_preferences}}
+    {{/demographic_rules}}
+    {{#criteria}}
+    criteria:
+      {{#group_size_min}}group_size_min: {{group_size_min}}{{/group_size_min}}
+      {{#uses_conference}}uses_conference: {{uses_conference}}{{/uses_conference}}
+      {{#booking_channel}}booking_channel: "{{booking_channel}}"{{/booking_channel}}
+    {{/criteria}}
+{{/items}}
+{{/customer_segments}}
+{{^customer_segments}}
+# customer_segments: (not configured)
+{{/customer_segments}}
+
+
+# =============================================================================
+# 4. CORPORATE ACCOUNTS — Chain-wide B2B contracts
+# =============================================================================
+# Creates: SalesCorporateAccount entities (booking-service)
+# These corporate accounts are available chain-wide (all sub-hotels).
+#
+# Entity ref: SalesCorporateAccount -> booking-service/common/entities/sales-corporate-account.entity.ts
+# NATS pattern: corporate-account.create
+
+{{#corporate_accounts}}
+corporate_accounts:
+{{#items}}
+
+  - account_code: "{{account_code}}"              # [REQUIRED] Unique per tenant, max 20 chars
+    company_name: "{{{company_name}}}"     # [REQUIRED]
+    {{#industry}}industry: "{{{industry}}}"{{/industry}}
+    {{#tax_code}}tax_code: "{{tax_code}}"{{/tax_code}}
+    {{#address}}address: "{{{address}}}"{{/address}}
+    {{#contact_person}}contact_person: "{{{contact_person}}}"{{/contact_person}}
+    {{#contact_email}}contact_email: "{{contact_email}}"{{/contact_email}}
+    {{#contact_phone}}contact_phone: "{{contact_phone}}"{{/contact_phone}}
+    {{#payment_method}}payment_method: "{{payment_method}}"{{/payment_method}}      # Options: CASH | BANK_TRANSFER | CREDIT_CARD
+    {{#payment_term_days}}payment_term_days: {{payment_term_days}}{{/payment_term_days}}
+    {{#credit_limit}}credit_limit: {{credit_limit}}{{/credit_limit}}
+    {{#contract_number}}contract_number: "{{contract_number}}"{{/contract_number}}
+    {{#contract_start_date}}contract_start_date: "{{contract_start_date}}"{{/contract_start_date}}
+    {{#contract_end_date}}contract_end_date: "{{contract_end_date}}"{{/contract_end_date}}
+    {{#projected_room_nights}}projected_room_nights: {{projected_room_nights}}{{/projected_room_nights}}
+    status: "{{status}}"                     # Options: ACTIVE | INACTIVE | SUSPENDED
+    {{#renewal_reminder_days}}renewal_reminder_days: {{renewal_reminder_days}}{{/renewal_reminder_days}}
+    {{#notes}}notes: "{{{notes}}}"{{/notes}}
+{{/items}}
+{{/corporate_accounts}}
+{{^corporate_accounts}}
+# corporate_accounts: (not configured)
+{{/corporate_accounts}}
+
+
+# =============================================================================
+# 5. PROMOTIONS — Chain-wide campaigns
+# =============================================================================
+# Creates: Promotion entities (pricing-service) with promotionScope=CHAIN
+#
+# Entity ref: Promotion -> pricing-service/database/entities/promotion.entity.ts
+# NATS pattern: pricing.promotions.create
+
+{{#promotions}}
+promotions:
+{{#items}}
+
+  - name: "{{{name}}}"           # [REQUIRED]
+    code: "{{code}}"                  # [REQUIRED] Unique per tenant, max 50 chars
+    description: "{{{description}}}"
+    start_date: "{{start_date}}"             # [REQUIRED]
+    end_date: "{{end_date}}"              # [REQUIRED]
+    discount_type: "{{discount_type}}"          # [REQUIRED] Options: PERCENTAGE | FIXED | FREE_NIGHT
+    discount_value: {{discount_value}}
+    {{#minimum_stay}}minimum_stay: {{minimum_stay}}{{/minimum_stay}}
+    {{#usage_limit}}usage_limit: {{usage_limit}}{{/usage_limit}}
+    {{#max_usage_per_customer}}max_usage_per_customer: {{max_usage_per_customer}}{{/max_usage_per_customer}}
+    {{#free_night_stay_required}}free_night_stay_required: {{free_night_stay_required}}{{/free_night_stay_required}}
+    {{#free_night_count}}free_night_count: {{free_night_count}}{{/free_night_count}}
+    {{#minimum_advance_booking_days}}minimum_advance_booking_days: {{minimum_advance_booking_days}}{{/minimum_advance_booking_days}}
+    {{#flash_sale_start_time}}flash_sale_start_time: "{{flash_sale_start_time}}"{{/flash_sale_start_time}}
+    {{#flash_sale_end_time}}flash_sale_end_time: "{{flash_sale_end_time}}"{{/flash_sale_end_time}}
+    is_active: {{is_active}}
+{{/items}}
+{{/promotions}}
+{{^promotions}}
+# promotions: (not configured)
+{{/promotions}}
+
+
+# =============================================================================
+# 6. CHAIN STAFF — Corporate-level management
+# =============================================================================
+# Creates: User entities (user-service) + UserCredentials (auth-service)
+#
+# Entity refs:
+#   User            -> user-service/entities/user.entity.ts
+#   UserCredentials -> auth-service/entities/user-credentials.entity.ts
+
+{{#staff}}
+staff:
+{{#items}}
+
+  - first_name: "{{{first_name}}}"
+    last_name: "{{{last_name}}}"
+    email: "{{email}}"
+    {{#employee_id}}employee_id: "{{employee_id}}"{{/employee_id}}
+    {{#position}}position: "{{{position}}}"{{/position}}
+    staff_status: "{{staff_status}}"               # Options: ACTIVE | INACTIVE
+    roles:
+    {{#roles}}
+      - "{{.}}"
+    {{/roles}}
+{{/items}}
+{{/staff}}
+{{^staff}}
+# staff: (not configured)
+{{/staff}}
+
+
+# =============================================================================
+# 7. SUB-HOTELS — Each with full hotel config
+# =============================================================================
+
+{{#sub_hotels}}
+sub_hotels:
+{{#items}}
+
+  # =========================================================================
+  # Sub-Hotel: {{{hotel.name}}}
+  # =========================================================================
+  {{#hotel}}
+  - hotel:
+
+      # ---------------------------------------------------------------------------
+      # Identity - stored on Tenant entity
+      # ---------------------------------------------------------------------------
+
+      name: "{{{name}}}"              # [REQUIRED] Tenant.name
+      type: "{{type}}"            # Options: INDIVIDUAL_HOTEL | HOTEL_CHAIN_SUB
+      slug: "{{slug}}"              # [REQUIRED] Tenant.slug (unique system-wide)
+      description: "{{{description}}}"
+      chain_id: {{#chain_id}}"{{chain_id}}"{{/chain_id}}{{^chain_id}}null{{/chain_id}}                      # Tenant.chainId
+
+      # ---------------------------------------------------------------------------
+      # Location - stored on both Tenant and Hotel entities
+      # ---------------------------------------------------------------------------
+
+      address: "{{{address}}}"  # [REQUIRED] Street address
+      city: "{{{city}}}"                         # [REQUIRED]
+      country: "{{{country}}}"                                # [REQUIRED]
+      postal_code: "{{postal_code}}"                             # Hotel.postalCode
+      latitude: {{latitude}}                    # Hotel.latitude (decimal)
+      longitude: {{longitude}}                  # Hotel.longitude (decimal)
+
+      # ---------------------------------------------------------------------------
+      # Contact - stored on Tenant entity
+      # ---------------------------------------------------------------------------
+
+      contact_email: "{{contact_email}}"             # [REQUIRED] Primary contact, Tenant.contactEmail
+      contact_phone: "{{contact_phone}}"                     # [RECOMMENDED] With country code
+
+      # ---------------------------------------------------------------------------
+      # Hotel entity fields
+      # ---------------------------------------------------------------------------
+
+      stars: {{stars}}                             # Star rating 1-5, Hotel.stars
+      phone: "{{phone}}"               # Hotel phone number, Hotel.phone
+      email: "{{email}}" # Hotel email, Hotel.email
+      website: "{{website}}"    # Hotel website URL, Hotel.website
+      status: "{{status}}"                    # Options: ACTIVE | INACTIVE | MAINTENANCE | CLOSED
+
+      # ---------------------------------------------------------------------------
+      # Hotel-wide amenities - Hotel.amenities (JSONB string[])
+      # ---------------------------------------------------------------------------
+      amenities:
+      {{#amenities}}
+        - "{{{.}}}"
+      {{/amenities}}
+
+      # ---------------------------------------------------------------------------
+      # Operation Settings - Hotel.operationSettings (JSONB)
+      # ---------------------------------------------------------------------------
+      {{#operation_settings}}
+      operation_settings:
+
+        check_in_time: "{{check_in_time}}"            # HH:mm format
+        check_out_time: "{{check_out_time}}"           # HH:mm format
+        timezone: "{{timezone}}"      # IANA timezone identifier
+        currency: "{{currency}}"                   # ISO 4217 currency code
+        default_cleaning_duration: {{default_cleaning_duration}}     # Minutes
+        grace_period_minutes: {{grace_period_minutes}}
+        auto_assign_rooms: {{auto_assign_rooms}}
+        hourly_booking: {{hourly_booking}}
+        prefer_booking_mode: "{{prefer_booking_mode}}"      # Options: daily | hourly
+
+        {{#business_hours}}
+        business_hours:
+          start: "{{start}}"
+          end: "{{end}}"
+        {{/business_hours}}
+
+        # Tax configuration - applied to all bookings and invoices
+        {{#tax_configuration}}
+        tax_configuration:
+          vat_rate: {{vat_rate}}                     # VAT percentage
+          service_charge_rate: {{service_charge_rate}}          # Service charge percentage
+          tax_display_mode: "{{tax_display_mode}}"   # Options: inclusive | exclusive
+        {{/tax_configuration}}
+
+        # Timeline settings - controls the housekeeping dashboard
+        {{#timeline_settings}}
+        timeline_settings:
+          default_cleaning_time: {{default_cleaning_time}}
+          checkout_clean_time: {{checkout_clean_time}}
+          maintenance_clean_time: {{maintenance_clean_time}}
+          deep_clean_time: {{deep_clean_time}}
+          inspection_time: {{inspection_time}}
+          buffer_time: {{buffer_time}}
+          {{#working_hours}}
+          working_hours:
+            start: "{{start}}"
+            end: "{{end}}"
+          {{/working_hours}}
+          {{#auto_status_transitions}}
+          auto_status_transitions:
+            enabled: {{enabled}}
+            checkout_to_cleaning_delay: {{checkout_to_cleaning_delay}}
+            cleaning_to_available_auto: {{cleaning_to_available_auto}}
+          {{/auto_status_transitions}}
+        {{/timeline_settings}}
+      {{/operation_settings}}
+
+      # ---------------------------------------------------------------------------
+      # Policies - Hotel.policies (JSONB)
+      # ---------------------------------------------------------------------------
+      {{#policies}}
+      policies:
+
+        {{#cancellation}}
+        cancellation:
+          type: "{{type}}"       # Options: FREE_CANCELLATION | NON_REFUNDABLE | PARTIAL_REFUND
+          deadline_hours: {{deadline_hours}}
+          penalty_percent: {{penalty_percent}}
+        {{/cancellation}}
+
+        {{#deposit}}
+        deposit:
+          required: {{required}}
+          percentage: {{percentage}}
+        {{/deposit}}
+
+        {{#no_show}}
+        no_show:
+          charge_percent: {{charge_percent}}
+        {{/no_show}}
+
+        {{#children}}
+        children:
+          allow_children: {{allow_children}}
+          max_child_age: {{max_child_age}}
+          extra_bed_available: {{extra_bed_available}}
+          extra_bed_fee: {{extra_bed_fee}}           # VND per night
+        {{/children}}
+
+        {{#pets}}
+        pets:
+          allow_pets: {{allow_pets}}
+          pet_fee: {{pet_fee}}
+        {{/pets}}
+
+        {{#early_check_in}}
+        early_check_in:
+          available: {{available}}
+          fee: {{fee}}                     # VND
+        {{/early_check_in}}
+
+        {{#late_check_out}}
+        late_check_out:
+          available: {{available}}
+          fee: {{fee}}                     # VND
+        {{/late_check_out}}
+      {{/policies}}
+
+      # ---------------------------------------------------------------------------
+      # Tenant-level settings - Tenant.operationSettings (JSONB)
+      # ---------------------------------------------------------------------------
+      {{#tenant_settings}}
+      tenant_settings:
+        logo_url: "{{logo_url}}"
+      {{/tenant_settings}}
+    {{/hotel}}
+
+    # =========================================================================
+    # Room Types
+    # =========================================================================
+    # Creates: RoomType + Room entities (inventory-service)
+    #
+    # Entity refs:
+    #   RoomType -> inventory-service/entities/room-type.entity.ts
+    #   Room     -> inventory-service/entities/room.entity.ts
+
+    {{#room_types}}
+    room_types:
+    {{#items}}
+
+      - name: "{{{name}}}"                   # [REQUIRED] Unique per hotel, RoomType.name
+        description: "{{{description}}}"
+        base_price: {{base_price}}                # [REQUIRED] Per night in VND, RoomType.basePrice
+        capacity: {{capacity}}                        # [REQUIRED] Max guests, RoomType.capacity
+        number_of_beds: {{number_of_beds}}
+
+        {{#images}}
+        images:
+        {{#items}}
+          - "{{.}}"
+        {{/items}}
+        {{/images}}
+
+        {{#amenities}}
+        amenities:
+        {{#items}}
+          - "{{.}}"
+        {{/items}}
+        {{/amenities}}
+
+        {{#features}}
+        features:
+        {{#items}}
+          - "{{.}}"
+        {{/items}}
+        {{/features}}
+
+        {{#rooms}}
+        rooms:
+        {{#items}}
+          - room_number: "{{room_number}}"
+            floor: {{floor}}
+        {{/items}}
+        {{/rooms}}
+    {{/items}}
+    {{/room_types}}
+
+    # =========================================================================
+    # Pricing
+    # =========================================================================
+    # Creates: RatePlan + SeasonalRate entities (pricing-service)
+    #
+    # Entity refs:
+    #   RatePlan     -> pricing-service/entities/rate-plan.entity.ts
+    #   SeasonalRate -> pricing-service/entities/seasonal-rate.entity.ts
+
+    {{#pricing}}
+    pricing:
+
+      # ========================================================================
+      # Room Type Base Rates (Layer 1 - Foundation)
+      # ========================================================================
+      # Entity: RoomTypeBaseRate (pricing-service)
+      # NATS: pricing.room-type-base-rates.upsert
+
+      {{#room_type_base_rates}}
+      room_type_base_rates:
+      {{#items}}
+        - room_type: "{{{room_type}}}"
+          base_rate: {{base_rate}}                   # Default rate/night (VND)
+          weekday_rate: {{weekday_rate}}                # Mon-Thu
+          weekend_rate: {{weekend_rate}}                # Fri-Sun
+          hourly_rate: {{hourly_rate}}                  # Hourly rate (fallback if no hourly rule)
+          use_weekday_weekend: {{use_weekday_weekend}}            # Enable weekday/weekend distinction
+          currency: "{{currency}}"
+      {{/items}}
+      {{/room_type_base_rates}}
+
+      # ========================================================================
+      # Rate Plans - sales policies
+      # ========================================================================
+      # Entity: RatePlan (pricing-service)
+      # BASE: independent pricing. DERIVED: inherits from parent (% or fixed).
+      # NATS: pricing.rate-plan.create
+
+      {{#rate_plans}}
+      rate_plans:
+      {{#items}}
+
+        - name: "{{{name}}}"
+          description: "{{{description}}}"
+          type: "{{type}}"                       # Options: BASE | DERIVED
+          {{#parent_rate_plan}}
+          parent_rate_plan: "{{{parent_rate_plan}}}"
+          derivation_type: "{{derivation_type}}"
+          derivation_value: {{derivation_value}}
+          {{/parent_rate_plan}}
+          is_active: {{is_active}}
+          {{#cancellation_policy}}
+          cancellation_policy:
+            type: "{{type}}"           # Options: FREE_CANCELLATION | NON_REFUNDABLE | PARTIAL_REFUND
+            {{#deadline_hours}}deadline_hours: {{deadline_hours}}{{/deadline_hours}}
+            {{#penalty_percent}}penalty_percent: {{penalty_percent}}{{/penalty_percent}}
+            {{#description}}description: "{{{description}}}"{{/description}}
+          {{/cancellation_policy}}
+          meal_plan: "{{meal_plan}}"               # Options: ROOM_ONLY | BREAKFAST | HALF_BOARD | FULL_BOARD | ALL_INCLUSIVE
+          payment_type: "{{payment_type}}"           # Options: PAY_AT_HOTEL | PAY_NOW | DEPOSIT_REQUIRED
+      {{/items}}
+      {{/rate_plans}}
+
+      # ========================================================================
+      # Seasonal Rates - adjustments by season/holiday
+      # ========================================================================
+      # Entity: SeasonalRate (pricing-service)
+      # NATS: pricing.seasonal-adjustments.create
+
+      {{#seasonal_rates}}
+      seasonal_rates:
+      {{#items}}
+        - season_name: "{{{season_name}}}"
+          room_type: "{{{room_type}}}"
+          start_date: "{{start_date}}"
+          end_date: "{{end_date}}"
+          adjustment_type: "{{adjustment_type}}"      # Options: PERCENTAGE | FIXED
+          adjustment_value: {{adjustment_value}}
+          {{#description}}description: "{{{description}}}"{{/description}}
+          is_active: {{is_active}}
+      {{/items}}
+      {{/seasonal_rates}}
+
+      # ========================================================================
+      # Hourly Pricing Rules
+      # ========================================================================
+      # Entity: HourlyPricingRule + HourlyPeakPeriod (pricing-service)
+      # NATS: pricing.hourly-rules.create, pricing.hourly-peak-periods.create
+
+      {{#hourly_pricing_rules}}
+      hourly_pricing_rules:
+      {{#items}}
+        - room_type: "{{{room_type}}}"
+          min_hours: {{min_hours}}
+          max_hours: {{max_hours}}
+          pricing_strategy: "{{pricing_strategy}}"           # Options: TIERED | FLAT | HYBRID
+          fallback_hourly_rate: {{fallback_hourly_rate}}
+          enable_dynamic_adjustments: {{enable_dynamic_adjustments}}
+          currency: "{{currency}}"
+          priority: {{priority}}
+          {{#hourly_blocks}}
+          hourly_blocks:
+          {{#hourly_blocks}}
+            - block_name: "{{{block_name}}}"
+              from_hour: {{from_hour}}
+              to_hour: {{to_hour}}
+              rate_per_hour: {{rate_per_hour}}
+          {{/hourly_blocks}}
+          {{/hourly_blocks}}
+          {{#peak_periods}}
+          peak_periods:
+          {{#peak_periods}}
+            - period_name: "{{{period_name}}}"
+              start_time: "{{start_time}}"
+              end_time: "{{end_time}}"
+              days_of_week: [{{{days_of_week_csv}}}]
+              adjustment_type: "{{adjustment_type}}"
+              multiplier: {{multiplier}}
+          {{/peak_periods}}
+          {{/peak_periods}}
+      {{/items}}
+      {{/hourly_pricing_rules}}
+
+      # ========================================================================
+      # Length-of-Stay Discounts
+      # ========================================================================
+      # Entity: LosDiscount (pricing-service)
+      # NATS: pricing.los-discounts.create
+
+      {{#los_discounts}}
+      los_discounts:
+      {{#items}}
+        - min_nights: {{min_nights}}
+          {{#max_nights}}max_nights: {{max_nights}}{{/max_nights}}
+          discount_type: "{{discount_type}}"
+          discount_value: {{discount_value}}
+          description: "{{{description}}}"
+          currency: "{{currency}}"
+          is_active: {{is_active}}
+      {{/items}}
+      {{/los_discounts}}
+
+      # ========================================================================
+      # Meal Plan Rates
+      # ========================================================================
+      # Entity: MealPlanRate (pricing-service)
+      # Types: RO, BB, HB, FB, AI
+      # NATS: pricing.meal-plan-rates.create
+
+      {{#meal_plan_rates}}
+      meal_plan_rates:
+      {{#items}}
+        - room_type: "{{{room_type}}}"
+          meal_plan_type: "{{meal_plan_type}}"
+          description: "{{{description}}}"
+          additional_charge: {{additional_charge}}
+          currency: "{{currency}}"
+      {{/items}}
+      {{/meal_plan_rates}}
+
+      # ========================================================================
+      # Extra Person Charges
+      # ========================================================================
+      # Entity: ExtraPersonCharge (pricing-service)
+      # NATS: pricing.extra-person-charges.create
+
+      {{#extra_person_charges}}
+      extra_person_charges:
+      {{#items}}
+        - room_type: "{{{room_type}}}"
+          standard_occupancy: {{standard_occupancy}}                # Price includes N guests
+          max_occupancy: {{max_occupancy}}                     # Maximum N guests
+          extra_adult_charge: {{extra_adult_charge}}           # Surcharge/night for extra adult
+          extra_child_charge: {{extra_child_charge}}           # Surcharge/night for child
+          child_max_age: {{child_max_age}}                    # Child under N years old
+          currency: "{{currency}}"
+      {{/items}}
+      {{/extra_person_charges}}
+    {{/pricing}}
+
+    # =========================================================================
+    # Housekeeping - Amenities to track and restock
+    # =========================================================================
+    # Creates: Amenity entities (housekeeping-service)
+    #
+    # Entity ref: Amenity -> housekeeping-service/modules/amenity/entities/amenity.entity.ts
+
+    {{#housekeeping}}
+    housekeeping:
+      amenities:
+      {{#amenities}}
+
+        - name: "{{{name}}}"
+          category: "{{category}}"
+          description: "{{{description}}}"
+          cost: {{cost}}
+          estimated_time: {{estimated_time}}
+          is_available: {{is_available}}
+      {{/amenities}}
+    {{/housekeeping}}
+    {{^housekeeping}}
+    # housekeeping: (not configured)
+    {{/housekeeping}}
+
+    # =========================================================================
+    # E-Invoice Settings
+    # =========================================================================
+    # Creates: InvoiceProviderConfig entity (payment-service)
+    #
+    # Entity ref: InvoiceProviderConfig -> payment-service/modules/einvoice/entities/invoice-provider-config.entity.ts
+    # NATS pattern: einvoice.provider_config.save
+
+    {{#einvoice_settings}}
+    einvoice_settings:
+
+      provider_type: "{{provider_type}}"                  # [REQUIRED] Options: HILO | VIETTEL | VNPT | MISA
+      api_url: "{{api_url}}"    # [REQUIRED] Provider API endpoint
+      username: "{{username}}"                # Provider account username
+      password: "{{password}}"                           # Provider account password
+      api_key: "{{api_key}}"                            # API key (if provider uses key-based auth)
+      serial_cert: "{{serial_cert}}"                        # HSM serial certificate
+      tax_code: "{{tax_code}}"                 # [REQUIRED] MST - 10 or 13 digits
+      company_name: "{{{company_name}}}"  # [REQUIRED] Legal entity name
+      company_address: "{{{company_address}}}"  # [REQUIRED] Registered address
+      pattern: "{{pattern}}"                           # [REQUIRED] Invoice template number
+      serial: "{{serial}}"                       # [REQUIRED] Invoice serial code
+      default_currency: "{{default_currency}}"               # ISO 4217 currency code
+      default_vat_rate: {{default_vat_rate}}                    # Default VAT rate (%)
+      is_active: {{is_active}}
+    {{/einvoice_settings}}
+    {{^einvoice_settings}}
+    # einvoice_settings: (not configured)
+    {{/einvoice_settings}}
+
+    # =========================================================================
+    # Payment Methods
+    # =========================================================================
+    # Creates: PaymentMethod entities (payment-service)
+    #
+    # Entity ref: PaymentMethod -> payment-service/modules/payment-methods/entities/payment-method.entity.ts
+    # NATS pattern: payment.payment-methods.create
+
+    {{#payment_methods}}
+    payment_methods:
+    {{#items}}
+
+      - name: "{{{name}}}"                    # [REQUIRED]
+        description: "{{{description}}}"
+        is_active: {{is_active}}
+    {{/items}}
+    {{/payment_methods}}
+    {{^payment_methods}}
+    # payment_methods: (not configured)
+    {{/payment_methods}}
+
+    # =========================================================================
+    # Stock Items - Inventory items for housekeeping & minibar
+    # =========================================================================
+    # Creates: Item entities (stock-service)
+    #
+    # Entity ref: Item -> stock-service/database/entities/item.entity.ts
+    # NATS pattern: stock.item.create
+
+    {{#stock_items}}
+    stock_items:
+    {{#items}}
+
+      - code: "{{code}}"                      # [REQUIRED] SKU code, unique per hotel
+        name: "{{{name}}}"       # [REQUIRED]
+        category: "{{category}}"                  # [REQUIRED] Options: AMENITY | F_AND_B | HOUSEKEEPING | MAINTENANCE | LINEN | OTHER
+        unit: "{{unit}}"                       # Options: piece | bottle | kg | liter | pack | roll | set
+        {{#reorder_level}}reorder_level: {{reorder_level}}{{/reorder_level}}
+        {{#current_stock}}current_stock: {{current_stock}}{{/current_stock}}
+        {{#storage_location}}storage_location: "{{{storage_location}}}"{{/storage_location}}
+        {{#is_active}}is_active: {{is_active}}{{/is_active}}
+        {{#is_per_guest_amenity}}is_per_guest_amenity: {{is_per_guest_amenity}}{{/is_per_guest_amenity}}
+        {{#has_expiry}}has_expiry: {{has_expiry}}{{/has_expiry}}
+        {{#selling_price}}selling_price: {{selling_price}}{{/selling_price}}
+        {{#is_minibar_item}}is_minibar_item: {{is_minibar_item}}{{/is_minibar_item}}
+    {{/items}}
+    {{/stock_items}}
+    {{^stock_items}}
+    # stock_items: (not configured)
+    {{/stock_items}}
+
+    # =========================================================================
+    # Guest Services - Spa, laundry, transport, dining catalog
+    # =========================================================================
+    # Creates: GuestService entities (crm-service)
+    #
+    # Entity ref: GuestService -> crm-service/guest-services/entities/guest-service.entity.ts
+    # NATS pattern: guest_services.services.create
+
+    {{#guest_services}}
+    guest_services:
+    {{#items}}
+
+      - name: "{{{name}}}"
+        description: "{{{description}}}"
+        service_type: "{{service_type}}"                  # [REQUIRED] Options: SPA | RESTAURANT | ROOM_SERVICE | LAUNDRY | TRANSPORTATION | TOUR | CONCIERGE | FITNESS | BUSINESS_CENTER | OTHER
+        status: "{{status}}"                     # Options: ACTIVE | INACTIVE | MAINTENANCE
+        price: {{price}}                        # VND
+        currency: "{{currency}}"
+        {{#duration_minutes}}duration_minutes: {{duration_minutes}}{{/duration_minutes}}
+        {{#max_capacity}}max_capacity: {{max_capacity}}{{/max_capacity}}
+        requires_booking: {{requires_booking}}
+        {{#advance_booking_hours}}advance_booking_hours: {{advance_booking_hours}}{{/advance_booking_hours}}
+        {{#operating_hours}}operating_hours: "{{operating_hours}}"{{/operating_hours}}
+        {{#location}}location: "{{{location}}}"{{/location}}
+    {{/items}}
+    {{/guest_services}}
+    {{^guest_services}}
+    # guest_services: (not configured)
+    {{/guest_services}}
+
+    # =========================================================================
+    # Notification Templates - Email/SMS/Zalo templates
+    # =========================================================================
+    # Creates: NotificationTemplateEntity entities (notification-service)
+    #
+    # Entity ref: NotificationTemplateEntity -> notification-service/notification/providers/templates/template.entity.ts
+    # NATS pattern: notification.template.create
+
+    {{#notification_templates}}
+    notification_templates:
+    {{#items}}
+
+      - name: "{{{name}}}"          # [REQUIRED]
+        channel: "{{channel}}"                     # [REQUIRED] Options: in_app | push | sms | email | websocket
+        provider: "{{provider}}"                    # Provider identifier: email | sms | zalo
+        provider_template_id: "{{provider_template_id}}"  # Template ID on provider side
+        description: "{{{description}}}"
+        {{#variables}}
+        variables:
+        {{#variables}}
+          - "{{.}}"
+        {{/variables}}
+        {{/variables}}
+        is_active: {{is_active}}
+    {{/items}}
+    {{/notification_templates}}
+    {{^notification_templates}}
+    # notification_templates: (not configured)
+    {{/notification_templates}}
+
+    # =========================================================================
+    # Staff - Sub-hotel user accounts
+    # =========================================================================
+    # Creates: User entities (user-service) + UserCredentials (auth-service)
+    #
+    # Entity refs:
+    #   User            -> user-service/entities/user.entity.ts
+    #   UserCredentials -> auth-service/entities/user-credentials.entity.ts
+
+    {{#staff}}
+    staff:
+    {{#items}}
+
+      - first_name: "{{{first_name}}}"
+        last_name: "{{{last_name}}}"
+        email: "{{email}}"
+        {{#employee_id}}employee_id: "{{employee_id}}"{{/employee_id}}
+        {{#position}}position: "{{{position}}}"{{/position}}
+        staff_status: "{{staff_status}}"               # Options: ACTIVE | INACTIVE
+        roles:
+        {{#roles}}
+          - "{{.}}"
+        {{/roles}}
+    {{/items}}
+    {{/staff}}
+    {{^staff}}
+    # staff: (not configured)
+    {{/staff}}
+{{/items}}
+{{/sub_hotels}}
+{{^sub_hotels}}
+# sub_hotels: (none)
+{{/sub_hotels}}

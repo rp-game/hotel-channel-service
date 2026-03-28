@@ -850,6 +850,7 @@ export class BookingController {
       tenantId: checkOutData.tenantId || req.user?.tenantId,
       hotelId: checkOutData.hotelId || req.user?.hotelId,
       checkedOutBy: checkOutData.checkedOutBy || req.user?.id,
+      checkedOutByName: req.user?.fullName || req.user?.email,
       actualCheckOutTime: checkOutData.actualCheckOutTime,
       additionalCharges: checkOutData.additionalCharges,
       notes: checkOutData.notes || checkOutData.roomInspectionNotes,
@@ -1078,6 +1079,11 @@ export class BookingController {
 
     if (!paymentData.addedBy && req.user?.id) {
       paymentData.addedBy = req.user.id;
+    }
+
+    // Auto-inject payer name from JWT
+    if (!paymentData.payerName) {
+      paymentData.payerName = req.user?.fullName || req.user?.email;
     }
 
     // Validate required fields

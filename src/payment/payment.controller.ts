@@ -1324,7 +1324,8 @@ export class PaymentController {
   @Action(CasbinAction.CREATE)
   async createOfflinePayment(@Body() paymentData: CreateOfflinePaymentDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, paymentData);
-    const response = await this.paymentService.createOfflinePayment({ ...paymentData, tenantId, hotelId });
+    const receivedByName = req.user?.fullName || req.user?.email;
+    const response = await this.paymentService.createOfflinePayment({ ...paymentData, tenantId, hotelId, receivedByName });
     return handleNatsResponse(response, 'Failed to create offline payment', HttpStatus.BAD_REQUEST);
   }
 

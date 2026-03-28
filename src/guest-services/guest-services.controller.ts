@@ -309,6 +309,7 @@ export class GuestServicesController {
    * @verification_method Read actual controller code (lines 290-298), service code (lines 333-353)
    * @notes Creates new amenity request with guest preferences, special requirements
    */
+  @Resource(CasbinResource.AMENITY_REQUEST)
   @Action(CasbinAction.CREATE)
   @Post('amenity-requests')
   @ApiOperation({ summary: 'Create a new amenity request' })

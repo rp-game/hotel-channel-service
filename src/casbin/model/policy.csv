@@ -142,6 +142,7 @@ p, PLATFORM_SUPPORT, policy, read, *, *, *
 p, CHAIN_OWNER, policy, read, my, *, *
 p, CHAIN_MANAGER, policy, read, my, *, *
 p, HOTEL_MANAGER, policy, read, my, my, *
+p, HOTEL_MANAGER, tenant_onboarding, read, my, my, *
 p, ASSISTANT_MANAGER, policy, read, my, my, *
 p, FRONT_DESK_MANAGER, policy, read, my, my, *
 p, FRONT_DESK, policy, read, my, my, *
@@ -172,6 +173,7 @@ p, SECURITY_STAFF, policy, read, my, my, *
 # CHAIN_OWNER - Manages hotels within their chain (inherits all HOTEL_MANAGER permissions + chain management)
 # Policy read access
 p, CHAIN_OWNER, policy, read, my, *, *
+p, CHAIN_OWNER, tenant_onboarding, read, my, *, *
 
 # Hotel operations (same as HOTEL_MANAGER)
 p, CHAIN_OWNER, analytics, read, my, *, *
@@ -713,6 +715,7 @@ p, FRONT_DESK, notification, update, my, my, *
 p, FRONT_DESK, notification, delete, my, my, *
 p, FRONT_DESK, photo, create, my, my, *
 p, FRONT_DESK, housekeeping, read, my, my, *
+p, FRONT_DESK, hotel, read, my, my, *
 p, FRONT_DESK, dashboard, *, my, my, *
 p, FRONT_DESK, stats, *, my, my, *
 p, FRONT_DESK, shift, read, my, my, *
@@ -772,6 +775,7 @@ p, FRONT_DESK_CASHIER, staff, read, my, my, *
 p, FRONT_DESK_CASHIER, staff, list, my, my, *
 p, FRONT_DESK_CASHIER, notification, read, my, my, *
 p, FRONT_DESK_CASHIER, notification, update, my, my, *
+p, FRONT_DESK_CASHIER, hotel, read, my, my, *
 p, FRONT_DESK_CASHIER, dashboard, *, my, my, *
 p, FRONT_DESK_CASHIER, stats, *, my, my, *
 p, FRONT_DESK_CASHIER, shift, read, my, my, *
@@ -1218,3 +1222,250 @@ p, HOTEL_MANAGER, audit_log, list, my, my, *
 p, HOTEL_MANAGER, audit_log, read, my, my, *
 p, ACCOUNTING, audit_log, list, my, my, *
 p, ACCOUNTING, audit_log, read, my, my, *
+
+# ============================================================
+# MENU VISIBILITY POLICIES
+# ============================================================
+# Resource: menu, Action: top-level menu key
+# Sub-menus inherit from parent (no separate check needed)
+
+# SYSTEM_ADMIN - all menus
+p, SYSTEM_ADMIN, menu, *, *, *, *
+
+# PLATFORM roles - platform menu only
+p, PLATFORM_ADMIN, menu, platform, *, *, *
+p, PLATFORM_OPERATIONS, menu, platform, *, *, *
+p, PLATFORM_BILLING, menu, platform, *, *, *
+p, PLATFORM_ANALYTICS, menu, platform, *, *, *
+p, PLATFORM_SUPPORT, menu, platform, *, *, *
+
+# CHAIN_OWNER - all hotel + chain + admin menus
+p, CHAIN_OWNER, menu, dashboard, my, *, *
+p, CHAIN_OWNER, menu, rooms, my, *, *
+p, CHAIN_OWNER, menu, bookings, my, *, *
+p, CHAIN_OWNER, menu, group-bookings, my, *, *
+p, CHAIN_OWNER, menu, travel-agents, my, *, *
+p, CHAIN_OWNER, menu, sales, my, *, *
+p, CHAIN_OWNER, menu, reception, my, *, *
+p, CHAIN_OWNER, menu, housekeeping, my, *, *
+p, CHAIN_OWNER, menu, customers, my, *, *
+p, CHAIN_OWNER, menu, crm, my, *, *
+p, CHAIN_OWNER, menu, guest-services, my, *, *
+p, CHAIN_OWNER, menu, financial, my, *, *
+p, CHAIN_OWNER, menu, stock, my, *, *
+p, CHAIN_OWNER, menu, pricing, my, *, *
+p, CHAIN_OWNER, menu, reports, my, *, *
+p, CHAIN_OWNER, menu, chain-management, my, *, *
+p, CHAIN_OWNER, menu, admin, my, *, *
+p, CHAIN_OWNER, menu, channel-management, my, *, *
+p, CHAIN_OWNER, menu, cms, my, *, *
+
+# CHAIN_MANAGER - same as CHAIN_OWNER
+p, CHAIN_MANAGER, menu, *, my, *, *
+
+# HOTEL_MANAGER - all hotel-level menus
+p, HOTEL_MANAGER, menu, dashboard, my, my, *
+p, HOTEL_MANAGER, menu, rooms, my, my, *
+p, HOTEL_MANAGER, menu, bookings, my, my, *
+p, HOTEL_MANAGER, menu, group-bookings, my, my, *
+p, HOTEL_MANAGER, menu, travel-agents, my, my, *
+p, HOTEL_MANAGER, menu, sales, my, my, *
+p, HOTEL_MANAGER, menu, reception, my, my, *
+p, HOTEL_MANAGER, menu, housekeeping, my, my, *
+p, HOTEL_MANAGER, menu, customers, my, my, *
+p, HOTEL_MANAGER, menu, crm, my, my, *
+p, HOTEL_MANAGER, menu, guest-services, my, my, *
+p, HOTEL_MANAGER, menu, financial, my, my, *
+p, HOTEL_MANAGER, menu, stock, my, my, *
+p, HOTEL_MANAGER, menu, pricing, my, my, *
+p, HOTEL_MANAGER, menu, reports, my, my, *
+p, HOTEL_MANAGER, menu, admin, my, my, *
+p, HOTEL_MANAGER, menu, channel-management, my, my, *
+p, HOTEL_MANAGER, menu, cms, my, my, *
+
+# GENERAL_MANAGER - same as HOTEL_MANAGER
+p, GENERAL_MANAGER, menu, dashboard, my, my, *
+p, GENERAL_MANAGER, menu, rooms, my, my, *
+p, GENERAL_MANAGER, menu, bookings, my, my, *
+p, GENERAL_MANAGER, menu, group-bookings, my, my, *
+p, GENERAL_MANAGER, menu, travel-agents, my, my, *
+p, GENERAL_MANAGER, menu, sales, my, my, *
+p, GENERAL_MANAGER, menu, reception, my, my, *
+p, GENERAL_MANAGER, menu, housekeeping, my, my, *
+p, GENERAL_MANAGER, menu, customers, my, my, *
+p, GENERAL_MANAGER, menu, crm, my, my, *
+p, GENERAL_MANAGER, menu, guest-services, my, my, *
+p, GENERAL_MANAGER, menu, financial, my, my, *
+p, GENERAL_MANAGER, menu, stock, my, my, *
+p, GENERAL_MANAGER, menu, pricing, my, my, *
+p, GENERAL_MANAGER, menu, reports, my, my, *
+p, GENERAL_MANAGER, menu, admin, my, my, *
+p, GENERAL_MANAGER, menu, channel-management, my, my, *
+p, GENERAL_MANAGER, menu, cms, my, my, *
+
+# FRONT_DESK
+p, FRONT_DESK, menu, dashboard, my, my, *
+p, FRONT_DESK, menu, rooms, my, my, *
+p, FRONT_DESK, menu, bookings, my, my, *
+p, FRONT_DESK, menu, group-bookings, my, my, *
+p, FRONT_DESK, menu, reception, my, my, *
+p, FRONT_DESK, menu, customers, my, my, *
+p, FRONT_DESK, menu, guest-services, my, my, *
+p, FRONT_DESK, menu, housekeeping, my, my, *
+
+# FRONT_DESK_MANAGER
+p, FRONT_DESK_MANAGER, menu, dashboard, my, my, *
+p, FRONT_DESK_MANAGER, menu, rooms, my, my, *
+p, FRONT_DESK_MANAGER, menu, bookings, my, my, *
+p, FRONT_DESK_MANAGER, menu, group-bookings, my, my, *
+p, FRONT_DESK_MANAGER, menu, travel-agents, my, my, *
+p, FRONT_DESK_MANAGER, menu, sales, my, my, *
+p, FRONT_DESK_MANAGER, menu, reception, my, my, *
+p, FRONT_DESK_MANAGER, menu, housekeeping, my, my, *
+p, FRONT_DESK_MANAGER, menu, customers, my, my, *
+p, FRONT_DESK_MANAGER, menu, crm, my, my, *
+p, FRONT_DESK_MANAGER, menu, guest-services, my, my, *
+p, FRONT_DESK_MANAGER, menu, financial, my, my, *
+p, FRONT_DESK_MANAGER, menu, pricing, my, my, *
+
+# FRONT_DESK_CASHIER
+p, FRONT_DESK_CASHIER, menu, dashboard, my, my, *
+p, FRONT_DESK_CASHIER, menu, rooms, my, my, *
+p, FRONT_DESK_CASHIER, menu, bookings, my, my, *
+p, FRONT_DESK_CASHIER, menu, reception, my, my, *
+p, FRONT_DESK_CASHIER, menu, financial, my, my, *
+p, FRONT_DESK_CASHIER, menu, customers, my, my, *
+
+# HOUSEKEEPING_STAFF
+p, HOUSEKEEPING_STAFF, menu, dashboard, my, my, *
+p, HOUSEKEEPING_STAFF, menu, housekeeping, my, my, *
+p, HOUSEKEEPING_STAFF, menu, stock, my, my, *
+
+# HOUSEKEEPING_MANAGER
+p, HOUSEKEEPING_MANAGER, menu, dashboard, my, my, *
+p, HOUSEKEEPING_MANAGER, menu, housekeeping, my, my, *
+p, HOUSEKEEPING_MANAGER, menu, stock, my, my, *
+p, HOUSEKEEPING_MANAGER, menu, rooms, my, my, *
+
+# SALES_MANAGER
+p, SALES_MANAGER, menu, dashboard, my, *, *
+p, SALES_MANAGER, menu, sales, my, *, *
+p, SALES_MANAGER, menu, bookings, my, *, *
+p, SALES_MANAGER, menu, crm, my, *, *
+p, SALES_MANAGER, menu, customers, my, *, *
+p, SALES_MANAGER, menu, travel-agents, my, *, *
+p, SALES_MANAGER, menu, pricing, my, *, *
+p, SALES_MANAGER, menu, reports, my, *, *
+
+# SALES_EXECUTIVE
+p, SALES_EXECUTIVE, menu, dashboard, my, *, *
+p, SALES_EXECUTIVE, menu, sales, my, *, *
+p, SALES_EXECUTIVE, menu, bookings, my, *, *
+p, SALES_EXECUTIVE, menu, customers, my, *, *
+p, SALES_EXECUTIVE, menu, travel-agents, my, *, *
+
+# NIGHT_AUDITOR
+p, NIGHT_AUDITOR, menu, dashboard, my, my, *
+p, NIGHT_AUDITOR, menu, rooms, my, my, *
+p, NIGHT_AUDITOR, menu, bookings, my, my, *
+p, NIGHT_AUDITOR, menu, reception, my, my, *
+p, NIGHT_AUDITOR, menu, financial, my, my, *
+p, NIGHT_AUDITOR, menu, reports, my, my, *
+
+# FINANCIAL_MANAGER / ACCOUNTING / REVENUE_MANAGER
+p, FINANCIAL_MANAGER, menu, dashboard, my, my, *
+p, FINANCIAL_MANAGER, menu, financial, my, my, *
+p, FINANCIAL_MANAGER, menu, reports, my, my, *
+p, FINANCIAL_MANAGER, menu, pricing, my, my, *
+p, FINANCIAL_MANAGER, menu, stock, my, my, *
+p, ACCOUNTING, menu, dashboard, my, my, *
+p, ACCOUNTING, menu, financial, my, my, *
+p, ACCOUNTING, menu, reports, my, my, *
+p, ACCOUNTING, menu, stock, my, my, *
+p, REVENUE_MANAGER, menu, dashboard, my, my, *
+p, REVENUE_MANAGER, menu, pricing, my, my, *
+p, REVENUE_MANAGER, menu, reports, my, my, *
+p, REVENUE_MANAGER, menu, financial, my, my, *
+p, REVENUE_MANAGER, menu, bookings, my, my, *
+
+# ASSISTANT_MANAGER - similar to HOTEL_MANAGER
+p, ASSISTANT_MANAGER, menu, dashboard, my, my, *
+p, ASSISTANT_MANAGER, menu, rooms, my, my, *
+p, ASSISTANT_MANAGER, menu, bookings, my, my, *
+p, ASSISTANT_MANAGER, menu, group-bookings, my, my, *
+p, ASSISTANT_MANAGER, menu, reception, my, my, *
+p, ASSISTANT_MANAGER, menu, housekeeping, my, my, *
+p, ASSISTANT_MANAGER, menu, customers, my, my, *
+p, ASSISTANT_MANAGER, menu, crm, my, my, *
+p, ASSISTANT_MANAGER, menu, guest-services, my, my, *
+p, ASSISTANT_MANAGER, menu, financial, my, my, *
+p, ASSISTANT_MANAGER, menu, stock, my, my, *
+p, ASSISTANT_MANAGER, menu, pricing, my, my, *
+p, ASSISTANT_MANAGER, menu, reports, my, my, *
+p, ASSISTANT_MANAGER, menu, admin, my, my, *
+
+# HOUSEKEEPING_SUPERVISOR - same as HOUSEKEEPING_MANAGER
+p, HOUSEKEEPING_SUPERVISOR, menu, dashboard, my, my, *
+p, HOUSEKEEPING_SUPERVISOR, menu, housekeeping, my, my, *
+p, HOUSEKEEPING_SUPERVISOR, menu, rooms, my, my, *
+p, HOUSEKEEPING_SUPERVISOR, menu, stock, my, my, *
+
+# CRM_MANAGER
+p, CRM_MANAGER, menu, dashboard, my, my, *
+p, CRM_MANAGER, menu, crm, my, my, *
+p, CRM_MANAGER, menu, customers, my, my, *
+p, CRM_MANAGER, menu, bookings, my, my, *
+p, CRM_MANAGER, menu, pricing, my, my, *
+p, CRM_MANAGER, menu, reports, my, my, *
+
+# CRM_SPECIALIST
+p, CRM_SPECIALIST, menu, dashboard, my, my, *
+p, CRM_SPECIALIST, menu, crm, my, my, *
+p, CRM_SPECIALIST, menu, customers, my, my, *
+p, CRM_SPECIALIST, menu, bookings, my, my, *
+
+# MARKETING_MANAGER
+p, MARKETING_MANAGER, menu, dashboard, my, my, *
+p, MARKETING_MANAGER, menu, crm, my, my, *
+p, MARKETING_MANAGER, menu, customers, my, my, *
+p, MARKETING_MANAGER, menu, pricing, my, my, *
+p, MARKETING_MANAGER, menu, reports, my, my, *
+
+# MAINTENANCE_MANAGER
+p, MAINTENANCE_MANAGER, menu, dashboard, my, my, *
+p, MAINTENANCE_MANAGER, menu, stock, my, my, *
+
+# MAINTENANCE_STAFF
+p, MAINTENANCE_STAFF, menu, dashboard, my, my, *
+p, MAINTENANCE_STAFF, menu, stock, my, my, *
+
+# CONCIERGE
+p, CONCIERGE, menu, dashboard, my, my, *
+p, CONCIERGE, menu, guest-services, my, my, *
+p, CONCIERGE, menu, bookings, my, my, *
+p, CONCIERGE, menu, customers, my, my, *
+
+# GUEST_SERVICES_MANAGER
+p, GUEST_SERVICES_MANAGER, menu, dashboard, my, my, *
+p, GUEST_SERVICES_MANAGER, menu, guest-services, my, my, *
+p, GUEST_SERVICES_MANAGER, menu, bookings, my, my, *
+p, GUEST_SERVICES_MANAGER, menu, customers, my, my, *
+
+# SERVICE_MANAGER
+p, SERVICE_MANAGER, menu, dashboard, my, my, *
+p, SERVICE_MANAGER, menu, guest-services, my, my, *
+
+# SERVICE_STAFF
+p, SERVICE_STAFF, menu, dashboard, my, my, *
+p, SERVICE_STAFF, menu, guest-services, my, my, *
+
+# SECURITY_MANAGER
+p, SECURITY_MANAGER, menu, dashboard, my, my, *
+p, SECURITY_MANAGER, menu, rooms, my, my, *
+
+# SECURITY_STAFF
+p, SECURITY_STAFF, menu, dashboard, my, my, *
+
+# AGENCY roles (CMS only)
+p, AGENCY_ADMIN, menu, cms, *, *, *
+p, AGENCY_STAFF, menu, cms, *, *, *

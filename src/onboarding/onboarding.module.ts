@@ -24,6 +24,10 @@ import { StockItemStep } from './steps/stock-item.step';
 import { PromotionStep } from './steps/promotion.step';
 import { GuestServiceStep } from './steps/guest-service.step';
 import { NotificationTemplateStep } from './steps/notification-template.step';
+import { ExportController } from './export/export.controller';
+import { ExportService } from './export/export.service';
+import { ExportDataCollectorService } from './export/export-data-collector.service';
+import { ExportReverseMapperService } from './export/export-reverse-mapper.service';
 
 @Module({
   imports: [
@@ -46,7 +50,7 @@ import { NotificationTemplateStep } from './steps/notification-template.step';
       },
     ]),
   ],
-  controllers: [OnboardingController],
+  controllers: [OnboardingController, ExportController],
   providers: [
     OnboardingService,
     OnboardingValidatorService,
@@ -67,6 +71,9 @@ import { NotificationTemplateStep } from './steps/notification-template.step';
     PromotionStep,
     GuestServiceStep,
     NotificationTemplateStep,
+    ExportService,
+    ExportDataCollectorService,
+    ExportReverseMapperService,
   ],
 })
 export class OnboardingModule {}

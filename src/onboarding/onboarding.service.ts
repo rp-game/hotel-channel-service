@@ -86,14 +86,18 @@ export class OnboardingService {
       };
     }
 
-    // 4. If dry run, return validation success
+    // 4. Pre-validate staff emails
+    const emailChecks = this.collectEmails(parsed);
+    const emailErrors = await this.validator.validateEmails(emailChecks);
+
+    // 5. If dry run, return validation results (including email checks)
     if (dryRun) {
       return {
-        success: true,
+        success: emailErrors.length === 0,
         templateType: parsed.type,
         dryRun: true,
         created: [],
-        errors: [],
+        errors: emailErrors.map((msg) => ({ step: 'email-check', message: msg })),
         warnings: ['Dry run — no entities created'],
       };
     }
@@ -121,6 +125,29 @@ export class OnboardingService {
     }
 
     return slugs;
+  }
+
+  private collectEmails(parsed: ParsedTemplate): Array<{ email: string; label: string }> {
+    const emails: Array<{ email: string; label: string }> = [];
+
+    if (parsed.type === 'hotel') {
+      const data = parsed.data as OnboardingHotelYaml;
+      for (const s of data.staff || []) {
+        if (s.email) emails.push({ email: s.email, label: 'Staff' });
+      }
+    } else {
+      const data = parsed.data as OnboardingChainYaml;
+      for (const s of data.staff || []) {
+        if (s.email) emails.push({ email: s.email, label: 'Chain staff' });
+      }
+      for (const sub of data.sub_hotels || []) {
+        for (const s of sub.staff || []) {
+          if (s.email) emails.push({ email: s.email, label: `Staff "${sub.hotel.name}"` });
+        }
+      }
+    }
+
+    return emails;
   }
 
   private createContext(): OnboardingContext {

@@ -58,6 +58,13 @@ export enum CasbinResource {
   // Analytics
   ANALYTICS = 'analytics',
 
+  // Menu visibility (separate from API resource permissions)
+  MENU = 'menu',
+
+  // Guest services
+  AMENITY_REQUEST = 'amenity_request',
+  GUEST_SERVICES = 'guest_services',
+
   // Housekeeping management
   AMENITY_DEFINITION = 'amenity_definition',
   CLEANING_TASK = 'cleaning_task',

@@ -189,4 +189,25 @@ export class OnboardingValidatorService {
 
     return errors;
   }
+
+  async validateEmails(
+    emails: Array<{ email: string; label: string }>,
+  ): Promise<string[]> {
+    const errors: string[] = [];
+
+    for (const { email, label } of emails) {
+      try {
+        const response = await firstValueFrom(
+          this.natsClient.send('user.findByEmail', { email }),
+        );
+        if (response?.success && response?.data) {
+          errors.push(`${label} email "${email}" already exists`);
+        }
+      } catch {
+        // User not found — email available, OK
+      }
+    }
+
+    return errors;
+  }
 }
