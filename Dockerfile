@@ -8,7 +8,7 @@ RUN npm install
 
 RUN apk add --no-cache git
 
-RUN npm install https://github.com/rp-game/hotel_contracts.git#v0.1.529
+RUN npm install https://github.com/rp-game/hotel_contracts.git#v0.1.533
 
 COPY . .
 
@@ -23,6 +23,7 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/src/casbin/model ./src/casbin/model
 COPY --from=builder /app/src/cms/proto ./dist/cms/proto
+COPY --from=builder /app/src/onboarding/export/templates ./src/onboarding/export/templates
 
 EXPOSE 3000
 
