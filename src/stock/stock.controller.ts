@@ -85,6 +85,7 @@ import {
   RequisitionResponse,
   ChainStockOverviewRequest,
   ChainStockOverviewResponse,
+  HotelOverviewResponse,
   MinibarRevenueRequest,
   MinibarRevenueResponse,
   VarianceReportRequest,
@@ -949,6 +950,19 @@ export class StockController {
       rejectedBy: body.rejectedBy || req.user?.sub,
     });
     return handleNatsResponse(result, 'Failed to reject requisition');
+  }
+
+  @Get('reports/hotel-overview')
+  @Resource(CasbinResource.STOCK_REPORT)
+  @Action(CasbinAction.READ)
+  @ApiOperation({ summary: 'Hotel stock overview dashboard (KPIs + warehouse breakdown)' })
+  @ApiQuery({ name: 'tenantId', required: true })
+  @ApiQuery({ name: 'hotelId', required: false })
+  @ApiQuery({ name: 'warehouseId', required: false })
+  @ApiResponse({ status: 200, type: HotelOverviewResponse })
+  async getHotelOverview(@Query() query: any) {
+    const result = await this.stockService.getHotelOverview(query);
+    return handleNatsResponse(result, 'Failed to get hotel overview');
   }
 
   // ─── Chain Dashboard ───

@@ -61,6 +61,7 @@ import type {
   FulfillRequisitionRequest,
   RejectRequisitionRequest as RejectRequisitionRequestDto,
   ChainStockOverviewRequest,
+  HotelOverviewRequest,
   MinibarRevenueRequest,
   VarianceReportRequest,
   ExpiryReportRequest,
@@ -351,7 +352,11 @@ export class StockService {
     return firstValueFrom(this.client.send('stock.requisition.reject', payload));
   }
 
-  // ─── Chain Dashboard ───
+  // ─── Dashboard ───
+
+  async getHotelOverview(payload: HotelOverviewRequest): Promise<NatsResponse> {
+    return firstValueFrom(this.client.send('stock.report.hotelOverview', payload));
+  }
 
   async getChainStockOverview(payload: ChainStockOverviewRequest): Promise<NatsResponse> {
     return firstValueFrom(this.client.send('stock.report.chainOverview', payload));
