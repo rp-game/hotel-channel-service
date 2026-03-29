@@ -9,6 +9,7 @@ import {
   Query,
   Req,
   UseGuards,
+  HttpStatus,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiQuery, ApiBody, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -134,7 +135,7 @@ export class StockController {
   @ApiResponse({ status: 201, type: ItemResponse })
   async createItem(@Body() body: CreateItemRequest) {
     const result = await this.stockService.createItem(body);
-    return handleNatsResponse(result, 'Failed to create item');
+    return handleNatsResponse(result, 'Failed to create item', HttpStatus.CONFLICT);
   }
 
   @Put('items/:id')
@@ -306,7 +307,7 @@ export class StockController {
       issuedBy: body.issuedBy || req.user?.sub,
       issuedByName: body.issuedByName || userName,
     });
-    return handleNatsResponse(result, 'Failed to create stock issue');
+    return handleNatsResponse(result, 'Failed to create stock issue', HttpStatus.BAD_REQUEST);
   }
 
   @Post('issues/kit/:kitId')
