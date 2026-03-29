@@ -142,7 +142,12 @@ export enum CasbinResource {
   STOCK_SUPPLY_KIT = 'stock.supply_kit',
   STOCK_REPORT = 'stock.report',
   STOCK_ALERT = 'stock.alert',
+  STOCK_WAREHOUSE = 'stock.warehouse',
+  STOCK_TRANSFER = 'stock.transfer',
   STOCK_OVERRIDE = 'stock.override',
+  STOCK_INTER_HOTEL_TRANSFER = 'stock.inter_hotel_transfer',
+  STOCK_REQUISITION = 'stock.requisition',
+  STOCK_CHAIN_DASHBOARD = 'stock.chain_dashboard',
 }
 
 export enum CasbinAction {

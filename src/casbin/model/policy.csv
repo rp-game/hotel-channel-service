@@ -1143,6 +1143,11 @@ p, CHAIN_OWNER, stock.supply_kit, *, my, *, *
 p, CHAIN_OWNER, stock.report, *, my, *, *
 p, CHAIN_OWNER, stock.alert, *, my, *, *
 p, CHAIN_OWNER, stock.override, *, my, *, *
+p, CHAIN_OWNER, stock.warehouse, *, my, *, *
+p, CHAIN_OWNER, stock.transfer, *, my, *, *
+p, CHAIN_OWNER, stock.inter_hotel_transfer, *, my, *, *
+p, CHAIN_OWNER, stock.requisition, *, my, *, *
+p, CHAIN_OWNER, stock.chain_dashboard, read, my, *, *
 
 p, HOTEL_MANAGER, stock.item, *, my, my, *
 p, HOTEL_MANAGER, stock.supplier, *, my, my, *
@@ -1153,6 +1158,13 @@ p, HOTEL_MANAGER, stock.supply_kit, *, my, my, *
 p, HOTEL_MANAGER, stock.report, *, my, my, *
 p, HOTEL_MANAGER, stock.alert, *, my, my, *
 p, HOTEL_MANAGER, stock.override, authorize, my, my, *
+p, HOTEL_MANAGER, stock.warehouse, *, my, my, *
+p, HOTEL_MANAGER, stock.transfer, *, my, my, *
+p, HOTEL_MANAGER, stock.inter_hotel_transfer, create, my, my, *
+p, HOTEL_MANAGER, stock.inter_hotel_transfer, read, my, my, *
+p, HOTEL_MANAGER, stock.inter_hotel_transfer, list, my, my, *
+p, HOTEL_MANAGER, stock.inter_hotel_transfer, update, my, my, *
+p, HOTEL_MANAGER, stock.requisition, *, my, my, *
 
 p, ASSISTANT_MANAGER, stock.item, *, my, my, *
 p, ASSISTANT_MANAGER, stock.supplier, *, my, my, *
@@ -1162,6 +1174,12 @@ p, ASSISTANT_MANAGER, stock.adjustment, *, my, my, *
 p, ASSISTANT_MANAGER, stock.supply_kit, *, my, my, *
 p, ASSISTANT_MANAGER, stock.report, *, my, my, *
 p, ASSISTANT_MANAGER, stock.alert, *, my, my, *
+p, ASSISTANT_MANAGER, stock.warehouse, *, my, my, *
+p, ASSISTANT_MANAGER, stock.transfer, *, my, my, *
+p, ASSISTANT_MANAGER, stock.inter_hotel_transfer, create, my, my, *
+p, ASSISTANT_MANAGER, stock.inter_hotel_transfer, read, my, my, *
+p, ASSISTANT_MANAGER, stock.inter_hotel_transfer, list, my, my, *
+p, ASSISTANT_MANAGER, stock.requisition, *, my, my, *
 
 # HOUSEKEEPING roles - limited stock access
 p, HOUSEKEEPING_MANAGER, stock.item, read, my, my, *
