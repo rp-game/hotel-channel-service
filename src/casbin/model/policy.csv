@@ -1149,8 +1149,26 @@ p, CHAIN_OWNER, stock.inter_hotel_transfer, *, my, *, *
 p, CHAIN_OWNER, stock.requisition, *, my, *, *
 p, CHAIN_OWNER, stock.chain_dashboard, read, my, *, *
 
-p, HOTEL_MANAGER, stock.item, *, my, my, *
-p, HOTEL_MANAGER, stock.supplier, *, my, my, *
+# CHAIN_MANAGER — same stock permissions as CHAIN_OWNER
+p, CHAIN_MANAGER, stock.item, *, my, *, *
+p, CHAIN_MANAGER, stock.supplier, *, my, *, *
+p, CHAIN_MANAGER, stock.receipt, *, my, *, *
+p, CHAIN_MANAGER, stock.issue, *, my, *, *
+p, CHAIN_MANAGER, stock.adjustment, *, my, *, *
+p, CHAIN_MANAGER, stock.supply_kit, *, my, *, *
+p, CHAIN_MANAGER, stock.report, *, my, *, *
+p, CHAIN_MANAGER, stock.alert, *, my, *, *
+p, CHAIN_MANAGER, stock.override, *, my, *, *
+p, CHAIN_MANAGER, stock.warehouse, *, my, *, *
+p, CHAIN_MANAGER, stock.transfer, *, my, *, *
+p, CHAIN_MANAGER, stock.inter_hotel_transfer, *, my, *, *
+p, CHAIN_MANAGER, stock.requisition, *, my, *, *
+p, CHAIN_MANAGER, stock.chain_dashboard, read, my, *, *
+
+p, HOTEL_MANAGER, stock.item, read, my, my, *
+p, HOTEL_MANAGER, stock.item, list, my, my, *
+p, HOTEL_MANAGER, stock.supplier, read, my, my, *
+p, HOTEL_MANAGER, stock.supplier, list, my, my, *
 p, HOTEL_MANAGER, stock.receipt, *, my, my, *
 p, HOTEL_MANAGER, stock.issue, *, my, my, *
 p, HOTEL_MANAGER, stock.adjustment, *, my, my, *
@@ -1166,8 +1184,10 @@ p, HOTEL_MANAGER, stock.inter_hotel_transfer, list, my, my, *
 p, HOTEL_MANAGER, stock.inter_hotel_transfer, update, my, my, *
 p, HOTEL_MANAGER, stock.requisition, *, my, my, *
 
-p, ASSISTANT_MANAGER, stock.item, *, my, my, *
-p, ASSISTANT_MANAGER, stock.supplier, *, my, my, *
+p, ASSISTANT_MANAGER, stock.item, read, my, my, *
+p, ASSISTANT_MANAGER, stock.item, list, my, my, *
+p, ASSISTANT_MANAGER, stock.supplier, read, my, my, *
+p, ASSISTANT_MANAGER, stock.supplier, list, my, my, *
 p, ASSISTANT_MANAGER, stock.receipt, *, my, my, *
 p, ASSISTANT_MANAGER, stock.issue, *, my, my, *
 p, ASSISTANT_MANAGER, stock.adjustment, *, my, my, *

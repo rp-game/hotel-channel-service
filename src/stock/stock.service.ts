@@ -269,6 +269,10 @@ export class StockService {
     return firstValueFrom(this.client.send('stock.warehouse.delete', payload));
   }
 
+  async getWarehouseItems(payload: any): Promise<NatsResponse> {
+    return firstValueFrom(this.client.send('stock.warehouse.items', payload));
+  }
+
   async getItemWarehouseStock(payload: GetItemWarehouseStockRequest): Promise<NatsResponse> {
     return firstValueFrom(this.client.send('stock.warehouse.stock', payload));
   }

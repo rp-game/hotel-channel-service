@@ -8,9 +8,13 @@ import {
   Param,
   Query,
   Req,
+  Inject,
   UseGuards,
   HttpStatus,
+  HttpException,
 } from '@nestjs/common';
+import { ClientProxy } from '@nestjs/microservices';
+import { firstValueFrom } from 'rxjs';
 import { ApiTags, ApiOperation, ApiQuery, ApiBody, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.guard';
@@ -93,7 +97,10 @@ import {
 @Controller('stock')
 @UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
 export class StockController {
-  constructor(private readonly stockService: StockService) {}
+  constructor(
+    private readonly stockService: StockService,
+    @Inject('INVENTORY_SERVICE') private readonly inventoryClient: ClientProxy,
+  ) {}
 
   // ─── Items ───
 
@@ -258,7 +265,29 @@ export class StockController {
   @Resource(CasbinResource.STOCK_RECEIPT)
   @Action(CasbinAction.CREATE)
   @ApiOperation({ summary: 'Create goods receipt' })
+  @ApiResponse({ status: 403, description: 'Hotel procurement mode is CHAIN_ONLY' })
   async createGoodsReceipt(@Body() body: any, @Req() req: any) {
+    // Check procurement mode
+    const hotelId = body.hotelId || req.user?.hotelId;
+    if (hotelId) {
+      try {
+        const hotelRes = await firstValueFrom(
+          this.inventoryClient.send('hotels.findOne', { id: hotelId }),
+        ) as any;
+        const hotel = hotelRes?.data ?? hotelRes;
+        const mode = hotel?.operationSettings?.procurementMode || 'BOTH';
+        if (mode === 'CHAIN_ONLY') {
+          throw new HttpException(
+            'Hotel này chỉ nhận hàng từ chain warehouse. Không thể tạo phiếu nhập trực tiếp.',
+            HttpStatus.FORBIDDEN,
+          );
+        }
+      } catch (e) {
+        if (e instanceof HttpException) throw e;
+        // If hotel settings not available, allow (graceful degradation)
+      }
+    }
+
     const userName = req.user?.name || req.user?.email || '';
     const result = await this.stockService.createGoodsReceipt({
       ...body,
@@ -669,6 +698,28 @@ export class StockController {
     return handleNatsResponse(result, 'Failed to delete warehouse');
   }
 
+  @Get('warehouses/:id/items')
+  @Resource(CasbinResource.STOCK_WAREHOUSE)
+  @Action(CasbinAction.READ)
+  @ApiOperation({ summary: 'Get items in a warehouse with stock levels' })
+  @ApiParam({ name: 'id', description: 'Warehouse ID' })
+  @ApiQuery({ name: 'tenantId', required: true })
+  @ApiQuery({ name: 'search', required: false })
+  @ApiQuery({ name: 'category', required: false })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiResponse({ status: 200 })
+  async getWarehouseItems(
+    @Param('id') id: string,
+    @Query('tenantId') tenantId: string,
+    @Query() query: any,
+  ) {
+    const result = await this.stockService.getWarehouseItems({
+      ...query, tenantId, warehouseId: id,
+    });
+    return handleNatsResponse(result, 'Failed to get warehouse items');
+  }
+
   @Get('items/:id/stock')
   @Resource(CasbinResource.STOCK_WAREHOUSE)
   @Action(CasbinAction.READ)
@@ -910,7 +961,28 @@ export class StockController {
   @ApiResponse({ status: 200, type: ChainStockOverviewResponse })
   async getChainStockOverview(@Query('tenantId') tenantId: string) {
     const result = await this.stockService.getChainStockOverview({ tenantId });
-    return handleNatsResponse(result, 'Failed to get chain stock overview');
+    const data = handleNatsResponse(result, 'Failed to get chain stock overview');
+
+    // Enrich hotel names
+    if (data?.hotels?.length) {
+      try {
+        const hotelsResult = await firstValueFrom(
+          this.inventoryClient.send('hotels.findAll', { tenantId }),
+        );
+        const hotelMap = new Map<string, string>();
+        const hotels = hotelsResult?.data || hotelsResult || [];
+        if (Array.isArray(hotels)) {
+          hotels.forEach((h: any) => hotelMap.set(h.id, h.name));
+        }
+        data.hotels.forEach((h: any) => {
+          h.hotelName = hotelMap.get(h.hotelId) || h.hotelId;
+        });
+      } catch {
+        // Fallback: keep hotelId as-is
+      }
+    }
+
+    return data;
   }
 
   // ─── Inter-Hotel Transfers ───
@@ -985,8 +1057,17 @@ export class StockController {
       ...body, id,
       shippedBy: body.shippedBy || req.user?.sub,
       shippedByName: body.shippedByName || req.user?.name || req.user?.email || '',
-    });
-    return handleNatsResponse(result, 'Failed to ship transfer');
+    }) as any;
+    if (result?.success === false) {
+      const msg = result.message;
+      throw new HttpException({
+        statusCode: 400,
+        message: typeof msg === 'object' ? (msg.vi || msg.en) : msg,
+        messageVi: typeof msg === 'object' ? msg.vi : undefined,
+        messageEn: typeof msg === 'object' ? msg.en : undefined,
+      }, HttpStatus.BAD_REQUEST);
+    }
+    return handleNatsResponse(result, 'Failed to ship transfer', HttpStatus.BAD_REQUEST);
   }
 
   @Post('inter-hotel-transfers/:id/receive')

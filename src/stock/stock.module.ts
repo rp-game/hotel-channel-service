@@ -13,6 +13,13 @@ import { StockService } from './stock.service';
           servers: [process.env.NATS_URL || 'nats://localhost:4222'],
         },
       },
+      {
+        name: 'INVENTORY_SERVICE',
+        transport: Transport.NATS,
+        options: {
+          servers: [process.env.NATS_URL || 'nats://localhost:4222'],
+        },
+      },
     ]),
   ],
   controllers: [StockController],

@@ -72,16 +72,26 @@ describe('Stock Workflows & Reports (e2e)', () => {
       const transfer = res.data?.data ?? res.data;
       expect(transfer.status).toBe('REQUESTED');
       expect(transfer.transferNumber).toBeDefined();
+      expect(transfer.items).toBeDefined();
+      expect(transfer.items.length).toBe(1);
+      expect(transfer.items[0].itemId).toBe(seededItemIds['AM-0001']);
+      expect(Number(transfer.items[0].quantity)).toBe(10);
       transferId = transfer.id;
     });
 
-    it('should list transfers', async () => {
+    it('should list transfers with items', async () => {
       const res = await client.get('/stock/inter-hotel-transfers', {
         params: { tenantId: TENANT_ID },
       });
       expect(res.status).toBe(200);
       const transfers = res.data?.data ?? res.data ?? [];
       expect(transfers.length).toBeGreaterThan(0);
+      // Verify items are included in list response
+      const created = transfers.find((t: any) => t.id === transferId);
+      if (created) {
+        expect(created.items).toBeDefined();
+        expect(created.items.length).toBe(1);
+      }
     });
 
     it('should approve the transfer', async () => {
