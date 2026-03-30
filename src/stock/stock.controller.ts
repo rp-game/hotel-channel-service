@@ -748,7 +748,7 @@ export class StockController {
     const userName = req.user?.name || req.user?.email || '';
     const result = await this.stockService.createStockTake({
       ...body,
-      performedBy: body.performedBy || req.user?.sub,
+      performedBy: req.user?.sub,
       performedByName: body.performedByName || userName,
     });
     return handleNatsResponse(result, 'Failed to create stock take');
@@ -876,11 +876,8 @@ export class StockController {
   @Resource(CasbinResource.STOCK_REQUISITION)
   @Action(CasbinAction.LIST)
   @ApiOperation({ summary: 'List requisitions' })
-  @ApiQuery({ name: 'tenantId', required: true })
-  @ApiQuery({ name: 'hotelId', required: false })
-  @ApiQuery({ name: 'status', required: false })
   @ApiResponse({ status: 200, type: [RequisitionResponse] })
-  async findRequisitions(@Query() query: any) {
+  async findRequisitions(@Query() query: FindRequisitionsRequest) {
     const result = await this.stockService.findRequisitions(query);
     return handleNatsResponse(result, 'Failed to find requisitions');
   }
