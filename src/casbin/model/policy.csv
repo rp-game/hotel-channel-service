@@ -1032,33 +1032,45 @@ p, SALES_MANAGER, sales_lead, *, my, *, *
 p, SALES_MANAGER, sales_commission, *, my, *, *
 
 # SALES_EXECUTIVE
+# Hotel-based: hotel-specific resources scoped to their hotel (my, my, *)
+# Chain-reads: corporate accounts and TAs are chain-level entities (my, *, *)
 g, SALES_EXECUTIVE, guest
 p, SALES_EXECUTIVE, user, read, my, *, *
 p, SALES_EXECUTIVE, user, list, my, *, *
 p, SALES_EXECUTIVE, hotel_chain, read, my, *, *
 p, SALES_EXECUTIVE, hotel, read, my, *, *
-p, SALES_EXECUTIVE, sales_activity, create, my, *, *
-p, SALES_EXECUTIVE, sales_activity, read, my, *, *
-p, SALES_EXECUTIVE, sales_activity, list, my, *, *
-p, SALES_EXECUTIVE, sales_activity, update, my, *, *
-p, SALES_EXECUTIVE, sales_target, read, my, *, *
-p, SALES_EXECUTIVE, sales_target, list, my, *, *
-p, SALES_EXECUTIVE, sales_dashboard, read, my, *, *
-p, SALES_EXECUTIVE, sales_lead, create, my, *, *
-p, SALES_EXECUTIVE, sales_lead, read, my, *, *
-p, SALES_EXECUTIVE, sales_lead, list, my, *, *
-p, SALES_EXECUTIVE, sales_lead, update, my, *, *
-p, SALES_EXECUTIVE, sales_commission, read, my, *, *
-p, SALES_EXECUTIVE, sales_commission, list, my, *, *
+# Hotel-scoped sales resources
+p, SALES_EXECUTIVE, sales_activity, create, my, my, *
+p, SALES_EXECUTIVE, sales_activity, read, my, my, *
+p, SALES_EXECUTIVE, sales_activity, list, my, my, *
+p, SALES_EXECUTIVE, sales_activity, update, my, my, *
+p, SALES_EXECUTIVE, sales_target, read, my, my, *
+p, SALES_EXECUTIVE, sales_target, list, my, my, *
+p, SALES_EXECUTIVE, sales_dashboard, read, my, my, *
+p, SALES_EXECUTIVE, sales_lead, create, my, my, *
+p, SALES_EXECUTIVE, sales_lead, read, my, my, *
+p, SALES_EXECUTIVE, sales_lead, list, my, my, *
+p, SALES_EXECUTIVE, sales_lead, update, my, my, *
+p, SALES_EXECUTIVE, sales_commission, read, my, my, *
+p, SALES_EXECUTIVE, sales_commission, list, my, my, *
+# Chain-level reads (corporate accounts and TAs have no hotelId)
 p, SALES_EXECUTIVE, corporate_account, read, my, *, *
 p, SALES_EXECUTIVE, corporate_account, list, my, *, *
 p, SALES_EXECUTIVE, corporate_ar, read, my, *, *
 p, SALES_EXECUTIVE, corporate_ar, list, my, *, *
 p, SALES_EXECUTIVE, travel_agent, read, my, *, *
 p, SALES_EXECUTIVE, travel_agent, list, my, *, *
-p, SALES_EXECUTIVE, booking, read, my, *, *
-p, SALES_EXECUTIVE, booking, list, my, *, *
-p, SALES_EXECUTIVE, customer, read, my, *, *
+# Booking: read + create at hotel level (exec locks in bookings directly for corporate clients)
+p, SALES_EXECUTIVE, booking, read, my, my, *
+p, SALES_EXECUTIVE, booking, list, my, my, *
+p, SALES_EXECUTIVE, booking, create, my, my, *
+# Group bookings: read-only (MICE visibility)
+p, SALES_EXECUTIVE, group_block, read, my, my, *
+p, SALES_EXECUTIVE, group_block, list, my, my, *
+# Customer and pricing read
+p, SALES_EXECUTIVE, customer, read, my, my, *
+p, SALES_EXECUTIVE, customer, list, my, my, *
+p, SALES_EXECUTIVE, pricing, read, my, *, *
 
 # MARKETING_MANAGER
 p, MARKETING_MANAGER, hotel_chain, read, my, *, *
@@ -1385,22 +1397,25 @@ p, HOUSEKEEPING_MANAGER, menu, housekeeping, my, my, *
 p, HOUSEKEEPING_MANAGER, menu, stock, my, my, *
 p, HOUSEKEEPING_MANAGER, menu, rooms, my, my, *
 
-# SALES_MANAGER
+# SALES_MANAGER (chain or hotel scope — configured at user assignment)
 p, SALES_MANAGER, menu, dashboard, my, *, *
 p, SALES_MANAGER, menu, sales, my, *, *
 p, SALES_MANAGER, menu, bookings, my, *, *
+p, SALES_MANAGER, menu, group-bookings, my, *, *
 p, SALES_MANAGER, menu, crm, my, *, *
 p, SALES_MANAGER, menu, customers, my, *, *
 p, SALES_MANAGER, menu, travel-agents, my, *, *
 p, SALES_MANAGER, menu, pricing, my, *, *
 p, SALES_MANAGER, menu, reports, my, *, *
 
-# SALES_EXECUTIVE
-p, SALES_EXECUTIVE, menu, dashboard, my, *, *
-p, SALES_EXECUTIVE, menu, sales, my, *, *
-p, SALES_EXECUTIVE, menu, bookings, my, *, *
-p, SALES_EXECUTIVE, menu, customers, my, *, *
-p, SALES_EXECUTIVE, menu, travel-agents, my, *, *
+# SALES_EXECUTIVE (hotel-based, reads chain entities)
+p, SALES_EXECUTIVE, menu, dashboard, my, my, *
+p, SALES_EXECUTIVE, menu, sales, my, my, *
+p, SALES_EXECUTIVE, menu, bookings, my, my, *
+p, SALES_EXECUTIVE, menu, group-bookings, my, my, *
+p, SALES_EXECUTIVE, menu, customers, my, my, *
+p, SALES_EXECUTIVE, menu, travel-agents, my, my, *
+p, SALES_EXECUTIVE, menu, pricing, my, my, *
 
 # NIGHT_AUDITOR
 p, NIGHT_AUDITOR, menu, dashboard, my, my, *
