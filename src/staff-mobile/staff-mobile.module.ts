@@ -8,6 +8,7 @@ import { HousekeepingServiceClient } from './clients/housekeeping-service.client
 import { BookingServiceClient } from './clients/booking-service.client';
 import { UserServiceClient } from './clients/user-service.client';
 import { NotificationServiceClient } from './clients/notification-service.client';
+import { StockServiceClient } from './clients/stock-service.client';
 
 @Module({
   imports: [
@@ -57,6 +58,17 @@ import { NotificationServiceClient } from './clients/notification-service.client
         }),
         inject: [ConfigService],
       },
+      {
+        name: 'STOCK_SERVICE',
+        imports: [ConfigModule],
+        useFactory: async (configService: ConfigService) => ({
+          transport: Transport.NATS,
+          options: {
+            servers: [configService.get<string>('NATS_URL') || 'nats://localhost:4222'],
+          },
+        }),
+        inject: [ConfigService],
+      },
     ]),
   ],
   controllers: [StaffMobileController],
@@ -66,6 +78,7 @@ import { NotificationServiceClient } from './clients/notification-service.client
     BookingServiceClient,
     UserServiceClient,
     NotificationServiceClient,
+    StockServiceClient,
   ],
   exports: [StaffMobileService],
 })

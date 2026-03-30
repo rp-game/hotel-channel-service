@@ -11,6 +11,7 @@ import { HousekeepingServiceClient } from './clients/housekeeping-service.client
 import { BookingServiceClient } from './clients/booking-service.client';
 import { UserServiceClient } from './clients/user-service.client';
 import { NotificationServiceClient } from './clients/notification-service.client';
+import { StockServiceClient } from './clients/stock-service.client';
 
 // DTOs — Auth
 import { ZaloAuthDto, LinkZaloAccountDto, SelectHotelDto, MobileAuthResponseDto, StaffHotelInfo } from '@hotel/contracts/auth';
@@ -57,6 +58,7 @@ export class StaffMobileService {
     private readonly bookingClient: BookingServiceClient,
     private readonly userClient: UserServiceClient,
     private readonly notificationClient: NotificationServiceClient,
+    private readonly stockClient: StockServiceClient,
   ) {
     this.authServiceUrl = this.configService.get<string>('AUTH_SERVICE_URL') || 'http://localhost:3001';
     this.userServiceUrl = this.configService.get<string>('USER_SERVICE_URL') || 'http://localhost:3002';
@@ -1243,4 +1245,25 @@ export class StaffMobileService {
     };
   }
 
+  // ==================== MINIBAR ====================
+
+  async getMinibarTemplateForRoom(tenantId: string, hotelId: string, roomTypeId?: string) {
+    return this.stockClient.getMinibarTemplate(tenantId, hotelId, roomTypeId);
+  }
+
+  async submitMinibarCheck(payload: any, staffId: string, staffName: string) {
+    return this.stockClient.submitMinibarCheck({
+      ...payload,
+      checkedBy: staffId,
+      checkedByName: staffName,
+    });
+  }
+
+  async getActiveBookingForRoom(tenantId: string, hotelId: string, roomId: string) {
+    return this.bookingClient.getActiveBookingByRoom(tenantId, hotelId, roomId);
+  }
+
+  async getMinibarStatus(tenantId: string, hotelId: string, roomId: string, bookingId?: string) {
+    return this.stockClient.getMinibarStatus(tenantId, hotelId, roomId, bookingId);
+  }
 }

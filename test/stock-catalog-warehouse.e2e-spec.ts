@@ -366,7 +366,6 @@ describe('Stock Catalog & Warehouse (e2e)', () => {
           tenantId: TENANT_ID,
           hotelId: HOTEL_HN,
           id: stockTakeId,
-          approvedBy: '650e8400-e29b-41d4-a716-446655440052',
           approvedByName: 'E2E Approver',
         });
         expect(res.status).toBeLessThan(300);
@@ -380,7 +379,6 @@ describe('Stock Catalog & Warehouse (e2e)', () => {
           tenantId: TENANT_ID,
           hotelId: HOTEL_HN,
           id: stockTakeId,
-          approvedBy: '650e8400-e29b-41d4-a716-446655440052',
           approvedByName: 'E2E Approver',
         });
         expect(res.status).toBeGreaterThanOrEqual(400);

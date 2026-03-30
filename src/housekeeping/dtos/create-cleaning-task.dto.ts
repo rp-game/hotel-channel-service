@@ -14,7 +14,7 @@ export class CreateCleaningTaskDto {
   @IsString()
   assignedToId?: string;
 
-  @ApiProperty({ enum: CleaningTaskType, example: CleaningTaskType.CLEANING, description: 'Type of cleaning task' })
+  @ApiProperty({ enum: CleaningTaskType, example: CleaningTaskType.REGULAR_CLEANING, description: 'Type of cleaning task' })
   @IsNotEmpty()
   @IsEnum(CleaningTaskType)
   taskType: CleaningTaskType;

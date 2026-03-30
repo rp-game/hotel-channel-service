@@ -67,6 +67,8 @@ import {
 } from '@hotel/contracts/user';
 // DTOs — User (profile, public user)
 import { StaffProfileDto, PublicUserDto, PublicUserListResponseDto, UpdateProfileDto } from '@hotel/contracts/user';
+// DTOs — Stock (minibar)
+import { SubmitMinibarCheckRequest } from '@hotel/contracts/stock';
 
 @ApiTags('staff-mobile')
 @ApiBearerAuth('JWT-auth')
@@ -1429,5 +1431,64 @@ export class StaffMobileController {
     const staffId = req.user?.sub || req.user?.id;
     const response = await this.staffMobileService.batchUploadPhotos(staffId, tenantId, hotelId, files, context);
     return handleNatsResponse(response, 'Failed to batch upload photos', HttpStatus.BAD_REQUEST);
+  }
+
+  // ==================== MINIBAR ENDPOINTS ====================
+
+  @Get('tasks/:taskId/minibar/template')
+  @ApiOperation({ summary: 'Get minibar template for a task room type' })
+  @ApiParam({ name: 'taskId', description: 'Cleaning task ID' })
+  @ApiQuery({ name: 'roomTypeId', required: false, description: 'Room type ID to load specific template' })
+  @ApiResponse({ status: 200, description: 'Minibar template retrieved' })
+  @Resource(CasbinResource.CLEANING_TASK)
+  @Action(CasbinAction.READ)
+  async getMinibarTemplate(
+    @Param('taskId') _taskId: string,
+    @Query('roomTypeId') roomTypeId: string,
+    @Headers('X-Tenant-ID') tenantId: string,
+    @Headers('X-Hotel-ID') hotelId: string,
+  ) {
+    const response = await this.staffMobileService.getMinibarTemplateForRoom(tenantId, hotelId, roomTypeId);
+    return handleNatsResponse(response, 'Failed to get minibar template', HttpStatus.BAD_REQUEST);
+  }
+
+  @Post('tasks/:taskId/minibar/check')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Submit minibar check for a room after cleaning' })
+  @ApiParam({ name: 'taskId', description: 'Cleaning task ID' })
+  @ApiBody({ type: SubmitMinibarCheckRequest })
+  @ApiResponse({ status: 200, description: 'Minibar check submitted successfully' })
+  @Resource(CasbinResource.CLEANING_TASK)
+  @Action(CasbinAction.UPDATE)
+  async submitMinibarCheck(
+    @Param('taskId') _taskId: string,
+    @Body() body: SubmitMinibarCheckRequest,
+    @Req() req: any,
+    @Headers('X-Tenant-ID') tenantId: string,
+    @Headers('X-Hotel-ID') hotelId: string,
+  ) {
+    const staffId = req.user?.sub || req.user?.id;
+    const staffName = req.user?.name || req.user?.email || '';
+    const response = await this.staffMobileService.submitMinibarCheck(
+      { ...body, tenantId, hotelId },
+      staffId,
+      staffName,
+    );
+    return handleNatsResponse(response, 'Failed to submit minibar check', HttpStatus.BAD_REQUEST);
+  }
+
+  @Get('rooms/:roomId/active-booking')
+  @ApiOperation({ summary: 'Get active (CHECKED_IN) booking for a room' })
+  @ApiParam({ name: 'roomId', description: 'Room ID' })
+  @ApiResponse({ status: 200, description: 'Active booking retrieved' })
+  @Resource(CasbinResource.CLEANING_TASK)
+  @Action(CasbinAction.READ)
+  async getActiveBookingForRoom(
+    @Param('roomId') roomId: string,
+    @Headers('X-Tenant-ID') tenantId: string,
+    @Headers('X-Hotel-ID') hotelId: string,
+  ) {
+    const response = await this.staffMobileService.getActiveBookingForRoom(tenantId, hotelId, roomId);
+    return handleNatsResponse(response, 'Failed to get active booking', HttpStatus.BAD_REQUEST);
   }
 }

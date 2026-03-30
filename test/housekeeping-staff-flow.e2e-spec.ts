@@ -283,7 +283,7 @@ describe('Housekeeping Staff Flow — 2 Room Booking (E2E)', () => {
         // Find the auto-created task
         const autoTask = tasks.find(t =>
           t.isAutomated === true || t.eventTriggered === true ||
-          t.taskType === 'CHECKOUT_CLEANING' || t.taskType === 'CHECKOUT_CLEAN'
+          t.taskType === 'CHECKOUT_CLEANING'
         );
         expect(autoTask).toBeTruthy();
 

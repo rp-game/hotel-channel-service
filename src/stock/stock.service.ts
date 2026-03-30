@@ -38,6 +38,8 @@ import type {
   MovementDetailRequest,
   SupplierHistoryRequest,
   SubmitMinibarCheckRequest,
+  GetMinibarStatusRequest,
+  GetMinibarHistoryRequest,
   CreateWarehouseRequest,
   UpdateWarehouseRequest,
   FindWarehousesRequest,
@@ -250,6 +252,14 @@ export class StockService {
 
   async submitMinibarCheck(payload: SubmitMinibarCheckRequest): Promise<NatsResponse> {
     return firstValueFrom(this.client.send('stock.minibar.check', payload));
+  }
+
+  async getMinibarStatus(payload: GetMinibarStatusRequest): Promise<NatsResponse> {
+    return firstValueFrom(this.client.send('stock.minibar.status', payload));
+  }
+
+  async getMinibarHistory(payload: GetMinibarHistoryRequest): Promise<NatsResponse> {
+    return firstValueFrom(this.client.send('stock.minibar.history', payload));
   }
 
   // ─── Warehouses ───

@@ -478,7 +478,7 @@ export class HousekeepingController {
    * @contract_match YES
    * @deep_verify yes
    * @verified_date 2026-02-06
-   * @notes Returns cleaning tasks with extensive filtering; supports status (PENDING/IN_PROGRESS/COMPLETED/CANCELLED), type (CLEANING/MAINTENANCE/INSPECTION/DEEP_CLEAN), priority (LOW/MEDIUM/HIGH/URGENT), date range
+   * @notes Returns cleaning tasks with extensive filtering; supports status (PENDING/IN_PROGRESS/COMPLETED/CANCELLED), type (REGULAR_CLEANING/CHECKOUT_CLEANING/DEEP_CLEANING/MAINTENANCE/MAINTENANCE_CLEAN/INSPECTION/TURNOVER), priority (LOW/MEDIUM/HIGH/URGENT), date range
    */
   /**
    * @endpoint GET /api/housekeeping/cleaning-tasks
@@ -495,7 +495,7 @@ export class HousekeepingController {
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })
   @ApiQuery({ name: 'hotelId', required: false, description: 'Hotel ID' })
   @ApiQuery({ name: 'status', required: false, enum: ['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'], description: 'Filter by task status' })
-  @ApiQuery({ name: 'type', required: false, enum: ['CLEANING', 'MAINTENANCE', 'INSPECTION', 'DEEP_CLEAN'], description: 'Filter by task type' })
+  @ApiQuery({ name: 'type', required: false, enum: ['REGULAR_CLEANING', 'CHECKOUT_CLEANING', 'DEEP_CLEANING', 'MAINTENANCE', 'MAINTENANCE_CLEAN', 'INSPECTION', 'TURNOVER'], description: 'Filter by task type' })
   @ApiQuery({ name: 'priority', required: false, enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'], description: 'Filter by priority' })
   @ApiQuery({ name: 'assignedTo', required: false, description: 'Filter by assigned staff ID' })
   @ApiQuery({ name: 'roomId', required: false, description: 'Filter by room ID' })
@@ -527,7 +527,9 @@ export class HousekeepingController {
       taskType,
     } = query;
     // Support both 'type' (new) and 'taskType' (legacy) parameters
-    const finalType = type || taskType;
+    const rawType = type || taskType;
+    // Backward-compat: map collapsed legacy values to canonical values
+    const finalType = rawType === 'CLEANING' ? 'REGULAR_CLEANING' : rawType === 'DEEP_CLEAN' ? 'DEEP_CLEANING' : rawType;
     const response = await this.housekeepingService.findAllCleaningTasks(tenantId, hotelId, {
       roomId,
       assignedToId: req.isOwnerOnly ? (req.user?.sub || req.user?.id) : assignedToId,

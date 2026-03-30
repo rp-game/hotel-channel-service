@@ -202,4 +202,17 @@ export class BookingServiceClient {
       })
     );
   }
+
+  async getActiveBookingByRoom(tenantId: string, hotelId: string, roomId: string): Promise<NatsResponse> {
+    return firstValueFrom(
+      this.client.send('booking.find_all', {
+        tenantId,
+        hotelId,
+        roomId,
+        status: 'CHECKED_IN',
+        page: 1,
+        limit: 1,
+      })
+    );
+  }
 }

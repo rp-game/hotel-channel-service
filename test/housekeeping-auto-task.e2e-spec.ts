@@ -106,7 +106,7 @@ describe('Housekeeping Auto-Task Flow (E2E)', () => {
         hotelId:           HOTEL_ID,
         roomId:            seedRoomId,
         assignedToId:      staffId,
-        taskType:          'CLEANING',
+        taskType:          'REGULAR_CLEANING',
         priority:          'MEDIUM',
         description:       'Manual E2E cleaning task',
         estimatedDuration: 30,

@@ -88,6 +88,10 @@ import {
   HotelOverviewResponse,
   MinibarRevenueRequest,
   MinibarRevenueResponse,
+  GetMinibarStatusRequest,
+  MinibarStatusResponse,
+  GetMinibarHistoryRequest,
+  MinibarHistoryResponse,
   VarianceReportRequest,
   VarianceReportResponse,
   ExpiryReportRequest,
@@ -544,13 +548,43 @@ export class StockController {
   @ApiBody({ type: SubmitMinibarCheckRequest })
   @ApiResponse({ status: 201, type: MinibarCheckResponse })
   async submitMinibarCheck(@Body() body: SubmitMinibarCheckRequest, @Req() req: any) {
-    const userName = req.user?.name || req.user?.email || '';
     const result = await this.stockService.submitMinibarCheck({
       ...body,
-      checkedBy: body.checkedBy || req.user?.sub,
-      checkedByName: body.checkedByName || userName,
+      checkedBy: req.user?.sub,         // always from JWT
+      checkedByName: req.user?.name || req.user?.email || '',
     });
     return handleNatsResponse(result, 'Failed to submit minibar check');
+  }
+
+  @Get('minibar/status')
+  @Resource(CasbinResource.STOCK_ISSUE)
+  @Action(CasbinAction.READ)
+  @ApiOperation({ summary: 'Check if minibar was checked for a booking/room' })
+  @ApiQuery({ name: 'tenantId', required: true })
+  @ApiQuery({ name: 'hotelId', required: true })
+  @ApiQuery({ name: 'roomId', required: true })
+  @ApiQuery({ name: 'bookingId', required: false })
+  @ApiResponse({ status: 200, type: MinibarStatusResponse })
+  async getMinibarStatus(@Query() query: GetMinibarStatusRequest) {
+    const result = await this.stockService.getMinibarStatus(query);
+    return handleNatsResponse(result, 'Failed to get minibar status');
+  }
+
+  @Get('minibar/history')
+  @Resource(CasbinResource.STOCK_REPORT)
+  @Action(CasbinAction.READ)
+  @ApiOperation({ summary: 'Minibar check history for a room or hotel' })
+  @ApiQuery({ name: 'tenantId', required: true })
+  @ApiQuery({ name: 'hotelId', required: true })
+  @ApiQuery({ name: 'roomId', required: false })
+  @ApiQuery({ name: 'dateFrom', required: false })
+  @ApiQuery({ name: 'dateTo', required: false })
+  @ApiQuery({ name: 'page', required: false })
+  @ApiQuery({ name: 'limit', required: false })
+  @ApiResponse({ status: 200, type: MinibarHistoryResponse })
+  async getMinibarHistory(@Query() query: GetMinibarHistoryRequest) {
+    const result = await this.stockService.getMinibarHistory(query);
+    return handleNatsResponse(result, 'Failed to get minibar history');
   }
 
   @Get('reports/department-cost')
@@ -794,7 +828,7 @@ export class StockController {
     const result = await this.stockService.approveStockTake({
       ...body,
       id,
-      approvedBy: body.approvedBy || req.user?.sub,
+      approvedBy: req.user?.sub,
       approvedByName: body.approvedByName || userName,
     });
     return handleNatsResponse(result, 'Failed to approve stock take');
@@ -920,7 +954,7 @@ export class StockController {
   async approveRequisition(@Param('id') id: string, @Body() body: ApproveRequisitionRequestDto, @Req() req: any) {
     const result = await this.stockService.approveRequisition({
       ...body, id,
-      approvedBy: body.approvedBy || req.user?.sub,
+      approvedBy: req.user?.sub,
       approvedByName: body.approvedByName || req.user?.name || req.user?.email || '',
     });
     return handleNatsResponse(result, 'Failed to approve requisition');
@@ -948,7 +982,7 @@ export class StockController {
   async rejectRequisition(@Param('id') id: string, @Body() body: RejectRequisitionRequestDto, @Req() req: any) {
     const result = await this.stockService.rejectRequisition({
       ...body, id,
-      rejectedBy: body.rejectedBy || req.user?.sub,
+      rejectedBy: req.user?.sub,
     });
     return handleNatsResponse(result, 'Failed to reject requisition');
   }
@@ -1054,7 +1088,7 @@ export class StockController {
   async approveInterHotelTransfer(@Param('id') id: string, @Body() body: ApproveInterHotelTransferRequest, @Req() req: any) {
     const result = await this.stockService.approveInterHotelTransfer({
       ...body, id,
-      approvedBy: body.approvedBy || req.user?.sub,
+      approvedBy: req.user?.sub,
       approvedByName: body.approvedByName || req.user?.name || req.user?.email || '',
     });
     return handleNatsResponse(result, 'Failed to approve transfer');
@@ -1111,7 +1145,7 @@ export class StockController {
   async rejectInterHotelTransfer(@Param('id') id: string, @Body() body: RejectInterHotelTransferRequest, @Req() req: any) {
     const result = await this.stockService.rejectInterHotelTransfer({
       ...body, id,
-      rejectedBy: body.rejectedBy || req.user?.sub,
+      rejectedBy: req.user?.sub,
     });
     return handleNatsResponse(result, 'Failed to reject transfer');
   }
