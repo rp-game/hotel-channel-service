@@ -518,12 +518,26 @@ export class OnboardingMapperService {
   }
 
   /**
-   * Map stock item YAML → CreateItemRequest
+   * Map warehouse YAML → CreateWarehouseRequest
    */
-  mapStockItem(yaml: any, tenantId: string, hotelId: string): any {
+  mapWarehouse(yaml: any, tenantId: string, hotelId?: string): any {
     return {
       tenantId,
-      hotelId,
+      hotelId: hotelId || undefined,
+      name: yaml.name,
+      description: yaml.description || undefined,
+      isDefault: yaml.is_default || false,
+      scope: yaml.scope || 'HOTEL',
+      location: yaml.location || undefined,
+    };
+  }
+
+  /**
+   * Map stock item YAML → CreateItemRequest (tenant-level, no hotelId)
+   */
+  mapStockItem(yaml: any, tenantId: string): any {
+    return {
+      tenantId,
       code: yaml.code || undefined,
       name: yaml.name,
       category: yaml.category,
@@ -531,8 +545,6 @@ export class OnboardingMapperService {
       unit: yaml.unit,
       sellingPrice: yaml.selling_price || undefined,
       reorderLevel: yaml.reorder_level || undefined,
-      currentStock: yaml.current_stock ?? 0,
-      storageLocation: yaml.storage_location || undefined,
       isMinibarItem: yaml.is_minibar_item || false,
       isPerGuestAmenity: yaml.is_per_guest_amenity || false,
       hasExpiry: yaml.has_expiry || false,

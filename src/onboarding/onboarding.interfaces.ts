@@ -16,6 +16,7 @@ export interface OnboardingHotelYaml {
   einvoice_settings?: EInvoiceSettingsYaml;
   payment_methods?: PaymentMethodYaml[];
   corporate_accounts?: CorporateAccountYaml[];
+  warehouses?: WarehouseYaml[];
   stock_items?: StockItemYaml[];
   promotions?: PromotionYaml[];
   guest_services?: GuestServiceYaml[];
@@ -34,6 +35,7 @@ export interface OnboardingChainYaml {
   customer_segments?: CustomerSegmentYaml[];
   corporate_accounts?: CorporateAccountYaml[];
   promotions?: PromotionYaml[];
+  chain_warehouses?: WarehouseYaml[];
   staff?: StaffYaml[];
   sub_hotels: SubHotelYaml[];
 }
@@ -58,6 +60,7 @@ export interface SubHotelYaml {
   housekeeping?: HousekeepingYaml;
   einvoice_settings?: EInvoiceSettingsYaml;
   payment_methods?: PaymentMethodYaml[];
+  warehouses?: WarehouseYaml[];
   stock_items?: StockItemYaml[];
   guest_services?: GuestServiceYaml[];
   notification_templates?: NotificationTemplateYaml[];
@@ -361,6 +364,20 @@ export interface CorporateAccountYaml {
   notes?: string;
 }
 
+export interface WarehouseYaml {
+  name: string;
+  description?: string;
+  is_default?: boolean;
+  scope?: 'HOTEL' | 'CHAIN';
+  location?: string;
+}
+
+export interface WarehouseAllocationYaml {
+  warehouse_name: string;
+  initial_stock: number;
+  unit_price?: number;
+}
+
 export interface StockItemYaml {
   code?: string;
   name: string;
@@ -369,14 +386,13 @@ export interface StockItemYaml {
   unit: string; // piece | bottle | kg | liter | pack | roll | set
   selling_price?: number;
   reorder_level?: number;
-  current_stock?: number;
-  storage_location?: string;
   is_active?: boolean;
   is_minibar_item?: boolean;
   is_per_guest_amenity?: boolean;
   has_expiry?: boolean;
   image_url?: string;
   notes?: string;
+  warehouse_allocations?: WarehouseAllocationYaml[];
 }
 
 export interface PromotionYaml {
@@ -443,6 +459,7 @@ export interface OnboardingContext {
   chainTenantId?: string;
   roomTypeMap: Map<string, string>;   // room type name → UUID
   ratePlanMap: Map<string, string>;   // rate plan name → UUID
+  warehouseMap: Map<string, string>;  // warehouse name → UUID
   generatedPasswords: Array<{ email: string; tempPassword: string }>;
   created: Array<{ step: string; entityType: string; id: string; name: string; details?: Record<string, any> }>;
   errors: Array<{ step: string; message: string; details?: any }>;

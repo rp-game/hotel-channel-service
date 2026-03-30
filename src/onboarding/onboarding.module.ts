@@ -20,6 +20,7 @@ import { SegmentationStep } from './steps/segmentation.step';
 import { EInvoiceStep } from './steps/einvoice.step';
 import { PaymentMethodStep } from './steps/payment-method.step';
 import { CorporateAccountStep } from './steps/corporate-account.step';
+import { WarehouseStep } from './steps/warehouse.step';
 import { StockItemStep } from './steps/stock-item.step';
 import { PromotionStep } from './steps/promotion.step';
 import { GuestServiceStep } from './steps/guest-service.step';
@@ -67,6 +68,7 @@ import { ExportReverseMapperService } from './export/export-reverse-mapper.servi
     EInvoiceStep,
     PaymentMethodStep,
     CorporateAccountStep,
+    WarehouseStep,
     StockItemStep,
     PromotionStep,
     GuestServiceStep,

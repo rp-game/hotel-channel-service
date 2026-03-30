@@ -12,6 +12,7 @@ import { SegmentationStep } from './steps/segmentation.step';
 import { EInvoiceStep } from './steps/einvoice.step';
 import { PaymentMethodStep } from './steps/payment-method.step';
 import { CorporateAccountStep } from './steps/corporate-account.step';
+import { WarehouseStep } from './steps/warehouse.step';
 import { StockItemStep } from './steps/stock-item.step';
 import { PromotionStep } from './steps/promotion.step';
 import { GuestServiceStep } from './steps/guest-service.step';
@@ -41,6 +42,7 @@ export class OnboardingService {
     private readonly einvoiceStep: EInvoiceStep,
     private readonly paymentMethodStep: PaymentMethodStep,
     private readonly corporateAccountStep: CorporateAccountStep,
+    private readonly warehouseStep: WarehouseStep,
     private readonly stockItemStep: StockItemStep,
     private readonly promotionStep: PromotionStep,
     private readonly guestServiceStep: GuestServiceStep,
@@ -157,6 +159,7 @@ export class OnboardingService {
       tenantSlug: '',
       roomTypeMap: new Map(),
       ratePlanMap: new Map(),
+      warehouseMap: new Map(),
       generatedPasswords: [],
       created: [],
       errors: [],
@@ -225,12 +228,17 @@ export class OnboardingService {
       await this.corporateAccountStep.execute(data.corporate_accounts, ctx);
     }
 
-    // Step 10: Stock items
+    // Step 10: Warehouses (before stock items)
+    if (data.warehouses) {
+      await this.warehouseStep.execute(data.warehouses, ctx, ctx.hotelId);
+    }
+
+    // Step 11: Stock items + warehouse allocations
     if (data.stock_items) {
       await this.stockItemStep.execute(data.stock_items, ctx);
     }
 
-    // Step 11: Promotions
+    // Step 12: Promotions
     if (data.promotions) {
       await this.promotionStep.execute(data.promotions, ctx);
     }
@@ -308,7 +316,12 @@ export class OnboardingService {
       await this.promotionStep.execute(data.promotions, ctx, true);
     }
 
-    // Step 6: Sub-hotels
+    // Step 6: Chain-level warehouses (scope=CHAIN, hotelId=undefined)
+    if (data.chain_warehouses) {
+      await this.warehouseStep.execute(data.chain_warehouses, ctx);
+    }
+
+    // Step 7: Sub-hotels
     for (const sub of data.sub_hotels) {
       await this.executeSubHotelImport(sub, ctx, data.default_password);
     }
@@ -326,6 +339,7 @@ export class OnboardingService {
     defaultPassword?: string,
   ): Promise<void> {
     // Create a sub-context for this hotel but share the parent's result arrays
+    // warehouseMap starts with chain-level warehouses from parent
     const ctx: OnboardingContext = {
       tenantId: '',
       hotelId: '',
@@ -333,6 +347,7 @@ export class OnboardingService {
       chainTenantId: parentCtx.chainTenantId,
       roomTypeMap: new Map(),
       ratePlanMap: new Map(),
+      warehouseMap: new Map(parentCtx.warehouseMap),
       generatedPasswords: parentCtx.generatedPasswords,
       created: parentCtx.created,
       errors: parentCtx.errors,
@@ -380,7 +395,12 @@ export class OnboardingService {
       await this.paymentMethodStep.execute(sub.payment_methods, ctx);
     }
 
-    // Stock items
+    // Warehouses (before stock items)
+    if (sub.warehouses) {
+      await this.warehouseStep.execute(sub.warehouses, ctx, ctx.hotelId);
+    }
+
+    // Stock items + warehouse allocations
     if (sub.stock_items) {
       await this.stockItemStep.execute(sub.stock_items, ctx);
     }

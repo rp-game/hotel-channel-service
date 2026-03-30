@@ -770,22 +770,44 @@ corporate_accounts:
 # Entity ref: Item -> stock-service/database/entities/item.entity.ts
 # NATS pattern: stock.item.create
 
+{{#warehouses}}
+warehouses:
+{{#items}}
+
+  - name: "{{{name}}}"
+    {{#description}}description: "{{{description}}}"{{/description}}
+    {{#is_default}}is_default: {{is_default}}{{/is_default}}
+    {{#scope}}scope: "{{scope}}"{{/scope}}
+    {{#location}}location: "{{{location}}}"{{/location}}
+{{/items}}
+{{/warehouses}}
+{{^warehouses}}
+# warehouses: (not configured)
+{{/warehouses}}
+
+
 {{#stock_items}}
 stock_items:
 {{#items}}
 
-  - code: "{{code}}"                      # [REQUIRED] SKU code, unique per hotel
-    name: "{{{name}}}"       # [REQUIRED]
-    category: "{{category}}"                  # [REQUIRED] Options: AMENITY | F_AND_B | HOUSEKEEPING | MAINTENANCE | LINEN | OTHER
-    unit: "{{unit}}"                       # Options: piece | bottle | kg | liter | pack | roll | set
+  - code: "{{code}}"
+    name: "{{{name}}}"
+    category: "{{category}}"
+    unit: "{{unit}}"
     {{#reorder_level}}reorder_level: {{reorder_level}}{{/reorder_level}}
-    {{#current_stock}}current_stock: {{current_stock}}{{/current_stock}}
-    {{#storage_location}}storage_location: "{{{storage_location}}}"{{/storage_location}}
     {{#is_active}}is_active: {{is_active}}{{/is_active}}
     {{#is_per_guest_amenity}}is_per_guest_amenity: {{is_per_guest_amenity}}{{/is_per_guest_amenity}}
     {{#has_expiry}}has_expiry: {{has_expiry}}{{/has_expiry}}
     {{#selling_price}}selling_price: {{selling_price}}{{/selling_price}}
     {{#is_minibar_item}}is_minibar_item: {{is_minibar_item}}{{/is_minibar_item}}
+    {{#warehouse_allocations}}
+    warehouse_allocations:
+    {{#warehouse_allocations}}
+      - warehouse_name: "{{{warehouse_name}}}"
+        initial_stock: {{initial_stock}}
+        {{#unit_price}}unit_price: {{unit_price}}{{/unit_price}}
+    {{/warehouse_allocations}}
+    {{/warehouse_allocations}}
 {{/items}}
 {{/stock_items}}
 {{^stock_items}}

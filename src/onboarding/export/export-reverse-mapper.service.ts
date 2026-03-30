@@ -97,6 +97,9 @@ export class ExportReverseMapperService {
       corporate_accounts: this.wrapItems(
         data.corporateAccounts?.map((a) => this.mapCorporateAccount(a)),
       ),
+      warehouses: this.wrapItems(
+        data.warehouses?.map((w) => this.mapWarehouse(w)),
+      ),
       stock_items: this.wrapItems(
         data.stockItems?.map((i) => this.mapStockItem(i)),
       ),
@@ -131,6 +134,9 @@ export class ExportReverseMapperService {
         city: tenant.city,
         country: tenant.country,
       },
+      chain_warehouses: this.wrapItems(
+        chainData.chainWarehouses?.map((w) => this.mapWarehouse(w)),
+      ),
       sub_hotels: this.wrapItems(hotels.map((hotel, index) => {
         const data = hotelDataList[index];
         if (!data) return { hotel: this.camelToSnakeDeep(hotel) };
@@ -149,6 +155,9 @@ export class ExportReverseMapperService {
             : null,
           payment_methods: this.wrapItems(
             data.paymentMethods?.map((m) => this.mapPaymentMethod(m)),
+          ),
+          warehouses: this.wrapItems(
+            data.warehouses?.map((w) => this.mapWarehouse(w)),
           ),
           stock_items: this.wrapItems(
             data.stockItems?.map((i) => this.mapStockItem(i)),
@@ -497,15 +506,41 @@ export class ExportReverseMapperService {
     return this.camelToSnakeDeep(omitted);
   }
 
+  mapWarehouse(wh: any): any {
+    return {
+      name: wh.name,
+      description: wh.description,
+      is_default: wh.isDefault || false,
+      scope: wh.scope || 'HOTEL',
+      location: wh.location || undefined,
+    };
+  }
+
   mapStockItem(item: any): any {
-    const omitted = this.omitKeys(item, [
-      'id',
-      'tenantId',
-      'hotelId',
-      'createdAt',
-      'updatedAt',
-    ]);
-    return this.camelToSnakeDeep(omitted);
+    const result: any = {
+      code: item.code,
+      name: item.name,
+      category: item.category,
+      sub_category: item.subCategory,
+      unit: item.unit,
+      selling_price: item.sellingPrice,
+      reorder_level: item.reorderLevel,
+      is_active: item.isActive,
+      is_per_guest_amenity: item.isPerGuestAmenity,
+      has_expiry: item.hasExpiry,
+      is_minibar_item: item.isMinibarItem,
+    };
+
+    // Export warehouse allocations (enriched by data collector)
+    if (item.warehouseAllocations?.length) {
+      result.warehouse_allocations = item.warehouseAllocations.map((a: any) => ({
+        warehouse_name: a.warehouseName,
+        initial_stock: a.currentStock,
+        unit_price: a.averageCostPrice || 0,
+      }));
+    }
+
+    return result;
   }
 
   mapPromotion(promo: any): any {

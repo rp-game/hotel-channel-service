@@ -19,6 +19,7 @@ export interface ExportRawData {
   einvoiceConfig: any;
   paymentMethods: any[];
   corporateAccounts: any[];
+  warehouses: any[];
   stockItems: any[];
   promotions: any[];
   guestServices: any[];
@@ -32,6 +33,7 @@ export interface ExportChainLevelData {
   segments: any[];
   corporateAccounts: any[];
   promotions: any[];
+  chainWarehouses: any[];
   staff: any[];
   warnings: string[];
 }
@@ -144,7 +146,8 @@ export class ExportDataCollectorService {
       this.safeNatsCall('einvoice.provider_config.get', hotelPayload, 'E-Invoice Config'),
       this.safeNatsCall('payment.payment-methods.findAll', hotelPayload, 'Payment Methods'),
       this.safeNatsCall('corporate-account.find_all', { ...tenantPayload, limit: 1000 }, 'Corporate Accounts'),
-      this.safeNatsCall('stock.item.find', { ...hotelPayload, limit: 1000 }, 'Stock Items'),
+      this.safeNatsCall('stock.warehouse.find', hotelPayload, 'Warehouses'),
+      this.safeNatsCall('stock.item.find', { ...tenantPayload, limit: 1000 }, 'Stock Items'),
       this.safeNatsCall('pricing.promotions.get', { ...tenantPayload, limit: 1000 }, 'Promotions'),
       this.safeNatsCall('guest_services.services.find_all', { ...hotelPayload, limit: 1000 }, 'Guest Services'),
       this.safeNatsCall('notification.template.findAll', tenantPayload, 'Notification Templates'),
@@ -163,7 +166,7 @@ export class ExportDataCollectorService {
       return [];
     };
 
-    return {
+    const rawData = {
       roomTypes: extract(0) || [],
       rooms: extract(1) || [],
       baseRates: extract(2) || [],
@@ -179,13 +182,62 @@ export class ExportDataCollectorService {
       einvoiceConfig: extract(12) || null,
       paymentMethods: extract(13) || [],
       corporateAccounts: extract(14) || [],
-      stockItems: extract(15) || [],
-      promotions: extract(16) || [],
-      guestServices: extract(17) || [],
-      notificationTemplates: extract(18) || [],
-      staff: extract(19) || [],
+      warehouses: extract(15) || [],
+      stockItems: extract(16) || [],
+      promotions: extract(17) || [],
+      guestServices: extract(18) || [],
+      notificationTemplates: extract(19) || [],
+      staff: extract(20) || [],
       warnings,
     };
+
+    // Enrich stock items with warehouse allocations
+    if (rawData.stockItems?.length && rawData.warehouses?.length) {
+      await this.enrichStockItemsWithWarehouseStock(rawData, tenantId);
+    }
+
+    return rawData;
+  }
+
+  /**
+   * Enrich stock items with warehouse allocation data.
+   * For each item, fetches per-warehouse stock breakdown via stock.warehouse.stock.
+   */
+  private async enrichStockItemsWithWarehouseStock(
+    rawData: ExportRawData,
+    tenantId: string,
+  ): Promise<void> {
+    // Build warehouse ID→name map
+    const warehouseNameMap = new Map<string, string>();
+    for (const wh of rawData.warehouses) {
+      if (wh.id && wh.name) {
+        warehouseNameMap.set(wh.id, wh.name);
+      }
+    }
+
+    // For each item, get warehouse stock breakdown
+    for (const item of rawData.stockItems) {
+      if (!item.id) continue;
+      try {
+        const result = await this.safeNatsCall(
+          'stock.warehouse.stock',
+          { itemId: item.id },
+          `Warehouse stock for ${item.code || item.name}`,
+        );
+        const stocks = result.data || [];
+        if (stocks.length > 0) {
+          item.warehouseAllocations = stocks
+            .filter((ws: any) => ws.currentStock > 0)
+            .map((ws: any) => ({
+              warehouseName: ws.warehouseName || warehouseNameMap.get(ws.warehouseId) || ws.warehouseId,
+              currentStock: ws.currentStock,
+              averageCostPrice: ws.averageCostPrice,
+            }));
+        }
+      } catch {
+        // Non-critical — item exported without allocations
+      }
+    }
   }
 
   async collectChainLevelData(
@@ -201,6 +253,7 @@ export class ExportDataCollectorService {
       this.safeNatsCall('crm.segmentation.segments.findAll', { ...tenantPayload, limit: 1000 }, 'Segments'),
       this.safeNatsCall('corporate-account.find_all', { ...tenantPayload, limit: 1000 }, 'Corporate Accounts'),
       this.safeNatsCall('pricing.promotions.get', { ...tenantPayload, limit: 1000 }, 'Promotions'),
+      this.safeNatsCall('stock.warehouse.find', { tenantId, scope: 'CHAIN' }, 'Chain Warehouses'),
       this.safeNatsCall('user.staff.findAll', { ...staffPayload, limit: 1000 }, 'Staff'),
     ]);
 
@@ -221,7 +274,8 @@ export class ExportDataCollectorService {
       segments: extract(1) || [],
       corporateAccounts: extract(2) || [],
       promotions: extract(3) || [],
-      staff: extract(4) || [],
+      chainWarehouses: extract(4) || [],
+      staff: extract(5) || [],
       warnings,
     };
   }
