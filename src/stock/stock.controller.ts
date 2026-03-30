@@ -773,8 +773,12 @@ export class StockController {
   @ApiOperation({ summary: 'Get stock take by ID' })
   @ApiParam({ name: 'id' })
   @ApiResponse({ status: 200, type: StockTakeResponse })
-  async findOneStockTake(@Param('id') id: string, @Query() query: FindOneStockTakeRequest) {
-    const result = await this.stockService.findOneStockTake({ ...query, id });
+  async findOneStockTake(
+    @Param('id') id: string,
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+  ) {
+    const result = await this.stockService.findOneStockTake({ tenantId, hotelId, id });
     return handleNatsResponse(result, 'Failed to find stock take');
   }
 

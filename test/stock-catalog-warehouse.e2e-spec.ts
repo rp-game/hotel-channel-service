@@ -239,4 +239,152 @@ describe('Stock Catalog & Warehouse (e2e)', () => {
       expect(wh.location).toBe('E2E City');
     });
   });
+
+  describe('PUT /stock/warehouses/:id', () => {
+    it('should update warehouse name and location', async () => {
+      expect(createdWarehouseId).toBeDefined();
+      const res = await chainClient.put(`/stock/warehouses/${createdWarehouseId}`, {
+        tenantId: TENANT_ID,
+        id: createdWarehouseId,
+        name: 'E2E Warehouse Updated',
+        location: 'Updated Location',
+      });
+      expect(res.status).toBe(200);
+      const wh = res.data?.data ?? res.data;
+      expect(wh.name).toBe('E2E Warehouse Updated');
+    });
+  });
+
+  describe('DELETE /stock/warehouses/:id', () => {
+    it('should soft-delete warehouse', async () => {
+      expect(createdWarehouseId).toBeDefined();
+      const res = await chainClient.delete(`/stock/warehouses/${createdWarehouseId}`, {
+        params: { tenantId: TENANT_ID },
+      });
+      expect(res.status).toBe(200);
+    });
+
+    it('should no longer appear in list after deletion', async () => {
+      const res = await chainClient.get('/stock/warehouses', {
+        params: { tenantId: TENANT_ID, hotelId: HOTEL_HN },
+      });
+      expect(res.status).toBe(200);
+      const warehouses = res.data?.data ?? res.data ?? [];
+      const found = warehouses.find((w: any) => w.id === createdWarehouseId);
+      expect(found).toBeUndefined();
+    });
+  });
+
+  // ─── Stock Take ───
+
+  describe('Stock Take', () => {
+    let stockTakeId: string;
+    let seedItemId: string;
+
+    beforeAll(async () => {
+      // Get a seed item and its current stock level
+      const res = await chainClient.get('/stock/items', {
+        params: { tenantId: TENANT_ID, isActive: true, limit: 1 },
+      });
+      const items = res.data?.data ?? res.data ?? [];
+      seedItemId = items[0]?.id;
+    });
+
+    let seedItemSystemQty = 0;
+
+    describe('POST /stock/takes', () => {
+      it('should create a stock take (DRAFT)', async () => {
+        expect(seedItemId).toBeDefined();
+        // Get system qty first to avoid stock overflow on approve
+        const itemRes = await chainClient.get(`/stock/items/${seedItemId}`, {
+          params: { tenantId: TENANT_ID },
+        });
+        const item = itemRes.data?.data ?? itemRes.data;
+        seedItemSystemQty = Number(item?.currentStock ?? 100);
+        // Use systemQty - 1 to create small -1 variance within warehouse limits
+        const actualQuantity = Math.max(0, seedItemSystemQty - 1);
+
+        const res = await chainClient.post('/stock/takes', {
+          tenantId: TENANT_ID,
+          hotelId: HOTEL_HN,
+          takeDate: new Date().toISOString().split('T')[0],
+          category: 'AMENITY',
+          performedByName: 'E2E Tester',
+          items: [{ itemId: seedItemId, actualQuantity }],
+        });
+        expect(res.status).toBe(201);
+        const take = res.data?.data ?? res.data;
+        expect(take.id).toBeDefined();
+        expect(take.status).toBe('DRAFT');
+        expect(take.takeNumber).toMatch(/^ST-/);
+        stockTakeId = take.id;
+      });
+
+      it('should reject stock take with missing required fields', async () => {
+        const res = await chainClient.post('/stock/takes', {
+          tenantId: TENANT_ID,
+          hotelId: HOTEL_HN,
+          // missing takeDate and items
+        });
+        expect(res.status).toBeGreaterThanOrEqual(400);
+      });
+    });
+
+    describe('GET /stock/takes', () => {
+      it('should list stock takes for hotel', async () => {
+        const res = await chainClient.get('/stock/takes', {
+          params: { tenantId: TENANT_ID, hotelId: HOTEL_HN },
+        });
+        expect(res.status).toBe(200);
+        const takes = res.data?.data ?? res.data ?? [];
+        expect(Array.isArray(takes)).toBe(true);
+        expect(takes.length).toBeGreaterThan(0);
+      });
+    });
+
+    describe('GET /stock/takes/:id', () => {
+      it('should get stock take detail with items', async () => {
+        expect(stockTakeId).toBeDefined();
+        const res = await chainClient.get(`/stock/takes/${stockTakeId}`, {
+          params: { tenantId: TENANT_ID, hotelId: HOTEL_HN },
+        });
+        expect(res.status).toBe(200);
+        const take = res.data?.data ?? res.data;
+        expect(take.id).toBe(stockTakeId);
+        expect(Array.isArray(take.items)).toBe(true);
+        expect(take.items.length).toBeGreaterThan(0);
+        expect(take.items[0].systemQuantity).toBeDefined();
+        expect(Number(take.items[0].actualQuantity)).toBe(Math.max(0, seedItemSystemQty - 1));
+        expect(take.items[0].variance).toBeDefined();
+      });
+    });
+
+    describe('POST /stock/takes/:id/approve', () => {
+      it('should approve the stock take', async () => {
+        expect(stockTakeId).toBeDefined();
+        const res = await chainClient.post(`/stock/takes/${stockTakeId}/approve`, {
+          tenantId: TENANT_ID,
+          hotelId: HOTEL_HN,
+          id: stockTakeId,
+          approvedBy: '650e8400-e29b-41d4-a716-446655440052',
+          approvedByName: 'E2E Approver',
+        });
+        expect(res.status).toBeLessThan(300);
+        const take = res.data?.data ?? res.data;
+        expect(take.status).toBe('APPROVED');
+        expect(take.approvedAt).toBeDefined();
+      });
+
+      it('should reject approving an already-approved stock take', async () => {
+        const res = await chainClient.post(`/stock/takes/${stockTakeId}/approve`, {
+          tenantId: TENANT_ID,
+          hotelId: HOTEL_HN,
+          id: stockTakeId,
+          approvedBy: '650e8400-e29b-41d4-a716-446655440052',
+          approvedByName: 'E2E Approver',
+        });
+        expect(res.status).toBeGreaterThanOrEqual(400);
+      });
+    });
+  });
 });
