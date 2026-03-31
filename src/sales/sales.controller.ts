@@ -89,6 +89,7 @@ export class SalesController {
     const natsRequest: FindCorporateAccountsNatsRequest = {
       ...query,
       tenantId: req.user.tenantId,
+      ...(req.isOwnerOnly ? { salesPersonId: req.user.sub || req.user.id } : {}),
     };
     const response = await this.salesService.findCorporateAccounts(natsRequest);
     return handleNatsResponse(response, 'Failed to find corporate accounts');

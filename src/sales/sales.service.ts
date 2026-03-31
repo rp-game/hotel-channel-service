@@ -128,6 +128,10 @@ export class SalesService {
     return this.send('sales-dashboard.get', dto);
   }
 
+  async getPickupReport(dto: { tenantId: string; hotelId?: string; days: number }) {
+    return this.send('sales-pickup.get', dto);
+  }
+
   // ========================
   // AR Transactions
   // ========================

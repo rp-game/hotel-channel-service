@@ -658,6 +658,8 @@ export class StockController {
   @Action(CasbinAction.READ)
   @ApiOperation({ summary: 'Expiry report (Bao cao han su dung)' })
   @ApiQuery({ name: 'daysAhead', required: false, description: 'Days ahead to check (default 30)' })
+  @ApiQuery({ name: 'category', required: false, description: 'Filter by item category' })
+  @ApiQuery({ name: 'warehouseId', required: false, description: 'Filter by warehouse ID' })
   @ApiResponse({ status: 200, type: ExpiryReportResponse })
   async getExpiryReport(@Query() query: ExpiryReportRequest) {
     const result = await this.stockService.getExpiryReport(query);

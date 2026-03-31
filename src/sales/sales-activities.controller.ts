@@ -82,6 +82,7 @@ export class SalesActivitiesController {
       ...query,
       tenantId: req.user.tenantId,
       hotelId: parseOptionalId(query.hotelId) ?? parseOptionalId(req.user.hotelId),
+      ...(req.isOwnerOnly ? { salesPersonId: req.user.sub || req.user.id } : {}),
     };
     const response = await this.salesService.findSalesActivities(natsRequest);
     return handleNatsResponse(response, 'Failed to find sales activities');

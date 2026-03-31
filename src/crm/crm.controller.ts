@@ -296,6 +296,7 @@ import {
   CustomerStatsData,
   // Interactions (for Swagger) - Note: CustomerInteractionNatsResponse already imported above
   InteractionsListNatsResponse,
+  BlacklistCustomerRequest,
 } from '@hotel/contracts/crm/nats';
 import {
   // Customer Bookings (for Swagger)
@@ -848,6 +849,28 @@ export class CrmController implements OnModuleInit {
       }),
     );
     return handleNatsResponse(result, 'Error updating customer', HttpStatus.BAD_REQUEST);
+  }
+
+  @Patch('customers/:customerId/blacklist')
+  @Permissions('crm.customer.update')
+  @ApiOperation({ summary: 'Blacklist or unblacklist a customer' })
+  @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
+  @ApiParam({ name: 'customerId', description: 'Customer ID (UUID)', type: String })
+  @ApiBody({ type: BlacklistCustomerRequest, description: 'Blacklist update data' })
+  @ApiResponse({ status: 200, description: 'Blacklist status updated.', type: CustomerNatsResponse })
+  async blacklistCustomer(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Body() dto: BlacklistCustomerRequest,
+    @Req() req: any,
+  ): Promise<CustomerNatsResponse> {
+    const result = await firstValueFrom(
+      this.client.send<NatsResponse<CustomerNatsResponse>, BlacklistCustomerRequest>(
+        'crm.customer.blacklist',
+        { ...dto, tenantId, customerId, updatedByName: req.user?.name || req.user?.email },
+      ),
+    );
+    return handleNatsResponse(result, 'Failed to update blacklist status', HttpStatus.BAD_REQUEST);
   }
 
   /**

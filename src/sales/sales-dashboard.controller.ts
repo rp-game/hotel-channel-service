@@ -23,6 +23,8 @@ import { parseOptionalId } from '../common/utils/parse-optional-id.util';
 import {
   GetSalesDashboardQueryDto,
   SalesDashboardResponseDto,
+  GetPickupReportDto,
+  PickupReportResponseDto,
 } from '@hotel/contracts/sales/rest';
 import type { GetSalesDashboardNatsRequest } from '@hotel/contracts/sales/nats';
 
@@ -49,5 +51,22 @@ export class SalesDashboardController {
     };
     const response = await this.salesService.getSalesDashboard(natsRequest);
     return handleNatsResponse(response, 'Failed to get sales dashboard');
+  }
+
+  @Get('pickup')
+  @Resource(CasbinResource.SALES_DASHBOARD)
+  @Action(CasbinAction.READ)
+  @ApiOperation({ summary: 'Pickup report: new bookings for future stay dates' })
+  @ApiResponse({ status: 200, description: 'Pickup report data', type: PickupReportResponseDto })
+  async getPickup(
+    @Query(new ValidationPipe({ transform: true })) query: GetPickupReportDto,
+    @Req() req: any,
+  ) {
+    const result = await this.salesService.getPickupReport({
+      ...query,
+      tenantId: req.user.tenantId,
+      hotelId: parseOptionalId(query.hotelId) ?? parseOptionalId(req.user.hotelId) ?? 'null',
+    });
+    return handleNatsResponse(result, 'Failed to get pickup report');
   }
 }

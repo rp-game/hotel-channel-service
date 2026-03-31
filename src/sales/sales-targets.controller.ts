@@ -83,6 +83,7 @@ export class SalesTargetsController {
       ...query,
       tenantId: req.user.tenantId,
       hotelId: parseOptionalId(query.hotelId) ?? parseOptionalId(req.user.hotelId),
+      ...(req.isOwnerOnly ? { salesPersonId: req.user.sub || req.user.id } : {}),
     };
     const response = await this.salesService.findSalesTargets(natsRequest);
     return handleNatsResponse(response, 'Failed to find sales targets');

@@ -10,6 +10,7 @@ import {
   Req,
   UseGuards,
   ValidationPipe,
+  ForbiddenException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -79,6 +80,7 @@ export class SalesLeadsController {
       ...query,
       tenantId: req.user.tenantId,
       hotelId: parseOptionalId(query.hotelId) ?? parseOptionalId(req.user.hotelId),
+      ...(req.isOwnerOnly ? { salesPersonId: req.user.sub || req.user.id } : {}),
     };
     const response = await this.salesService.findSalesLeads(natsRequest);
     return handleNatsResponse(response, 'Failed to find sales leads');
@@ -116,7 +118,11 @@ export class SalesLeadsController {
       id,
     };
     const response = await this.salesService.getSalesLead(natsRequest);
-    return handleNatsResponse(response, 'Sales lead not found');
+    const lead = handleNatsResponse<SalesLeadResponse>(response, 'Sales lead not found');
+    if (req.isOwnerOnly && lead?.salesPersonId !== (req.user.sub || req.user.id)) {
+      throw new ForbiddenException('You can only view leads assigned to you');
+    }
+    return lead;
   }
 
   @Put(':id')
@@ -131,6 +137,13 @@ export class SalesLeadsController {
     @Body(new ValidationPipe({ transform: true })) dto: UpdateSalesLeadDto,
     @Req() req: any,
   ) {
+    if (req.isOwnerOnly) {
+      const existing = await this.salesService.getSalesLead({ tenantId: req.user.tenantId, id });
+      const existingLead = handleNatsResponse<SalesLeadResponse>(existing, 'Sales lead not found');
+      if (existingLead?.salesPersonId !== (req.user.sub || req.user.id)) {
+        throw new ForbiddenException('You can only update leads assigned to you');
+      }
+    }
     const natsRequest = {
       tenantId: req.user.tenantId,
       id,

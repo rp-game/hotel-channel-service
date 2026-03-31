@@ -84,6 +84,7 @@ export class SalesCommissionController {
       ...query,
       tenantId: req.user.tenantId,
       hotelId: query.hotelId || req.user.hotelId,
+      ...(req.isOwnerOnly ? { salesPersonId: req.user.sub || req.user.id } : {}),
     };
     const response = await this.salesService.findCommissionRules(natsRequest);
     return handleNatsResponse(response, 'Failed to find commission rules');
@@ -163,6 +164,7 @@ export class SalesCommissionController {
       ...query,
       tenantId: req.user.tenantId,
       hotelId: query.hotelId || req.user.hotelId,
+      ...(req.isOwnerOnly ? { salesPersonId: req.user.sub || req.user.id } : {}),
     };
     const response = await this.salesService.findCommissionRecords(natsRequest);
     return handleNatsResponse(response, 'Failed to find commission records');
@@ -186,7 +188,7 @@ export class SalesCommissionController {
     const natsRequest = {
       tenantId: req.user.tenantId,
       hotelId: req.user.hotelId,
-      salesPersonId: salesPersonId || undefined,
+      salesPersonId: req.isOwnerOnly ? (req.user.sub || req.user.id) : (salesPersonId || undefined),
       dateFrom,
       dateTo,
     };
@@ -212,7 +214,7 @@ export class SalesCommissionController {
     const natsRequest = {
       tenantId: req.user.tenantId,
       hotelId: req.user.hotelId,
-      salesPersonId: salesPersonId || undefined,
+      salesPersonId: req.isOwnerOnly ? (req.user.sub || req.user.id) : (salesPersonId || undefined),
       dateFrom: dateFrom || undefined,
       dateTo: dateTo || undefined,
     };
