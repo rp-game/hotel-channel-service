@@ -122,6 +122,7 @@ export enum CasbinResource {
   SALES_DASHBOARD = 'sales_dashboard',
   SALES_LEAD = 'sales_lead',
   SALES_COMMISSION = 'sales_commission',
+  ALLOTMENT = 'allotment',
 
   // Channel Management resources
   CHANNEL_MANAGEMENT = 'channel_management',

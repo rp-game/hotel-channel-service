@@ -6,7 +6,7 @@ import {
   ServiceStatusDto,
   DatabaseHealthDto,
   MetricDataDto,
-  AlertDto,
+  PlatformAlertDto,
   PlatformMonitoringResponseDto,
   ResolveAlertDto
 } from './dto/platform-monitoring.dto';
@@ -129,10 +129,10 @@ export class PlatformMonitoringController {
    * @summary Get all system alerts
    *
    * @swagger_request none
-   * @swagger_response Array of AlertDto (200)
+   * @swagger_response Array of PlatformAlertDto (200)
    *
    * @function_input none
-   * @function_output Promise<AlertDto[]>
+   * @function_output Promise<PlatformAlertDto[]>
    *
    * @nats_pattern monitoring.alerts
    * @nats_request none
@@ -144,8 +144,8 @@ export class PlatformMonitoringController {
    */
   @Get('alerts')
   @ApiOperation({ summary: 'Get all system alerts' })
-  @ApiResponse({ status: 200, description: 'Alerts retrieved successfully', type: [AlertDto] })
-  async getAlerts(): Promise<AlertDto[]> {
+  @ApiResponse({ status: 200, description: 'Alerts retrieved successfully', type: [PlatformAlertDto] })
+  async getAlerts(): Promise<PlatformAlertDto[]> {
     this.logger.log('Getting system alerts');
     return await this.platformMonitoringService.getAlerts();
   }
@@ -155,10 +155,10 @@ export class PlatformMonitoringController {
    * @summary Resolve a system alert
    *
    * @swagger_request Path param: alertId; Body: ResolveAlertDto
-   * @swagger_response AlertDto (200, 404)
+   * @swagger_response PlatformAlertDto (200, 404)
    *
    * @function_input alertId: string (from @Param), resolveDto: ResolveAlertDto (from @Body)
-   * @function_output Promise<AlertDto>
+   * @function_output Promise<PlatformAlertDto>
    *
    * @nats_pattern monitoring.alerts.resolve
    * @nats_request { alertId, notes, resolvedBy }
@@ -171,12 +171,12 @@ export class PlatformMonitoringController {
   @Post('alerts/:alertId/resolve')
   @ApiOperation({ summary: 'Resolve a system alert' })
   @ApiParam({ name: 'alertId', description: 'Alert ID to resolve' })
-  @ApiResponse({ status: 200, description: 'Alert resolved successfully', type: AlertDto })
+  @ApiResponse({ status: 200, description: 'Alert resolved successfully', type: PlatformAlertDto })
   @ApiResponse({ status: 404, description: 'Alert not found' })
   async resolveAlert(
     @Param('alertId') alertId: string,
     @Body() resolveDto: ResolveAlertDto
-  ): Promise<AlertDto> {
+  ): Promise<PlatformAlertDto> {
     this.logger.log(`Resolving alert ${alertId}`);
     const resolvedAlert = await this.platformMonitoringService.resolveAlert(
       alertId, 

@@ -382,6 +382,7 @@ p, HOTEL_MANAGER, sales_target, *, my, my, *
 p, HOTEL_MANAGER, sales_dashboard, *, my, my, *
 p, HOTEL_MANAGER, sales_lead, *, my, my, *
 p, HOTEL_MANAGER, sales_commission, *, my, my, *
+p, HOTEL_MANAGER, allotment, *, my, my, *
 
 # CRM permissions for HOTEL_MANAGER
 p, HOTEL_MANAGER, crm.customer, *, my, my, *
@@ -467,6 +468,7 @@ p, CHAIN_OWNER, sales_target, *, my, *, *
 p, CHAIN_OWNER, sales_dashboard, *, my, *, *
 p, CHAIN_OWNER, sales_lead, *, my, *, *
 p, CHAIN_OWNER, sales_commission, *, my, *, *
+p, CHAIN_OWNER, allotment, *, my, *, *
 
 # Report permissions for HOTEL_MANAGER
 p, HOTEL_MANAGER, report.revenue, *, my, my, *
@@ -1007,8 +1009,7 @@ p, SALES_MANAGER, user, list, my, *, *
 p, SALES_MANAGER, hotel_chain, read, my, *, *
 p, SALES_MANAGER, hotel, read, my, *, *
 p, SALES_MANAGER, analytics, read, my, *, *
-p, SALES_MANAGER, booking, *, my, *, *
-p, SALES_MANAGER, customer, *, my, *, *
+p, SALES_MANAGER, customer, read, my, *, *
 p, SALES_MANAGER, room, read, my, *, *
 p, SALES_MANAGER, invoice, read, my, *, *
 p, SALES_MANAGER, payment, read, my, *, *
@@ -1031,6 +1032,7 @@ p, SALES_MANAGER, sales_target, *, my, *, *
 p, SALES_MANAGER, sales_dashboard, *, my, *, *
 p, SALES_MANAGER, sales_lead, *, my, *, *
 p, SALES_MANAGER, sales_commission, *, my, *, *
+p, SALES_MANAGER, allotment, *, my, *, *
 
 # SALES_EXECUTIVE
 # Hotel-based: hotel-specific resources scoped to their hotel (my, my, *)
@@ -1054,6 +1056,8 @@ p, SALES_EXECUTIVE, sales_lead, list, my, my, own
 p, SALES_EXECUTIVE, sales_lead, update, my, my, own
 p, SALES_EXECUTIVE, sales_commission, read, my, my, own
 p, SALES_EXECUTIVE, sales_commission, list, my, my, own
+p, SALES_EXECUTIVE, allotment, read, my, my, own
+p, SALES_EXECUTIVE, allotment, list, my, my, own
 # Chain-level reads (corporate accounts and TAs have no hotelId)
 p, SALES_EXECUTIVE, corporate_account, read, my, *, own
 p, SALES_EXECUTIVE, corporate_account, list, my, *, own
@@ -1062,9 +1066,6 @@ p, SALES_EXECUTIVE, corporate_ar, list, my, *, *
 p, SALES_EXECUTIVE, travel_agent, read, my, *, *
 p, SALES_EXECUTIVE, travel_agent, list, my, *, *
 # Customer and pricing read
-p, SALES_EXECUTIVE, customer, read, my, my, *
-p, SALES_EXECUTIVE, customer, list, my, my, *
-p, SALES_EXECUTIVE, pricing, read, my, *, *
 
 # MARKETING_MANAGER
 p, MARKETING_MANAGER, hotel_chain, read, my, *, *
@@ -1394,10 +1395,7 @@ p, HOUSEKEEPING_MANAGER, menu, rooms, my, my, *
 # SALES_MANAGER (chain or hotel scope — configured at user assignment)
 p, SALES_MANAGER, menu, dashboard, my, *, *
 p, SALES_MANAGER, menu, sales, my, *, *
-p, SALES_MANAGER, menu, bookings, my, *, *
 p, SALES_MANAGER, menu, group-bookings, my, *, *
-p, SALES_MANAGER, menu, crm, my, *, *
-p, SALES_MANAGER, menu, customers, my, *, *
 p, SALES_MANAGER, menu, travel-agents, my, *, *
 p, SALES_MANAGER, menu, pricing, my, *, *
 p, SALES_MANAGER, menu, reports, my, *, *
@@ -1405,9 +1403,7 @@ p, SALES_MANAGER, menu, reports, my, *, *
 # SALES_EXECUTIVE (hotel-based, reads chain entities)
 p, SALES_EXECUTIVE, menu, dashboard, my, my, *
 p, SALES_EXECUTIVE, menu, sales, my, my, *
-p, SALES_EXECUTIVE, menu, customers, my, my, *
 p, SALES_EXECUTIVE, menu, travel-agents, my, my, *
-p, SALES_EXECUTIVE, menu, pricing, my, my, *
 
 # NIGHT_AUDITOR
 p, NIGHT_AUDITOR, menu, dashboard, my, my, *

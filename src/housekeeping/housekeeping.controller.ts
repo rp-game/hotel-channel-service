@@ -42,7 +42,6 @@ import {
   MarkAllAsReadResponseDto,
   UnreadCountResponseDto,
   NotificationStatsResponseDto,
-  DeleteNotificationResponseDto,
 } from './dto/notification-response.dto';
 import { NotificationTransformUtil } from './utils/notification-transform.util';
 
@@ -198,6 +197,7 @@ import {
   ToggleAutomationRuleResult,
   AutomationStatisticsData,
   DashboardSummary,
+  HousekeepingDeleteNotificationResponse,
 } from '@hotel/contracts/housekeeping/nats';
 import { AutomationSettingsDto } from '@hotel/contracts/housekeeping/rest';
 import { StaffDto } from '@hotel/contracts/user/nats';
@@ -3472,10 +3472,10 @@ export class HousekeepingController {
    * @summary Delete a notification
    *
    * @swagger_request Path param: id; Query params: DeleteNotificationQueryDto
-   * @swagger_response DeleteNotificationResponseDto (200, 404)
+   * @swagger_response HousekeepingDeleteNotificationResponse (200, 404)
    *
    * @function_input id: string (from @Param), query: DeleteNotificationQueryDto (from @Query), req: any
-   * @function_output Promise<DeleteNotificationResponseDto>
+   * @function_output Promise<HousekeepingDeleteNotificationResponse>
    *
    * @nats_pattern housekeeping.notifications.delete
    * @nats_request { id, tenantId, hotelId }
@@ -3491,16 +3491,7 @@ export class HousekeepingController {
   @ApiResponse({
     status: 200,
     description: 'Notification deleted successfully',
-    type: DeleteNotificationResponseDto,
-    examples: {
-      success: {
-        summary: 'Successfully deleted',
-        value: {
-          success: true,
-          message: 'Notification deleted successfully',
-        },
-      },
-    },
+    type: HousekeepingDeleteNotificationResponse,
   })
   @ApiResponse({ status: 404, description: 'Notification not found' })
   @ApiParam({ name: 'id', description: 'Notification ID', format: 'uuid' })
@@ -3510,15 +3501,10 @@ export class HousekeepingController {
     @Param('id') id: string,
     @Query() query: DeleteNotificationQueryDto,
     @Req() req: any,
-  ): Promise<DeleteNotificationResponseDto> {
+  ): Promise<HousekeepingDeleteNotificationResponse> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.housekeepingService.deleteNotification(id, tenantId, hotelId);
-    const result = handleNatsResponse(response, 'Failed to delete notification', HttpStatus.BAD_REQUEST);
-
-    return {
-      success: true,
-      message: result.message,
-    };
+    return handleNatsResponse(response, 'Failed to delete notification', HttpStatus.BAD_REQUEST);
   }
 
   /**

@@ -245,7 +245,7 @@ export class NotificationStatsResponseDto {
 }
 
 // Delete notification response DTO
-export class DeleteNotificationResponseDto {
+export class HousekeepingDeleteNotificationResponseDto {
   @ApiProperty({ 
     description: 'Operation success status',
     example: true

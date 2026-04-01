@@ -6,7 +6,7 @@ import {
   ServiceStatusDto,
   DatabaseHealthDto,
   MetricDataDto,
-  AlertDto,
+  PlatformAlertDto,
   HealthStatus,
   ServiceType,
   AlertSeverity,
@@ -17,7 +17,7 @@ import {
 export class PlatformMonitoringService {
   private readonly logger = new Logger(PlatformMonitoringService.name);
   private readonly startTime = Date.now();
-  private alertsStorage = new Map<string, AlertDto>(); // In-memory for demo, use DB in production
+  private alertsStorage = new Map<string, PlatformAlertDto>(); // In-memory for demo, use DB in production
 
   constructor(
     @Inject('NATS_CLIENT') private natsClient: ClientProxy,
@@ -253,7 +253,7 @@ export class PlatformMonitoringService {
     return metrics;
   }
 
-  async getAlerts(): Promise<AlertDto[]> {
+  async getAlerts(): Promise<PlatformAlertDto[]> {
     // Generate some sample alerts if none exist
     if (this.alertsStorage.size === 0) {
       await this.generateSampleAlerts();
@@ -263,7 +263,7 @@ export class PlatformMonitoringService {
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
 
-  async resolveAlert(alertId: string, notes: string, resolvedBy?: string): Promise<AlertDto | null> {
+  async resolveAlert(alertId: string, notes: string, resolvedBy?: string): Promise<PlatformAlertDto | null> {
     const alert = this.alertsStorage.get(alertId);
     if (!alert) {
       return null;

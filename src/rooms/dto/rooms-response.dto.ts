@@ -1,6 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  HotelOperationSettingsDto,
   TimelineEvent,
   RoomTimelineItem,
   UnassignedBookingItemDto,
@@ -682,13 +681,6 @@ export class AutoAssignmentResponseDataDto {
 // No longer defining local type - using centralized type from contracts
 
 /**
- * Hotel Operation Settings DTO
- * Contains operational configuration for a hotel
- */
-// Re-export HotelOperationSettingsDto from contracts as response DTO
-// Single source of truth: contracts/src/user/types/tenant-settings.ts
-export { HotelOperationSettingsDto as HotelOperationSettingsResponseDto };
-
 // ============================================================
 // DTOs for endpoints missing Swagger documentation
 // Added based on 3-view verification (Handler → Contract → Swagger)

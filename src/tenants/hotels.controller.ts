@@ -25,7 +25,7 @@ import {
   UpdateHotelDto,
 } from '@hotel/contracts/tenants';
 
-import { HotelOperationSettingsResponseDto } from '../rooms/dto/rooms-response.dto';
+import { HotelOperationSettingsDto } from '@hotel/contracts/inventory';
 
 @ApiTags('hotels')
 @ApiBearerAuth('JWT-auth')
@@ -532,7 +532,7 @@ export class HotelsController {
    * @summary Get hotel operational settings
    *
    * @swagger_verification LAYER 1 - Swagger ↔ Controller
-   * @swagger_decorators @ApiParam(id), @ApiResponse(200, type: HotelOperationSettingsResponseDto), @ApiResponse(404)
+   * @swagger_decorators @ApiParam(id), @ApiResponse(200, type: HotelOperationSettingsDto), @ApiResponse(404)
    * @swagger_match YES - All decorators present and correct
    *
    * @function_input id: string

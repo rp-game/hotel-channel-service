@@ -173,7 +173,7 @@ export class MetricDataDto {
   errors: number;
 }
 
-export class AlertDto {
+export class PlatformAlertDto {
   @ApiProperty({ description: 'Alert ID' })
   @IsString()
   id: string;
@@ -241,11 +241,11 @@ export class PlatformMonitoringResponseDto {
   @Type(() => MetricDataDto)
   metrics: MetricDataDto[];
 
-  @ApiProperty({ type: [AlertDto] })
+  @ApiProperty({ type: [PlatformAlertDto] })
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => AlertDto)
-  alerts: AlertDto[];
+  @Type(() => PlatformAlertDto)
+  alerts: PlatformAlertDto[];
 }
 
 export class ResolveAlertDto {

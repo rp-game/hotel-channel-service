@@ -133,6 +133,21 @@ export class SalesService {
   }
 
   // ========================
+  // Allotments
+  // ========================
+
+  async createAllotment(dto: any) { return this.send('allotment.create', dto); }
+  async findAllotments(dto: any) { return this.send('allotment.find_all', dto); }
+  async getAllotment(dto: any) { return this.send('allotment.find_one', dto); }
+  async updateAllotment(dto: any) { return this.send('allotment.update', dto); }
+  async deleteAllotment(dto: any) { return this.send('allotment.delete', dto); }
+  async releaseAllotment(dto: any) { return this.send('allotment.release', dto); }
+  async stopSellAllotment(dto: any) { return this.send('allotment.stop-sell', dto); }
+  async getAllotmentPickup(dto: any) { return this.send('allotment.pickup', dto); }
+  async checkAllotmentAvailability(dto: any) { return this.send('allotment.check-availability', dto); }
+  async getAllotmentSummary(dto: any) { return this.send('allotment.summary', dto); }
+
+  // ========================
   // AR Transactions
   // ========================
 

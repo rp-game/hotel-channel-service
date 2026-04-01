@@ -55,7 +55,32 @@ export class RatePlansController {
 
   constructor(
     @Inject('PRICING_SERVICE') private readonly pricingClient: ClientProxy,
+    @Inject('BOOKING_SERVICE') private readonly bookingClient: ClientProxy,
   ) {}
+
+  private async getActiveAllotmentRatePlanIds(
+    tenantId: string, hotelId: string,
+    partnerId: string, partnerType: string,
+    checkInDate?: string, checkOutDate?: string,
+  ): Promise<string[]> {
+    try {
+      const res = await firstValueFrom(
+        this.bookingClient.send('allotment.find_all', {
+          tenantId, hotelId, partnerId, partnerType, status: 'ACTIVE', limit: 100, page: 1,
+        }),
+      );
+      const allotments: any[] = res?.data?.allotments ?? [];
+      return allotments
+        .filter(a => {
+          if (!checkInDate || !checkOutDate) return true;
+          return a.startDate <= checkInDate && a.endDate >= checkOutDate;
+        })
+        .map((a: any) => a.ratePlanId)
+        .filter(Boolean);
+    } catch {
+      return [];
+    }
+  }
 
   /**
    * @endpoint GET /pricing/rate-plans
@@ -86,6 +111,8 @@ export class RatePlansController {
   @ApiQuery({ name: 'includeAllCorporate', required: false, type: Boolean, description: 'If true, include ALL plans (corporate + public). For admin/management views only.' })
   @ApiQuery({ name: 'checkInDate', required: false, description: 'Check-in date (YYYY-MM-DD) — filters out expired and blacked-out rate plans' })
   @ApiQuery({ name: 'checkOutDate', required: false, description: 'Check-out date (YYYY-MM-DD) — used with checkInDate for blackout overlap check' })
+  @ApiQuery({ name: 'partnerId', required: false, description: 'Partner ID (CA or TA) — used to fetch active allotments and show allotment rate plans' })
+  @ApiQuery({ name: 'partnerType', required: false, description: 'Partner type: CORPORATE or TRAVEL_AGENT' })
   @ApiResponse({
     status: 200,
     description: 'Rate plans retrieved successfully',
@@ -140,20 +167,30 @@ export class RatePlansController {
     @Query('checkOutDate') checkOutDate?: string,
     @Query('accountId') accountId?: string,
     @Query('accountType') accountType?: string,
+    @Query('partnerId') partnerId?: string,
+    @Query('partnerType') partnerType?: string,
   ): Promise<ListRatePlansResponse> {
     this.logger.log(`Getting rate plans for hotel: ${hotelId}`);
 
-    if (!tenantId || !hotelId) {
+    if (!tenantId || (!hotelId && !corporateAccountId)) {
       throw new HttpException('tenantId and hotelId are required', HttpStatus.BAD_REQUEST);
     }
 
-    const natsPayload: ListRatePlansRequest = { tenantId, hotelId };
+    const natsPayload: ListRatePlansRequest = { tenantId, hotelId: hotelId || '' };
     if (corporateAccountId) natsPayload.corporateAccountId = corporateAccountId;
     if (includeAllCorporate === 'true') natsPayload.includeAllCorporate = true;
     if (checkInDate) natsPayload.checkInDate = checkInDate;
     if (checkOutDate) natsPayload.checkOutDate = checkOutDate;
     if (accountId) (natsPayload as any).accountId = accountId;
     if (accountType) (natsPayload as any).accountType = accountType;
+
+    // Allotment rate plan orchestration: fetch active allotment ratePlanIds for the partner
+    if (partnerId && hotelId && includeAllCorporate !== 'true') {
+      const allotmentRatePlanIds = await this.getActiveAllotmentRatePlanIds(
+        tenantId, hotelId, partnerId, partnerType || 'CORPORATE', checkInDate, checkOutDate,
+      );
+      natsPayload.allotmentRatePlanIds = allotmentRatePlanIds;
+    }
 
     const response = await firstValueFrom(
       this.pricingClient.send<ListRatePlansNatsResponse, ListRatePlansRequest>('pricing.rate-plan.list', natsPayload),

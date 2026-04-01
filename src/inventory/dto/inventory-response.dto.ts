@@ -104,7 +104,7 @@ export class InventoryAvailableRoomsResponseDto {
   availableRooms: AvailableRoomTypeInfoDto[];
 }
 
-export class AvailableRoomDto {
+export class InventoryAvailableRoomDto {
   @ApiProperty({ description: 'Room ID' })
   id: string;
 
@@ -125,8 +125,8 @@ export class InventoryRoomAvailabilityResponseDto {
   @ApiProperty({ description: 'Room type name' })
   roomTypeName: string;
 
-  @ApiProperty({ description: 'List of available rooms', type: [AvailableRoomDto] })
-  availableRooms: AvailableRoomDto[];
+  @ApiProperty({ description: 'List of available rooms', type: [InventoryAvailableRoomDto] })
+  availableRooms: InventoryAvailableRoomDto[];
 
   @ApiProperty({ description: 'Number of available rooms' })
   availableCount: number;
