@@ -62,6 +62,7 @@ export class SalesActivitiesController {
     const natsRequest: CreateSalesActivityNatsRequest = {
       ...dto,
       tenantId: req.user.tenantId,
+      hotelId: parseOptionalId(dto.hotelId) ?? parseOptionalId(req.user.hotelId),
       createdBy: req.user.sub || req.user.id,
       createdByName: req.user.name || req.user.email,
     };
