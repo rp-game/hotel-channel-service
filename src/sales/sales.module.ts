@@ -6,7 +6,7 @@ import { SalesController } from './sales.controller';
 import { SalesActivitiesController } from './sales-activities.controller';
 import { SalesTargetsController } from './sales-targets.controller';
 import { SalesDashboardController } from './sales-dashboard.controller';
-import { SalesARController } from './sales-ar.controller';
+import { SalesARController, SalesAROverviewController } from './sales-ar.controller';
 import { SalesLeadsController } from './sales-leads.controller';
 import { SalesCommissionController } from './sales-commission.controller';
 import { SalesAllotmentController } from './sales-allotment.controller';
@@ -33,6 +33,7 @@ import { S3UploadService } from './s3-upload.service';
     SalesTargetsController,
     SalesDashboardController,
     SalesARController,
+    SalesAROverviewController,
     SalesLeadsController,
     SalesCommissionController,
     SalesAllotmentController,

@@ -31,6 +31,8 @@ import {
   ARTransactionResponseDto,
   ARTransactionListResponseDto,
   ARSummaryResponseDto,
+  AROverviewResponseDto,
+  ARBySalesResponseDto,
 } from '@hotel/contracts/sales/rest';
 import { ARTransactionType } from '@hotel/contracts/sales/enums';
 import type {
@@ -38,6 +40,8 @@ import type {
   FindARTransactionsNatsRequest,
   GetARSummaryNatsRequest,
   GenerateARStatementNatsRequest,
+  GetAROverviewNatsRequest,
+  GetARBySalesNatsRequest,
 } from '@hotel/contracts/sales/nats';
 
 @ApiTags('Sales - Corporate AR')
@@ -133,5 +137,57 @@ export class SalesARController {
     };
     const response = await this.salesService.generateARStatement(natsRequest);
     return handleNatsResponse(response, 'Failed to generate AR statement');
+  }
+}
+
+@ApiTags('Sales - AR Overview')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
+@Controller('sales/ar')
+export class SalesAROverviewController {
+  constructor(private readonly salesService: SalesService) {}
+
+  @Get('overview')
+  @Resource(CasbinResource.CORPORATE_AR)
+  @Action(CasbinAction.LIST)
+  @ApiOperation({ summary: 'Get AR aging overview across all partners (Corporate + Travel Agent)' })
+  @ApiResponse({ status: 200, type: AROverviewResponseDto })
+  async getAROverview(
+    @Query('partnerType') partnerType?: string,
+    @Query('salesPersonId') salesPersonId?: string,
+    @Query('agingBucket') agingBucket?: string,
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Req() req?: any,
+  ) {
+    const natsRequest: GetAROverviewNatsRequest = {
+      tenantId: req.user.tenantId,
+      hotelId: req.user.hotelId || undefined,
+      partnerType: partnerType as any,
+      salesPersonId,
+      agingBucket: agingBucket as any,
+      search,
+      page: page ? parseInt(page, 10) : 1,
+      limit: limit ? parseInt(limit, 10) : 20,
+    };
+    const response = await this.salesService.getAROverview(natsRequest);
+    return handleNatsResponse(response, 'Failed to get AR overview');
+  }
+
+  @Get('by-sales')
+  @Resource(CasbinResource.CORPORATE_AR)
+  @Action(CasbinAction.LIST)
+  @ApiOperation({ summary: 'Get AR summary grouped by sales person' })
+  @ApiResponse({ status: 200, type: ARBySalesResponseDto })
+  async getARBySales(
+    @Req() req: any,
+  ) {
+    const natsRequest: GetARBySalesNatsRequest = {
+      tenantId: req.user.tenantId,
+      hotelId: req.user.hotelId || undefined,
+    };
+    const response = await this.salesService.getARBySales(natsRequest);
+    return handleNatsResponse(response, 'Failed to get AR by sales');
   }
 }

@@ -23,6 +23,8 @@ import type {
   FindARTransactionsNatsRequest,
   GetARSummaryNatsRequest,
   GenerateARStatementNatsRequest,
+  GetAROverviewNatsRequest,
+  GetARBySalesNatsRequest,
   CreateSalesLeadRequest,
   UpdateSalesLeadRequest,
   FindSalesLeadsRequest,
@@ -165,6 +167,14 @@ export class SalesService {
 
   async generateARStatement(dto: GenerateARStatementNatsRequest) {
     return this.send('ar-statement.generate', dto);
+  }
+
+  async getAROverview(dto: GetAROverviewNatsRequest) {
+    return this.send('ar-overview.get', dto);
+  }
+
+  async getARBySales(dto: GetARBySalesNatsRequest) {
+    return this.send('ar-by-sales.get', dto);
   }
 
   // ========================
