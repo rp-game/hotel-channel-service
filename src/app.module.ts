@@ -41,6 +41,7 @@ import { TravelAgentModule } from './travel-agent/travel-agent.module';
 import { SalesModule } from './sales/sales.module';
 import { ReferCodeModule } from './refer-code/refer-code.module';
 import { AuditModule } from './audit/audit.module';
+import { NotificationsModule } from './notifications/notifications.module';
 @Module({
   imports: [
     // Configuration
@@ -76,6 +77,7 @@ import { AuditModule } from './audit/audit.module';
     CmsModule,
     NotificationWsModule,
     NotificationConfigModule,
+    NotificationsModule,
     OnboardingModule,
     EInvoiceModule,
     StockModule,

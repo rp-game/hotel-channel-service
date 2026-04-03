@@ -361,4 +361,26 @@ export class NotificationServiceClient {
       throw error;
     }
   }
+
+  async getNotifications(request: { staffId: string; tenantId: string; hotelId: string; page?: number; limit?: number }): Promise<NatsResponse<any>> {
+    try {
+      return await firstValueFrom(
+        this.notificationClient.send('notification.get_notifications', request).pipe(timeout(10000))
+      );
+    } catch (error) {
+      this.logger.error('Failed to get notifications via NATS:', error);
+      throw error;
+    }
+  }
+
+  async markAllRead(request: { staffId: string; tenantId: string; timestamp?: string }): Promise<NatsResponse<any>> {
+    try {
+      return await firstValueFrom(
+        this.notificationClient.send('notification.mark_all_read', request).pipe(timeout(5000))
+      );
+    } catch (error) {
+      this.logger.error('Failed to mark all notifications as read via NATS:', error);
+      throw error;
+    }
+  }
 }

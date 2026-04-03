@@ -100,37 +100,73 @@ p, guest, auth, refresh, *, *, *
 
 # === ROLE GROUP ASSIGNMENTS ===
 # All roles inherit from guest to access public endpoints
+# All roles also inherit from authenticated_user for common permissions (e.g. notifications)
 g, SYSTEM_ADMIN, guest
+g, SYSTEM_ADMIN, authenticated_user
 g, PLATFORM_ADMIN, guest
+g, PLATFORM_ADMIN, authenticated_user
 g, PLATFORM_OPERATIONS, guest
+g, PLATFORM_OPERATIONS, authenticated_user
 g, PLATFORM_BILLING, guest
+g, PLATFORM_BILLING, authenticated_user
 g, PLATFORM_ANALYTICS, guest
+g, PLATFORM_ANALYTICS, authenticated_user
 g, PLATFORM_SUPPORT, guest
+g, PLATFORM_SUPPORT, authenticated_user
 g, CHAIN_OWNER, guest
+g, CHAIN_OWNER, authenticated_user
 g, CHAIN_MANAGER, guest
+g, CHAIN_MANAGER, authenticated_user
 g, HOTEL_MANAGER, guest
+g, HOTEL_MANAGER, authenticated_user
 g, ASSISTANT_MANAGER, guest
+g, ASSISTANT_MANAGER, authenticated_user
 g, FRONT_DESK_MANAGER, guest
+g, FRONT_DESK_MANAGER, authenticated_user
 g, FRONT_DESK, guest
+g, FRONT_DESK, authenticated_user
 g, NIGHT_AUDITOR, guest
+g, NIGHT_AUDITOR, authenticated_user
 g, GUEST_SERVICES_MANAGER, guest
+g, GUEST_SERVICES_MANAGER, authenticated_user
 g, CONCIERGE, guest
+g, CONCIERGE, authenticated_user
 g, HOUSEKEEPING_MANAGER, guest
+g, HOUSEKEEPING_MANAGER, authenticated_user
 g, HOUSEKEEPING_SUPERVISOR, guest
+g, HOUSEKEEPING_SUPERVISOR, authenticated_user
 g, HOUSEKEEPING_STAFF, guest
+g, HOUSEKEEPING_STAFF, authenticated_user
 g, FINANCIAL_MANAGER, guest
+g, FINANCIAL_MANAGER, authenticated_user
 g, ACCOUNTING, guest
+g, ACCOUNTING, authenticated_user
 g, REVENUE_MANAGER, guest
+g, REVENUE_MANAGER, authenticated_user
 g, SALES_MANAGER, guest
+g, SALES_MANAGER, authenticated_user
 g, MARKETING_MANAGER, guest
+g, MARKETING_MANAGER, authenticated_user
 g, CRM_MANAGER, guest
+g, CRM_MANAGER, authenticated_user
 g, CRM_SPECIALIST, guest
+g, CRM_SPECIALIST, authenticated_user
 g, SERVICE_MANAGER, guest
+g, SERVICE_MANAGER, authenticated_user
 g, SERVICE_STAFF, guest
+g, SERVICE_STAFF, authenticated_user
 g, MAINTENANCE_MANAGER, guest
+g, MAINTENANCE_MANAGER, authenticated_user
 g, MAINTENANCE_STAFF, guest
+g, MAINTENANCE_STAFF, authenticated_user
 g, SECURITY_MANAGER, guest
+g, SECURITY_MANAGER, authenticated_user
 g, SECURITY_STAFF, guest
+g, SECURITY_STAFF, authenticated_user
+
+# === AUTHENTICATED USER GROUP — common permissions for all logged-in staff ===
+p, authenticated_user, notification, read, my, *, *
+p, authenticated_user, notification, update, my, *, *
 
 # === POLICY ACCESS FOR ALL AUTHENTICATED ROLES ===
 p, SYSTEM_ADMIN, policy, read, *, *, *
@@ -364,6 +400,7 @@ p, HOTEL_MANAGER, role, unassign, my, my, *
 p, HOTEL_MANAGER, tenant, read, my, my, *
 p, HOTEL_MANAGER, tenant, update, my, my, *
 p, HOTEL_MANAGER, amenity_definition, *, my, my, *
+p, HOTEL_MANAGER, amenity_request, *, my, my, *
 p, HOTEL_MANAGER, cleaning_task, *, my, my, *
 p, HOTEL_MANAGER, housekeeping_staff, *, my, my, *
 p, HOTEL_MANAGER, quality_standard, *, my, my, *
@@ -733,6 +770,7 @@ p, FRONT_DESK, crm.guest_preferences, update, my, my, *
 
 # FRONT_DESK_CASHIER (Cashier — checkout, payment, invoice, e-invoice)
 g, FRONT_DESK_CASHIER, guest
+g, FRONT_DESK_CASHIER, authenticated_user
 p, FRONT_DESK_CASHIER, policy, read, my, my, *
 p, FRONT_DESK_CASHIER, booking, read, my, my, *
 p, FRONT_DESK_CASHIER, booking, list, my, my, *
@@ -1038,6 +1076,7 @@ p, SALES_MANAGER, allotment, *, my, *, *
 # Hotel-based: hotel-specific resources scoped to their hotel (my, my, *)
 # Chain-reads: corporate accounts and TAs are chain-level entities (my, *, *)
 g, SALES_EXECUTIVE, guest
+g, SALES_EXECUTIVE, authenticated_user
 p, SALES_EXECUTIVE, user, read, my, *, *
 p, SALES_EXECUTIVE, user, list, my, *, *
 p, SALES_EXECUTIVE, hotel_chain, read, my, *, *
