@@ -75,6 +75,11 @@ export class BookingRoomDto {
   @ApiProperty({ description: 'Total units (nights for OVERNIGHT, hours for HOURLY)' })
   @IsNumber()
   totalUnits: number;
+
+  @ApiPropertyOptional({ description: 'Rate plan ID for this room' })
+  @IsOptional()
+  @IsUUID()
+  ratePlanId?: string;
 }
 
 export class BookingDetailsDto {
@@ -120,7 +125,7 @@ export class BookingDetailsDto {
   @IsNotEmpty()
   createdBy: string;
 
-  @ApiProperty({ description: 'Room booking details' })
+  @ApiProperty({ description: 'Room booking details', type: [BookingRoomDto] })
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => BookingRoomDto)
