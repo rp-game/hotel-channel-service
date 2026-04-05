@@ -599,7 +599,6 @@ export class BookingController {
         checkInDate: { type: 'string' },
         checkOutDate: { type: 'string' },
         nights: { type: 'number' },
-        appliedRules: { type: 'array', items: { type: 'string' } },
         breakdown: { type: 'object' },
         finalPrice: { type: 'number' },
         priceValidatedAt: { type: 'string', format: 'date-time' },
