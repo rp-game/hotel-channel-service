@@ -103,6 +103,24 @@ export class SalesLeadsController {
     return handleNatsResponse(response, 'Failed to get pipeline summary');
   }
 
+  @Get('pending')
+  @Resource(CasbinResource.SALES_LEAD)
+  @Action(CasbinAction.LIST)
+  @ApiOperation({ summary: 'Get pending leads for win/loss marking' })
+  @ApiResponse({ status: 200, description: 'Pending leads list' })
+  async getPendingLeads(
+    @Req() req: any,
+    @Query('hotelId') hotelId?: string,
+    @Query('staffId') staffId?: string,
+  ) {
+    const response = await this.salesService.getPendingLeads({
+      tenantId: req.user.tenantId,
+      hotelId: parseOptionalId(hotelId),
+      staffId: parseOptionalId(staffId),
+    });
+    return handleNatsResponse(response, 'Failed to get pending leads');
+  }
+
   @Get(':id')
   @Resource(CasbinResource.SALES_LEAD)
   @Action(CasbinAction.READ)

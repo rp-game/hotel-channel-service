@@ -1491,4 +1491,74 @@ export class StaffMobileController {
     const response = await this.staffMobileService.getActiveBookingForRoom(tenantId, hotelId, roomId);
     return handleNatsResponse(response, 'Failed to get active booking', HttpStatus.BAD_REQUEST);
   }
+
+  /**
+   * Supervisor Amenity Requests View
+   * Retrieve all amenity requests with optional SLA and status filters
+   * Used by supervisors to monitor requests across the team
+   */
+  @Get('amenity-requests/supervisor')
+  @UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
+  @ApiBearerAuth('access_token')
+  @ApiOperation({ summary: 'Get amenity requests (supervisor view)' })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiQuery({ name: 'slaStatus', required: false, description: 'Filter by SLA status: ON_TRACK, WARNING, BREACHED' })
+  @ApiQuery({ name: 'status', required: false, description: 'Filter by request status (comma-separated): PENDING, ACCEPTED, IN_PROGRESS, FULFILLED, CANCELLED' })
+  @ApiResponse({ status: 200, description: 'Amenity requests retrieved successfully' })
+  @Resource(CasbinResource.AMENITY_REQUEST)
+  @Action(CasbinAction.READ)
+  async getSupervisorAmenityRequests(
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+    @Query('slaStatus') slaStatus?: string,
+    @Query('status') status?: string,
+  ) {
+    const filters: Record<string, unknown> = {};
+    if (slaStatus) filters.slaStatus = slaStatus.split(',');
+    if (status) filters.status = status.split(',');
+
+    const response = await this.staffMobileService.findSupervisorAmenityRequests(tenantId, hotelId, filters);
+    return handleNatsResponse(response, 'Failed to get amenity requests', HttpStatus.BAD_REQUEST);
+  }
+
+  /**
+   * Override Assign Amenity Request
+   * Force reassign an amenity request to a different staff member
+   * Used by supervisors to manually reassign when auto-assignment doesn't work
+   */
+  @Post('amenity-requests/:id/override-assign')
+  @UseGuards(JwtAuthGuard, CasbinAuthorizationGuard)
+  @ApiBearerAuth('access_token')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Override assign amenity request to staff' })
+  @ApiParam({ name: 'id', description: 'Amenity request ID' })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        assignedToId: { type: 'string', description: 'Staff ID to assign request to' },
+      },
+      required: ['assignedToId'],
+    },
+  })
+  @ApiResponse({ status: 200, description: 'Amenity request reassigned successfully' })
+  @Resource(CasbinResource.HOUSEKEEPING)
+  @Action(CasbinAction.UPDATE)
+  async overrideAssignAmenityRequest(
+    @Param('id') id: string,
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+    @Body() body: { assignedToId: string },
+  ) {
+    const response = await this.staffMobileService.overrideAssignAmenityRequest(
+      tenantId,
+      hotelId,
+      id,
+      body.assignedToId
+    );
+    return handleNatsResponse(response, 'Failed to reassign amenity request', HttpStatus.BAD_REQUEST);
+  }
 }

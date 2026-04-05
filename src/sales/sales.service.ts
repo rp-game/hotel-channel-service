@@ -2,6 +2,14 @@ import { Injectable, HttpException, HttpStatus, Logger, Inject } from '@nestjs/c
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom, timeout, catchError, throwError } from 'rxjs';
 import type { NatsResponse } from '@hotel/contracts/common';
+import { MarkWonDto, MarkLostDto, ReportFiltersDto, SalesLeadResponse } from '@hotel/contracts/sales/rest';
+import {
+  WinLossSummaryReport,
+  LossAnalysisReport,
+  WinAnalysisReport,
+  PipelineForecastReport,
+  PerformanceScorecardReport,
+} from '@hotel/contracts/sales/types';
 import type {
   CreateCorporateAccountNatsRequest,
   UpdateCorporateAccountNatsRequest,
@@ -279,6 +287,46 @@ export class SalesService {
       error.message || 'Internal server error',
       HttpStatus.INTERNAL_SERVER_ERROR,
     );
+  }
+
+  // ========================
+  // Win/Loss Reports
+  // ========================
+
+  async markWon(dto: MarkWonDto): Promise<NatsResponse<SalesLeadResponse>> {
+    return this.send('sales-lead.mark-won', dto);
+  }
+
+  async markLost(dto: MarkLostDto): Promise<NatsResponse<SalesLeadResponse>> {
+    return this.send('sales-lead.mark-lost', dto);
+  }
+
+  async getLossReasons(dto: { tenantId: string }): Promise<NatsResponse<any[]>> {
+    return this.send('sales.loss-reasons', dto);
+  }
+
+  async getPendingLeads(dto: { tenantId: string; hotelId?: string; staffId?: string }): Promise<NatsResponse<SalesLeadResponse[]>> {
+    return this.send('sales-lead.pending', dto);
+  }
+
+  async getWinLossSummary(dto: ReportFiltersDto): Promise<NatsResponse<WinLossSummaryReport>> {
+    return this.send('sales-report.win-loss-summary', dto);
+  }
+
+  async getLossAnalysis(dto: ReportFiltersDto): Promise<NatsResponse<LossAnalysisReport>> {
+    return this.send('sales-report.loss-analysis', dto);
+  }
+
+  async getWinAnalysis(dto: ReportFiltersDto): Promise<NatsResponse<WinAnalysisReport>> {
+    return this.send('sales-report.win-analysis', dto);
+  }
+
+  async getPipelineForecast(dto: ReportFiltersDto): Promise<NatsResponse<PipelineForecastReport>> {
+    return this.send('sales-report.pipeline-forecast', dto);
+  }
+
+  async getPerformanceScorecard(dto: ReportFiltersDto): Promise<NatsResponse<PerformanceScorecardReport>> {
+    return this.send('sales-report.performance-scorecard', dto);
   }
 
   private handleNatsError(error: any) {

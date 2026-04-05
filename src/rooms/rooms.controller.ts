@@ -1180,19 +1180,19 @@ export class RoomsController implements OnModuleInit {
     description: 'Successfully retrieved available rooms for assignment (returns array directly)',
     type: [AvailableRoomDto]
   })
-  @ApiQuery({ name: 'roomTypeId', required: true })
+  @ApiQuery({ name: 'roomTypeId', required: false, description: 'Filter by room type UUID (optional)' })
   @ApiQuery({ name: 'hotelId', required: true })
   @ApiQuery({ name: 'checkIn', required: true, description: 'Check-in datetime (ISO)' })
   @ApiQuery({ name: 'checkOut', required: true, description: 'Check-out datetime (ISO)' })
   async getAvailableRooms(
-    @Query('roomTypeId', ParseUUIDPipe) roomTypeId: string,
+    @Query('roomTypeId') roomTypeId: string | undefined,
     @Query('hotelId', ParseUUIDPipe) hotelId: string,
     @Query('checkIn') checkIn: string,
     @Query('checkOut') checkOut: string,
   ): Promise<AvailableRoomDto[]> {
     const response = await firstValueFrom(
       this.roomsService.getAvailableRooms({
-        roomTypeId,
+        roomTypeId: roomTypeId || undefined,
         hotelId,
         checkIn,
         checkOut,

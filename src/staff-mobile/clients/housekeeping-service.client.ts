@@ -17,6 +17,9 @@ import {
   QuickCompleteTaskNatsRequest,
   UpdateCleaningTaskNatsRequest,
   UpdateCleaningTaskFieldsDto,
+  FindSupervisorAmenityRequestsNatsRequest,
+  UpdateAmenityRequestStatusNatsRequest,
+  AmenityRequestWithSLAStatus,
   // Response types
   FindAllCleaningTasksNatsResponseType,
   CleaningTaskStatsNatsResponse,
@@ -197,6 +200,44 @@ export class HousekeepingServiceClient {
         hotelId,
         updates: updateData,
       })
+    );
+  }
+
+  // ==================== AMENITY REQUESTS ====================
+
+  async findSupervisorAmenityRequests(
+    tenantId: string,
+    hotelId: string,
+    filters?: Record<string, unknown>
+  ) {
+    return firstValueFrom(
+      this.client.send<NatsResponse<any>, any>(
+        'housekeeping.amenity-requests.findSupervisor',
+        {
+          tenantId,
+          hotelId,
+          ...filters,
+        }
+      )
+    );
+  }
+
+  async updateAmenityRequest(
+    tenantId: string,
+    hotelId: string,
+    id: string,
+    updates: Record<string, unknown>
+  ) {
+    return firstValueFrom(
+      this.client.send<NatsResponse<any>, any>(
+        'housekeeping.amenity-requests.update',
+        {
+          id,
+          tenantId,
+          hotelId,
+          ...updates,
+        }
+      )
     );
   }
 }

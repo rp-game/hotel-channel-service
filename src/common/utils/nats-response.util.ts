@@ -35,28 +35,42 @@ export function handleNatsResponse<T = unknown>(
 
   // Check if response indicates failure
   if (!isSuccess) {
+    // Extract bilingual messages from error or message fields
+    const errorField = (natsResponse as any).error;
+    const messageField = (natsResponse as any).message;
+
+    let messages: { vi?: string; en?: string } = {};
     let errorMessage: string = '';
 
-    // Handle different error formats
-    if (typeof (natsResponse as any).error === 'string') {
-      errorMessage = (natsResponse as any).error;
-    } else if (typeof (natsResponse as any).error === 'object' && (natsResponse as any).error) {
-      // Use English message if available, fallback to Vietnamese, then default
-      errorMessage = (natsResponse as any).error.en || (natsResponse as any).error.vi || defaultErrorMessage;
-    } else if (typeof (natsResponse as any).message === 'string') {
-      errorMessage = (natsResponse as any).message;
-    } else if (typeof (natsResponse as any).message === 'object' && (natsResponse as any).message) {
-      // Handle bilingual message object
-      errorMessage = (natsResponse as any).message.en || (natsResponse as any).message.vi || defaultErrorMessage;
+    if (typeof errorField === 'object' && errorField) {
+      messages = { vi: errorField.vi, en: errorField.en };
+      errorMessage = errorField.en || errorField.vi || '';
+    } else if (typeof errorField === 'string') {
+      errorMessage = errorField;
+      messages = { en: errorField };
+    } else if (typeof messageField === 'object' && messageField) {
+      messages = { vi: messageField.vi, en: messageField.en };
+      errorMessage = messageField.en || messageField.vi || '';
+    } else if (typeof messageField === 'string') {
+      errorMessage = messageField;
+      messages = { en: messageField };
     }
 
     // Preserve structured error data (e.g. CREDIT_LIMIT_EXCEEDED with details)
     const errorData = (natsResponse as any).data;
     if (errorData?.code) {
-      throw new HttpException(errorData, HttpStatus.BAD_REQUEST);
+      throw new HttpException({ ...errorData, messages }, HttpStatus.BAD_REQUEST);
     }
 
-    throw new HttpException(errorMessage || defaultErrorMessage, defaultStatusCode);
+    const httpStatus = mapNatsStatusToHttp((natsResponse as any).status, defaultStatusCode);
+    throw new HttpException(
+      {
+        statusCode: httpStatus,
+        message: errorMessage || defaultErrorMessage,
+        messages,
+      },
+      httpStatus,
+    );
   }
 
   return (natsResponse as any).data as T;
@@ -81,6 +95,22 @@ export async function handleNatsResponseAsync<T>(
 
     throw new HttpException(error?.message || defaultErrorMessage, defaultStatusCode);
   }
+}
+
+/**
+ * Map NATS status string to HTTP status code.
+ * Only maps explicit status codes — does NOT parse error messages.
+ * Falls back to defaultStatus if no status provided.
+ */
+function mapNatsStatusToHttp(natsStatus: string | undefined, defaultStatus: HttpStatus): HttpStatus {
+  if (!natsStatus) return defaultStatus;
+  const s = natsStatus.toUpperCase();
+  if (s === 'NOT_FOUND') return HttpStatus.NOT_FOUND;
+  if (s === 'BAD_REQUEST' || s === 'VALIDATION_ERROR' || s === 'INVALID_STATUS') return HttpStatus.BAD_REQUEST;
+  if (s === 'UNAUTHORIZED') return HttpStatus.UNAUTHORIZED;
+  if (s === 'FORBIDDEN') return HttpStatus.FORBIDDEN;
+  if (s === 'CONFLICT') return HttpStatus.CONFLICT;
+  return defaultStatus;
 }
 
 /**

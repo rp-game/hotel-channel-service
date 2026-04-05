@@ -7,10 +7,12 @@ import {
   Param,
   Delete,
   Query,
+  Headers,
   UseGuards,
   Logger,
   Req,
   HttpStatus,
+  HttpCode,
   HttpException,
 } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
@@ -381,6 +383,143 @@ export class GuestServicesController {
     this.logger.log(`Updating amenity request ${id} for tenant: ${tenantId}`);
     const response = await firstValueFrom(this.guestServicesService.updateAmenityRequest(id, tenantId, hotelId, updateDto));
     return handleNatsResponse(response, 'Failed to update amenity request', HttpStatus.BAD_REQUEST) as AmenityRequestDto;
+  }
+
+
+  /**
+   * @endpoint GET /guest-services/amenity-requests/my-assigned
+   * @summary Get amenity requests assigned to current staff member
+   * @description Retrieve all amenity requests assigned to the current staff member with SLA status
+   *
+   * @requires_auth YES - JWT token with staffId in sub claim
+   * @requires_tenant YES - X-Tenant-ID header
+   * @requires_hotel YES - ?hotelId query param
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_input Query: tenantId, hotelId, status (optional array)
+   * @swagger_output Promise<AmenityRequestWithSLAStatusDto[]>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @nats_pattern housekeeping.amenity-requests.findMyAssigned
+   * @nats_request_payload { tenantId, hotelId, staffId (from JWT), status? }
+   * @nats_response Includes slaStatus (ON_TRACK|WARNING|BREACHED) and minutesUntilBreach
+   *
+   * @type_safety YES - Explicit return type with SLA status fields
+   * @contract_match YES
+   *
+   * @group Housekeeping SLA - Mobile Staff
+   */
+  @Get('amenity-requests/my-assigned')
+  @ApiOperation({ summary: 'Get amenity requests assigned to current staff member' })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiQuery({ name: 'status', required: false, isArray: true, description: 'Filter by status (PENDING, ACCEPTED, IN_PROGRESS, FULFILLED, CANCELLED)' })
+  @ApiResponse({ status: 200, description: 'Staff assigned amenity requests retrieved successfully', isArray: true })
+  @ApiResponse({ status: 400, description: 'Invalid parameters' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getMyAssignedAmenityRequests(
+    @Req() req: any,
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+    @Query('status') status?: string[],
+  ): Promise<any> {
+    const staffId = req.user?.sub || req.user?.id;
+    if (!staffId) {
+      throw new HttpException('Staff ID not found in JWT', HttpStatus.UNAUTHORIZED);
+    }
+    
+    this.logger.log(`Getting assigned amenity requests for staff ${staffId}, hotel ${hotelId}`);
+    const response = await firstValueFrom(
+      this.guestServicesService.findMyAssignedAmenityRequests(tenantId, hotelId, staffId, status)
+    );
+    return handleNatsResponse(response, 'Failed to get assigned amenity requests', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
+  /**
+   * @endpoint POST /guest-services/amenity-sla-configs
+   * @summary Create or update SLA configuration for amenity requests
+   * @description Upsert SLA configuration at hotel level including response times and escalation thresholds
+   *
+   * @requires_auth YES - JWT token
+   * @requires_tenant YES - X-Tenant-ID header
+   * @requires_role YES - HOTEL_MANAGER or HOUSEKEEPING_MANAGER
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_input Body: CreateAmenitySLAConfigDto
+   * @swagger_output Promise<AmenitySLAConfigDto>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @nats_pattern housekeeping.amenity-sla-configs.upsert
+   * @nats_request_payload { tenantId, hotelId, firstResponseMinutes, firstResponseMinutesOffPeak, resolutionMinutes, escalationLevel1Percent, escalationLevel2Percent, priority }
+   * @nats_response SLA config entity with id, createdAt, updatedAt
+   *
+   * @type_safety YES - Explicit return type
+   * @contract_match YES
+   *
+   * @group Housekeeping SLA - Configuration
+   */
+  @Post('amenity-sla-configs')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Create or update SLA configuration for amenity requests' })
+  @ApiBody({ description: 'SLA config details' })
+  @ApiResponse({ status: 201, description: 'SLA configuration created/updated successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid SLA configuration parameters' })
+  @ApiResponse({ status: 403, description: 'Insufficient permissions' })
+  async createOrUpdateAmenitySLAConfig(
+    @Body() configDto: any,
+    @Headers('X-Tenant-ID') tenantId: string,
+    @Query('hotelId') hotelId: string,
+  ): Promise<any> {
+    this.logger.log(`Creating/updating SLA config for hotel ${hotelId}`);
+    const response = await firstValueFrom(
+      this.guestServicesService.upsertAmenitySLAConfig(
+        tenantId || configDto.tenantId,
+        hotelId || configDto.hotelId,
+        configDto,
+      )
+    );
+    return handleNatsResponse(response, 'Failed to create/update SLA configuration', HttpStatus.BAD_REQUEST);
+  }
+
+  /**
+   * @endpoint GET /guest-services/amenity-sla-configs
+   * @summary Get SLA configuration for a hotel
+   * @description Retrieve the current SLA configuration including response times and escalation thresholds
+   *
+   * @requires_auth YES - JWT token
+   * @requires_tenant YES - X-Tenant-ID header
+   * @requires_hotel YES - ?hotelId query param
+   *
+   * @swagger_verification LAYER 1 - Swagger ↔ Controller
+   * @swagger_input Query: tenantId, hotelId
+   * @swagger_output Promise<AmenitySLAConfigDto | null>
+   *
+   * @nats_verification LAYER 2 - Controller ↔ NATS
+   * @nats_pattern housekeeping.amenity-sla-configs.findByHotel
+   * @nats_request_payload { tenantId, hotelId }
+   * @nats_response SLA config or null if not configured
+   *
+   * @type_safety YES - Explicit return type
+   * @contract_match YES
+   *
+   * @group Housekeeping SLA - Configuration
+   */
+  @Get('amenity-sla-configs')
+  @ApiOperation({ summary: 'Get SLA configuration for a hotel' })
+  @ApiQuery({ name: 'tenantId', required: true, description: 'Tenant ID' })
+  @ApiQuery({ name: 'hotelId', required: true, description: 'Hotel ID' })
+  @ApiResponse({ status: 200, description: 'SLA configuration retrieved successfully' })
+  @ApiResponse({ status: 404, description: 'SLA configuration not found' })
+  @ApiResponse({ status: 400, description: 'Invalid parameters' })
+  async getAmenitySLAConfig(
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+  ): Promise<any> {
+    this.logger.log(`Getting SLA config for hotel ${hotelId}`);
+    const response = await firstValueFrom(
+      this.guestServicesService.findAmenitySLAConfig(tenantId, hotelId)
+    );
+    return handleNatsResponse(response, 'SLA configuration not found', HttpStatus.NOT_FOUND);
   }
 
   /**

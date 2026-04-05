@@ -6,9 +6,26 @@ import {
   OnGatewayDisconnect,
   SubscribeMessage,
 } from '@nestjs/websockets';
-import { Logger } from '@nestjs/common';
+import { Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Server, Socket } from 'socket.io';
+import { connect, NatsConnection, Subscription, JSONCodec } from 'nats';
+
+interface WsBroadcastPayload {
+  staffId?: string;
+  hotelId: string;
+  tenantId: string;
+  event: {
+    notificationId: string;
+    type: string;
+    title: string;
+    body: string;
+    priority: string;
+    data?: Record<string, any>;
+    timestamp: string;
+  };
+}
 
 @WebSocketGateway({
   namespace: '/notifications',
@@ -18,17 +35,72 @@ import { Server, Socket } from 'socket.io';
   },
 })
 export class NotificationWsGateway
-  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
+  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect, OnModuleInit, OnModuleDestroy
 {
   @WebSocketServer()
   server: Server;
 
   private readonly logger = new Logger(NotificationWsGateway.name);
+  private nc: NatsConnection | null = null;
+  private sub: Subscription | null = null;
+  private readonly jc = JSONCodec<WsBroadcastPayload>();
 
-  constructor(private readonly jwtService: JwtService) {}
+  constructor(
+    private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
+  ) {}
 
   afterInit() {
     this.logger.log('Notification WebSocket Gateway initialized on /notifications');
+  }
+
+  async onModuleInit() {
+    const natsUrl = this.configService.get<string>('NATS_URL') || 'nats://nats:4222';
+    try {
+      // Connect WITHOUT queue group — all instances receive fanout
+      this.nc = await connect({ servers: natsUrl });
+      this.logger.log(`NATS raw connection established: ${natsUrl}`);
+
+      // Subscribe without queue group = fanout to all api-gateway instances
+      this.sub = this.nc.subscribe('notification.ws_broadcast');
+      this.logger.log('Subscribed to notification.ws_broadcast (fanout, no queue group)');
+
+      // Process messages in background
+      (async () => {
+        for await (const msg of this.sub!) {
+          try {
+            const raw = this.jc.decode(msg.data) as any;
+            // NestJS ClientProxy wraps messages as { pattern, data } — unwrap
+            const payload = raw?.data ?? raw;
+            this.handleWsBroadcast(payload);
+          } catch (err) {
+            this.logger.warn(`Failed to decode notification.ws_broadcast: ${(err as Error).message}`);
+          }
+        }
+      })();
+    } catch (err) {
+      this.logger.error(`Failed to connect to NATS: ${(err as Error).message}`);
+    }
+  }
+
+  async onModuleDestroy() {
+    this.sub?.unsubscribe();
+    await this.nc?.drain();
+  }
+
+  private handleWsBroadcast(payload: WsBroadcastPayload) {
+    this.logger.log(
+      `notification.ws_broadcast: staff=${payload.staffId || 'all'}, hotel=${payload.hotelId}, type=${payload.event?.type}`,
+    );
+
+    if (payload.staffId) {
+      this.broadcastToStaff(payload.staffId, payload.event);
+    } else {
+      this.broadcastToHotel(payload.hotelId, payload.event);
+      if (payload.tenantId) {
+        this.broadcastToTenant(payload.tenantId, payload.event);
+      }
+    }
   }
 
   async handleConnection(client: Socket) {
@@ -100,7 +172,6 @@ export class NotificationWsGateway
       this.logger.debug(`WS token refreshed for ${client.id}`);
     } catch (error) {
       client.emit('auth:expired', { message: 'Token refresh failed' });
-      // Grace period — disconnect after 10s
       setTimeout(() => {
         if (client.connected) {
           client.disconnect();
@@ -109,7 +180,7 @@ export class NotificationWsGateway
     }
   }
 
-  // ============= PUBLIC API FOR NATS LISTENER =============
+  // ============= PUBLIC API =============
 
   broadcastToStaff(staffId: string, event: any): void {
     this.server.to(`staff:${staffId}`).emit('notification', event);

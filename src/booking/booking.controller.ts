@@ -87,6 +87,7 @@ import {
   BookingOperationResponseDto,
   BookingDto,
 } from './dto/booking-response.dto';
+import { BookingWindowResponseDto } from '@hotel/contracts/booking';
 
 // Import all response DTOs for proper ApiResponse types
 import * as BookingResponseTypes from './dto/booking-response.dto';
@@ -338,6 +339,28 @@ export class BookingController {
    * @deep_verify yes
    * @verified_date 2026-02-06
    */
+  @Get('analytics/booking-window')
+  @ApiOperation({ summary: 'Get booking window analytics — advance booking days distribution by source' })
+  @ApiQuery({ name: 'hotelId', required: false })
+  @ApiQuery({ name: 'startDate', required: false, description: 'YYYY-MM-DD' })
+  @ApiQuery({ name: 'endDate', required: false, description: 'YYYY-MM-DD' })
+  @ApiResponse({ status: 200, description: 'Booking window buckets with source breakdown', type: BookingWindowResponseDto })
+  @Resource(CasbinResource.BOOKING)
+  @Action(CasbinAction.READ)
+  async getBookingWindowAnalytics(
+    @Query('hotelId') hotelId: string,
+    @Query('startDate') startDate: string,
+    @Query('endDate') endDate: string,
+    @Req() req: any,
+  ) {
+    const tenantId = req.user?.tenantId;
+    const resolvedHotelId = hotelId || req.user?.hotelId;
+    const response = await firstValueFrom(
+      this.bookingService.getBookingWindowAnalytics({ tenantId, hotelId: resolvedHotelId, startDate, endDate }),
+    );
+    return handleNatsResponse(response, 'Failed to get booking window analytics', HttpStatus.INTERNAL_SERVER_ERROR);
+  }
+
   @Get('stats/summary')
   @ApiOperation({ summary: 'Get brief booking statistics' })
   @ApiQuery({ name: 'tenantId', required: false, description: 'Tenant ID' })

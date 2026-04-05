@@ -11,7 +11,8 @@ import {
   HttpStatus,
   HttpException,
   Inject,
-  ParseFloatPipe
+  ParseFloatPipe,
+  Request,
 } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiParam, ApiBody } from '@nestjs/swagger';
@@ -45,6 +46,9 @@ import {
   CreateChannelMappingDto,
   RemoveChannelMappingRequest,
   RemoveChannelMappingNatsResponse,
+  GetRatePlanHistoryRequest,
+  GetRatePlanHistoryNatsResponse,
+  GetRatePlanHistoryResponseDto,
 } from '@hotel/contracts/pricing';
 
 @ApiTags('Pricing - Rate Plans')
@@ -200,6 +204,49 @@ export class RatePlansController {
   }
 
   /**
+   * @endpoint GET /pricing/rate-plans/history
+   * @summary Get rate plan change history (audit trail)
+   */
+  @Get('history')
+  @ApiOperation({ summary: 'Get rate plan change history' })
+  @ApiQuery({ name: 'tenantId', required: true })
+  @ApiQuery({ name: 'hotelId', required: true })
+  @ApiQuery({ name: 'ratePlanId', required: false })
+  @ApiQuery({ name: 'action', required: false, description: 'CREATED | UPDATED | DELETED' })
+  @ApiQuery({ name: 'startDate', required: false, description: 'YYYY-MM-DD' })
+  @ApiQuery({ name: 'endDate', required: false, description: 'YYYY-MM-DD' })
+  @ApiQuery({ name: 'page', required: false })
+  @ApiQuery({ name: 'limit', required: false })
+  @ApiResponse({ status: 200, description: 'Rate plan history list', type: GetRatePlanHistoryResponseDto })
+  async getRatePlanHistory(
+    @Query('tenantId') tenantId: string,
+    @Query('hotelId') hotelId: string,
+    @Query('ratePlanId') ratePlanId: string,
+    @Query('action') action: string,
+    @Query('startDate') startDate: string,
+    @Query('endDate') endDate: string,
+    @Query('page') page: string,
+    @Query('limit') limit: string,
+  ): Promise<GetRatePlanHistoryResponseDto> {
+    const response = await firstValueFrom(
+      this.pricingClient.send<GetRatePlanHistoryNatsResponse, GetRatePlanHistoryRequest>(
+        'pricing.rate-plan.history',
+        {
+          tenantId,
+          hotelId,
+          ratePlanId: ratePlanId || undefined,
+          action: action || undefined,
+          startDate: startDate || undefined,
+          endDate: endDate || undefined,
+          page: page ? parseInt(page) : 1,
+          limit: limit ? parseInt(limit) : 50,
+        },
+      ),
+    );
+    return handleNatsResponse(response, 'Failed to get rate plan history', HttpStatus.INTERNAL_SERVER_ERROR) as any;
+  }
+
+  /**
    * @endpoint POST /pricing/rate-plans
    * @summary Create a new rate plan
    * @deep_verify yes
@@ -246,11 +293,19 @@ export class RatePlansController {
     },
   })
   @ApiResponse({ status: 400, description: 'Invalid input data or validation failed' })
-  async create(@Body() dto: CreateRatePlanRequest): Promise<CreateRatePlanResponse> {
+  async create(@Body() dto: CreateRatePlanRequest, @Request() req: any): Promise<CreateRatePlanResponse> {
     this.logger.log(`Creating rate plan: ${dto.name}`);
 
+    // Extract user info from JWT payload (not from request body)
+    const user = req.user;
+    const natsPayload: CreateRatePlanRequest = {
+      ...dto,
+      performedById: user?.sub, // JWT subject = userId
+      performedByName: user?.email, // JWT email
+    };
+
     const response = await firstValueFrom(
-      this.pricingClient.send<CreateRatePlanNatsResponse, CreateRatePlanRequest>('pricing.rate-plan.create', dto as any),
+      this.pricingClient.send<CreateRatePlanNatsResponse, CreateRatePlanRequest>('pricing.rate-plan.create', natsPayload),
     );
 
     return handleNatsResponse(response, 'Failed to create rate plan', HttpStatus.BAD_REQUEST) as any;
@@ -375,11 +430,21 @@ export class RatePlansController {
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateRatePlanDto,
+    @Request() req: any,
   ): Promise<CreateRatePlanResponse> {
     this.logger.log(`Updating rate plan: ${id}`);
 
+    // Extract user info from JWT payload (not from request body)
+    const user = req.user;
+    const natsPayload: UpdateRatePlanRequest = {
+      id,
+      dto,
+      performedById: user?.sub, // JWT subject = userId
+      performedByName: user?.email, // JWT email
+    };
+
     const response = await firstValueFrom(
-      this.pricingClient.send<UpdateRatePlanNatsResponse, UpdateRatePlanRequest>('pricing.rate-plan.update', { id, dto }),
+      this.pricingClient.send<UpdateRatePlanNatsResponse, UpdateRatePlanRequest>('pricing.rate-plan.update', natsPayload),
     );
 
     return handleNatsResponse(response, 'Failed to update rate plan', HttpStatus.BAD_REQUEST) as any;
@@ -651,4 +716,5 @@ export class RatePlansController {
 
     return handleNatsResponse(response, 'Failed to calculate price', HttpStatus.BAD_REQUEST) as any;
   }
+
 }

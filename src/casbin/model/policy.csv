@@ -240,6 +240,7 @@ p, CHAIN_OWNER, role, unassign, my, *, *
 p, CHAIN_OWNER, tenant, read, my, *, *
 p, CHAIN_OWNER, tenant, update, my, *, *
 p, CHAIN_OWNER, amenity_definition, *, my, *, *
+p, CHAIN_OWNER, amenity_request, *, my, *, *
 p, CHAIN_OWNER, cleaning_task, *, my, *, *
 p, CHAIN_OWNER, housekeeping_staff, *, my, *, *
 p, CHAIN_OWNER, quality_standard, *, my, *, *
@@ -303,6 +304,8 @@ p, CHAIN_OWNER, payment.transaction, *, my, *, *
 p, CHAIN_OWNER, invoice.create, *, my, *, *
 p, CHAIN_OWNER, invoice.update, *, my, *, *
 p, CHAIN_OWNER, invoice.send, *, my, *, *
+p, CHAIN_OWNER, einvoice, *, my, *, *
+p, CHAIN_OWNER, einvoice_config, *, my, *, *
 
 # Booking advanced permissions
 p, CHAIN_OWNER, booking.calendar, *, my, *, *

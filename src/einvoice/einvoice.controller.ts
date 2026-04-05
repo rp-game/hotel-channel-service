@@ -123,7 +123,7 @@ export class EInvoiceController {
   @Resource(CasbinResource.EINVOICE)
   @Action(CasbinAction.CREATE)
   async create(@Body() dto: CreateEInvoiceDto, @Req() req: any) {
-    const { tenantId, hotelId } = this.getTenantAndHotelId(req, {});
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, dto);
     const response = await this.einvoiceService.create({
       ...dto,
       tenantId,
@@ -169,6 +169,15 @@ export class EInvoiceController {
       tenantId,
       hotelId,
     });
+    if (response.success && response.data && response.pagination) {
+      return {
+        data: response.data,
+        total: response.pagination.total,
+        page: response.pagination.page,
+        limit: response.pagination.limit,
+        totalPages: response.pagination.totalPages,
+      };
+    }
     return handleNatsResponse(response, 'Failed to list e-invoices');
   }
 

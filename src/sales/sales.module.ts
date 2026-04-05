@@ -10,6 +10,7 @@ import { SalesARController, SalesAROverviewController } from './sales-ar.control
 import { SalesLeadsController } from './sales-leads.controller';
 import { SalesCommissionController } from './sales-commission.controller';
 import { SalesAllotmentController } from './sales-allotment.controller';
+import { SalesReportsController } from './sales-reports.controller';
 import { SalesService } from './sales.service';
 import { S3UploadService } from './s3-upload.service';
 
@@ -37,6 +38,7 @@ import { S3UploadService } from './s3-upload.service';
     SalesLeadsController,
     SalesCommissionController,
     SalesAllotmentController,
+    SalesReportsController,
   ],
   providers: [SalesService, S3UploadService],
   exports: [SalesService],

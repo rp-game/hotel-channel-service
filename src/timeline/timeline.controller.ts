@@ -8,9 +8,11 @@ import { CasbinAuthorizationGuard } from '../casbin/guards/casbin-authorization.
 import { Resource } from '../casbin/decorators/resource.decorator';
 import { Action } from '../casbin/decorators/action.decorator';
 import { CasbinResource, CasbinAction } from '../casbin/interfaces/casbin.constants';
-import { GetWeeklyTimelineQueryDto } from './dto/timeline-query.dto';
 import {
+  GetWeeklyTimelineQueryDto,
   WeeklyTimelineResponseDto,
+} from '@hotel/contracts/booking/nats';
+import {
   TimelineActionResponseDto,
   TimelineRoomDetailsDto,
   CurrentWeekResponseDto,
@@ -85,7 +87,7 @@ export class TimelineController {
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
   async getWeeklyTimeline(@Query() query: GetWeeklyTimelineQueryDto, @Req() req: any) {
-    const { hotelId } = this.getTenantAndHotelId(req, query);
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const tz = await hotelTimezoneCache.getTimezone(hotelId);
 
     let startDate = query.startDate;
@@ -100,7 +102,7 @@ export class TimelineController {
       endDate = weekDates.endDate;
     }
 
-    const response = await this.timelineService.getWeeklyTimeline(hotelId, startDate, endDate, timezone);
+    const response = await this.timelineService.getWeeklyTimeline(tenantId, hotelId, startDate, endDate, timezone);
     return handleNatsResponse(response, 'Failed to get weekly timeline', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 

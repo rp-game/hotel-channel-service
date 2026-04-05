@@ -29,6 +29,8 @@ import {
   GetCalendarDataNatsResponse,
   GetBookingStatsNatsRequest,
   GetBookingStatsNatsResponse,
+  GetBookingWindowRequest,
+  BookingWindowResponseDto,
   GetPendingCheckinsNatsRequest,
   GetPendingCheckinsNatsResponse,
   GetBookingByIdRequest,
@@ -567,5 +569,13 @@ export class BookingService {
       NatsResponse<GetBookingStatsNatsResponse>,
       GetBookingStatsNatsRequest
     >('booking.stats.get', params);
+  }
+
+  // Booking Window Analytics
+  getBookingWindowAnalytics(params: GetBookingWindowRequest): Observable<NatsResponse<BookingWindowResponseDto>> {
+    return this.natsClient.send<
+      NatsResponse<BookingWindowResponseDto>,
+      GetBookingWindowRequest
+    >('bookings.analytics.booking_window', params);
   }
 }

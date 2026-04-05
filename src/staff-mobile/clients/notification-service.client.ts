@@ -362,7 +362,7 @@ export class NotificationServiceClient {
     }
   }
 
-  async getNotifications(request: { staffId: string; tenantId: string; hotelId: string; page?: number; limit?: number }): Promise<NatsResponse<any>> {
+  async getNotifications(request: { staffId: string; tenantId: string; hotelId?: string | null; page?: number; limit?: number }): Promise<NatsResponse<any>> {
     try {
       return await firstValueFrom(
         this.notificationClient.send('notification.get_notifications', request).pipe(timeout(10000))
@@ -383,4 +383,5 @@ export class NotificationServiceClient {
       throw error;
     }
   }
+
 }

@@ -8,7 +8,7 @@ import { BOOKING_SERVICE, CRM_SERVICE, SERVICES } from '../config/services';
 @Module({
   imports: [
     AuthModule,
-    ClientsModule.register([
+ClientsModule.register([
       {
         name: BOOKING_SERVICE,
         transport: Transport.NATS,
@@ -25,6 +25,13 @@ import { BOOKING_SERVICE, CRM_SERVICE, SERVICES } from '../config/services';
       },
       {
         name: SERVICES.USER.NAME,
+        transport: Transport.NATS,
+        options: {
+          servers: [process.env.NATS_URL || 'nats://nats:4222'],
+        },
+      },
+      {
+        name: SERVICES.HOUSEKEEPING.NAME,
         transport: Transport.NATS,
         options: {
           servers: [process.env.NATS_URL || 'nats://nats:4222'],

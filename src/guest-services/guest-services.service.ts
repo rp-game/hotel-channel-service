@@ -268,6 +268,7 @@ export class GuestServicesService {
     @Inject(BOOKING_SERVICE) private readonly bookingClient: ClientProxy,
     @Inject(CRM_SERVICE) private readonly crmClient: ClientProxy,
     @Inject(SERVICES.USER.NAME) private readonly userClient: ClientProxy,
+    @Inject(SERVICES.HOUSEKEEPING.NAME) private readonly housekeepingClient: ClientProxy,
   ) {}
 
   // Amenity Requests methods - delegate to booking service
@@ -585,6 +586,91 @@ export class GuestServicesService {
       );
       return natsMessageError(error, 'Failed to get preferences suggestions');
     }
+  }
+
+
+  // ==================== HOUSEKEEPING SLA-AWARE AMENITY METHODS ====================
+
+  /**
+   * Get amenity requests assigned to current staff member
+   * Calls housekeeping.amenity-requests.findMyAssigned
+   */
+  findMyAssignedAmenityRequests(
+    tenantId: string,
+    hotelId: string,
+    staffId: string,
+    status?: string[],
+  ): Observable<NatsResponse<any>> {
+    this.logger.log(`Getting my assigned amenity requests for staff ${staffId}, hotel ${hotelId}`);
+    return this.housekeepingClient.send<NatsResponse<any>, any>(
+      'housekeeping.amenity-requests.findMyAssigned',
+      { tenantId, hotelId, staffId, status },
+    );
+  }
+
+  /**
+   * Get supervisor view - all amenity requests with optional SLA/status filters
+   * Calls housekeeping.amenity-requests.findSupervisor
+   */
+  findSupervisorAmenityRequests(
+    tenantId: string,
+    hotelId: string,
+    slaStatus?: string,
+    status?: string[],
+  ): Observable<NatsResponse<any>> {
+    this.logger.log(`Getting supervisor amenity request view for hotel ${hotelId}`);
+    return this.housekeepingClient.send<NatsResponse<any>, any>(
+      'housekeeping.amenity-requests.findSupervisor',
+      { tenantId, hotelId, slaStatus, status },
+    );
+  }
+
+  /**
+   * Update amenity request with SLA awareness (accepts/assigns/completes/reassigns)
+   * Calls housekeeping.amenity-requests.update
+   */
+  updateSLAAwareAmenityRequest(
+    id: string,
+    tenantId: string,
+    hotelId: string,
+    updatePayload: any,
+  ): Observable<NatsResponse<any>> {
+    this.logger.log(`Updating SLA-aware amenity request ${id}`);
+    return this.housekeepingClient.send<NatsResponse<any>, any>(
+      'housekeeping.amenity-requests.update',
+      { id, tenantId, hotelId, ...updatePayload },
+    );
+  }
+
+  /**
+   * Upsert SLA configuration for a hotel
+   * Calls housekeeping.amenity-sla-configs.upsert
+   */
+  upsertAmenitySLAConfig(
+    tenantId: string,
+    hotelId: string,
+    configPayload: any,
+  ): Observable<NatsResponse<any>> {
+    this.logger.log(`Upserting amenity SLA config for hotel ${hotelId}`);
+    return this.housekeepingClient.send<NatsResponse<any>, any>(
+      'housekeeping.amenity-sla-configs.upsert',
+      { tenantId, hotelId, ...configPayload },
+    );
+  }
+
+  /**
+   * Get SLA configuration for a hotel
+   * Calls housekeeping.amenity-sla-configs.findByHotel
+   */
+  findAmenitySLAConfig(
+    tenantId: string,
+    hotelId: string,
+  ): Observable<NatsResponse<any>> {
+    this.logger.log(`Getting amenity SLA config for hotel ${hotelId}`);
+    return this.housekeepingClient.send<NatsResponse<any>, any>(
+      'housekeeping.amenity-sla-configs.findByHotel',
+      { tenantId, hotelId },
+    );
   }
 
   private generatePreferencesSuggestions(

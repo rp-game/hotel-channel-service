@@ -1263,6 +1263,28 @@ export class StaffMobileService {
     return this.bookingClient.getActiveBookingByRoom(tenantId, hotelId, roomId);
   }
 
+
+  // ==================== AMENITY REQUESTS ====================
+
+  async findSupervisorAmenityRequests(
+    tenantId: string,
+    hotelId: string,
+    filters?: Record<string, unknown>
+  ) {
+    return this.housekeepingClient.findSupervisorAmenityRequests(tenantId, hotelId, filters);
+  }
+
+  async overrideAssignAmenityRequest(
+    tenantId: string,
+    hotelId: string,
+    id: string,
+    assignedToId: string
+  ) {
+    return this.housekeepingClient.updateAmenityRequest(tenantId, hotelId, id, {
+      assignedToId,
+    });
+  }
+
   async getMinibarStatus(tenantId: string, hotelId: string, roomId: string, bookingId?: string) {
     return this.stockClient.getMinibarStatus(tenantId, hotelId, roomId, bookingId);
   }
