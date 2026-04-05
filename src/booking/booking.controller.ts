@@ -880,6 +880,7 @@ export class BookingController {
       finalBillAmount: checkOutData.finalBillAmount,
       paymentMethod: checkOutData.paymentMethod,
       paymentAmount: checkOutData.paymentAmount,
+      corporateAccountId: checkOutData.corporateAccountId,
       billItems: checkOutData.billItems,
     };
 

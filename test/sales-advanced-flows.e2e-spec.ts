@@ -173,25 +173,20 @@ describe('Sales Advanced Flows (e2e)', () => {
     });
 
     it('should generate commission on actual (discounted) amount after checkout', async () => {
-      // Pay
-      await mgrClient.post('/payment/offline-payments', {
-        bookingId, tenantId: TENANT_ID, hotelId: HOTEL_ID,
-        method: 'CASH', amount: BASE_RATE * 2, currency: 'VND', receivedBy: MANAGER_USER_ID,
-      });
-      await waitForNats(1000);
-
       // Check-in
       await mgrClient.post(`/bookings/${bookingId}/check-in`, {
         primaryGuest: { fullName: 'Samsung Employee', email: 's@t.com', phone: '+84903333333', nationality: 'KR', idType: 'PASSPORT', idNumber: `SSCI${Date.now()}` },
         tenantId: TENANT_ID, hotelId: HOTEL_ID, checkedInBy: MANAGER_USER_ID, actualCheckInTime: new Date().toISOString(),
       });
 
-      // Check-out
+      // Check-out with COMPANY_ACCOUNT — CA booking charged to Samsung corporate account
       await mgrClient.post(`/bookings/${bookingId}/check-out`, {
         actualCheckOutTime: new Date().toISOString(), finalAmount: BASE_RATE * 2,
+        paymentMethod: 'COMPANY_ACCOUNT', paymentAmount: BASE_RATE * 2,
+        corporateAccountId: samsungCAId,
         tenantId: TENANT_ID, hotelId: HOTEL_ID, checkedOutBy: MANAGER_USER_ID,
       });
-      await waitForNats(5000);
+      await waitForNats(2000);
 
       // Verify commission
       const res = await mgrClient.get('/sales/commission/records', {
@@ -340,24 +335,34 @@ describe('Sales Advanced Flows (e2e)', () => {
     });
 
     it('should process both bookings through checkout', async () => {
-      for (const bid of [taBookingId, caBookingId]) {
-        await mgrClient.post('/payment/offline-payments', {
-          bookingId: bid, tenantId: TENANT_ID, hotelId: HOTEL_ID,
-          method: 'CASH', amount: BASE_RATE * 2, currency: 'VND', receivedBy: MANAGER_USER_ID,
-        });
-        await waitForNats(500);
+      // TA booking: pre-pay cash, check-in, checkout (auto-charge via NATS)
+      await mgrClient.post('/payment/offline-payments', {
+        bookingId: taBookingId, tenantId: TENANT_ID, hotelId: HOTEL_ID,
+        method: 'CASH', amount: BASE_RATE * 2, currency: 'VND', receivedBy: MANAGER_USER_ID,
+      });
+      await waitForNats(500);
+      await mgrClient.post(`/bookings/${taBookingId}/check-in`, {
+        primaryGuest: { fullName: 'Rule TA Guest', email: 'r@t.com', phone: '+84900000001', nationality: 'VN', idType: 'PASSPORT', idNumber: `RCI${Date.now()}` },
+        tenantId: TENANT_ID, hotelId: HOTEL_ID, checkedInBy: MANAGER_USER_ID, actualCheckInTime: new Date().toISOString(),
+      });
+      await mgrClient.post(`/bookings/${taBookingId}/check-out`, {
+        actualCheckOutTime: new Date().toISOString(), finalAmount: BASE_RATE * 2,
+        tenantId: TENANT_ID, hotelId: HOTEL_ID, checkedOutBy: MANAGER_USER_ID,
+      });
 
-        await mgrClient.post(`/bookings/${bid}/check-in`, {
-          primaryGuest: { fullName: 'Rule Guest', email: 'r@t.com', phone: '+84900000001', nationality: 'VN', idType: 'PASSPORT', idNumber: `RCI${Date.now()}` },
-          tenantId: TENANT_ID, hotelId: HOTEL_ID, checkedInBy: MANAGER_USER_ID, actualCheckInTime: new Date().toISOString(),
-        });
+      // CA booking: check-in, checkout with COMPANY_ACCOUNT — charged to corporate account
+      await mgrClient.post(`/bookings/${caBookingId}/check-in`, {
+        primaryGuest: { fullName: 'Rule CA Guest', email: 'r2@t.com', phone: '+84900000002', nationality: 'VN', idType: 'PASSPORT', idNumber: `RCI2${Date.now()}` },
+        tenantId: TENANT_ID, hotelId: HOTEL_ID, checkedInBy: MANAGER_USER_ID, actualCheckInTime: new Date().toISOString(),
+      });
+      await mgrClient.post(`/bookings/${caBookingId}/check-out`, {
+        actualCheckOutTime: new Date().toISOString(), finalAmount: BASE_RATE * 2,
+        paymentMethod: 'COMPANY_ACCOUNT', paymentAmount: BASE_RATE * 2,
+        corporateAccountId,
+        tenantId: TENANT_ID, hotelId: HOTEL_ID, checkedOutBy: MANAGER_USER_ID,
+      });
 
-        await mgrClient.post(`/bookings/${bid}/check-out`, {
-          actualCheckOutTime: new Date().toISOString(), finalAmount: BASE_RATE * 2,
-          tenantId: TENANT_ID, hotelId: HOTEL_ID, checkedOutBy: MANAGER_USER_ID,
-        });
-      }
-      await waitForNats(5000);
+      await waitForNats(3000);
       console.log('Both bookings checked out');
     }, 30000);
 

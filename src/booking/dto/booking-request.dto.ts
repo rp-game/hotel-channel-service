@@ -361,6 +361,11 @@ export class CheckOutBookingDto {
   @IsNumber()
   paymentAmount?: number;
 
+  @ApiPropertyOptional({ description: 'Corporate account ID (required when paymentMethod = COMPANY_ACCOUNT)' })
+  @IsOptional()
+  @IsUUID()
+  corporateAccountId?: string;
+
   @ApiPropertyOptional({ description: 'Bill items breakdown', type: [BillItem] })
   @IsOptional()
   @IsArray()

@@ -165,23 +165,26 @@ describe('City Ledger AR Flow (e2e)', () => {
       expect([200, 201]).toContain(res.status);
     });
 
-    it('should check-out without full payment → triggers AR CHARGE for Samsung CA', async () => {
+    it('should check-out with COMPANY_ACCOUNT → creates AR CHARGE for Samsung CA', async () => {
       const res = await client.post(`/bookings/${bookingId}/check-out`, {
-        tenantId:           TENANT_ID,
-        hotelId:            HOTEL_ID,
-        checkedOutBy:       MANAGER_USER_ID,
-        actualCheckOutTime: new Date().toISOString(),
-        finalAmount:        totalAmount,
-        notes:              'E2E AR test — corporate checkout (no pre-payment)',
+        tenantId:            TENANT_ID,
+        hotelId:             HOTEL_ID,
+        checkedOutBy:        MANAGER_USER_ID,
+        actualCheckOutTime:  new Date().toISOString(),
+        finalAmount:         totalAmount,
+        paymentMethod:       'COMPANY_ACCOUNT',
+        paymentAmount:       totalAmount,
+        corporateAccountId:  samsungCAId,
+        notes:               'E2E AR test — corporate checkout (COMPANY_ACCOUNT)',
       });
 
       expect([200, 201]).toContain(res.status);
       const status = res.data.status ?? res.data.booking?.status;
       expect(['CHECKED_OUT', 'checked_out']).toContain(status);
 
-      // Wait for booking.checked_out NATS event → AR CHARGE creation
-      await waitForNats(5000);
-    }, 20000);
+      // AR CHARGE is created synchronously during checkout (no NATS wait needed)
+      await waitForNats(1000);
+    }, 15000);
 
     it('should have a CHARGE transaction in AR for Samsung CA', async () => {
       const res = await client.get(`/sales/corporate-accounts/${samsungCAId}/ar/transactions`, {
@@ -196,14 +199,16 @@ describe('City Ledger AR Flow (e2e)', () => {
         t.transactionType === 'CHARGE' && t.bookingId === bookingId,
       );
       expect(charge).toBeDefined();
-      // Amount = booking's finalAmount - paidAmount from checkout event
-      // May differ slightly from totalAmount due to tax rounding — just check > 0
+      // Amount must equal exact totalAmount passed at checkout
       actualChargeAmount = Number(charge.amount);
-      expect(actualChargeAmount).toBeGreaterThan(0);
+      expect(actualChargeAmount).toBe(totalAmount);
       expect(charge.partnerType ?? 'CORPORATE').toBe('CORPORATE');
-      expect(charge.dueDate).toBeDefined();
+      // Explicit checkout charge has no dueDate (set to null by createChargeForPayment)
+      expect(charge.dueDate ?? null).toBeNull();
+      // Description should reference the booking
+      expect(charge.description ?? '').toMatch(/charge/i);
 
-      console.log(`Corporate CHARGE found: amount=${charge.amount}, dueDate=${charge.dueDate}`);
+      console.log(`Corporate CHARGE found: amount=${charge.amount} (expected ${totalAmount}) ✓`);
     });
 
     it('should reflect increased balance in AR summary for Samsung CA', async () => {
