@@ -198,11 +198,11 @@ export class SeasonalAdjustmentsController {
   async create(@Body() dto: CreateSeasonalAdjustmentDto, @Req() req: any): Promise<CreateSeasonalAdjustmentResponse> {
     this.logger.log(`Creating seasonal adjustment: ${dto.seasonName}`);
 
-    // Map REST DTO (no tenantId/hotelId) to NATS request (with tenantId/hotelId from JWT)
+    // Map REST DTO to NATS request: hotelId from body (CHAIN_OWNER via hotel selector) or JWT
     const natsRequest: CreateSeasonalAdjustmentRequest = {
       ...dto,
       tenantId: req.user.tenantId,
-      hotelId: req.user.hotelId,
+      hotelId: req.user.hotelId || dto.hotelId,
     };
 
     const response = await firstValueFrom(

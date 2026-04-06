@@ -23,7 +23,6 @@ import {
  */
 export class CreateSeasonalAdjustmentDto extends OmitType(CreateSeasonalAdjustmentRequest, [
   'tenantId',
-  'hotelId',
 ] as const) {}
 
 /**
