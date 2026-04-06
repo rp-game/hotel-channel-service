@@ -240,6 +240,9 @@ export class PricingController {
     @Body() calculateRateDto: CalculateRateRequestDto,
   ): Promise<DynamicRateCalculation> {
     const tenantId = calculateRateDto.tenantId;
+    if (!calculateRateDto.taxConfiguration) {
+      calculateRateDto.taxConfiguration = await this.pricingService.getHotelTaxConfig(tenantId, calculateRateDto.hotelId);
+    }
     const response = await this.pricingService.calculateRate(tenantId, calculateRateDto);
     const result = handleNatsResponse<{ data: DynamicRateCalculation }>(response, 'Failed to calculate rate', HttpStatus.INTERNAL_SERVER_ERROR);
     return result.data;
@@ -255,6 +258,9 @@ export class PricingController {
   @ApiBody({ type: CalculateRateForPlansRequest })
   @ApiResponse({ status: 200, description: 'Rates per plan', type: CalculateRateForPlansResponse })
   async calculateRateForPlans(@Body() body: CalculateRateForPlansRequest) {
+    if (!body.taxConfiguration) {
+      body.taxConfiguration = await this.pricingService.getHotelTaxConfig(body.tenantId, body.hotelId);
+    }
     const response = await this.pricingService.sendNatsMessage('pricing.rates.calculateForPlans', body);
     return handleNatsResponse(response, 'Failed to calculate rates for plans', HttpStatus.INTERNAL_SERVER_ERROR);
   }

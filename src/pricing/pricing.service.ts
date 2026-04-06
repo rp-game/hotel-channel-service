@@ -250,7 +250,21 @@ export class PricingService {
 
   constructor(
     @Inject('PRICING_SERVICE') private readonly pricingClient: ClientProxy,
+    @Inject('INVENTORY_SERVICE') private readonly inventoryClient: ClientProxy,
   ) {}
+
+  async getHotelTaxConfig(tenantId: string, hotelId: string): Promise<{ vatRate: number; serviceChargeRate: number } | undefined> {
+    try {
+      const response = await firstValueFrom(
+        this.inventoryClient.send('hotels.findOne', { id: hotelId, tenantId }).pipe(timeout(5000)),
+      );
+      const taxConfig = response?.data?.operationSettings?.taxConfiguration;
+      if (taxConfig?.vatRate != null && taxConfig?.serviceChargeRate != null) {
+        return { vatRate: taxConfig.vatRate, serviceChargeRate: taxConfig.serviceChargeRate };
+      }
+    } catch {}
+    return undefined;
+  }
 
   private handleNatsError(error: any) {
     this.logger.error(`NATS request failed: ${error.message}`, error.stack);

@@ -29,6 +29,13 @@ import { PricingService } from './pricing.service';
           servers: [process.env.NATS_URL || 'nats://nats:4222'],
         },
       },
+      {
+        name: 'INVENTORY_SERVICE',
+        transport: Transport.NATS,
+        options: {
+          servers: [process.env.NATS_URL || 'nats://nats:4222'],
+        },
+      },
     ]),
     CasbinModule.register()
   ],
