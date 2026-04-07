@@ -1035,7 +1035,7 @@ export class BookingController {
   @Post(':id/services')
   @ApiOperation({ summary: 'Add service to booking' })
   @ApiParam({ name: 'id', description: 'Booking ID' })
-  @ApiBody({ description: 'Service data' })
+  @ApiBody({ description: 'Service data', type: AddServiceDto })
   @ApiResponse({ status: 200, description: 'Service added to booking successfully', type: BookingResponseTypes.BookingSimpleDto })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.UPDATE)

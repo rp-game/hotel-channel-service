@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsUUID, IsString, IsNumber, IsDateString, IsOptional, IsEnum, IsArray, ValidateNested, Min, IsNumberString, IsNotEmpty, ValidateIf, Matches, IsEmail } from 'class-validator';
 import { Type } from 'class-transformer';
 import { BookingStatus } from './booking-query.dto';
-import { BookingType, BookingSource, BillItem, UpdateBookingDto as ContractUpdateBookingDto } from '@hotel/contracts/booking';
+import { BookingType, BookingSource, BillItem, UpdateBookingDto as ContractUpdateBookingDto, ServiceCategory } from '@hotel/contracts/booking';
 
 // Re-export unified UpdateBookingDto from contracts (single source of truth for both REST and NATS)
 export { UpdateBookingDto } from '@hotel/contracts/booking';
@@ -380,9 +380,20 @@ export class CheckOutBookingDto {
 }
 
 export class AddServiceDto {
-  @ApiProperty({ description: 'Service ID' })
+  @ApiPropertyOptional({ description: 'Service ID (omit for ad-hoc charges like early check-in/late check-out)' })
+  @IsOptional()
   @IsUUID()
-  serviceId: string;
+  serviceId?: string;
+
+  @ApiPropertyOptional({ description: 'Service category (for ad-hoc charges without serviceId)', enum: ServiceCategory })
+  @IsOptional()
+  @IsEnum(ServiceCategory)
+  serviceCategory?: ServiceCategory;
+
+  @ApiPropertyOptional({ description: 'Service name (required when serviceId is not provided)' })
+  @IsOptional()
+  @IsString()
+  serviceName?: string;
 
   @ApiProperty({ description: 'Quantity of service', minimum: 1 })
   @IsNumber()
