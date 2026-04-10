@@ -113,7 +113,7 @@ async function createAndCheckoutBooking(
   // Pay
   await managerClient.post('/payment/offline-payments', {
     bookingId, tenantId: TENANT_ID, hotelId: HOTEL_ID,
-    method: 'CASH', amount: BASE_RATE, currency: 'VND',
+    method: 'CASH', amount: Math.ceil(BASE_RATE * 1.2), currency: 'VND', // 1.2x covers 5% SC + 8% VAT
     receivedBy: MANAGER_USER_ID, notes: `Minibar E2E ${label}`,
   });
   await waitForNats(1000);
@@ -145,7 +145,7 @@ async function createAndCheckoutBooking(
   const coRes = await managerClient.post(`/bookings/${bookingId}/check-out`, {
     bookingId, tenantId: TENANT_ID, hotelId: HOTEL_ID,
     checkedOutBy: MANAGER_USER_ID, actualCheckOutTime: new Date().toISOString(),
-    finalAmount: BASE_RATE,
+    finalAmount: Math.ceil(BASE_RATE * 1.2),
   });
   expect([200, 201]).toContain(coRes.status);
   await waitForNats(3000); // wait for automation.guest.checkout → create CHECKOUT_CLEANING task

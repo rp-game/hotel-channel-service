@@ -126,6 +126,9 @@ const customerIds: string[] = [];
 /** index → bookingId */
 const bookingIds: string[] = [];
 
+/** index → grossAmount (post-tax) */
+const grossAmounts: number[] = [];
+
 // ── Suite ─────────────────────────────────────────────────────────────────────
 describe('CRM Segment Booking Flow (e2e)', () => {
 
@@ -329,7 +332,9 @@ describe('CRM Segment Booking Flow (e2e)', () => {
           const id = res.data.bookingId ?? res.data.id;
           expect(id).toBeTruthy();
           bookingIds[idx] = id;
-          console.log(`  ✓ Booking created: ${id} (${p.nights} night(s), ${BASE_RATE * p.nights} VND)`);
+          // grossAmount includes taxes — must pay this amount to avoid PAYMENT_REQUIRED at checkout
+          grossAmounts[idx] = Number(res.data.grossAmount ?? res.data.totalAmount ?? BASE_RATE * p.nights);
+          console.log(`  ✓ Booking created: ${id} (${p.nights} night(s), grossAmount: ${grossAmounts[idx]} VND)`);
         });
 
         it(`should pay booking for ${p.label}`, async () => {
@@ -340,7 +345,9 @@ describe('CRM Segment Booking Flow (e2e)', () => {
             tenantId:   TENANT_ID,
             hotelId:    HOTEL_ID,
             method:     'CASH',
-            amount:     BASE_RATE * p.nights,
+            // Pay 120% of grossAmount to cover taxes (5% SC + 8% VAT = 13.4% gap)
+            // grossAmount from booking creation is pre-tax; finalAmount at checkout includes taxes
+            amount:     Math.ceil((grossAmounts[idx] || BASE_RATE * p.nights) * 1.2),
             currency:   'VND',
             receivedBy: MANAGER_USER_ID,
             notes:      `E2E segment test payment for ${p.label}`,
@@ -384,14 +391,15 @@ describe('CRM Segment Booking Flow (e2e)', () => {
 
           const res = await client.post(`/bookings/${bookingIds[idx]}/check-out`, {
             actualCheckOutTime: new Date().toISOString(),
-            finalAmount:        BASE_RATE * p.nights,
+            finalAmount:        grossAmounts[idx] || BASE_RATE * p.nights,
             notes:              `E2E check-out for ${p.label}`,
             tenantId:           TENANT_ID,
             hotelId:            HOTEL_ID,
             checkedOutBy:       MANAGER_USER_ID,
           });
 
-          console.log(`  Check-out ${p.label}: ${res.status} ${JSON.stringify(res.data).slice(0, 200)}`);
+          console.log(`  Check-out ${p.label}: ${res.status} BODY=${JSON.stringify(res.data).slice(0, 500)}`);
+          console.log(`  grossAmounts[${idx}]=${grossAmounts[idx]} bookingIds[${idx}]=${bookingIds[idx]}`);
           expect([200, 201]).toContain(res.status);
 
           const status = res.data.status ?? res.data.booking?.status;

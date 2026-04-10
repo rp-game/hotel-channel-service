@@ -228,6 +228,7 @@ describe('Hourly Booking Flow (e2e)', () => {
         tenantId: TENANT_ID,
         hotelId: HOTEL_ID,
         checkedOutBy: MANAGER_USER_ID,
+        paymentMethod: 'CASH', paymentAmount: 2_000_000, // cover taxes; gateway converts to finalPayments → bypass PAYMENT_REQUIRED
       });
 
       console.log(`\n🚪 Check-Out`);
@@ -353,6 +354,7 @@ describe('Hourly Booking Flow (e2e)', () => {
         tenantId: TENANT_ID,
         hotelId: HOTEL_ID,
         checkedOutBy: MANAGER_USER_ID,
+        paymentMethod: 'CASH', paymentAmount: 2_000_000, // cover taxes; gateway converts to finalPayments → bypass PAYMENT_REQUIRED
       });
 
       console.log(`   Check-Out Status: ${checkOutRes.status}`);
@@ -440,6 +442,7 @@ describe('Hourly Booking Flow (e2e)', () => {
         tenantId: TENANT_ID,
         hotelId: HOTEL_ID,
         checkedOutBy: MANAGER_USER_ID,
+        paymentMethod: 'CASH', paymentAmount: 2_000_000, // cover taxes; gateway converts to finalPayments → bypass PAYMENT_REQUIRED
       });
 
       console.log(`   Check-Out Status: ${checkOutRes.status}`);

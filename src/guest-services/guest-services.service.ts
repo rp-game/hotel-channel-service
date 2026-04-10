@@ -897,8 +897,8 @@ export class GuestServicesService {
         }
       }
 
-      // Resolve serviceName from booking-service if not provided
-      if (createDto.serviceId && !createDto.serviceName) {
+      // Resolve serviceName and price from booking-service
+      if (createDto.serviceId && (!createDto.serviceName || !createDto.price)) {
         try {
           const serviceResponse = await firstValueFrom(
             this.bookingClient.send<NatsResponse<any>, any>('services.find_one', {
@@ -907,12 +907,24 @@ export class GuestServicesService {
               serviceId: createDto.serviceId,
             }),
           );
-          if (serviceResponse?.success && serviceResponse?.data?.name) {
-            createDto.serviceName = serviceResponse.data.name;
-            this.logger.log(`Resolved service name: ${serviceResponse.data.name}`);
+          if (serviceResponse?.success && serviceResponse?.data) {
+            const svc = serviceResponse.data;
+            if (!createDto.serviceName && svc.name) {
+              createDto.serviceName = svc.name;
+              this.logger.log(`Resolved service name: ${svc.name}`);
+            }
+            if (!createDto.price && svc.basePrice != null) {
+              const net = Number(svc.basePrice);
+              const scRate = svc.serviceChargeRate != null ? Number(svc.serviceChargeRate) / 100 : 0;
+              const vatRate = svc.taxRate != null ? Number(svc.taxRate) / 100 : 0;
+              const sc = net * scRate;
+              const vat = (net + sc) * vatRate;
+              createDto.price = Math.round((net + sc + vat) * 100) / 100;
+              this.logger.log(`Calculated gross price: ${createDto.price} (net=${net}, sc=${sc}, vat=${vat})`);
+            }
           }
         } catch (err) {
-          this.logger.warn(`Service name lookup failed for ${createDto.serviceId}: ${(err as Error).message}`);
+          this.logger.warn(`Service info lookup failed for ${createDto.serviceId}: ${(err as Error).message}`);
         }
       }
 

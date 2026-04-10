@@ -189,9 +189,9 @@ describe('E-Invoice Flow (e2e)', () => {
         params: { page: 1, limit: 10 },
       });
       expect(res.status).toBe(200);
-      expect(Array.isArray(res.data)).toBe(true);
+      const list = Array.isArray(res.data) ? res.data : (res.data?.data ?? []);
       // Should find our created invoice
-      expect(res.data.length).toBeGreaterThanOrEqual(1);
+      expect(list.length).toBeGreaterThanOrEqual(1);
     });
 
     it('should filter by status=DRAFT', async () => {
@@ -199,9 +199,8 @@ describe('E-Invoice Flow (e2e)', () => {
         params: { status: 'DRAFT' },
       });
       expect(res.status).toBe(200);
-      if (Array.isArray(res.data)) {
-        res.data.forEach((inv: any) => expect(inv.status).toBe('DRAFT'));
-      }
+      const list = Array.isArray(res.data) ? res.data : (res.data?.data ?? []);
+      list.forEach((inv: any) => expect(inv.status).toBe('DRAFT'));
     });
 
     it('should filter by search text', async () => {
@@ -361,11 +360,15 @@ describe('E-Invoice Flow (e2e)', () => {
       expect(Number(inv.vatAmount)).toBe(390000);
       expect(Number(inv.totalAmount)).toBe(6890000);
 
-      // Per-rate breakdown
-      expect(Number(inv.grossValue0)).toBe(1000000);
-      expect(Number(inv.grossValue5)).toBe(2000000);
-      expect(Number(inv.grossValue8)).toBe(3000000);
-      expect(Number(inv.grossValue10)).toBe(500000);
+      // Per-rate breakdown — computed from items[] since API has no top-level grossValueN fields
+      const items: any[] = inv.items ?? [];
+      const sumByRate = (rate: number) =>
+        items.filter((i: any) => Number(i.vatRate) === rate)
+             .reduce((s: number, i: any) => s + Number(i.subtotal), 0);
+      expect(sumByRate(0)).toBe(1000000);
+      expect(sumByRate(5)).toBe(2000000);
+      expect(sumByRate(8)).toBe(3000000);
+      expect(sumByRate(10)).toBe(500000);
     });
 
     it('should not allow issuing an already DELETED invoice', async () => {

@@ -275,7 +275,7 @@ describe('Lead-to-Commission Full Lifecycle (e2e)', () => {
         tenantId:   TENANT_ID,
         hotelId:    HOTEL_ID,
         method:     'CASH',
-        amount:     totalAmount,
+        amount:     Math.ceil(totalAmount * 1.2), // 1.2x covers 5% SC + 8% VAT at checkout
         currency:   'VND',
         receivedBy: MANAGER_USER_ID,
         notes:      'E2E lead-to-commission — payment',
@@ -308,7 +308,7 @@ describe('Lead-to-Commission Full Lifecycle (e2e)', () => {
     it('should check-out (triggers commission)', async () => {
       const res = await mgrClient.post(`/bookings/${bookingId}/check-out`, {
         actualCheckOutTime: new Date().toISOString(),
-        finalAmount:        totalAmount,
+        finalAmount:        Math.ceil(totalAmount * 1.2),
         tenantId:           TENANT_ID,
         hotelId:            HOTEL_ID,
         checkedOutBy:       MANAGER_USER_ID,

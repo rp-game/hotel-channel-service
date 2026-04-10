@@ -385,9 +385,15 @@ describe('Cashier Shift Flow (e2e)', () => {
     });
 
     it('should filter by today date range', async () => {
-      const today = new Date().toISOString().slice(0, 10);
+      // shiftDate may be computed as the next calendar day for night shifts,
+      // so use a 2-day window (today → tomorrow) to reliably find shifts opened today
+      const today = new Date();
+      const tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      const dateFrom = today.toISOString().slice(0, 10);
+      const dateTo = tomorrow.toISOString().slice(0, 10);
       const res = await client.get('/payment/cashier-shifts', {
-        params: { dateFrom: today, dateTo: today },
+        params: { dateFrom, dateTo },
       });
 
       expect(res.status).toBe(200);

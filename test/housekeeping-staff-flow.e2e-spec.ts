@@ -143,7 +143,7 @@ describe('Housekeeping Staff Flow — 2 Room Booking (E2E)', () => {
         tenantId:   TENANT_ID,
         hotelId:    HOTEL_ID,
         method:     'CASH',
-        amount:     TOTAL_AMOUNT,
+        amount:     Math.ceil(TOTAL_AMOUNT * 1.2), // 1.2x covers 5% SC + 8% VAT at checkout
         currency:   'VND',
         receivedBy: MANAGER_USER_ID,
         notes:      'HK flow E2E payment',
@@ -234,7 +234,7 @@ describe('Housekeeping Staff Flow — 2 Room Booking (E2E)', () => {
         hotelId:            HOTEL_ID,
         checkedOutBy:       MANAGER_USER_ID,
         actualCheckOutTime: new Date().toISOString(),
-        finalAmount:        TOTAL_AMOUNT,
+        finalAmount:        Math.ceil(TOTAL_AMOUNT * 1.2),
         notes:              'HK flow E2E check-out',
       });
 

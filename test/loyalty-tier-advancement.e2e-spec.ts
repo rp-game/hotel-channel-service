@@ -89,6 +89,7 @@ describe('Loyalty Tier Creation & Member Advancement (e2e)', () => {
     it('should find or create loyalty program', async () => {
       const listRes = await client.get(
         `/crm/tenants/${TENANT_ID}/loyalty-programs`,
+        { params: { limit: 100 } },
       );
       expect(listRes.status).toBe(200);
 

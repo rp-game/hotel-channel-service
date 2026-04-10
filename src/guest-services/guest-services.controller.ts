@@ -2290,6 +2290,13 @@ export class GuestServicesController {
     example: '550e8400-e29b-41d4-a716-446655440005'
   })
   @ApiQuery({
+    name: 'bookingId',
+    description: 'Filter by room booking ID (roomBookingId)',
+    required: false,
+    type: String,
+    example: '550e8400-e29b-41d4-a716-446655440006'
+  })
+  @ApiQuery({
     name: 'page',
     description: 'Page number for pagination',
     required: false,

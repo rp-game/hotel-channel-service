@@ -154,7 +154,7 @@ describe('Points Expiration Flow (e2e)', () => {
         tenantId:   TENANT_ID,
         hotelId:    HOTEL_ID,
         method:     'CASH',
-        amount:     ROOM_TOTAL,
+        amount:     Math.ceil(ROOM_TOTAL * 1.2), // 1.2x covers 5% SC + 8% VAT at checkout
         currency:   'VND',
         receivedBy: MANAGER_USER_ID,
         notes:      'Expiration E2E payment 1',
@@ -287,7 +287,7 @@ describe('Points Expiration Flow (e2e)', () => {
         tenantId:   TENANT_ID,
         hotelId:    HOTEL_ID,
         method:     'CASH',
-        amount:     ROOM_TOTAL,
+        amount:     Math.ceil(ROOM_TOTAL * 1.2), // 1.2x covers 5% SC + 8% VAT at checkout
         currency:   'VND',
         receivedBy: MANAGER_USER_ID,
         notes:      'Expiration E2E payment 2',

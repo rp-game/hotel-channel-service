@@ -221,6 +221,8 @@ describe('Pricing Rules (e2e)', () => {
         const endDate   = toDateStr(getDatePlus(rule.endOffset));
 
         const createRes = await client.post('/pricing/seasonal-adjustments', {
+          tenantId: TENANT_ID,
+          hotelId: HOTEL_ID,
           roomTypeId: ROOM_TYPE_ID,
           seasonName: rule.name,
           startDate,

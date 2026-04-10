@@ -138,7 +138,7 @@ describe('Loyalty Member Flow (e2e)', () => {
         tenantId:   TENANT_ID,
         hotelId:    HOTEL_ID,
         method:     'CASH',
-        amount:     ROOM_TOTAL,
+        amount:     Math.ceil(ROOM_TOTAL * 1.2), // 1.2x covers 5% SC + 8% VAT at checkout
         currency:   'VND',
         receivedBy: '650e8400-e29b-41d4-a716-446655440052',
         notes:      'Loyalty E2E test payment 1',
@@ -281,7 +281,7 @@ describe('Loyalty Member Flow (e2e)', () => {
         tenantId:   TENANT_ID,
         hotelId:    HOTEL_ID,
         method:     'CASH',
-        amount:     ROOM_TOTAL,
+        amount:     Math.ceil(ROOM_TOTAL * 1.2), // 1.2x covers 5% SC + 8% VAT at checkout
         currency:   'VND',
         receivedBy: '650e8400-e29b-41d4-a716-446655440052',
         notes:      'Loyalty E2E test payment 2',

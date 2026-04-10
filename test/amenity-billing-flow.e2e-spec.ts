@@ -120,7 +120,7 @@ describe('Amenity Billing Flow (e2e)', () => {
         tenantId:   TENANT_ID,
         hotelId:    HOTEL_ID,
         method:     'CASH',
-        amount:     ROOM_TOTAL,
+        amount:     Math.ceil(ROOM_TOTAL * 1.2), // 1.2x covers 5% SC + 8% VAT at checkout
         currency:   'VND',
         receivedBy: '650e8400-e29b-41d4-a716-446655440052',
         notes:      'E2E test payment',
@@ -268,6 +268,22 @@ describe('Amenity Billing Flow (e2e)', () => {
 
   // ── Step 7: Check-out ─────────────────────────────────────────────────────
   describe('Step 7 – Check-out', () => {
+    it('should top-up payment to cover SPA charge before checkout', async () => {
+      // SPA was charged to room after initial payment — top-up to cover it
+      const topup = await client.post('/payment/offline-payments', {
+        bookingId,
+        tenantId:   TENANT_ID,
+        hotelId:    HOTEL_ID,
+        method:     'CASH',
+        amount:     Math.ceil(SPA_PRICE * 1.2),
+        currency:   'VND',
+        receivedBy: '650e8400-e29b-41d4-a716-446655440010',
+        notes:      'E2E top-up for SPA charge',
+      });
+      expect(topup.status).toBeLessThan(300);
+      await new Promise(r => setTimeout(r, 500));
+    });
+
     it('should check-out successfully', async () => {
       const res = await client.post(`/bookings/${bookingId}/check-out`, {
         bookingId,

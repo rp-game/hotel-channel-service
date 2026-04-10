@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsEnum,
   IsDateString,
+  IsDate,
   MaxLength,
   MinLength,
   IsUUID,
@@ -838,7 +839,7 @@ export class CreateLoyaltyTransactionDto {
 
   @ApiProperty({ description: 'Transaction date' })
   @IsNotEmpty()
-  @IsDateString()
+  @IsDate()
   transactionDate: Date;
 
   @ApiPropertyOptional({ description: 'Description of the transaction' })
