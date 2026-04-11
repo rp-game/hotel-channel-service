@@ -22,11 +22,16 @@ async function bootstrap() {
   // Global prefix for all routes
   app.setGlobalPrefix('api');
 
-  console.log('====cors', JSON.stringify(configService.get<string>('CORS_ORIGIN')));
+  const rawCorsOrigin = configService.get<string>('CORS_ORIGIN') || '*';
+  const corsOrigin =
+    rawCorsOrigin === '*'
+      ? '*'
+      : rawCorsOrigin.split(',').map((o) => o.trim().replace(/\/$/, ''));
+  console.log('====cors', JSON.stringify(corsOrigin));
 
   // Enable CORS
   app.enableCors({
-    origin: configService.get<string>('CORS_ORIGIN') || '*',
+    origin: corsOrigin,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
   });
