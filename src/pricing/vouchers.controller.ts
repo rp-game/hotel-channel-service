@@ -15,11 +15,9 @@ import {
   CreateVoucherBatchDto,
   UpdateVoucherDto,
   ValidateVoucherDto,
-} from '@hotel/contracts/pricing/rest';
-import {
   VoucherDto,
   VouchersPaginatedResponseDto,
-} from '@hotel/contracts/pricing/types';
+} from '@hotel/contracts/pricing';
 
 @ApiTags('Vouchers')
 @ApiBearerAuth()
