@@ -442,10 +442,10 @@ export class PricingService {
   /**
    * Delete (deactivate) a promotion
    */
-  async deletePromotion(tenantId: string, id: string): Promise<NatsResponse<{ success: boolean }>> {
+  async deletePromotion(tenantId: string, id: string, performedBy?: string, performedByName?: string): Promise<NatsResponse<{ success: boolean }>> {
     this.logger.log(`Deleting promotion ${id} for tenant ${tenantId}`);
-    
-    const requestData = { tenantId, id };
+
+    const requestData = { tenantId, id, performedBy, performedByName };
     
     try {
       const response = await firstValueFrom(

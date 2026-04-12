@@ -840,9 +840,11 @@ export class PricingController {
   })
   async createPromotion(
     @Body() createPromotionDto: CreatePromotionRequest,
+    @Req() req: any,
   ): Promise<PromotionDto> {
     const tenantId = createPromotionDto.tenantId;
-    const response = await this.pricingService.createPromotion(tenantId, createPromotionDto);
+    const payload = { ...createPromotionDto, performedBy: req.user?.sub, performedByName: req.user?.fullName || req.user?.email };
+    const response = await this.pricingService.createPromotion(tenantId, payload);
     return handleNatsResponse(response, 'Failed to create promotion', HttpStatus.BAD_REQUEST);
   }
 
@@ -884,9 +886,11 @@ export class PricingController {
   async updatePromotion(
     @Param('id') id: string,
     @Body() updatePromotionDto: UpdatePromotionRequest,
+    @Req() req: any,
   ): Promise<PromotionDto> {
     const tenantId = updatePromotionDto.tenantId;
-    const response = await this.pricingService.updatePromotion(tenantId, id, updatePromotionDto);
+    const payload = { ...updatePromotionDto, performedBy: req.user?.sub, performedByName: req.user?.fullName || req.user?.email };
+    const response = await this.pricingService.updatePromotion(tenantId, id, payload);
     return handleNatsResponse(response, 'Failed to update promotion', HttpStatus.BAD_REQUEST);
   }
 
@@ -945,8 +949,9 @@ export class PricingController {
   async deletePromotion(
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
+    @Req() req: any,
   ): Promise<DeletePromotionResponseDto> {
-    const response = await this.pricingService.deletePromotion(tenantId, id);
+    const response = await this.pricingService.deletePromotion(tenantId, id, req.user?.sub, req.user?.fullName || req.user?.email);
     return handleNatsResponse(response, 'Failed to delete promotion', HttpStatus.BAD_REQUEST);
   }
 
