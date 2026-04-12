@@ -197,6 +197,34 @@ export class CreateBookingDto {
   promoCode?: string;
 
   @ApiPropertyOptional({
+    description: 'Corporate account ID — links this booking to a corporate account',
+  })
+  @IsOptional()
+  @IsUUID()
+  corporateId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Travel agent ID — links this booking to a travel agent',
+  })
+  @IsOptional()
+  @IsUUID()
+  travelAgentId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Agent reference number',
+  })
+  @IsOptional()
+  @IsString()
+  agentReference?: string;
+
+  @ApiPropertyOptional({
+    description: 'Refer code for travel agent or corporate account lookup',
+  })
+  @IsOptional()
+  @IsString()
+  referCode?: string;
+
+  @ApiPropertyOptional({
     description: 'Group block ID — links this booking to a group block (for group pickup)',
   })
   @IsOptional()
