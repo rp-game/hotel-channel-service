@@ -567,7 +567,7 @@ export class BookingController {
   @ApiResponse({
     status: 200,
     description: 'Returns booking details',
-    type: BookingResponseTypes.GetBookingByIdResponseDto,
+    type: GetBookingByIdResponse,
   })
   @Resource(CasbinResource.BOOKING)
   @Action(CasbinAction.READ)
@@ -575,7 +575,7 @@ export class BookingController {
     @Param('id') id: string,
     @Query() query: BookingByIdQueryDto,
     @Req() req: any,
-  ): Promise<BookingResponseTypes.GetBookingByIdResponseDto> {
+  ): Promise<GetBookingByIdResponse> {
     // Auto-inject tenantId from token if not provided
     const actualTenantId = query.tenantId || req.user?.tenantId;
     const actualHotelId = query.hotelId || req.user?.hotelId;

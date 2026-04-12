@@ -632,8 +632,6 @@ export { BookingGuest as BookingGuestDetailDto } from '@hotel/contracts/booking'
 
 export { BookingPayment as BookingPaymentDetailDto } from '@hotel/contracts/booking';
 
-export { GetBookingByIdResponse as GetBookingByIdResponseDto } from '@hotel/contracts/booking';
-
 export class MovedBookingRoomDto {
   @ApiPropertyOptional({ description: 'Room ID (previous assignment)' })
   previousRoomId?: string;
