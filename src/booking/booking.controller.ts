@@ -40,6 +40,7 @@ import {
   CheckOutBookingNatsRequest,
   CheckInBookingData,
   CheckInBookingNatsRequest,
+  CheckInBookingDto,
   RoomAssignmentHistoryData,
   GetRoomAssignmentHistoryNatsRequest,
   RoomAssignmentData,
@@ -73,7 +74,6 @@ import {
 } from './dto/booking-query.dto';
 import {
   CreateBookingDto,
-  CheckInBookingDto,
   CheckOutBookingDto,
   AddServiceDto,
   AddPaymentDto,
