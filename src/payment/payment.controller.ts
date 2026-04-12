@@ -82,6 +82,10 @@ import {
   CreateOnePayPaymentRequest,
   CreateOnePayPaymentResponse,
 } from '@hotel/contracts/payment/nats';
+import {
+  ConfirmOfflinePaymentDto,
+  RejectOfflinePaymentDto,
+} from '@hotel/contracts/payment';
 
 @ApiTags('Payment')
 @ApiBearerAuth()
@@ -1395,6 +1399,44 @@ export class PaymentController {
   async getOfflinePaymentById(@Param('id', ParseUUIDPipe) id: string, @Query() query: GetOfflinePaymentQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
     const response = await this.paymentService.getOfflinePaymentById(id, tenantId, hotelId);
+    return handleNatsResponse(response, 'Offline payment not found', HttpStatus.NOT_FOUND);
+  }
+
+  @Post('offline-payments/:id/confirm')
+  @ApiOperation({ summary: 'Confirm a pending offline payment (bank transfer)' })
+  @ApiParam({ name: 'id', description: 'Offline payment ID' })
+  @ApiBody({ type: ConfirmOfflinePaymentDto })
+  @ApiResponse({ status: 200, description: 'Offline payment confirmed', type: OfflinePaymentResponseDto })
+  @ApiResponse({ status: 404, description: 'Offline payment not found' })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.UPDATE)
+  async confirmOfflinePayment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: ConfirmOfflinePaymentDto,
+    @Query() query: GetOfflinePaymentQueryDto,
+    @Req() req: any,
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    const response = await this.paymentService.confirmOfflinePayment(id, { ...body, tenantId, hotelId });
+    return handleNatsResponse(response, 'Offline payment not found', HttpStatus.NOT_FOUND);
+  }
+
+  @Post('offline-payments/:id/reject')
+  @ApiOperation({ summary: 'Reject a pending offline payment (bank transfer)' })
+  @ApiParam({ name: 'id', description: 'Offline payment ID' })
+  @ApiBody({ type: RejectOfflinePaymentDto })
+  @ApiResponse({ status: 200, description: 'Offline payment rejected', type: OfflinePaymentResponseDto })
+  @ApiResponse({ status: 404, description: 'Offline payment not found' })
+  @Resource(CasbinResource.PAYMENT)
+  @Action(CasbinAction.UPDATE)
+  async rejectOfflinePayment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: RejectOfflinePaymentDto,
+    @Query() query: GetOfflinePaymentQueryDto,
+    @Req() req: any,
+  ) {
+    const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    const response = await this.paymentService.rejectOfflinePayment(id, { ...body, tenantId, hotelId });
     return handleNatsResponse(response, 'Offline payment not found', HttpStatus.NOT_FOUND);
   }
 }

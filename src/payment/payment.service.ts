@@ -8,6 +8,10 @@ import {
   FindOfflinePaymentsNatsResponse,
   GetOfflinePaymentByIdNatsRequest,
   GetOfflinePaymentByIdNatsResponse,
+  ConfirmOfflinePaymentNatsRequest,
+  ConfirmOfflinePaymentNatsResponse,
+  RejectOfflinePaymentNatsRequest,
+  RejectOfflinePaymentNatsResponse,
   // OnePay config
   GetOnePayConfigNatsRequest,
   GetOnePayConfigNatsResponse,
@@ -640,6 +644,38 @@ export class PaymentService {
       return result;
     } catch (error) {
       this.logger.error(`Failed to get offline payment by ID: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
+  async confirmOfflinePayment(id: string, payload: Omit<ConfirmOfflinePaymentNatsRequest, 'id'> & { tenantId: string; hotelId: string }) {
+    try {
+      const request: ConfirmOfflinePaymentNatsRequest = { id, ...payload };
+      const result = await firstValueFrom(
+        this.paymentClient.send<ConfirmOfflinePaymentNatsResponse, ConfirmOfflinePaymentNatsRequest>(
+          'offline-payment.confirm',
+          request,
+        ),
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to confirm offline payment: ${(error as Error).message}`);
+      throw error;
+    }
+  }
+
+  async rejectOfflinePayment(id: string, payload: Omit<RejectOfflinePaymentNatsRequest, 'id'> & { tenantId: string; hotelId: string }) {
+    try {
+      const request: RejectOfflinePaymentNatsRequest = { id, ...payload };
+      const result = await firstValueFrom(
+        this.paymentClient.send<RejectOfflinePaymentNatsResponse, RejectOfflinePaymentNatsRequest>(
+          'offline-payment.reject',
+          request,
+        ),
+      );
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to reject offline payment: ${(error as Error).message}`);
       throw error;
     }
   }
