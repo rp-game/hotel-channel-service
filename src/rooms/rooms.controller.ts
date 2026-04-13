@@ -103,7 +103,7 @@ class RoomTimelineQueryDto {
 }
 
 // DTO classes moved here to fix circular dependency issues
-class GuestInfoDto {
+class QuickBookingGuestInfoDto {
   @IsString()
   @IsNotEmpty()
   @ApiProperty({ description: 'Guest first name' })
@@ -124,7 +124,7 @@ class GuestInfoDto {
   phone: string;
 }
 
-class BookingDetailsDto {
+class QuickBookingDetailsDto {
   @IsDateString()
   @ApiProperty({ description: 'Check-in date and time', format: 'date-time' })
   checkIn: string;
@@ -150,7 +150,7 @@ class BookingDetailsDto {
   specialRequests?: string;
 }
 
-class RateInfoDto {
+class QuickBookingRateInfoDto {
   @IsNumber()
   @Min(0)
   @ApiProperty({ description: 'Rate per night' })
@@ -177,20 +177,20 @@ class QuickBookingDto {
   hotelId: string;
 
   @ValidateNested()
-  @Type(() => GuestInfoDto)
-  @ApiProperty({ description: 'Guest information' })
-  guestInfo: GuestInfoDto;
+  @Type(() => QuickBookingGuestInfoDto)
+  @ApiProperty({ description: 'Guest information', type: QuickBookingGuestInfoDto })
+  guestInfo: QuickBookingGuestInfoDto;
 
   @ValidateNested()
-  @Type(() => BookingDetailsDto)
-  @ApiProperty({ description: 'Booking details' })
-  bookingDetails: BookingDetailsDto;
+  @Type(() => QuickBookingDetailsDto)
+  @ApiProperty({ description: 'Booking details', type: QuickBookingDetailsDto })
+  bookingDetails: QuickBookingDetailsDto;
 
   @IsOptional()
   @ValidateNested()
-  @Type(() => RateInfoDto)
-  @ApiProperty({ description: 'Rate information', required: false })
-  rateInfo?: RateInfoDto;
+  @Type(() => QuickBookingRateInfoDto)
+  @ApiProperty({ description: 'Rate information', required: false, type: QuickBookingRateInfoDto })
+  rateInfo?: QuickBookingRateInfoDto;
 }
 
 class UpdateRoomStatusDto {
