@@ -69,6 +69,11 @@ export class FindBookingsQueryDto {
   @IsString()
   bookingReference?: string;
 
+  @ApiPropertyOptional({ description: 'Full-text search across bookingCode, guestName, email, phone (OR condition, min 3 chars)' })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
   @ApiPropertyOptional({
     description: 'Filter by check-in date (YYYY-MM-DD)',
     example: '2025-08-27'
