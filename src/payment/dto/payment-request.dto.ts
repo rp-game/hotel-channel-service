@@ -295,6 +295,29 @@ export class CreateOfflinePaymentDto {
   @IsOptional()
   @IsUUID()
   receivedBy?: string;
+
+  @ApiPropertyOptional({ description: 'Original amount in foreign currency (e.g. 100 for 100 USD). When provided, backend calculates amount = round(originalAmount × exchangeRate).' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0.01)
+  originalAmount?: number;
+
+  @ApiPropertyOptional({ description: 'Original currency code (e.g. USD, EUR). Must be accompanied by exchangeRate.' })
+  @IsOptional()
+  @IsString()
+  originalCurrency?: string;
+
+  @ApiPropertyOptional({ description: 'Exchange rate from originalCurrency to VND (e.g. 25000 for 1 USD = 25000 VND). Required when originalCurrency is provided.' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0.000001)
+  exchangeRate?: number;
+
+  @ApiPropertyOptional({ description: 'Rounding unit for the converted VND amount (e.g. 1 for VND, 0.01 for USD). Defaults to 1.' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0.000001)
+  rounding?: number;
 }
 
 export class RefundTransactionDto {
