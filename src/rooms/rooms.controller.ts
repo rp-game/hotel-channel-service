@@ -29,7 +29,10 @@ import {
 import {
   GetUnassignedBookingsNatsRequest,
   GetUnassignedBookingsNatsResponse,
+  CreateBookingRequest,
+  CreateBookingNatsResponse,
 } from '@hotel/contracts/booking/nats';
+import { BookingType } from '@hotel/contracts/booking';
 import {
   UnassignedBookingItemDto,
   GetUnassignedBookingsResponseDto,
@@ -547,8 +550,67 @@ export class RoomsController implements OnModuleInit {
     description: 'Quick booking created successfully.',
     type: QuickBookingResponseDto
   })
-  async createQuickBooking(@Body() bookingDto: QuickBookingDto): Promise<QuickBookingResponseDto> {
-    return this.sendRequest<QuickBookingResponseDto>('bookings.quick.create', bookingDto);
+  async createQuickBooking(
+    @Body() bookingDto: QuickBookingDto,
+    @Req() req: { user?: JwtPayload | null },
+  ): Promise<QuickBookingResponseDto> {
+    const tenantId = req.user?.tenantId;
+    if (!tenantId) throw new BadRequestException('Missing tenantId');
+
+    // Lookup room to get roomTypeId and roomTypeName
+    const roomRes = await this.sendRequest<any>('inventory.rooms.findOne', {
+      id: bookingDto.roomId,
+      tenantId,
+    });
+    const roomTypeId = roomRes?.roomTypeId || roomRes?.roomType?.id;
+    const roomTypeName = roomRes?.roomType?.name || 'Standard';
+
+    const createRequest: CreateBookingRequest = {
+      tenantId,
+      hotelId: bookingDto.hotelId,
+      guestInfo: {
+        firstName: bookingDto.guestInfo.firstName,
+        lastName: bookingDto.guestInfo.lastName,
+        email: bookingDto.guestInfo.email || 'guest@hotel.local',
+        phone: bookingDto.guestInfo.phone || '',
+      },
+      bookingDetails: {
+        bookingType: BookingType.OVERNIGHT,
+        checkInDate: bookingDto.bookingDetails.checkIn,
+        checkOutDate: bookingDto.bookingDetails.checkOut,
+        totalAmount: 0,
+        currency: 'VND',
+        source: 'DIRECT',
+        createdBy: req.user?.sub || 'SYSTEM',
+        rooms: [{
+          roomTypeId: roomTypeId || '',
+          roomTypeName,
+          quantity: 1,
+          pricePerUnit: 0,
+          adultCount: bookingDto.bookingDetails.adults ?? 1,
+          childCount: bookingDto.bookingDetails.children ?? 0,
+          totalUnits: 1,
+        }],
+      },
+    };
+
+    const result = await this.sendRequest<CreateBookingNatsResponse>('booking.create', createRequest);
+
+    // Auto-assign the specific room that was clicked on the timeline
+    const bookingId = (result as any)?.bookingId || (result as any)?.data?.bookingId;
+    if (bookingId) {
+      try {
+        await this.sendRequest<any>('rooms.assignment.assign', {
+          bookingId,
+          roomId: bookingDto.roomId,
+          assignedBy: req.user?.sub || 'SYSTEM',
+        });
+      } catch (e) {
+        // Assignment failure is non-fatal; booking still created
+      }
+    }
+
+    return result as any;
   }
 
   /**
