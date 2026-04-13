@@ -10,6 +10,7 @@ import {
   Req,
   ParseUUIDPipe,
   HttpStatus,
+  HttpException,
 } from '@nestjs/common';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import {
@@ -1485,6 +1486,9 @@ export class GatewaysController {
   @Action(CasbinAction.READ)
   async getHotelPaymentGateways(@Query() query: GetHotelPaymentGatewaysQueryDto, @Req() req: any) {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
+    if (!tenantId || !hotelId) {
+      throw new HttpException('Hotel ID and tenant ID are required', HttpStatus.BAD_REQUEST);
+    }
     const response = await this.paymentService.getHotelPaymentGateways({ tenantId, hotelId });
     return handleNatsResponse(response, 'Failed to get hotel payment gateways', HttpStatus.INTERNAL_SERVER_ERROR);
   }

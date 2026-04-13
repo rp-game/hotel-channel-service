@@ -842,8 +842,8 @@ export class HousekeepingController {
   @Action(CasbinAction.READ) // Or LIST
   async findAllStaff(@Query() query: ListStaffQueryDto, @Req() req: any): Promise<StaffListNatsResponse> {
     const { tenantId, hotelId } = this.getTenantAndHotelId(req, query);
-    // Use roles from query parameter, fallback to user roles from JWT token
-    const queryRoles = query.roles ? query.roles.split(',').map(r => r.trim()) : req.user?.roles;
+    // Use roles from query parameter only — do not fall back to caller's own roles
+    const queryRoles = query.roles ? query.roles.split(',').map(r => r.trim()) : undefined;
     // Return NATS contract data directly (StaffDto from @hotel/contracts/user/nats)
     return await this.housekeepingService.findAllStaffFromUserService(hotelId, queryRoles, query.status);
   }
