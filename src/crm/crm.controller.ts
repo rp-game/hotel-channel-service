@@ -3152,18 +3152,24 @@ export class CrmController implements OnModuleInit {
   })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
+  @ApiQuery({ name: 'startDate', required: false, type: String, description: 'Start date filter (ISO format)' })
+  @ApiQuery({ name: 'endDate', required: false, type: String, description: 'End date filter (ISO format)' })
   @ApiResponse({ status: 200, description: 'List of loyalty transactions for the tenant.', type: ListLoyaltyTransactionsNatsResponse })
   async findAllLoyaltyTransactionsForTenant(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('type') type?: string,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
   ): Promise<ListLoyaltyTransactionsNatsResponse> {
     const request: FindAllTransactionsByTenantNatsRequest = {
       tenantId,
       type: type ? (type as any) : undefined,
       page,
       limit,
+      startDate,
+      endDate,
     };
 
     const result = await firstValueFrom(
