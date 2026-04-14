@@ -59,7 +59,6 @@ import {
   CreateLoyaltyMemberDto,
   UpdateLoyaltyMemberDto,
   EnrollLoyaltyMemberDto,
-  CreateLoyaltyTransactionDto,
   LoyaltyTierResponseDto,
 } from './dto/crm.dto';
 
@@ -3053,65 +3052,29 @@ export class CrmController implements OnModuleInit {
    * @swagger_decorators @ApiParam ✅, @ApiBody ✅, @ApiResponse with type ✅
    * @function_output Promise<LoyaltyTransactionNatsResponse> ✅
    * @nats_pattern crm.loyalty_transaction.create (line 2825)
-   * @nats_request { tenantId, memberId, transactionType, pointsChanged, transactionDate, description, relatedInteractionId, pointsExpirationDate }
-   * @field_transformation Complex transformations (lines 2797-2818):
-   *   - pointsEarned/pointsRedeemed → pointsChanged (calculated based on type)
-   *   - EARN_POINTS: pointsChanged = pointsEarned (positive)
-   *   - REDEEM_POINTS: pointsChanged = -pointsRedeemed (negative)
-   *   - Date fields converted to ISO strings
-   *   - relatedEntityId → relatedInteractionId
-   * @validation tenantId mismatch check (lines 2793-2795)
-   * @contract_match YES
-   * @deep_verify yes
-   * @verified_date 2026-02-06
-   * @notes Complex business logic for points calculation based on transaction type
+   * @nats_request CreateLoyaltyTransactionNatsRequest (no transform — body passed directly)
+   * @validation tenantId mismatch check
    */
 
   @Post('loyalty-transactions')
   @Permissions('crm.loyalty_transaction.create')
   @ApiOperation({ summary: 'Create a loyalty transaction' })
   @ApiParam({ name: 'tenantId', description: 'Tenant ID (UUID)', type: String })
-  @ApiBody({ type: CreateLoyaltyTransactionDto })
+  @ApiBody({ type: CreateLoyaltyTransactionNatsRequest })
   @ApiResponse({ status: 201, description: 'Loyalty transaction created successfully.', type: LoyaltyTransactionNatsResponse })
   @ApiResponse({ status: 400, description: 'Bad Request.' })
   async createLoyaltyTransaction(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
-    @Body() createDto: CreateLoyaltyTransactionDto,
+    @Body() createDto: CreateLoyaltyTransactionNatsRequest,
   ): Promise<LoyaltyTransactionNatsResponse> {
     if (createDto.tenantId !== tenantId) {
       throw new BadRequestException('Tenant ID mismatch in API Gateway for loyalty transaction creation.');
     }
 
-    // Map DTO to contract request type
-    // Calculate pointsChanged based on transaction type
-    let pointsChanged = 0;
-    if (createDto.transactionType === 'EARN_POINTS') {
-      pointsChanged = createDto.pointsEarned || 0;
-    } else if (createDto.transactionType === 'REDEEM_POINTS') {
-      pointsChanged = -(createDto.pointsRedeemed || 0);
-    } else {
-      pointsChanged = createDto.pointsEarned || 0;
-    }
-
-    const natsRequest: CreateLoyaltyTransactionNatsRequest = {
-      tenantId: createDto.tenantId,
-      memberId: createDto.memberId,
-      transactionType: createDto.transactionType as any,
-      pointsChanged,
-      transactionDate: createDto.transactionDate instanceof Date
-        ? createDto.transactionDate.toISOString()
-        : String(createDto.transactionDate),
-      description: createDto.description,
-      relatedInteractionId: createDto.relatedEntityId,
-      pointsExpirationDate: createDto.expirationDate instanceof Date
-        ? createDto.expirationDate.toISOString()
-        : (createDto.expirationDate ? String(createDto.expirationDate) : undefined),
-    };
-
     const result = await firstValueFrom(
       this.client.send<CreateLoyaltyTransactionNatsResponse, CreateLoyaltyTransactionNatsRequest>(
         'crm.loyalty_transaction.create',
-        natsRequest,
+        createDto,
       ),
     );
     return handleNatsResponse(result, 'Error creating loyalty transaction', HttpStatus.BAD_REQUEST);

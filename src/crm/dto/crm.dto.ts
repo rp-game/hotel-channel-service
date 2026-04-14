@@ -810,59 +810,6 @@ export class UpdateLoyaltyMemberDto {
   pointsBalance?: number;
 }
 
-export class CreateLoyaltyTransactionDto {
-  @ApiProperty({ description: 'Tenant ID' })
-  @IsNotEmpty()
-  @IsUUID()
-  tenantId: string;
-
-  @ApiProperty({ description: 'Loyalty member ID' })
-  @IsNotEmpty()
-  @IsUUID()
-  memberId: string;
-
-  @ApiProperty({ description: 'Transaction type', enum: ['EARN_POINTS', 'REDEEM_POINTS', 'ADJUST_POINTS', 'ADJUSTMENT_ADD', 'ADJUSTMENT_DEDUCT', 'EXPIRE_POINTS', 'TIER_UPGRADE', 'TIER_DOWNGRADE', 'JOIN_PROGRAM'] })
-  @IsNotEmpty()
-  @IsEnum(['EARN_POINTS', 'REDEEM_POINTS', 'ADJUST_POINTS', 'ADJUSTMENT_ADD', 'ADJUSTMENT_DEDUCT', 'EXPIRE_POINTS', 'TIER_UPGRADE', 'TIER_DOWNGRADE', 'JOIN_PROGRAM'])
-  transactionType: string;
-
-  @ApiProperty({ description: 'Points earned (positive) or redeemed (negative)' })
-  @IsNotEmpty()
-  @IsInt()
-  pointsEarned: number;
-
-  @ApiPropertyOptional({ description: 'Points redeemed (positive value)' })
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  pointsRedeemed?: number;
-
-  @ApiProperty({ description: 'Transaction date' })
-  @IsNotEmpty()
-  @IsDate()
-  transactionDate: Date;
-
-  @ApiPropertyOptional({ description: 'Description of the transaction' })
-  @IsOptional()
-  @IsString()
-  description?: string;
-
-  @ApiPropertyOptional({ description: 'Related entity ID (e.g., booking ID)' })
-  @IsOptional()
-  @IsUUID()
-  relatedEntityId?: string;
-
-  @ApiPropertyOptional({ description: 'Related entity type' })
-  @IsOptional()
-  @IsString()
-  relatedEntityType?: string;
-
-  @ApiPropertyOptional({ description: 'Expiration date for earned points' })
-  @IsOptional()
-  @IsDateString()
-  expirationDate?: Date;
-}
-
 // Simple loyalty enrollment DTO for frontend
 export class EnrollLoyaltyMemberDto {
   @ApiProperty({ description: 'Loyalty Program ID' })
