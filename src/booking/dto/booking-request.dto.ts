@@ -333,79 +333,7 @@ export class CheckInBookingDto {
   checkedInBy?: string;
 }
 
-export class CheckOutBookingDto {
-  @ApiPropertyOptional({ description: 'Tenant ID' })
-  @IsOptional()
-  @IsUUID()
-  tenantId?: string;
 
-  @ApiPropertyOptional({ description: 'Hotel ID' })
-  @IsOptional()
-  @IsUUID()
-  hotelId?: string;
-
-  @ApiPropertyOptional({ description: 'Booking ID' })
-  @IsOptional()
-  @IsUUID()
-  bookingId?: string;
-
-  @ApiPropertyOptional({ description: 'Actual check-out time' })
-  @IsOptional()
-  @IsString()
-  actualCheckOutTime?: string;
-
-  @ApiPropertyOptional({ description: 'Additional charges' })
-  @IsOptional()
-  @IsNumber()
-  additionalCharges?: number;
-
-  @ApiPropertyOptional({ description: 'Special notes for check-out' })
-  @IsOptional()
-  @IsString()
-  notes?: string;
-
-  @ApiPropertyOptional({ description: 'User ID who processed check-out' })
-  @IsOptional()
-  @IsUUID()
-  checkedOutBy?: string;
-
-  @ApiPropertyOptional({ description: 'Final bill amount' })
-  @IsOptional()
-  @IsNumber()
-  finalAmount?: number;
-
-  @ApiPropertyOptional({ description: 'Final bill amount from frontend calculation', type: String })
-  @IsOptional()
-  @IsNumberString()
-  finalBillAmount?: string | number;
-
-  @ApiPropertyOptional({ description: 'Payment method for checkout' })
-  @IsOptional()
-  @IsString()
-  paymentMethod?: string;
-
-  @ApiPropertyOptional({ description: 'Payment amount collected at checkout' })
-  @IsOptional()
-  @IsNumber()
-  paymentAmount?: number;
-
-  @ApiPropertyOptional({ description: 'Corporate account ID (required when paymentMethod = COMPANY_ACCOUNT)' })
-  @IsOptional()
-  @IsUUID()
-  corporateAccountId?: string;
-
-  @ApiPropertyOptional({ description: 'Bill items breakdown', type: [BillItem] })
-  @IsOptional()
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => BillItem)
-  billItems?: BillItem[];
-
-  @ApiPropertyOptional({ description: 'Room inspection notes from frontend' })
-  @IsOptional()
-  @IsString()
-  roomInspectionNotes?: string;
-}
 
 export class AddServiceDto {
   @ApiPropertyOptional({ description: 'Service ID (omit for ad-hoc charges like early check-in/late check-out)' })

@@ -74,13 +74,13 @@ import {
 } from './dto/booking-query.dto';
 import {
   CreateBookingDto,
-  CheckOutBookingDto,
   AddServiceDto,
   AddPaymentDto,
   RoomReassignDto,
   BookingMoveDto,
   SmartSearchDto,
 } from './dto/booking-request.dto';
+import { CheckOutBookingDto } from '@hotel/contracts/booking';
 import {
   BookingConflictsResponseDto,
   CalendarDataResponseDto,
