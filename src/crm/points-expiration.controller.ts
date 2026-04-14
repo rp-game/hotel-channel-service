@@ -185,9 +185,11 @@ class SendNotificationsBatchDto {
 }
 
 class ExtendPointsDto {
+  @ApiProperty({ description: 'Number of days to extend the expiration', example: 30 })
   @IsNumber()
   extension_days: number;
 
+  @ApiProperty({ description: 'Reason for extending the expiration', example: 'Customer request' })
   @IsString()
   reason: string;
 }
