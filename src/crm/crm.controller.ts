@@ -297,6 +297,11 @@ import {
   // Interactions (for Swagger) - Note: CustomerInteractionNatsResponse already imported above
   InteractionsListNatsResponse,
   BlacklistCustomerRequest,
+  ServiceAlertDto,
+  ListServiceAlertsNatsRequest,
+  CreateServiceAlertNatsRequest,
+  ResolveServiceAlertNatsRequest,
+  DeleteServiceAlertNatsRequest,
 } from '@hotel/contracts/crm/nats';
 import {
   // Customer Bookings (for Swagger)
@@ -871,6 +876,86 @@ export class CrmController implements OnModuleInit {
       ),
     );
     return handleNatsResponse(result, 'Failed to update blacklist status', HttpStatus.BAD_REQUEST);
+  }
+
+  // ─── Service Alerts ──────────────────────────────────────────────────────────
+
+  @Get('customers/:customerId/service-alerts')
+  @Permissions('crm.customer.read')
+  @ApiOperation({ summary: 'List service alerts for a customer' })
+  @ApiParam({ name: 'tenantId', type: String })
+  @ApiParam({ name: 'customerId', type: String })
+  @ApiResponse({ status: 200, description: 'List of service alerts', type: [ServiceAlertDto] })
+  async listServiceAlerts(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+  ): Promise<ServiceAlertDto[]> {
+    const result = await firstValueFrom(
+      this.client.send<any, ListServiceAlertsNatsRequest>('crm.service-alert.list', { tenantId, customerId }),
+    );
+    return handleNatsResponse(result, 'Failed to list service alerts', HttpStatus.BAD_REQUEST);
+  }
+
+  @Post('customers/:customerId/service-alerts')
+  @Permissions('crm.customer.update')
+  @ApiOperation({ summary: 'Create a service alert for a customer' })
+  @ApiParam({ name: 'tenantId', type: String })
+  @ApiParam({ name: 'customerId', type: String })
+  @ApiBody({ type: CreateServiceAlertNatsRequest })
+  @ApiResponse({ status: 201, description: 'Service alert created', type: ServiceAlertDto })
+  @HttpCode(HttpStatus.CREATED)
+  async createServiceAlert(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Body() body: CreateServiceAlertNatsRequest,
+    @Req() req: any,
+  ): Promise<ServiceAlertDto> {
+    const result = await firstValueFrom(
+      this.client.send<any, CreateServiceAlertNatsRequest>('crm.service-alert.create', {
+        ...body,
+        tenantId,
+        customerId,
+        createdBy: req.user?.sub || req.user?.id,
+      }),
+    );
+    return handleNatsResponse(result, 'Failed to create service alert', HttpStatus.BAD_REQUEST);
+  }
+
+  @Patch('customers/:customerId/service-alerts/:alertId/resolve')
+  @Permissions('crm.customer.update')
+  @ApiOperation({ summary: 'Resolve a service alert' })
+  @ApiParam({ name: 'tenantId', type: String })
+  @ApiParam({ name: 'customerId', type: String })
+  @ApiParam({ name: 'alertId', type: String })
+  @ApiResponse({ status: 200, description: 'Alert resolved', type: ServiceAlertDto })
+  async resolveServiceAlert(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Param('alertId', ParseUUIDPipe) alertId: string,
+  ): Promise<ServiceAlertDto> {
+    const result = await firstValueFrom(
+      this.client.send<any, ResolveServiceAlertNatsRequest>('crm.service-alert.resolve', { tenantId, customerId, alertId }),
+    );
+    return handleNatsResponse(result, 'Failed to resolve service alert', HttpStatus.BAD_REQUEST);
+  }
+
+  @Delete('customers/:customerId/service-alerts/:alertId')
+  @Permissions('crm.customer.update')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a service alert' })
+  @ApiParam({ name: 'tenantId', type: String })
+  @ApiParam({ name: 'customerId', type: String })
+  @ApiParam({ name: 'alertId', type: String })
+  @ApiResponse({ status: 204, description: 'Alert deleted' })
+  async deleteServiceAlert(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Param('alertId', ParseUUIDPipe) alertId: string,
+  ): Promise<void> {
+    const result = await firstValueFrom(
+      this.client.send<any, DeleteServiceAlertNatsRequest>('crm.service-alert.delete', { tenantId, customerId, alertId }),
+    );
+    handleNatsResponse(result, 'Failed to delete service alert', HttpStatus.BAD_REQUEST);
   }
 
   /**
