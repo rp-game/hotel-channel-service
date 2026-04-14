@@ -821,9 +821,9 @@ export class CreateLoyaltyTransactionDto {
   @IsUUID()
   memberId: string;
 
-  @ApiProperty({ description: 'Transaction type', enum: ['EARN_POINTS', 'REDEEM_POINTS', 'ADJUST_POINTS', 'EXPIRE_POINTS'] })
+  @ApiProperty({ description: 'Transaction type', enum: ['EARN_POINTS', 'REDEEM_POINTS', 'ADJUST_POINTS', 'ADJUSTMENT_ADD', 'ADJUSTMENT_DEDUCT', 'EXPIRE_POINTS', 'TIER_UPGRADE', 'TIER_DOWNGRADE', 'JOIN_PROGRAM'] })
   @IsNotEmpty()
-  @IsEnum(['EARN_POINTS', 'REDEEM_POINTS', 'ADJUST_POINTS', 'EXPIRE_POINTS'])
+  @IsEnum(['EARN_POINTS', 'REDEEM_POINTS', 'ADJUST_POINTS', 'ADJUSTMENT_ADD', 'ADJUSTMENT_DEDUCT', 'EXPIRE_POINTS', 'TIER_UPGRADE', 'TIER_DOWNGRADE', 'JOIN_PROGRAM'])
   transactionType: string;
 
   @ApiProperty({ description: 'Points earned (positive) or redeemed (negative)' })
