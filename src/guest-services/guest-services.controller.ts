@@ -3210,7 +3210,7 @@ export class GuestServicesController {
     @Param('id') id: string,
     @Query('tenantId') tenantId: string,
     @Query('hotelId') hotelId: string,
-    @Body() body: { reason?: string },
+    @Body() body: { reason?: string } = {},
   ): Promise<ServiceBookingNatsResponse> {
     try {
       // Input validation
