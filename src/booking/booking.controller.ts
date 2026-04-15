@@ -647,7 +647,7 @@ export class BookingController {
   @Action(CasbinAction.UPDATE)
   async updateBooking(
     @Param('id') id: string,
-    @Body() updateData: UpdateBookingDto,
+    @Body() updateData: UpdateBookingDto = {} as UpdateBookingDto,
     @Req() req: any,
   ): Promise<BookingResponseTypes.BookingSimpleDto> {
     // Auto-inject metadata from token
@@ -655,13 +655,14 @@ export class BookingController {
       updateData.tenantId = req.user.tenantId;
     }
 
-    if (!updateData.hotelId && req.user?.hotelId) {
-      updateData.hotelId = req.user.hotelId;
+    if (!updateData.hotelId) {
+      updateData.hotelId = req.user?.hotelId || undefined;
     }
 
     if (!updateData.updatedBy && (req.user?.id || req.user?.sub)) {
       updateData.updatedBy = req.user.id || req.user.sub;
     }
+
 
     // Frontend status is already in correct uppercase format for database enum
     const mappedUpdateData: any = { ...updateData };
