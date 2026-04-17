@@ -349,6 +349,68 @@ export class InventoryController {
   }
 
   /**
+   * @endpoint GET /inventory/room-types/availability
+   * @summary Get available room count per room type for a date range
+   *
+   * @swagger_request Query params: checkInDate, checkOutDate, roomTypeIds? (comma-separated), tenantId?, hotelId?
+   * @swagger_response Array of { roomTypeId, availableCount } (200)
+   *
+   * @function_input query params, req (user context)
+   * @function_output Promise<{ roomTypeId: string; availableCount: number }[]>
+   *
+   * @nats_pattern room.check_availability
+   * @nats_request { tenantId, hotelId, roomTypeId, checkInDate, checkOutDate }
+   * @nats_response NatsResponse<RoomAvailabilityResponse>
+   */
+  @Get('room-types/availability')
+  @ApiOperation({ summary: 'Get available room count per room type for a date range' })
+  @ApiQuery({ name: 'checkInDate', required: true, description: 'Check-in date (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'checkOutDate', required: true, description: 'Check-out date (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'roomTypeIds', required: false, description: 'Comma-separated room type IDs to check' })
+  @ApiQuery({ name: 'tenantId', required: false })
+  @ApiQuery({ name: 'hotelId', required: false })
+  @ApiResponse({ status: 200, description: 'Returns available count per room type', schema: { type: 'array', items: { type: 'object', properties: { roomTypeId: { type: 'string' }, availableCount: { type: 'number' } } } } })
+  @Resource(CasbinResource.ROOM)
+  @Action(CasbinAction.READ)
+  async getRoomTypeAvailability(
+    @Query('checkInDate') checkInDate: string,
+    @Query('checkOutDate') checkOutDate: string,
+    @Query('roomTypeIds') roomTypeIds?: string,
+    @Query('tenantId') tenantId?: string,
+    @Query('hotelId') hotelId?: string,
+    @Req() req?: any,
+  ): Promise<{ roomTypeId: string; availableCount: number }[]> {
+    const resolvedTenantId = tenantId || req.user?.tenantId;
+    const resolvedHotelId = hotelId || req.user?.hotelId;
+    const ids = roomTypeIds ? roomTypeIds.split(',').filter(Boolean) : [];
+
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const results = await Promise.all(
+      ids.map(async (roomTypeId) => {
+        const checkRequest: CheckAvailabilityRequest = {
+          tenantId: resolvedTenantId,
+          hotelId: resolvedHotelId,
+          roomTypeId,
+          checkInDate,
+          checkOutDate,
+        };
+        try {
+          const response = await firstValueFrom(this.inventoryService.checkRoomAvailability(checkRequest));
+          const data = handleNatsResponse(response, 'Failed to check availability', HttpStatus.INTERNAL_SERVER_ERROR) as any;
+          return { roomTypeId, availableCount: data?.availableCount ?? 0 };
+        } catch {
+          return { roomTypeId, availableCount: 0 };
+        }
+      }),
+    );
+
+    return results;
+  }
+
+  /**
    * @endpoint POST /inventory/rooms/book
    * @summary Book a room
    *
