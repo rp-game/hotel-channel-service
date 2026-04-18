@@ -10,6 +10,7 @@ import {
   GetRoomDetailsTimelineNatsResponse,
   GetWeeklyTimelineNatsRequest,
   GetWeeklyTimelineNatsResponse,
+  TimelineActionData,
 } from '@hotel/contracts/booking/nats';
 
 @Injectable()
@@ -42,7 +43,7 @@ export class TimelineService {
     }
   }
 
-  async performRoomAction(roomId: string, action: string, bookingId?: string, actionData?: any) {
+  async performRoomAction(roomId: string, action: string, bookingId?: string, actionData?: TimelineActionData) {
     try {
       const payload: PerformTimelineActionNatsRequest = {
         roomId,
