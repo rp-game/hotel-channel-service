@@ -13,6 +13,8 @@ import {
 import {
   PaymentCreateInvoiceNatsRequest as CreateInvoiceNatsRequest,
   PaymentCreateInvoiceNatsResponse as CreateInvoiceNatsResponse,
+  PaymentCreateManualInvoiceNatsRequest,
+  PaymentCreateManualInvoiceNatsResponse,
   GetInvoicesNatsRequest,
   GetInvoicesNatsResponse,
   GetInvoiceNatsRequest,
@@ -202,6 +204,20 @@ export class FinancialService {
       return response || natsMessageError<CreateInvoiceData>('No response', 'No response from payment service');
     } catch (error) {
       return natsMessageError<CreateInvoiceData>(error, 'Failed to create invoice');
+    }
+  }
+
+  async createManualInvoice(invoiceData: PaymentCreateManualInvoiceNatsRequest): Promise<PaymentCreateManualInvoiceNatsResponse> {
+    try {
+      const response = await firstValueFrom(
+        this.natsClient.send<PaymentCreateManualInvoiceNatsResponse, PaymentCreateManualInvoiceNatsRequest>(
+          'payment.invoice.createManual',
+          invoiceData,
+        ),
+      );
+      return response || natsMessageError<CreateInvoiceData>('No response', 'No response from payment service');
+    } catch (error) {
+      return natsMessageError<CreateInvoiceData>(error, 'Failed to create manual invoice');
     }
   }
 

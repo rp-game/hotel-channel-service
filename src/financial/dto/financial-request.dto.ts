@@ -12,13 +12,15 @@ export class CreateFinancialInvoiceDto {
   @IsUUID()
   hotelId?: string;
 
-  @ApiProperty({ description: 'Booking ID' })
+  @ApiPropertyOptional({ description: 'Booking ID' })
+  @IsOptional()
   @IsUUID()
-  bookingId: string;
+  bookingId?: string;
 
-  @ApiProperty({ description: 'Invoice number' })
+  @ApiPropertyOptional({ description: 'Invoice number' })
+  @IsOptional()
   @IsString()
-  invoiceNumber: string;
+  invoiceNumber?: string;
 
   @ApiProperty({ description: 'Customer name' })
   @IsString()
@@ -28,10 +30,11 @@ export class CreateFinancialInvoiceDto {
   @IsString()
   customerEmail: string;
 
-  @ApiProperty({ description: 'Total amount' })
+  @ApiPropertyOptional({ description: 'Total amount' })
+  @IsOptional()
   @IsNumber()
   @Min(0)
-  totalAmount: number;
+  totalAmount?: number;
 
   @ApiPropertyOptional({ description: 'Tax amount' })
   @IsOptional()
@@ -45,13 +48,15 @@ export class CreateFinancialInvoiceDto {
   @Min(0)
   discountAmount?: number;
 
-  @ApiProperty({ description: 'Invoice status', enum: ['draft', 'sent', 'paid', 'overdue', 'cancelled'] })
+  @ApiPropertyOptional({ description: 'Invoice status', enum: ['draft', 'sent', 'paid', 'overdue', 'cancelled'] })
+  @IsOptional()
   @IsEnum(['draft', 'sent', 'paid', 'overdue', 'cancelled'])
-  status: string;
+  status?: string;
 
-  @ApiProperty({ description: 'Due date' })
+  @ApiPropertyOptional({ description: 'Due date' })
+  @IsOptional()
   @IsDateString()
-  dueDate: string;
+  dueDate?: string;
 
   @ApiPropertyOptional({ description: 'Invoice items' })
   @IsOptional()

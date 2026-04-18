@@ -75,6 +75,7 @@ import { handleNatsResponse } from '../common/utils/nats-response.util';
 import {
   PaymentCreateInvoiceNatsRequest as CreateInvoiceNatsRequest,
   PaymentCreateInvoiceNatsResponse as CreateInvoiceNatsResponse,
+  PaymentCreateManualInvoiceNatsRequest,
   GetInvoicesNatsRequest,
   GetInvoicesNatsResponse,
   GetInvoiceNatsRequest,
@@ -691,29 +692,24 @@ export class FinancialController {
   @ApiResponse({ status: 201, description: 'Manual invoice created successfully', type: InvoiceDataItem })
   @Resource(CasbinResource.INVOICE)
   @Action(CasbinAction.CREATE)
-  async createManualInvoice(@Body() invoiceData: CreateFinancialInvoiceDto, @Req() req: any) {
-    const { tenantId, hotelId } = this.getTenantAndHotelId(req, invoiceData);
+  async createManualInvoice(@Body() invoiceData: PaymentCreateManualInvoiceNatsRequest, @Req() req: any) {
+    const tenantId = invoiceData.tenantId || req.user?.tenantId;
+    const hotelId = invoiceData.hotelId || req.user?.hotelId;
 
-    // Map DTO to PaymentCreateInvoiceNatsRequest
-    const invoiceRequest: CreateInvoiceNatsRequest = {
+    const defaultDueDate = new Date();
+    defaultDueDate.setDate(defaultDueDate.getDate() + 30);
+
+    const payload: PaymentCreateManualInvoiceNatsRequest = {
+      ...invoiceData,
       tenantId,
       hotelId,
-      customerId: (invoiceData as CreateFinancialInvoiceDto & { customerId?: string }).customerId,
-      bookingId: invoiceData.bookingId,
-      invoiceNumber: invoiceData.invoiceNumber,
-      amount: invoiceData.totalAmount,
       currency: invoiceData.currency || 'VND',
-      dueDate: invoiceData.dueDate,
-      items:
-        invoiceData.items?.map((item) => ({
-          description: item.description,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-          amount: item.totalPrice,
-        })) || [],
+      dueDate: invoiceData.dueDate || defaultDueDate.toISOString().split('T')[0],
+      invoiceNumber: invoiceData.invoiceNumber || '',
+      amount: invoiceData.amount || 0,
     };
 
-    const response = await this.financialService.createInvoice(invoiceRequest);
+    const response = await this.financialService.createManualInvoice(payload);
     return handleNatsResponse(response, 'Failed to create manual invoice', HttpStatus.BAD_REQUEST);
   }
 

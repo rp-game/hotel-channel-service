@@ -17,6 +17,7 @@ import {
   UserRoleResponseDto,
   RefreshTokenRequestDto,
 } from './dto/auth-user.dto';
+import { ChangePasswordDto, ChangePasswordResponseDto } from '@hotel/contracts/user';
 import { handleNatsResponse } from '../common/utils/nats-response.util';
 import { firstValueFrom } from 'rxjs';
 
@@ -308,6 +309,22 @@ export class AuthController {
    * @verified_date 2026-02-05
    * @notes Reads local policy.csv file; extracts userId from JWT token (req.user.sub || req.user.id); returns different structure based on format parameter
    */
+  @Resource('auth')
+  @Action('change-password')
+  @Post('change-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Change password for current authenticated user' })
+  @ApiResponse({ status: HttpStatus.OK, description: 'Password changed successfully', type: ChangePasswordResponseDto })
+  @ApiResponse({ status: HttpStatus.BAD_REQUEST, description: 'Invalid current password or validation error' })
+  async changePassword(@Body() dto: ChangePasswordDto, @Req() req: any): Promise<ChangePasswordResponseDto> {
+    const userId = req.user?.sub || req.user?.id;
+    if (!userId) {
+      throw new HttpException('User not authenticated', HttpStatus.UNAUTHORIZED);
+    }
+    const response = await firstValueFrom(this.authService.changePassword(userId, dto.currentPassword, dto.newPassword));
+    return handleNatsResponse(response, 'Failed to change password', HttpStatus.BAD_REQUEST);
+  }
+
   @Get('user-policies')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Get all policies and roles for current user' })
